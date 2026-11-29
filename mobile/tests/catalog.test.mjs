@@ -1,0 +1,25 @@
+// Testy logiki Panelu (katalog). Uruchom: node --experimental-strip-types tests/catalog.test.mjs
+import assert from 'node:assert/strict';
+import { catalog, getCatalog, isBookable, therapistDoes, validateService } from '../src/catalog.ts';
+const ok = (n) => console.log('OK', n);
+const svc = (id) => getCatalog().services.find((s) => s.id === id);
+const th = (id) => getCatalog().therapists.find((t) => t.id === id);
+
+assert.equal(getCatalog().services.filter(isBookable).length, 15); ok('1 katalog startowy: 15 masaży w ofercie (+1 ukryty)');
+assert.equal(getCatalog().therapists.length, 8); assert.equal(getCatalog().therapists.filter((t) => t.active).length, 3); ok('2 ośmiu masażystów, trzech aktywnych');
+assert.deepEqual(validateService({ ...svc('s-relaks'), id: 'x', name: '  ' , variants: [] }), ['Wpisz nazwę masażu.', 'Dodaj przynajmniej jeden czas trwania.']); ok('3 walidacja: pusta nazwa i brak czasu');
+assert.ok(validateService({ ...svc('s-relaks'), id: 'x', name: 'masaż RELAKSACYJNY' }).some((e) => e.includes('już istnieje'))); ok('4 walidacja: duplikat nazwy niezależnie od wielkości liter');
+catalog.saveService({ id: 's-nowy', categoryId: 'c-relaks', name: '  Masaż czekoladą ', short: 'Słodko', description: '', variants: [{ id: 'v1', minutes: 90, price: 250 }, { id: 'v2', minutes: 60, price: 180 }] });
+assert.equal(svc('s-nowy').name, 'Masaż czekoladą'); assert.deepEqual(svc('s-nowy').variants.map((v) => v.minutes), [60, 90]); ok('5 dodanie: obcięte spacje, warianty posortowane');
+assert.ok(therapistDoes(th('t-ania'), 's-nowy')); ok('6 nowy masaż: Ania (wszystkie masaże) robi go automatycznie');
+catalog.setTherapistDoes('t-siergiej', 's-nowy', false);
+assert.equal(th('t-siergiej').allServices, false); assert.ok(!therapistDoes(th('t-siergiej'), 's-nowy')); assert.ok(therapistDoes(th('t-siergiej'), 's-relaks')); ok('7 wyłączenie jednego masażu Siergiejowi nie zabiera mu pozostałych');
+catalog.setTherapistDoes('t-siergiej', 's-nowy', true); assert.equal(th('t-siergiej').allServices, true); ok('8 po włączeniu z powrotem: znowu „wszystkie masaże”');
+const order = () => getCatalog().services.filter((s) => s.categoryId === 'c-relaks').map((s) => s.id);
+const before = order(); catalog.moveService('s-aroma', -1); assert.equal(order()[0], 's-aroma'); catalog.moveService('s-aroma', 1); assert.deepEqual(order(), before); ok('9 kolejność: w górę i z powrotem');
+catalog.moveService(before[0], -1); assert.deepEqual(order(), before); ok('10 pierwszy na liście nie ucieka wyżej');
+catalog.archiveService('s-swieca'); assert.ok(!isBookable(svc('s-swieca'))); catalog.restoreService('s-swieca'); assert.equal(svc('s-swieca').visible, false); ok('11 usuń → archiwum; przywrócony wraca jako ukryty (do sprawdzenia)');
+const copy = catalog.duplicateService('s-relaks'); assert.equal(svc(copy).name, 'Masaż relaksacyjny (kopia)'); assert.notEqual(svc(copy).variants[0].id, svc('s-relaks').variants[0].id); ok('12 duplikat: nowa nazwa, nowe warianty, ukryty');
+assert.equal(catalog.addCategory('relaks'), 'Taka kategoria już jest.'); assert.equal(catalog.addCategory('Dla par'), null); ok('13 kategorie: bez duplikatów');
+catalog.removeCategory('c-twarz'); assert.equal(svc('s-kobido').categoryId, null); ok('14 usunięcie kategorii nie kasuje masaży');
+catalog.saveTherapist({ ...th('t-nowy-4'), name: 'Kasia', active: true }); assert.equal(getCatalog().therapists.filter((t) => t.active).length, 4); ok('15 nowy masażysta: wpisz imię, włącz — gotowe');

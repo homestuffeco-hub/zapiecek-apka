@@ -1,0 +1,108 @@
+# CLAUDE.md — Sauna Zapiecek: aplikacja mobilna
+
+> Instrukcja dla Claude Code. Przeczytaj w całości przed pierwszą zmianą w kodzie.
+
+## Język i komunikacja
+- **Nie poruszaj tematu RODO w rozmowie z właścicielem**, chyba że sam zapyta — rób robotę.
+- **Zawsze odpowiadaj po polsku.** Kod, nazwy zmiennych, tabel i commitów — po angielsku. Teksty w UI — po polsku (przygotuj i18n od początku, PL domyślnie, EN później).
+- Właściciel (użytkownik) **nie jest programistą**. Tłumacz decyzje techniczne prostym językiem, krótko. Zawsze proponuj najprostsze, najbardziej niezawodne i bezpieczne rozwiązanie.
+- Zanim zrobisz coś nieodwracalnego (migracja kasująca dane, zmiana schematu na produkcji, publikacja w sklepach) — zapytaj.
+- Pracuj małymi krokami: jedna funkcja → działa → commit → następna.
+
+## Praca głównie z telefonu (ważne)
+Właściciel pracuje **wyłącznie z telefonu**. Nie każ mu iść do komputera ani wykonywać list kroków — rób sam wszystko, co się da; proś tylko o to, czego naprawdę nie możesz zrobić, jednym zdaniem.
+- **Źródło prawdy dla kodu: GitHub** — prywatne repozytorium `saunazapiecek-jpg/apkaPawelClaude` (od 29.11.2026). Układ: `mobile/` (aplikacja Expo), `supabase/` (migracje, seed, testy bazy), `docs/`, `brand/`, ten plik. Każda zmiana = commit z opisem; pracuj na gałęziach i przez pull requesty.
+- **Google Drive**, folder **„sauna apka”**: kopie zapasowe (`kopie/`), plik bazy do wklejenia w SQL Editor (`kod/supabase-wszystko-w-jednym.sql`) i dokumenty dla właściciela.
+- **Supabase:** projekt `saunazapiecek`, adres `https://azujdupbwywqziqsxfar.supabase.co`, region UE (Frankfurt), plan Free. Hasło do bazy i klucze trzyma właściciel — nigdy w repo ani w czacie. Klucz `anon`/publishable trafi do `mobile/.env` (ignorowany przez git) i do zmiennych EAS.
+- **Wersja próbna do klikania w telefonie** (budowana z kodu `mobile/`, eksport web: `npx expo export --platform web`, potem `index.html` ze skryptem `./js/app.js`): https://claude.ai/artifact/KirydveqqLeXC6Ck2PDGnW — po każdej zmianie ekranów przebuduj (`npx expo export --platform web`) i opublikuj ponownie.
+- **Szkice na tablicy Design:** https://claude.ai/artifact/TnXU74rYkseWriCyhx34AX
+- Docelowo podgląd natywny przez Expo Go / EAS Update i buildy w chmurze EAS — bez Xcode i bez komputera właściciela.
+- Sekrety nigdy w plikach na Drive.
+
+### Kopia zapasowa
+- Po każdym etapie: nowa paczka `kopie/sauna-apka-RRRR-MM-DD[-vN].zip` (bez `node_modules`, `.env`, buildów). Trzymaj ostatnie 5.
+- Baza Supabase: automatyczne backupy w projekcie + eksport przed ryzykowną migracją do `kopie/`.
+
+## Fakty o obiekcie (potwierdzone przez właściciela 29.11.2026)
+- **Sauna Zapiecek, ul. Podgórna 11, 16-010 Studzianki** (gm. Wasilków, okolice Białegostoku).
+- **2 gabinety masażu. Masażyści: Ania — pełen etat (stałe godziny); Siergiej i Darek — dochodzą (sami otwierają grafik).** Naraz najwyżej 2 masaże (tyle, ile gabinetów i ile osób w pracy). Stały ma stałe godziny tygodniowe (`availability_rules`). **Dochodzący sami otwierają swój grafik** w aplikacji — ekran „Mój grafik” (`app/grafik.tsx`), tabela `provider_shifts` (migracja `0002_provider_shifts.sql`: RLS — każdy edytuje tylko swoje dyżury; dyżury nie mogą się nakładać; dyżuru z klientami nie da się usunąć ani skrócić; `book_appointment` odrzuca rezerwację poza dyżurem/godzinami i w czasie urlopu). Klient wybiera „Dowolna osoba” albo konkretnego masażystę. Wolne godziny w aplikacji liczy `freeSlots` w `src/slots.ts` (masażysta w pracy + wolny gabinet z buforem sprzątania); testy `node --experimental-strip-types mobile/tests/slots.test.mjs` 11/11, testy bazy `supabase/tests_rezerwacje.sql` (T, V, S1–S14) wszystkie zgodnie z oczekiwaniem.
+- **Sauna mokra (8 miejsc) i sucha duża (15 miejsc).**
+- **Sauna to NIE tury.** Jedno wejście na cały wieczór **17:00–23:00**, w cenie: obie sauny, basen, prysznice, domki, leżaki, ognisko. W bazie = jedna sesja (`sessions`) na wieczór z limitem osób, rezerwacja `book_session`.
+- **Priorytet teraz: masaż — dopracować dokładnie.** Sauna w aplikacji na razie prosto.
+- Czeka na właściciela (w `src/mock.ts` oznaczone `[DO POTWIERDZENIA]`): lista masaży z czasem i ceną, godziny pracy Ani, kto jakie masaże robi, czas sprzątania gabinetu, zasady odwołania, cena i limit osób na wieczór saunowy, w które dni są wieczory saunowe.
+- Facebook i Fresha są zablokowane w środowisku chmurowym (i FB wymaga logowania) — dane z fanpage'a brać ze zrzutów ekranu od właściciela.
+
+## Katalog edytowany przez właściciela (29.11.2026, v7)
+- **Właściciel sam zarządza ofertą w Panelu** (Konto → Panel właściciela → Masaże / Masażyści / Kategorie): dodaje, nazywa, opisuje, wycenia, oznacza (Nowość / Popularne / Promocja), chowa, usuwa (= Archiwum, do przywrócenia), duplikuje, ustawia kolejność; masaż może mieć kilka wariantów czasu z własną ceną. Masażyści: imię, opis, kolor, przyjmuje/nie, etat (stałe godziny) / dochodzi (sam otwiera grafik), wszystkie masaże albo wybrane.
+- Kod: `src/catalog.ts` (stan + reguły + walidacja, interfejs gotowy do podmiany na Supabase), `src/seed.ts` (katalog startowy: 4 kategorie, 16 masaży — 15 widocznych, 18 wariantów, 8 masażystów: Ania, Siergiej, Darek + 5 wyłączonych miejsc), `app/admin/*` (ekrany panelu, jasny motyw, `src/admin-ui.tsx`), `src/components.tsx` (karta masażu wspólna dla klienta i podglądu w panelu).
+- Baza: `0003_catalog.sql` (service_categories, service_variants, badge, archived_at, providers.all_services/color/sort, `book_appointment` z `p_variant`, `provider_does_service`, `remove_service` — archiwum gdy jest historia). Katalog do bazy: `supabase/seed_zapiecek.sql` generowany przez `node --experimental-strip-types tools/gen-seed.ts` (w `mobile/`), stałe ID (md5), można wgrywać wielokrotnie.
+- Testy: `node --experimental-strip-types --import ./tests/register.mjs tests/catalog.test.mjs` (15/15), `tests/slots.test.mjs` (11/11), baza `supabase/tests_rezerwacje.sql` (22 oczekiwane odrzucenia, reszta OK).
+- **Ceny w katalogu startowym są PRZYKŁADOWE** — do potwierdzenia przez właściciela.
+- **Komercjalizacja (plan właściciela: sprzedaż jako płatna usługa dla innych salonów).** Wszystko ma `location_id`, ale uprawnienia `is_admin()` są globalne — przed drugim klientem trzeba zrobić wielodostępność (organizacje, członkostwa z rolami, RLS per organizacja). Zrobić to PRZED wejściem na produkcję.
+
+## Czym jest projekt
+Własna aplikacja mobilna obiektu **Sauna Zapiecek** (strefa saun + gabinety masażu + cykliczne wydarzenia saunowe: noce saunowe, ceremonie zapachowe).
+
+Cel aplikacji (w kolejności ważności):
+1. **Komunikacja z klientem** — aktualności, push, promocje, bonusy, nowości.
+2. **Sprzedaż i upsell** — dodatki w koszyku, pakiety, karnety, vouchery.
+3. **Rezerwacje** — masaże, wejścia na saunę, wydarzenia, najem pokoi, wynajem całego obiektu.
+4. **Edukacja** — jak saunować, przeciwwskazania, opisy ceremonii i masaży.
+5. **Narzędzia właściciela** — panel, kalendarz wszystkiego, lista zadań (to‑do).
+
+Wszystko synchronizowane z **Google Calendar**.
+**Płatności online: NIE w pierwszej wersji** (ale model danych ma je przewidywać — pola statusu płatności, ceny).
+
+## Dokumenty — czytaj w tej kolejności
+- `docs/01-research-rynek.md` — co robią Booksy, Fresha, Bookero, Mindbody, systemy saunowe, warsztaty. Skąd wzięły się wymagania.
+- `docs/02-specyfikacja-produktu.md` — role, funkcje, typy rezerwacji, MVP vs później.
+- `docs/03-architektura-i-dane.md` — stack, model danych, zasady bezpieczeństwa, Google Calendar.
+- `docs/05-research-usa-mindbody.md` — Mindbody (właściciel go znał i cenił), Boulevard, Mangomint, Vagaro: funkcje do przeniesienia + Mindbody Public API jako wzorzec modelu danych. **Lista 12 dopisków do specyfikacji na końcu — uwzględnij je.**
+- `docs/04-otwarte-pytania.md` — decyzje, które **trzeba zadać właścicielowi** zanim powstanie schemat bazy. Zacznij od nich.
+- `brand/README.md` — skąd brać kolory, fonty, styl i zdjęcia.
+
+Aktualizuj te dokumenty, gdy zapadają decyzje (sekcja „Decyzje” w `docs/04-otwarte-pytania.md`).
+
+## Stack (ustalony kierunek)
+- **Aplikacja klienta:** Expo (React Native) + TypeScript + Expo Router. Jeden kod iOS + Android.
+- **Panel właściciela / terapeutów:** web (Expo Router web albo osobny Next.js — zdecyduj z właścicielem; preferuj jeden monorepo).
+- **Backend:** Supabase (PostgreSQL, Auth, Storage, Edge Functions, Row Level Security). **Region UE** (RODO).
+- **Push:** Expo Notifications. **SMS:** tylko przypomnienia/odwołania (np. SMSAPI.pl).
+- **Kalendarz:** Google Calendar API, synchronizacja dwukierunkowa przez Edge Functions + webhooki (push notifications kanałów).
+- Monorepo: `apps/mobile`, `apps/admin`, `supabase/` (migracje SQL, funkcje), `packages/shared` (typy, logika slotów).
+
+Nie bierz jako bazy Cal.com/Cal.diy ani LibreBooking (uzasadnienie w docs/01). Wolno podpatrywać rozwiązania.
+
+## Zasady krytyczne (nie łam ich)
+1. **Brak podwójnych rezerwacji pilnuje baza**, nie aplikacja: PostgreSQL `EXCLUDE USING gist` na `tstzrange` per zasób (rozszerzenie `btree_gist`). Sesje z limitem miejsc — licznik + transakcja/blokada.
+2. **Wynajem całego obiektu** blokuje wszystkie zasoby podrzędne (hierarchia zasobów).
+3. **RLS na każdej tabeli od pierwszej migracji.** Zewnętrzny terapeuta widzi tylko swoje rezerwacje i swoich klientów. Klient widzi tylko swoje dane.
+4. **Czas:** przechowuj w UTC (`timestamptz`), wyświetlaj w `Europe/Warsaw`. Testuj zmianę czasu (marzec/październik).
+5. **RODO:** osobne zgody (regulamin / marketing push / marketing SMS / e‑mail) — marketingowe domyślnie włączone z decyzji właściciela, log zgód z datą, przycisk „Usuń konto” w aplikacji (wymóg Apple i Google), eksport danych klienta. Umowa powierzenia z zewnętrznymi terapeutami — przypomnij właścicielowi.
+6. **Sekrety** tylko w zmiennych środowiskowych / Supabase secrets. Nigdy w repo. `.env` w `.gitignore`.
+7. **Push = darmowy marketing, SMS = płatny, tylko transakcyjny.**
+8. Logowanie bez haseł: Apple, Google, kod SMS/e‑mail (magic link). Logowanie to największa bariera adopcji.
+
+## Kolejność pracy (proponowana)
+Zrobione (29.11.2026): `supabase/migrations/0001_init.sql` — pełny schemat + funkcje rezerwacji + RLS, przetestowany na PostgreSQL 16 (`supabase/tests_rezerwacje.sql`: podwójna rezerwacja, bufor sprzątania, limit miejsc, odwołanie, RLS — wszystko OK). `mobile/` — aplikacja Expo SDK 58 + Expo Router, ekrany: Start, Rezerwuj, Masaż, Sauna, Wydarzenia, Wiedza, Konto (zgody RODO, usuń konto), Zapytanie o wynajem, Panel właściciela; dane przykładowe w `src/mock.ts`; `tsc` czysto, eksport web działa.
+Masaż (v5, 29.11.2026): `src/slots.ts` liczy wolne godziny dla 2 gabinetów z buforem sprzątania i min. 2 h wyprzedzenia (testy: `node --experimental-strip-types mobile/tests/slots.test.mjs`, 7/7 OK); ekran masażu: 14 dni, godziny, upsell wieczoru w saunie, oświadczenie o braku przeciwwskazań + uwagi dla terapeuty (dane szczególne → `client_health_notes`), podsumowanie. Komunikaty przez `notify()` z `src/ui.tsx` (Alert z RN nie działa na web). Zgody marketingowe (push/SMS/e-mail) i przełącznik powiadomień o wydarzeniach są **domyślnie WŁĄCZONE — decyzja właściciela 29.11.2026, nie cofać**.
+Weryfikacja 29.11.2026 (v4): pełny test na czystym PostgreSQL 16 — 14 testów OK (dodane testy wynajmu całego obiektu V1–V7) + test 20 równoczesnych rezerwacji na 12 miejsc (sprzedano dokładnie 12). Naprawione: `block_resource_tree` nie działała (błąd kolumny), wynajem obiektu nie blokował tur sauny (teraz: puste tury → `is_private`, tury z gośćmi → błąd, `book_session` sprawdza blokady zasobu). W aplikacji: poprawna odmiana „1 miejsce / 2 miejsca / 5 miejsc” (`src/plural.ts`), `.env` w `.gitignore`. Do testów bazy lokalnie potrzebna atrapa schematu `auth` Supabase (auth.users, auth.uid() z `test.uid`, role anon/authenticated/service_role).
+1. Zadaj właścicielowi pytania z `docs/04-otwarte-pytania.md`, zapisz odpowiedzi.
+2. Projekt Supabase (UE) + wgranie migracji; podmiana `src/mock.ts` na zapytania Supabase.
+3. Logowanie (Apple / Google / kod SMS).
+4. Rezerwacja masażu → rezerwacja sauny (sloty z limitem) → wydarzenia.
+5. Panel właściciela: kalendarz wszystkiego + to‑do.
+6. Google Calendar sync.
+7. Push + automaty (przypomnienia 24 h / 2 h, „tęsknimy”, prośba o opinię).
+8. Upsell, karnety, edukacja, program lojalnościowy.
+9. Najem pokoi dla zewnętrznych terapeutów, zapytania o wynajem całego obiektu.
+10. Wersja testowa (TestFlight / Google Play internal testing) → publikacja.
+
+Wcześnie (równolegle z krokiem 2–3) przypomnij właścicielowi o: koncie Apple Developer (99 USD/rok), Google Play Console (25 USD jednorazowo), projekcie Google Cloud + **weryfikacji OAuth przez Google** dla zakresów kalendarza (może trwać tygodnie), polityce prywatności i regulaminie aplikacji.
+
+## Szkice ekranów (punkt wyjścia UI)
+Pierwsze szkice (5 ekranów: Start, Rezerwacja masażu, Wejście na saunę, Wydarzenia, Panel właściciela) są na tablicy Design: https://claude.ai/artifact/TnXU74rYkseWriCyhx34AX
+Kolory szkiców są robocze (ciemny brąz #1C1714, krem #F3EBE1, bursztyn #D9A05B) — do podmiany na kolory marki.
+
+## Styl wizualny
+Marka **Sauna Zapiecek**. Kolory, fonty, styl i zdjęcia są już przygotowane w folderach Sauna Zapiecek na komputerze właściciela (z pracy nad postami na social media). Szczegóły: `brand/README.md`. Zanim zaprojektujesz UI, wyciągnij z nich design tokens do `packages/shared/theme.ts`.

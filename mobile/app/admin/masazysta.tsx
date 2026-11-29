@@ -1,0 +1,117 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
+import { catalog, getCatalog, newId, useCatalog, type Therapist } from '@/src/catalog';
+import { confirmAsk, notify } from '@/src/ui';
+
+const COLORS = ['#B5712E', '#557366', '#4F6A8F', '#8F4F6A', '#6A8F4F', '#8F7A4F', '#4F8F8A', '#7A4F8F'];
+const WEEK: [number, string][] = [[1, 'Poniedziałek'], [2, 'Wtorek'], [3, 'Środa'], [4, 'Czwartek'], [5, 'Piątek'], [6, 'Sobota'], [0, 'Niedziela']];
+const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+const pad = (n: number) => String(n).padStart(2, '0');
+const toHM = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+
+const blank = (): Therapist => ({
+  id: newId('t'), name: '', bio: '', external: true, active: true, allServices: true, serviceIds: [],
+  color: COLORS[getCatalog().therapists.length % COLORS.length],
+});
+
+export default function AdminTherapistEdit() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const cat = useCatalog();
+  const isNew = id === 'new' || !cat.therapists.some((t) => t.id === id);
+  const [t, setT] = useState<Therapist>(() => structuredClone(getCatalog().therapists.find((x) => x.id === id)) ?? blank());
+  const set = (patch: Partial<Therapist>) => setT((x) => ({ ...x, ...patch }));
+  const services = cat.services.filter((s) => !s.archived);
+  const categories = [...cat.categories].sort((a, b) => a.sort - b.sort);
+
+  const setDay = (d: number, v: [string, string] | null) => set({ hours: { ...(t.hours ?? {}), [d]: v } });
+  const toggleService = (sid: string, on: boolean) => {
+    const cur = t.allServices ? services.map((s) => s.id) : t.serviceIds;
+    const next = on ? Array.from(new Set([...cur, sid])) : cur.filter((x) => x !== sid);
+    const all = services.every((s) => next.includes(s.id));
+    set({ allServices: all, serviceIds: all ? [] : next });
+  };
+
+  const save = () => {
+    if (!t.name.trim()) return notify('Wpisz imię masażysty.');
+    if (!t.external) {
+      const bad = Object.values(t.hours ?? {}).some((h) => h && toMin(h[1]) <= toMin(h[0]));
+      if (bad) return notify('Popraw godziny', 'Koniec pracy musi być po początku.');
+    }
+    if (!t.allServices && !t.serviceIds.length) return notify('Zaznacz masaże', 'Wybierz przynajmniej jeden masaż albo włącz „Wszystkie masaże”.');
+    catalog.saveTherapist(t);
+    router.back();
+  };
+
+  return (
+    <View style={as.screen}>
+      <Stack.Screen options={{ title: isNew ? 'Nowy masażysta' : t.name || 'Masażysta', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <Card>
+          <Field label="Imię" hint="Tak zobaczy klient przy rezerwacji" max={40} value={t.name} onChangeText={(name) => set({ name })} placeholder="np. Ania" autoFocus={isNew} />
+          <Field label="Krótko o sobie" hint="Opcjonalnie: specjalizacja, doświadczenie" max={200} value={t.bio} onChangeText={(bio) => set({ bio })} multiline />
+          <Label>Kolor w kalendarzu</Label>
+          <View style={as.wrap}>
+            {COLORS.map((c) => (
+              <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Kolor ${c}`} accessibilityState={{ selected: t.color === c }} onPress={() => set({ color: c })}
+                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c, borderWidth: t.color === c ? 3 : 0, borderColor: A.text }} />
+            ))}
+          </View>
+          <ToggleRow label="Przyjmuje klientów" hint="Wyłącz na czas dłuższej nieobecności albo gdy już nie pracuje" value={t.active} onChange={(active) => set({ active })} />
+        </Card>
+
+        <Card>
+          <Label>Jak pracuje</Label>
+          <View style={as.wrap}>
+            <Pill label="Na etacie — stałe godziny" selected={!t.external} onPress={() => set({ external: false, hours: t.hours ?? { 1: ['10:00', '18:00'], 2: ['10:00', '18:00'], 3: ['10:00', '18:00'], 4: ['10:00', '18:00'], 5: ['10:00', '18:00'] } })} />
+            <Pill label="Dochodzi — sam otwiera grafik" selected={t.external} onPress={() => set({ external: true })} />
+          </View>
+          {t.external ? (
+            <Text style={as.hint}>Dni i godziny wpisuje sam w aplikacji: Konto → Mój grafik. Klienci widzą tylko otwarte dyżury.</Text>
+          ) : WEEK.map(([d, label]) => {
+            const h = t.hours?.[d] ?? null;
+            return (
+              <View key={d} style={{ gap: 6, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
+                <ToggleRow label={label} hint={h ? `${h[0]}–${h[1]}` : 'wolne'} value={!!h} onChange={(on) => setDay(d, on ? ['10:00', '18:00'] : null)} />
+                {h ? (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                    <View style={{ gap: 2 }}><Text style={as.hint}>od</Text>
+                      <Stepper value={toMin(h[0])} step={30} min={360} max={toMin(h[1]) - 30} format={toHM} onChange={(v) => setDay(d, [toHM(v), h[1]])} /></View>
+                    <View style={{ gap: 2 }}><Text style={as.hint}>do</Text>
+                      <Stepper value={toMin(h[1])} step={30} min={toMin(h[0]) + 30} max={1380} format={toHM} onChange={(v) => setDay(d, [h[0], toHM(v)])} /></View>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </Card>
+
+        <Card>
+          <ToggleRow label="Wszystkie masaże" hint="Nowe masaże też będzie robić automatycznie" value={t.allServices}
+            onChange={(v) => set({ allServices: v, serviceIds: v ? [] : services.map((s) => s.id) })} />
+          {!t.allServices ? [...categories, { id: null as string | null, name: 'Bez kategorii', sort: 99 }].map((c) => {
+            const items = services.filter((s) => s.categoryId === c.id);
+            if (!items.length) return null;
+            return (
+              <View key={c.id ?? 'none'} style={{ gap: 2 }}>
+                <Text style={[as.hint, { fontWeight: '700', marginTop: 6 }]}>{c.name.toUpperCase()}</Text>
+                {items.map((s) => <ToggleRow key={s.id} label={s.name} value={t.serviceIds.includes(s.id)} onChange={(v) => toggleService(s.id, v)} />)}
+              </View>
+            );
+          }) : null}
+        </Card>
+
+        {!isNew ? (
+          <Btn label="Usuń masażystę" kind="danger" onPress={() => confirmAsk('Usunąć masażystę?',
+            `${t.name} zniknie z listy. Jeśli tylko robi przerwę, lepiej wyłącz „Przyjmuje klientów”.`, 'Usuń',
+            () => { catalog.removeTherapist(t.id); router.back(); })} />
+        ) : null}
+      </ScrollView>
+      <View style={as.bottomBar}>
+        <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Btn label="Zapisz" onPress={save} style={{ flex: 2 }} />
+      </View>
+    </View>
+  );
+}

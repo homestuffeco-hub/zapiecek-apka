@@ -1,0 +1,160 @@
+import { router, Stack } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { formatPrice, isBookable, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { ServiceCard } from '@/src/components';
+import { busy, cancelPolicy, rooms, saunaEvening } from '@/src/mock';
+import { dayLabel, freeSlots, nextDays, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
+import { useShifts } from '@/src/store';
+import { C } from '@/src/theme';
+import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
+
+const DAYS = nextDays(14);
+
+export default function MassageScreen() {
+  const cat = useCatalog();
+  const shifts = useShifts();
+  const services = cat.services.filter(isBookable);
+  const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
+  const staff = cat.therapists.filter((t) => t.active);
+
+  const [catId, setCatId] = useState<string>('all');
+  const [serviceId, setServiceId] = useState(services[0]?.id);
+  const [variantId, setVariantId] = useState<string | undefined>(services[0]?.variants[0]?.id);
+  const [who, setWho] = useState<string>('any');
+  const [dayKey, setDayKey] = useState(DAYS[1].key);
+  const [time, setTime] = useState<string | null>(null);
+  const [addSauna, setAddSauna] = useState(false);
+  const [healthOk, setHealthOk] = useState(false);
+  const [note, setNote] = useState('');
+
+  const service = services.find((s) => s.id === serviceId) ?? services[0];
+  const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
+  const day = DAYS.find((d) => d.key === dayKey)!;
+  const able = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
+  const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
+    .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
+  const slots = useMemo(
+    () => (service && variant ? freeSlots({ day: day.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []),
+    [day, service, variant, who, shifts, cat],
+  );
+  const slot = slots.find((s) => s.time === time) ?? null;
+  const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
+  const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
+
+  if (!service || !variant) {
+    return (
+      <View style={st.screen}>
+        <Stack.Screen options={{ title: 'Masaż', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+        <View style={st.content}><Text style={st.body}>Brak masaży w ofercie. Zajrzyj wkrótce!</Text></View>
+      </View>
+    );
+  }
+
+  const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null);
+    if (who !== 'any' && !staff.find((t) => t.id === who && therapistDoes(t, s.id))) setWho('any'); };
+  const shown = services.filter((s) => catId === 'all' || s.categoryId === catId);
+
+  const confirm = () => {
+    if (!slot) return notify('Wybierz godzinę');
+    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
+    // Docelowo: supabase.rpc('book_appointment', { p_service, p_variant, p_resource: slot.roomId, p_provider: slot.therapistId, p_start: slot.start })
+    notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${addSauna ? `\n+ wieczór w saunie ${saunaEvening.time}` : ''}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
+  };
+
+  return (
+    <View style={st.screen}>
+      <Stack.Screen options={{ title: 'Masaż', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      <ScrollView contentContainerStyle={st.content}>
+        <SectionTitle>1. Wybierz masaż</SectionTitle>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <Chip label="Wszystkie" selected={catId === 'all'} onPress={() => setCatId('all')} />
+          {categories.map((c) => <Chip key={c.id} label={c.name} selected={catId === c.id} onPress={() => setCatId(c.id)} />)}
+        </ScrollView>
+        {shown.map((s) => <ServiceCard key={s.id} s={s} selected={s.id === service.id} onPress={() => pickService(s)} />)}
+
+        <View style={[st.card, { gap: 6 }]}>
+          <Text style={st.h2}>{service.name}</Text>
+          {service.description ? <Text style={st.muted}>{service.description}</Text> : null}
+          {service.variants.length > 1 ? (
+            <View style={st.wrap}>
+              {service.variants.map((v) => (
+                <Chip key={v.id} label={`${variantLabel(v)} · ${formatPrice(v.price)}`} selected={v.id === variant.id}
+                  onPress={() => { setVariantId(v.id); setTime(null); }} />
+              ))}
+            </View>
+          ) : <Text style={st.body}>{variantLabel(variant)} · {formatPrice(variant.price)}</Text>}
+        </View>
+
+        <SectionTitle>2. Kto masuje</SectionTitle>
+        <View style={st.wrap}>
+          <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); }} />
+          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); }} />)}
+        </View>
+
+        <SectionTitle>3. Dzień</SectionTitle>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {DAYS.map((d) => {
+            const on = d.key === dayKey;
+            const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
+            return (
+              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
+                style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: on ? C.accent : C.surface, opacity: closed ? 0.35 : 1 }}>
+                <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
+                <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
+                <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closed ? 'brak' : d.mon}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <SectionTitle>4. Godzina</SectionTitle>
+        {slots.length ? (
+          <View style={st.wrap}>
+            {slots.map((s) => <Chip key={s.time} label={s.time} selected={s.time === time} onPress={() => setTime(s.time)} />)}
+          </View>
+        ) : (
+          <View style={st.card}>
+            <Text style={st.body}>{who === 'any' ? 'Brak wolnych terminów tego dnia.' : 'Ta osoba nie ma wolnych terminów tego dnia.'}</Text>
+            <Text style={st.muted}>Wybierz inny dzień albo zapisz się na listę — damy znać, gdy coś się zwolni.</Text>
+          </View>
+        )}
+
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} onPress={() => setAddSauna(!addSauna)}
+          style={[st.card, { borderStyle: 'dashed', borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
+            <Text style={st.muted}>{saunaEvening.time} · sauny, basen, ognisko · {saunaEvening.price} / os.</Text>
+          </View>
+          <Chip label={addSauna ? 'Dodano' : 'Dodaj'} selected={addSauna} onPress={() => setAddSauna(!addSauna)} />
+        </Pressable>
+
+        <SectionTitle>5. Przed masażem</SectionTitle>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} onPress={() => setHealthOk(!healthOk)}
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }}>
+          <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
+          <Text style={[st.body, { flex: 1 }]}>Nie mam przeciwwskazań do masażu</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/wiedza')}>
+          <Text style={{ color: C.accent, fontSize: 13 }}>Sprawdź listę przeciwwskazań</Text>
+        </Pressable>
+        <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
+          placeholderTextColor="#8A7B6E"
+          style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
+
+        {slot ? (
+          <View style={[st.card, { gap: 4 }]}>
+            <Text style={st.label}>Podsumowanie</Text>
+            <Text style={st.h2}>{service.name}</Text>
+            <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {formatPrice(variant.price)}{addSauna ? ` + wieczór w saunie ${saunaEvening.price}` : ''}</Text>
+          </View>
+        ) : null}
+
+        <Text style={st.muted}>Płatność na miejscu. {cancelPolicy}</Text>
+        <Button label="Rezerwuję" onPress={confirm} style={!slot || !healthOk ? { opacity: 0.5 } : undefined} />
+      </ScrollView>
+    </View>
+  );
+}

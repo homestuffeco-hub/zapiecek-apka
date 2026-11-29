@@ -1,0 +1,10 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+# sekrety — nigdy w repo
+.env
+.env.*
+!.env.example

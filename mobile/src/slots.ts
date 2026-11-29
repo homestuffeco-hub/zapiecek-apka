@@ -1,0 +1,100 @@
+// Liczenie wolnych terminów masażu. Ta sama zasada co w bazie (book_appointment):
+// - gabinet jest zajęty przez czas masażu + czas sprzątania (bufor) po nim,
+// - masażysta jest zajęty tylko przez czas masażu i pracuje w swoich godzinach (availability_rules),
+// - termin jest wolny, gdy jest JEDNOCZEŚNIE wolny masażysta (w pracy, robi ten masaż) i wolny gabinet.
+// Baza i tak pilnuje podwójnych rezerwacji — ta funkcja tylko pokazuje klientowi realne wolne godziny.
+
+export type OpeningHours = Record<number, [string, string] | null>; // 0 = niedziela … 6 = sobota
+export type Room = { id: string; name: string; bufferMin: number };
+export type Therapist = {
+  id: string;
+  name: string;
+  external: boolean; // dochodzący
+  hours?: Partial<OpeningHours>; // stałe godziny tygodniowe (stały masażysta); brak dnia = nie pracuje
+  services?: string[]; // brak = robi wszystkie masaże
+};
+// Dyżur otwarty przez masażystę na konkretny dzień (tabela provider_shifts).
+export type Shift = { id: string; therapistId: string; start: Date; end: Date };
+export type Busy = { roomId: string; therapistId: string; start: Date; end: Date }; // koniec masażu, bez bufora
+export type Slot = { time: string; start: Date; roomId: string; therapistId: string };
+
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+const pad = (n: number) => String(n).padStart(2, '0');
+const addMin = (d: Date, min: number) => new Date(d.getTime() + min * 60_000);
+
+export const doesService = (t: Therapist, serviceId: string) => !t.services || t.services.includes(serviceId);
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const minOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
+
+// Okna pracy masażysty w danym dniu, w minutach od północy: stałe godziny + dyżury.
+export function workWindows(t: Therapist, day: Date, shifts: Shift[]): [number, number][] {
+  const out: [number, number][] = [];
+  const weekly = t.hours?.[day.getDay()];
+  if (weekly) out.push([toMin(weekly[0]), toMin(weekly[1])]);
+  for (const s of shifts) if (s.therapistId === t.id && sameDay(s.start, day)) out.push([minOfDay(s.start), minOfDay(s.end)]);
+  return out;
+}
+export const worksOn = (t: Therapist, day: Date, shifts: Shift[]) => workWindows(t, day, shifts).length > 0;
+
+export function freeSlots(opts: {
+  day: Date;
+  serviceId: string;
+  durationMin: number;
+  rooms: Room[];
+  therapists: Therapist[]; // kandydaci (wszyscy albo jeden wybrany przez klienta)
+  shifts: Shift[];
+  busy: Busy[];
+  stepMin?: number; // co ile minut pokazywać godziny startu
+  leadMin?: number; // najkrótszy czas od teraz do wizyty
+  now?: Date;
+}): Slot[] {
+  const { day, serviceId, durationMin, rooms, busy, stepMin = 30, leadMin = 120, now = new Date() } = opts;
+  const staff = opts.therapists
+    .filter((t) => doesService(t, serviceId))
+    .map((t) => ({ t, windows: workWindows(t, day, opts.shifts) }))
+    .filter((x) => x.windows.length);
+  if (!staff.length) return [];
+  const all = staff.flatMap((x) => x.windows);
+  const dayFrom = Math.min(...all.map((r) => r[0]));
+  const dayTo = Math.max(...all.map((r) => r[1]));
+  const earliest = addMin(now, leadMin);
+  const out: Slot[] = [];
+
+  for (let m = dayFrom; m + durationMin <= dayTo; m += stepMin) {
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
+    if (start < earliest) continue;
+    const end = addMin(start, durationMin);
+
+    const therapist = staff.find(({ t, windows }) => {
+      if (!windows.some(([from, to]) => m >= from && m + durationMin <= to)) return false; // poza jego godzinami
+      return !busy.some((b) => b.therapistId === t.id && b.start < end && start < b.end);
+    })?.t;
+    if (!therapist) continue;
+
+    const room = rooms.find((r) => {
+      const roomEnd = addMin(end, r.bufferMin);
+      return !busy.some((b) => b.roomId === r.id && start < addMin(b.end, r.bufferMin) && b.start < roomEnd);
+    });
+    if (!room) continue;
+
+    out.push({ time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, start, roomId: room.id, therapistId: therapist.id });
+  }
+  return out;
+}
+
+// Kolejne dni do wyboru w kalendarzu.
+const DOW = ['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'];
+const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+export type DayItem = { date: Date; key: string; dow: string; num: number; mon: string };
+
+export function nextDays(count: number, from = new Date()): DayItem[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    return { date, key: date.toDateString(), dow: DOW[date.getDay()], num: date.getDate(), mon: MON[date.getMonth()] };
+  });
+}
+
+export const dayLabel = (d: DayItem) => `${d.dow}, ${d.num} ${d.mon}`;

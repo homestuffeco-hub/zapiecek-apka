@@ -1,0 +1,104 @@
+// Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
+import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+
+export const A = {
+  bg: '#F6F1EA', card: '#FFFFFF', text: '#1C1714', muted: '#6B5A4C', line: '#E6DCCF',
+  accent: '#9A5F24', accentSoft: '#F3E6D6', danger: '#B3261E', ok: '#2E6B4E',
+};
+
+export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  return <View style={[as.card, style]}>{children}</View>;
+}
+
+export function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={as.label}>{children}</Text>
+      {hint ? <Text style={as.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Field({ label, hint, max, value, ...rest }: TextInputProps & { label: string; hint?: string; max?: number; value: string }) {
+  const over = max != null && value.length > max;
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <Label hint={hint}>{label}</Label>
+        {max ? <Text style={[as.hint, over && { color: A.danger, fontWeight: '700' }]}>{value.length}/{max}</Text> : null}
+      </View>
+      <TextInput value={value} placeholderTextColor="#A99A8C" accessibilityLabel={label}
+        style={[as.input, rest.multiline && { minHeight: 96, textAlignVertical: 'top' }, over && { borderColor: A.danger }]} {...rest} />
+    </View>
+  );
+}
+
+export function ToggleRow({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
+      <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
+      <AdminSwitch value={value} onChange={onChange} label={label} />
+    </Pressable>
+  );
+}
+
+// Przełącznik w kolorach marki (na web RN potrzebuje osobnych propsów kolorów).
+export function AdminSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const web = { activeThumbColor: '#fff', activeTrackColor: A.accent } as object;
+  return <Switch value={value} onValueChange={onChange} trackColor={{ true: A.accent, false: A.line }} thumbColor="#fff" accessibilityLabel={label} {...web} />;
+}
+
+export function Pill({ label, selected, onPress, tone }: { label: string; selected?: boolean; onPress?: () => void; tone?: 'danger' }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}
+      style={[as.pill, selected && { backgroundColor: A.accent, borderColor: A.accent }, tone === 'danger' && { borderColor: A.danger }]}>
+      <Text style={[as.pillText, selected && { color: '#fff' }, tone === 'danger' && { color: A.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Btn({ label, onPress, kind = 'primary', style, disabled }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'link'; style?: ViewStyle; disabled?: boolean;
+}) {
+  const bg = kind === 'primary' ? A.accent : kind === 'secondary' ? A.card : 'transparent';
+  const color = kind === 'primary' ? '#fff' : kind === 'danger' ? A.danger : A.accent;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+      style={({ pressed }) => [as.btn, { backgroundColor: bg }, kind === 'secondary' && { borderWidth: 1, borderColor: A.line },
+        kind === 'link' && { minHeight: 40, paddingHorizontal: 4 }, (pressed || disabled) && { opacity: 0.6 }, style]}>
+      <Text style={{ color, fontSize: 15, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Stepper({ value, onChange, step, min, max, format }: {
+  value: number; onChange: (v: number) => void; step: number; min: number; max: number; format: (v: number) => string;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="mniej" onPress={() => onChange(Math.max(min, value - step))} style={as.step}><Text style={as.stepText}>−</Text></Pressable>
+      <Text style={{ minWidth: 64, textAlign: 'center', fontSize: 16, fontWeight: '800', color: A.text }}>{format(value)}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="więcej" onPress={() => onChange(Math.min(max, value + step))} style={as.step}><Text style={as.stepText}>+</Text></Pressable>
+    </View>
+  );
+}
+
+export const as = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: A.bg },
+  content: { padding: 16, gap: 14, paddingBottom: 120 },
+  card: { backgroundColor: A.card, borderRadius: 16, padding: 14, gap: 12, borderWidth: 1, borderColor: A.line },
+  h1: { fontSize: 22, fontWeight: '800', color: A.text },
+  h2: { fontSize: 16, fontWeight: '800', color: A.text },
+  label: { fontSize: 14, fontWeight: '700', color: A.text },
+  hint: { fontSize: 12, color: A.muted },
+  body: { fontSize: 15, color: A.text },
+  input: { minHeight: 48, borderWidth: 1, borderColor: A.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: A.text, backgroundColor: '#FFFDFB' },
+  pill: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1, borderColor: A.line, justifyContent: 'center', backgroundColor: A.card },
+  pillText: { fontSize: 14, fontWeight: '600', color: A.text },
+  btn: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: A.card },
+  stepText: { fontSize: 20, fontWeight: '700', color: A.text },
+  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: 'rgba(246,241,234,0.97)', borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});
