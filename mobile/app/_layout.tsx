@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
+import { bootstrap } from '@/src/session';
 
 
 export {
@@ -22,6 +23,9 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({});
 
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
+  // Połączenie z bazą (albo podgląd / dane przykładowe) i pierwsze wczytanie danych.
+  useEffect(() => { bootstrap(); }, []);
+
   useEffect(() => {
     if (error) throw error;
   }, [error]);

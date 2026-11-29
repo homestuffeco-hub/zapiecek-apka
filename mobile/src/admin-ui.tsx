@@ -1,5 +1,8 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useSession } from './session';
+import { notify } from './ui';
 
 export const A = {
   bg: '#F6F1EA', card: '#FFFFFF', text: '#1C1714', muted: '#6B5A4C', line: '#E6DCCF',
@@ -102,3 +105,37 @@ export const as = StyleSheet.create({
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: 'rgba(246,241,234,0.97)', borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
+
+// Akcja bez czekania na wynik (przełączniki, strzałki): błąd z bazy pokazujemy po ludzku.
+export function act(p: Promise<unknown>) {
+  p.catch((e) => notify('Nie udało się', (e as Error)?.message ?? String(e)));
+}
+
+// Panel tylko dla właściciela. W aplikacji: konto z rolą właściciela; w podglądzie i trybie przykładowym — zawsze.
+export function OwnerGate({ children }: { children: React.ReactNode }) {
+  const s = useSession();
+  if (!s.ready) return <View style={[as.screen, as.content]}><Text style={as.hint}>Wczytuję…</Text></View>;
+  if (s.isOwner) return <>{children}</>;
+  return (
+    <View style={[as.screen, as.content]}>
+      <Card>
+        <Text style={as.h2}>Tylko dla właściciela</Text>
+        <Text style={as.body}>{s.me ? 'To konto nie ma uprawnień właściciela.' : 'Zaloguj się kontem właściciela, żeby zarządzać ofertą.'}</Text>
+        <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />
+      </Card>
+    </View>
+  );
+}
+
+// Pasek trybu: skąd pochodzą dane.
+export function ModeBadge() {
+  const s = useSession();
+  const label = s.mode === 'live' ? 'Na żywo — baza Supabase' : s.mode === 'preview' ? 'Podgląd na żywo — Twoja baza przez connector' : 'Dane przykładowe (bez połączenia z bazą)';
+  const color = s.mode === 'demo' ? A.muted : A.ok;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+      <Text style={[as.hint, { color }]}>{label}</Text>
+    </View>
+  );
+}

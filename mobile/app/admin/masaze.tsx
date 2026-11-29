@@ -1,13 +1,17 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, AdminSwitch, as, Btn, Card, Pill } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
 import { badgeLabel, catalog, formatPrice, minPrice, useCatalog, type Service } from '@/src/catalog';
 
 type Filter = 'all' | 'visible' | 'hidden' | 'archived';
 const FILTERS: [Filter, string][] = [['all', 'Wszystkie'], ['visible', 'Widoczne'], ['hidden', 'Ukryte'], ['archived', 'Archiwum']];
 
-export default function AdminServices() {
+export default function AdminServicesScreen() {
+  return <OwnerGate><AdminServices /></OwnerGate>;
+}
+
+function AdminServices() {
   const cat = useCatalog();
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -31,6 +35,7 @@ export default function AdminServices() {
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Masaże', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
         <Text style={as.hint}>{visibleCount} widocznych dla klientów · {live.length - visibleCount} ukrytych · {cat.services.length - live.length} w archiwum</Text>
         <TextInput value={q} onChangeText={setQ} placeholder="Szukaj masażu…" placeholderTextColor="#A99A8C" style={as.input} accessibilityLabel="Szukaj masażu" />
         <View style={as.wrap}>
@@ -55,16 +60,16 @@ export default function AdminServices() {
                     </Text>
                   </Pressable>
                   {s.archived ? (
-                    <Btn label="Przywróć" kind="secondary" onPress={() => catalog.restoreService(s.id)} style={{ minHeight: 40 }} />
+                    <Btn label="Przywróć" kind="secondary" onPress={() => act(catalog.restoreService(s.id))} style={{ minHeight: 40 }} />
                   ) : (
                     <>
                       {filter === 'all' && !q ? (
                         <View>
-                          <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => catalog.moveService(s.id, -1)} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
-                          <Pressable accessibilityLabel="Przesuń niżej" onPress={() => catalog.moveService(s.id, 1)} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
+                          <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(catalog.moveService(s.id, -1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
+                          <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(catalog.moveService(s.id, 1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
                         </View>
                       ) : null}
-                      <AdminSwitch value={!hidden} onChange={(v) => catalog.setVisible(s.id, v)} label={`${s.name} widoczny dla klientów`} />
+                      <AdminSwitch value={!hidden} onChange={(v) => act(catalog.setVisible(s.id, v))} label={`${s.name} widoczny dla klientów`} />
                     </>
                   )}
                 </Card>

@@ -1,11 +1,12 @@
 import { router, Stack } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { formatPrice, isBookable, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { bookMassage, useAvailability } from '@/src/availability';
+import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
-import { busy, cancelPolicy, rooms, saunaEvening } from '@/src/mock';
+import { cancelPolicy, saunaEvening } from '@/src/mock';
 import { dayLabel, freeSlots, nextDays, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
-import { useShifts } from '@/src/store';
+import { refreshBookings, useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
@@ -13,7 +14,10 @@ const DAYS = nextDays(14);
 
 export default function MassageScreen() {
   const cat = useCatalog();
-  const shifts = useShifts();
+  const { busy, shifts } = useAvailability();
+  const session = useSession();
+  const rooms = roomsOf(cat);
+  const [saving, setSaving] = useState(false);
   const services = cat.services.filter(isBookable);
   const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
   const staff = cat.therapists.filter((t) => t.active);
@@ -36,7 +40,7 @@ export default function MassageScreen() {
     .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
   const slots = useMemo(
     () => (service && variant ? freeSlots({ day: day.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []),
-    [day, service, variant, who, shifts, cat],
+    [day, service, variant, who, shifts, busy, cat],
   );
   const slot = slots.find((s) => s.time === time) ?? null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
@@ -55,11 +59,25 @@ export default function MassageScreen() {
     if (who !== 'any' && !staff.find((t) => t.id === who && therapistDoes(t, s.id))) setWho('any'); };
   const shown = services.filter((s) => catId === 'all' || s.categoryId === catId);
 
-  const confirm = () => {
+  const confirm = async () => {
     if (!slot) return notify('Wybierz godzinę');
     if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
-    // Docelowo: supabase.rpc('book_appointment', { p_service, p_variant, p_resource: slot.roomId, p_provider: slot.therapistId, p_start: slot.start })
-    notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${addSauna ? `\n+ wieczór w saunie ${saunaEvening.time}` : ''}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
+    if (session.mode === 'live' && !session.me) {
+      notify('Zaloguj się', 'Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.');
+      return router.push('/konto');
+    }
+    setSaving(true);
+    try {
+      await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
+        start: slot.start, durationMin: variant.minutes });
+      await refreshBookings();
+      setTime(null);
+      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${addSauna ? `\n+ wieczór w saunie ${saunaEvening.time}` : ''}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
+    } catch (e) {
+      notify('Nie udało się zarezerwować', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -153,7 +171,7 @@ export default function MassageScreen() {
         ) : null}
 
         <Text style={st.muted}>Płatność na miejscu. {cancelPolicy}</Text>
-        <Button label="Rezerwuję" onPress={confirm} style={!slot || !healthOk ? { opacity: 0.5 } : undefined} />
+        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || !healthOk || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

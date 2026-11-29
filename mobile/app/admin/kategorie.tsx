@@ -1,11 +1,15 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card } from '@/src/admin-ui';
+import { A, act, as, Btn, Card, OwnerGate } from '@/src/admin-ui';
 import { catalog, useCatalog } from '@/src/catalog';
 import { confirmAsk, notify } from '@/src/ui';
 
-export default function AdminCategories() {
+export default function AdminCategoriesScreen() {
+  return <OwnerGate><AdminCategories /></OwnerGate>;
+}
+
+function AdminCategories() {
   const cat = useCatalog();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -13,10 +17,14 @@ export default function AdminCategories() {
   const list = [...cat.categories].sort((a, b) => a.sort - b.sort);
   const count = (id: string) => cat.services.filter((s) => s.categoryId === id && !s.archived).length;
 
-  const add = () => {
-    const err = catalog.addCategory(name);
+  const add = async () => {
+    const err = await catalog.addCategory(name);
     if (err) return notify(err);
     setName('');
+  };
+  const rename = async (id: string) => {
+    const e = await catalog.renameCategory(id, draft);
+    if (e) notify(e); else setEditing(null);
   };
 
   return (
@@ -29,8 +37,8 @@ export default function AdminCategories() {
             {editing === c.id ? (
               <>
                 <TextInput value={draft} onChangeText={setDraft} autoFocus style={[as.input, { flex: 1 }]} accessibilityLabel="Nazwa kategorii"
-                  onSubmitEditing={() => { const e = catalog.renameCategory(c.id, draft); if (e) notify(e); else setEditing(null); }} />
-                <Btn label="OK" onPress={() => { const e = catalog.renameCategory(c.id, draft); if (e) notify(e); else setEditing(null); }} style={{ minHeight: 44 }} />
+                  onSubmitEditing={() => rename(c.id)} />
+                <Btn label="OK" onPress={() => rename(c.id)} style={{ minHeight: 44 }} />
               </>
             ) : (
               <>
@@ -39,11 +47,11 @@ export default function AdminCategories() {
                   <Text style={as.hint}>{count(c.id)} masaży · dotknij, by zmienić nazwę</Text>
                 </Pressable>
                 <View>
-                  <Pressable disabled={i === 0} onPress={() => catalog.moveCategory(c.id, -1)} accessibilityLabel="Wyżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
-                  <Pressable disabled={i === list.length - 1} onPress={() => catalog.moveCategory(c.id, 1)} accessibilityLabel="Niżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === list.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
+                  <Pressable disabled={i === 0} onPress={() => act(catalog.moveCategory(c.id, -1))} accessibilityLabel="Wyżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
+                  <Pressable disabled={i === list.length - 1} onPress={() => act(catalog.moveCategory(c.id, 1))} accessibilityLabel="Niżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === list.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
                 </View>
                 <Pressable accessibilityLabel={`Usuń kategorię ${c.name}`} hitSlop={8}
-                  onPress={() => confirmAsk('Usunąć kategorię?', `Masaże z „${c.name}” nie znikną — trafią do „Bez kategorii”.`, 'Usuń', () => catalog.removeCategory(c.id))}>
+                  onPress={() => confirmAsk('Usunąć kategorię?', `Masaże z „${c.name}” nie znikną — trafią do „Bez kategorii”.`, 'Usuń', () => act(catalog.removeCategory(c.id)))}>
                   <Text style={{ color: A.danger, fontSize: 22, paddingHorizontal: 4 }}>×</Text>
                 </Pressable>
               </>

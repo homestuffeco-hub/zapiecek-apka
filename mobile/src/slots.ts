@@ -10,12 +10,16 @@ export type Therapist = {
   id: string;
   name: string;
   external: boolean; // dochodzący
-  hours?: Partial<OpeningHours>; // stałe godziny tygodniowe (stały masażysta); brak dnia = nie pracuje
+  hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe (stały masażysta); brak dnia = nie pracuje
   services?: string[]; // brak = robi wszystkie masaże
 };
 // Dyżur otwarty przez masażystę na konkretny dzień (tabela provider_shifts).
 export type Shift = { id: string; therapistId: string; start: Date; end: Date };
-export type Busy = { roomId: string; therapistId: string; start: Date; end: Date }; // koniec masażu, bez bufora
+// Zajętość z bazy (app_availability):
+//  * masaż: roomId + therapistId (koniec masażu, bez sprzątania — sprzątanie dolicza bufor gabinetu),
+//  * blokada gabinetu: therapistId = null (sprzątanie, wynajem obiektu) — dokładnie ten czas,
+//  * urlop / nieobecność masażysty: roomId = null.
+export type Busy = { roomId: string | null; therapistId: string | null; start: Date; end: Date };
 export type Slot = { time: string; start: Date; roomId: string; therapistId: string };
 
 const toMin = (hhmm: string) => {
@@ -76,7 +80,7 @@ export function freeSlots(opts: {
 
     const room = rooms.find((r) => {
       const roomEnd = addMin(end, r.bufferMin);
-      return !busy.some((b) => b.roomId === r.id && start < addMin(b.end, r.bufferMin) && b.start < roomEnd);
+      return !busy.some((b) => b.roomId === r.id && start < (b.therapistId ? addMin(b.end, r.bufferMin) : b.end) && b.start < roomEnd);
     });
     if (!room) continue;
 

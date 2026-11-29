@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, act, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
 import { BADGES, catalog, getCatalog, newId, therapistDoes, useCatalog, validateService, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { C } from '@/src/theme';
@@ -13,7 +13,11 @@ const blank = (categoryId: string | null): Service => ({
 });
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
 
-export default function AdminServiceEdit() {
+export default function AdminServiceEditScreen() {
+  return <OwnerGate><AdminServiceEdit /></OwnerGate>;
+}
+
+function AdminServiceEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const cat = useCatalog();
   const isNew = id === 'new' || !cat.services.some((s) => s.id === id);
@@ -23,18 +27,30 @@ export default function AdminServiceEdit() {
   const setVariant = (vid: string, patch: Partial<Service['variants'][number]>) =>
     set({ variants: s.variants.map((v) => (v.id === vid ? { ...v, ...patch } : v)) });
 
-  const save = () => {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
     const errors = validateService(s);
     if (errors.length) return notify('Popraw, zanim zapiszesz', errors.join('\n'));
-    catalog.saveService(s);
-    router.back();
+    setSaving(true);
+    try {
+      await catalog.saveService(s);
+      router.back();
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
-  const remove = () => confirmAsk('Usunąć masaż?', `„${s.name}” zniknie z oferty. Znajdziesz go w Archiwum i możesz go przywrócić. Historia rezerwacji zostaje.`, 'Usuń', () => {
-    catalog.archiveService(s.id); router.back();
+  const remove = () => confirmAsk('Usunąć masaż?', `„${s.name}” zniknie z oferty. Znajdziesz go w Archiwum i możesz go przywrócić. Historia rezerwacji zostaje.`, 'Usuń', async () => {
+    try { await catalog.archiveService(s.id); router.back(); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); }
   });
-  const duplicate = () => {
-    const copyId = catalog.duplicateService(s.id);
-    router.replace({ pathname: '/admin/masaz', params: { id: copyId } });
+  const duplicate = async () => {
+    try {
+      const copyId = await catalog.duplicateService(s.id);
+      router.replace({ pathname: '/admin/masaz', params: { id: copyId } });
+    } catch (e) {
+      notify('Nie udało się zduplikować', (e as Error).message);
+    }
   };
   const staff = cat.therapists.filter((t) => t.active);
 
@@ -108,7 +124,7 @@ export default function AdminServiceEdit() {
           <Label hint={isNew ? 'Ustawisz po zapisaniu masażu' : 'Zmiana zapisuje się od razu'}>Kto wykonuje ten masaż</Label>
           {isNew ? <Text style={as.hint}>Domyślnie: wszyscy, którzy robią „wszystkie masaże”.</Text> : staff.map((t) => (
             <ToggleRow key={t.id} label={t.name} hint={t.external ? 'dochodzi' : 'na etacie'} value={therapistDoes(t, s.id)}
-              onChange={(v) => catalog.setTherapistDoes(t.id, s.id, v)} />
+              onChange={(v) => act(catalog.setTherapistDoes(t.id, s.id, v))} />
           ))}
           {!isNew && !staff.some((t) => therapistDoes(t, s.id)) ? (
             <Text style={{ color: A.danger, fontWeight: '700' }}>Nikt nie wykonuje tego masażu — klienci nie zarezerwują go.</Text>
@@ -124,7 +140,7 @@ export default function AdminServiceEdit() {
       </ScrollView>
       <View style={as.bottomBar}>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label="Zapisz" onPress={save} style={{ flex: 2 }} />
+        <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
       </View>
     </View>
   );

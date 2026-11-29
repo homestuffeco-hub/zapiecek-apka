@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
 import { catalog, getCatalog, newId, useCatalog, type Therapist } from '@/src/catalog';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -16,7 +16,11 @@ const blank = (): Therapist => ({
   color: COLORS[getCatalog().therapists.length % COLORS.length],
 });
 
-export default function AdminTherapistEdit() {
+export default function AdminTherapistEditScreen() {
+  return <OwnerGate><AdminTherapistEdit /></OwnerGate>;
+}
+
+function AdminTherapistEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const cat = useCatalog();
   const isNew = id === 'new' || !cat.therapists.some((t) => t.id === id);
@@ -33,15 +37,23 @@ export default function AdminTherapistEdit() {
     set({ allServices: all, serviceIds: all ? [] : next });
   };
 
-  const save = () => {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
     if (!t.name.trim()) return notify('Wpisz imię masażysty.');
     if (!t.external) {
       const bad = Object.values(t.hours ?? {}).some((h) => h && toMin(h[1]) <= toMin(h[0]));
       if (bad) return notify('Popraw godziny', 'Koniec pracy musi być po początku.');
     }
     if (!t.allServices && !t.serviceIds.length) return notify('Zaznacz masaże', 'Wybierz przynajmniej jeden masaż albo włącz „Wszystkie masaże”.');
-    catalog.saveTherapist(t);
-    router.back();
+    setSaving(true);
+    try {
+      await catalog.saveTherapist(t);
+      router.back();
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -105,12 +117,20 @@ export default function AdminTherapistEdit() {
         {!isNew ? (
           <Btn label="Usuń masażystę" kind="danger" onPress={() => confirmAsk('Usunąć masażystę?',
             `${t.name} zniknie z listy. Jeśli tylko robi przerwę, lepiej wyłącz „Przyjmuje klientów”.`, 'Usuń',
-            () => { catalog.removeTherapist(t.id); router.back(); })} />
+            async () => {
+              try {
+                const r = await catalog.removeTherapist(t.id);
+                if (r === 'deactivated') notify('Wyłączono', `${t.name} ma historię wizyt, więc zostaje na liście jako wyłączony.`);
+                router.back();
+              } catch (e) {
+                notify('Nie udało się usunąć', (e as Error).message);
+              }
+            })} />
         ) : null}
       </ScrollView>
       <View style={as.bottomBar}>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label="Zapisz" onPress={save} style={{ flex: 2 }} />
+        <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
       </View>
     </View>
   );

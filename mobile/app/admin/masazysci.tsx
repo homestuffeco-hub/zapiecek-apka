@@ -1,9 +1,13 @@
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, AdminSwitch, as, Btn, Card } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
 import { catalog, useCatalog } from '@/src/catalog';
 
-export default function AdminTherapists() {
+export default function AdminTherapistsScreen() {
+  return <OwnerGate><AdminTherapists /></OwnerGate>;
+}
+
+function AdminTherapists() {
   const cat = useCatalog();
   const live = cat.services.filter((s) => !s.archived).length;
   const open = (id: string) => router.push({ pathname: '/admin/masazysta', params: { id } });
@@ -13,6 +17,7 @@ export default function AdminTherapists() {
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Masażyści', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content}>
+        <ModeBadge />
         <Text style={as.hint}>{active} przyjmuje klientów · {cat.therapists.length - active} wyłączonych. Wyłączony masażysta nie pojawia się w rezerwacji.</Text>
         {cat.therapists.map((t, i) => (
           <Card key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: t.active ? 1 : 0.65 }}>
@@ -26,10 +31,10 @@ export default function AdminTherapists() {
               </Text>
             </Pressable>
             <View>
-              <Pressable disabled={i === 0} onPress={() => catalog.moveTherapist(t.id, -1)} accessibilityLabel="Wyżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
-              <Pressable disabled={i === cat.therapists.length - 1} onPress={() => catalog.moveTherapist(t.id, 1)} accessibilityLabel="Niżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === cat.therapists.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
+              <Pressable disabled={i === 0} onPress={() => act(catalog.moveTherapist(t.id, -1))} accessibilityLabel="Wyżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
+              <Pressable disabled={i === cat.therapists.length - 1} onPress={() => act(catalog.moveTherapist(t.id, 1))} accessibilityLabel="Niżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === cat.therapists.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
             </View>
-            <AdminSwitch value={t.active} onChange={(v) => catalog.saveTherapist({ ...t, active: v })} label={`${t.name} przyjmuje klientów`} />
+            <AdminSwitch value={t.active} onChange={(v) => act(catalog.saveTherapist({ ...t, active: v }))} label={`${t.name} przyjmuje klientów`} />
           </Card>
         ))}
         <Text style={as.hint}>Kolejność tutaj = kolejność wyboru „Kto masuje” u klienta.</Text>
