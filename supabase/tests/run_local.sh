@@ -13,6 +13,7 @@ fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
   if [ "$2" = 1 ]; then
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_zapiecek.sql >/dev/null || { echo "BŁĄD katalogu"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_sauna_events.sql >/dev/null || { echo "BŁĄD danych sauny"; exit 1; }
+    psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_content.sql >/dev/null || { echo "BŁĄD treści"; exit 1; }
   fi
 }
 fresh zapiecek_t1 0
@@ -37,6 +38,10 @@ grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t7 1
 out=$(psql -d zapiecek_t7 -f tests/inquiries.sql 2>&1)
 echo "inquiries.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t8 1
+out=$(psql -d zapiecek_t8 -f tests/content.sql 2>&1)
+echo "content.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
