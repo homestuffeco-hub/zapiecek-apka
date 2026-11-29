@@ -18,3 +18,7 @@ fresh zapiecek_t2 1
 out=$(psql -d zapiecek_t2 -f tests/app_api.sql 2>&1)
 echo "app_api.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t3 1
+out=$(psql -d zapiecek_t3 -f tests/accounts.sql 2>&1)
+echo "accounts.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
