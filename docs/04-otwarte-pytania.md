@@ -30,3 +30,8 @@ Claude Code: zadaj je (po kilka naraz, prostym językiem) zanim napiszesz pierws
 (uzupełniaj: data — decyzja)
 - 2026-11-29 — Stack: Expo + Supabase (UE) + Google Calendar API. Bez płatności online w v1.
 - 2026-11-29 — Nie bazujemy na Cal.com/LibreBooking; własny silnik rezerwacji.
+- 2026-11-29 — Obiekt (potwierdził właściciel): 2 gabinety masażu; Ania na etacie (stałe godziny), Siergiej i Darek dochodzą i sami otwierają grafik; sauna mokra 8 miejsc, sucha 15 miejsc.
+- 2026-11-29 — Sauna = jedno wejście na cały wieczór 17:00–23:00 (sauny, basen, prysznice, domki, leżaki, ognisko), bez tur. Cenę, limit osób i dni otwarcia właściciel ustawia sam w Panel → Sauna (start: limit 23, codziennie, cena pusta).
+- 2026-11-29 — Zapisy przez aplikację na wieczór do 2 h przed końcem; jedna rezerwacja klienta do 20 osób (większa grupa — zapytanie o wynajem); pełny wieczór → lista oczekujących. [do potwierdzenia: godzina zamknięcia zapisów]
+- 2026-11-29 — Wydarzenia (noce saunowe, ceremonie, warsztaty) dodaje właściciel w panelu: data, godzina, czas trwania, liczba miejsc, cena biletu; rezerwacje telefoniczne właściciel dopisuje w aplikacji, żeby limit się zgadzał.
+- 2026-11-29 — Zgody marketingowe (push/SMS/e-mail) domyślnie włączone — decyzja właściciela.
