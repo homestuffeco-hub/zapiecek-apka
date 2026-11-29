@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
-import { signIn, signOut, signUp } from '@/src/backend';
+import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
 import { formatPrice } from '@/src/catalog';
 import { refreshBookings, useSession, type MyBooking } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
@@ -171,7 +171,15 @@ export default function AccountScreen() {
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={() => signOut()} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
-            onPress={() => notify('Usunięcie konta', 'Napisz do nas z adresu konta, a usuniemy je razem z historią wizyt. Przycisk samodzielnego usuwania dodamy przed publikacją w sklepach.')} />
+            onPress={() => confirmAsk('Usunąć konto?',
+              'Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. Tej operacji nie da się cofnąć.', 'Usuń konto', async () => {
+                try {
+                  await deleteMyAccount();
+                  notify('Konto usunięte', 'Dziękujemy za wspólny czas. Nowe konto możesz założyć w każdej chwili.');
+                } catch (e) {
+                  notify('Nie udało się usunąć konta', (e as Error).message);
+                }
+              })} />
         ) : null}
       </ScrollView>
     </SafeAreaView>

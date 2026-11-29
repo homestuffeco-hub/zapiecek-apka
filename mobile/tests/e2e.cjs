@@ -93,6 +93,11 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select display_name || ' ' || active from providers where id = md5('zapiecek:t-nowy-4')::uuid") === 'Kasia true', 'masażystka Kasia zapisana i włączona');
 
+    await pg.getByLabel('Edytuj Darek').click(); await pg.waitForTimeout(1200);
+    await pg.getByLabel('E-mail konta', { exact: true }).fill('darek@example.com');
+    await pg.getByText('Powiąż konto', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(lastDialog().includes('Nie ma konta z adresem darek@example.com'), 'powiązanie z nieistniejącym kontem — jasny komunikat z bazy');
+
     await go('/grafik');
     await pg.getByText('Siergiej (dochodzi)', { exact: true }).click(); await pg.waitForTimeout(300);
     await pg.locator(`[aria-label^="${inDays(2)}"]`).first().click(); await pg.waitForTimeout(300);

@@ -25,3 +25,5 @@ const copy = await catalog.duplicateService('s-relaks'); assert.equal(svc(copy).
 assert.equal(await catalog.addCategory('relaks'), 'Taka kategoria już jest.'); assert.equal(await catalog.addCategory('Dla par'), null); ok('13 kategorie: bez duplikatów');
 await catalog.removeCategory('c-twarz'); assert.equal(svc('s-kobido').categoryId, null); ok('14 usunięcie kategorii nie kasuje masaży');
 await catalog.saveTherapist({ ...th('t-nowy-4'), name: 'Kasia', active: true }); assert.equal(getCatalog().therapists.filter((t) => t.active).length, 4); ok('15 nowy masażysta: wpisz imię, włącz — gotowe');
+assert.equal(await catalog.linkTherapistAccount('t-darek', ' darek@example.com '), 'linked'); assert.equal(th('t-darek').accountEmail, 'darek@example.com'); ok('16 powiązanie konta masażysty (bez spacji)');
+assert.equal(await catalog.linkTherapistAccount('t-darek', ''), 'unlinked'); assert.equal(th('t-darek').accountEmail, null); ok('17 odłączenie konta');

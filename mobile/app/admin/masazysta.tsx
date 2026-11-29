@@ -38,6 +38,23 @@ function AdminTherapistEdit() {
   };
 
   const [saving, setSaving] = useState(false);
+  const [account, setAccount] = useState(t.accountEmail ?? '');
+  const [linking, setLinking] = useState(false);
+  const link = async (email: string) => {
+    setLinking(true);
+    try {
+      const r = await catalog.linkTherapistAccount(t.id, email);
+      const fresh = getCatalog().therapists.find((x) => x.id === t.id);
+      set({ accountEmail: fresh?.accountEmail ?? (email.trim() || null) });
+      setAccount(email.trim());
+      notify(r === 'linked' ? 'Konto powiązane' : 'Konto odłączone',
+        r === 'linked' ? `${t.name} po zalogowaniu zobaczy swój grafik i otworzy w nim dyżury.` : `${t.name} nie ma już dostępu do grafiku.`);
+    } catch (e) {
+      notify('Nie udało się powiązać konta', (e as Error).message);
+    } finally {
+      setLinking(false);
+    }
+  };
   const save = async () => {
     if (!t.name.trim()) return notify('Wpisz imię masażysty.');
     if (!t.external) {
@@ -113,6 +130,21 @@ function AdminTherapistEdit() {
             );
           }) : null}
         </Card>
+
+        {!isNew ? (
+          <Card>
+            <Label hint="Masażysta zakłada konto w aplikacji (Konto → Załóż konto), a Ty wpisujesz tu jego e-mail. Wtedy po zalogowaniu widzi i zmienia tylko swój grafik.">
+              Konto do logowania
+            </Label>
+            <Field label="E-mail konta" value={account} onChangeText={setAccount} placeholder="np. darek@gmail.com"
+              autoCapitalize="none" keyboardType="email-address" />
+            <Text style={as.hint}>{t.accountEmail ? `Powiązane z: ${t.accountEmail}` : 'Nie powiązano jeszcze żadnego konta.'}</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Btn label={linking ? 'Zapisuję…' : 'Powiąż konto'} disabled={linking || !account.trim()} onPress={() => link(account)} style={{ flex: 2 }} />
+              {t.accountEmail ? <Btn label="Odłącz" kind="secondary" disabled={linking} onPress={() => link('')} style={{ flex: 1 }} /> : null}
+            </View>
+          </Card>
+        ) : null}
 
         {!isNew ? (
           <Btn label="Usuń masażystę" kind="danger" onPress={() => confirmAsk('Usunąć masażystę?',

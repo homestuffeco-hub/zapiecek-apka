@@ -38,6 +38,7 @@ export type Therapist = {
   serviceIds: string[]; // gdy allServices = false
   color: string;
   hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe
+  accountEmail?: string | null; // konto do logowania (widzi tylko właściciel i sam masażysta)
 };
 export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
 
@@ -249,6 +250,17 @@ export const catalog = {
       const everything = all.every((id) => next.includes(id));
       return { ...t, allServices: everything, serviceIds: everything ? [] : next };
     }) });
+  },
+  // Powiązanie masażysty z kontem, które założył w aplikacji (pusty e-mail = odłącz). 'linked' | 'unlinked'
+  async linkTherapistAccount(id: string, email: string): Promise<string> {
+    if (live()) {
+      const r = await call<string>('admin_link_therapist_account', { p_therapist: id, p_email: email.trim() });
+      await refresh();
+      return r;
+    }
+    const e = email.trim();
+    commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, accountEmail: e || null } : t)) });
+    return e ? 'linked' : 'unlinked';
   },
   resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms }); },
 };

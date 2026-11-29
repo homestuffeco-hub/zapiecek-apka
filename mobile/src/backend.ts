@@ -188,6 +188,13 @@ export async function signOut() {
   emit();
 }
 
+// Usunięcie konta (wymóg sklepów): baza odwołuje przyszłe wizyty i usuwa dane osobowe, potem wylogowanie.
+export async function deleteMyAccount() {
+  await call('delete_my_account');
+  if (client) await client.auth.signOut({ scope: 'local' });
+  emit();
+}
+
 export async function fetchMe(): Promise<Me | null> {
   if (mode !== 'live') return null;
   const s = await getSession();
