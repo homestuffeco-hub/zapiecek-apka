@@ -1,5 +1,8 @@
 import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import { pushPermission, registerForPush, type PushPermission } from '@/src/notifications';
+import { loadMySettings } from '@/src/settings';
 import { useSession } from '@/src/session';
 import {
   CONSENT_LABELS, FREQUENCIES, PUSH_TOPICS, setConsent, setPushTopic, setWeeklyCap, useMySettings, type ConsentKey,
@@ -14,6 +17,18 @@ export default function NotificationsScreen() {
   const header = <Stack.Screen options={{ title: 'Powiadomienia', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   const fail = (e: unknown) => notify('Nie udało się zapisać', (e as Error).message);
   const on = settings.consents.marketing_push;
+  const [perm, setPerm] = useState<PushPermission>('unavailable');
+  useEffect(() => { pushPermission().then(setPerm).catch(() => {}); }, []);
+  const enablePhone = async () => {
+    try {
+      const token = await registerForPush(true);
+      setPerm(await pushPermission());
+      if (token) { await loadMySettings(true); notify('Gotowe 🙂', 'Ten telefon będzie dostawał powiadomienia.'); }
+      else notify('Powiadomienia wyłączone w telefonie', 'Włącz je w Ustawieniach telefonu → Zapiecek → Powiadomienia.');
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    }
+  };
 
   if (s.mode === 'live' && !s.me) {
     return (
@@ -45,6 +60,13 @@ export default function NotificationsScreen() {
             <AppSwitch value={on} label="Wiadomości od Zapiecka" onChange={(v) => { setConsent('marketing_push', v).catch(fail); }} />
           </View>
         </Card>
+
+        {perm !== 'unavailable' && perm !== 'granted' ? (
+          <Card style={{ borderColor: C.accent }}>
+            <Text style={st.body}>Ten telefon nie ma jeszcze zgody na powiadomienia od Zapiecka.</Text>
+            <Button label="Włącz powiadomienia na tym telefonie" onPress={enablePhone} />
+          </Card>
+        ) : null}
 
         {on ? (
           <>

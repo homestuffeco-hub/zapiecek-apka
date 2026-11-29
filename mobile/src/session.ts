@@ -5,6 +5,7 @@ import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
+import { registerForPush } from './notifications';
 import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
 
@@ -42,6 +43,7 @@ export async function refreshSession() {
     if (me) bookings = (await call<MyBooking[]>('app_my_bookings')) ?? [];
     await loadMySettings(!!me).catch(() => {});
     await reloadInbox(!!me).catch(() => {});
+    if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
   } catch (e) {
     error = (e as Error).message;
   }

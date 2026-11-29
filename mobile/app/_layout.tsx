@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
+import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
 
 
@@ -25,6 +26,8 @@ export default function RootLayout() {
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   // Połączenie z bazą (albo podgląd / dane przykładowe) i pierwsze wczytanie danych.
   useEffect(() => { bootstrap(); }, []);
+  // Dotknięcie powiadomienia otwiera właściwy ekran (tylko aplikacja na telefonie).
+  useEffect(() => listenForNotificationTaps(), []);
 
   useEffect(() => {
     if (error) throw error;
@@ -52,6 +55,8 @@ function RootLayoutNav() {
         <Stack.Screen name="sauna" options={{ title: 'Strefa saun' }} />
         <Stack.Screen name="zapytanie" options={{ title: 'Wynajem dla grupy' }} />
         <Stack.Screen name="panel" options={{ title: 'Panel właściciela' }} />
+        <Stack.Screen name="powiadomienia" options={{ title: 'Powiadomienia' }} />
+        <Stack.Screen name="wiadomosci" options={{ title: 'Wiadomości' }} />
       </Stack>
     </ThemeProvider>
   );

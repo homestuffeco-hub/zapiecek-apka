@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
 import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
+import { unregisterPush } from '@/src/notifications';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, pushSummary, useMySettings, type ConsentKey } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
@@ -187,7 +188,7 @@ export default function AccountScreen() {
         {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
         {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
-        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={() => signOut()} /> : null}
+        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); await signOut(); }} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',
