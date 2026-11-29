@@ -4,12 +4,16 @@
 # Użycie: PGHOST=... PGPORT=... PGUSER=postgres supabase/tests/run_local.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."
+export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
 fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
   psql -q -d postgres -c "drop database if exists $1" -c "create database $1" >/dev/null || exit 1
   psql -q -d "$1" -v ON_ERROR_STOP=1 -f tests/auth_shim.sql >/dev/null || exit 1
   for f in migrations/*.sql; do psql -q -d "$1" -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "BŁĄD migracji $f"; exit 1; }; done
   psql -q -d "$1" -v ON_ERROR_STOP=1 -f tests/grants.sql >/dev/null || exit 1
-  if [ "$2" = 1 ]; then psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_zapiecek.sql >/dev/null || { echo "BŁĄD katalogu"; exit 1; }; fi
+  if [ "$2" = 1 ]; then
+    psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_zapiecek.sql >/dev/null || { echo "BŁĄD katalogu"; exit 1; }
+    psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_sauna_events.sql >/dev/null || { echo "BŁĄD danych sauny"; exit 1; }
+  fi
 }
 fresh zapiecek_t1 0
 out=$(psql -d zapiecek_t1 -f tests/rezerwacje.sql 2>&1)
@@ -22,3 +26,18 @@ fresh zapiecek_t3 1
 out=$(psql -d zapiecek_t3 -f tests/accounts.sql 2>&1)
 echo "accounts.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t4 1
+out=$(psql -d zapiecek_t4 -f tests/sauna_events.sql 2>&1)
+echo "sauna_events.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+# 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
+fresh zapiecek_t5 1
+psql -q -d zapiecek_t5 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000e1', 'rownolegle@example.com', now())" >/dev/null
+d=$(psql -At -d zapiecek_t5 -c "select (now() at time zone 'Europe/Warsaw')::date + 10")
+for i in $(seq 1 30); do
+  PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e1" psql -q -At -d zapiecek_t5 -c "select book_sauna_evening('$d', 1)" >/dev/null 2>&1 &
+done
+wait
+sold=$(psql -At -d zapiecek_t5 -c "select coalesce(sum(bi.seats), 0) from booking_items bi join sessions s on s.id = bi.session_id where s.evening_date = '$d'")
+evenings=$(psql -At -d zapiecek_t5 -c "select count(*) from sessions where evening_date = '$d'")
+echo "równoległe zapisy: sprzedano $sold z 23 miejsc, wieczorów w bazie: $evenings (oczekiwane 23 i 1)"
