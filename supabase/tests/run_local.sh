@@ -43,6 +43,10 @@ fresh zapiecek_t8 1
 out=$(psql -d zapiecek_t8 -f tests/content.sql 2>&1)
 echo "content.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t9 1
+out=$(psql -d zapiecek_t9 -f tests/settings.sql 2>&1)
+echo "settings.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
 psql -q -d zapiecek_t5 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000e1', 'rownolegle@example.com', now())" >/dev/null
