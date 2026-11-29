@@ -77,7 +77,13 @@ function AdminEventEdit() {
     setSaving(true);
     try {
       await saunaAdmin.saveEvent(draft);
-      router.back();
+      if (existing) { router.back(); return; }
+      const when = `${dayLabel(dayOf(isoDate(draft.start)))} o ${formatTime(draft.start)}`;
+      confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym wydarzeniu do osób, które chcą wiedzieć o wydarzeniach. Przed wysłaniem zobaczysz ją i poprawisz.',
+        'Przygotuj wiadomość', () => router.replace({ pathname: '/admin/push-nowa', params: {
+          template: 'event', title: `Nowe wydarzenie: ${draft.title}`.slice(0, 62) + ' 🔥',
+          body: `${when}. Miejsc jest ${draft.capacity} — zarezerwuj bilet w aplikacji, zanim znikną. Do zobaczenia!` } }),
+        () => router.back());
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {

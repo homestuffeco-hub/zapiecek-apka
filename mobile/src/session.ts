@@ -5,6 +5,7 @@ import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
+import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
 
 export type MyBooking = {
@@ -40,6 +41,7 @@ export async function refreshSession() {
     me = await fetchMe();
     if (me) bookings = (await call<MyBooking[]>('app_my_bookings')) ?? [];
     await loadMySettings(!!me).catch(() => {});
+    await reloadInbox(!!me).catch(() => {});
   } catch (e) {
     error = (e as Error).message;
   }

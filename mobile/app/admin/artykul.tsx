@@ -27,8 +27,12 @@ function AdminArticle() {
     if (!d.body.trim()) return notify('Wpisz treść');
     setSaving(true);
     try {
-      await contentAdmin.saveArticle(d);
-      router.back();
+      const id = await contentAdmin.saveArticle(d);
+      if (existing || !d.published) { router.back(); return; }
+      confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym artykule do osób, które lubią czytać. Przed wysłaniem zobaczysz ją i poprawisz.',
+        'Przygotuj wiadomość', () => router.replace({ pathname: '/admin/push-nowa', params: {
+          template: 'article', title: `Nowy artykuł: ${d.title.trim()}`.slice(0, 62) + ' 📖', route: '/artykul', routeId: id } }),
+        () => router.back());
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {

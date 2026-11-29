@@ -5,6 +5,7 @@ import { isBookable, useCatalog } from '@/src/catalog';
 import { plural, seatsLeft } from '@/src/plural';
 import { useContent } from '@/src/content';
 import { PostCard } from '@/src/content-ui';
+import { useInbox } from '@/src/push';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
@@ -33,6 +34,7 @@ export default function StartScreen() {
   const cat = useCatalog();
   const { sauna, events } = useSauna();
   const { posts } = useContent();
+  const { unread } = useInbox();
   const next = nextEvent(events);
   const tonight = sauna?.evenings[0];
   const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end ? tonight : null;
@@ -41,10 +43,23 @@ export default function StartScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
-        <View style={{ gap: 2 }}>
-          <Text style={st.muted}>Dzień dobry</Text>
-          <Text style={st.h1}>Witaj w Zapiecku</Text>
-          <Text style={st.muted}>Studzianki · ul. Podgórna 11</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+          <View style={{ gap: 2, flex: 1 }}>
+            <Text style={st.muted}>Dzień dobry</Text>
+            <Text style={st.h1}>Witaj w Zapiecku</Text>
+            <Text style={st.muted}>Studzianki · ul. Podgórna 11</Text>
+          </View>
+          {session.mode === 'demo' || session.me ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Wiadomości: ${unread} nowe` : 'Wiadomości'} onPress={() => router.push('/wiadomosci')}
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 20 }}>🔔</Text>
+              {unread ? (
+                <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
+                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
         </View>
 
         {session.error && session.mode !== 'demo' ? (

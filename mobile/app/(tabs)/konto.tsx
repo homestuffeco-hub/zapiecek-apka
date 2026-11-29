@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
 import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
-import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, setConsent, useMySettings, type ConsentKey } from '@/src/settings';
+import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, pushSummary, useMySettings, type ConsentKey } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
@@ -119,7 +119,6 @@ function BookingRow({ b }: { b: MyBooking }) {
 export default function AccountScreen() {
   const s = useSession();
   const settings = useMySettings();
-  const toggleConsent = (k: ConsentKey, v: boolean) => setConsent(k, v).catch((e) => notify('Nie udało się zapisać', (e as Error).message));
   const live = s.mode === 'live';
   const canSchedule = s.isOwner || !!s.me?.therapistId;
 
@@ -172,17 +171,18 @@ export default function AccountScreen() {
         ) : null}
 
         {!live || s.me ? (
-          <Card>
-            <Text style={st.label}>Powiadomienia</Text>
-            {CONSENT_KEYS.map((k) => (
-              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
-                <Text style={[st.body, { flex: 1 }]}>{CONSENT_LABELS[k]}</Text>
-                <AppSwitch value={settings.consents[k]} onChange={(v) => toggleConsent(k, v)} label={CONSENT_LABELS[k]} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Ustawienia powiadomień" onPress={() => router.push('/powiadomienia')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={st.label}>Powiadomienia</Text>
+                <Text style={st.body}>{pushSummary(settings)}</Text>
+                <Text style={st.muted}>Ustaw, jak często i o czym chcesz wiedzieć</Text>
               </View>
-            ))}
-            <Text style={st.muted}>Przypomnienia o wizytach wysyłamy zawsze — to część usługi.</Text>
-          </Card>
+              <Text style={{ color: C.accent, fontWeight: '700' }}>Zmień</Text>
+            </Card>
+          </Pressable>
         ) : null}
+        {live && s.me ? <Button label="Moje wiadomości" variant="ghost" onPress={() => router.push('/wiadomosci')} /> : null}
 
         {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}

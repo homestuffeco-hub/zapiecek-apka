@@ -31,7 +31,11 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
   pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   pg.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   const dialogs = [];
-  pg.on('dialog', async (d) => { dialogs.push(d.message()); await d.accept(); });
+  let acceptPushOffer = false; // „Powiadomić klientów?” po dodaniu wydarzenia/artykułu — domyślnie „Nie”
+  pg.on('dialog', async (d) => {
+    dialogs.push(d.message());
+    if (d.message().startsWith('Powiadomić klientów') && !acceptPushOffer) await d.dismiss(); else await d.accept();
+  });
   const lastDialog = () => dialogs[dialogs.length - 1] || '';
   const go = async (p) => { await pg.goto('http://localhost:8790' + p); await pg.waitForTimeout(1800); };
   const body = async () => (await pg.locator('body').innerText()).toLowerCase(); // nagłówki kart mają styl WIELKICH LITER
@@ -228,6 +232,31 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Widoczny dla klientów', { exact: true }).click();
     await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1500);
     check(psql("select published from education_articles where title = 'Skóra po saunie'") === 't', 'nowy artykuł opublikowany w bazie');
+
+    // --- powiadomienia ---
+    await go('/powiadomienia');
+    t = await body();
+    check(t.includes('jak często?') && t.includes('o czym chcesz wiedzieć?') && t.includes('zdjęcia i filmy z wieczorów'), 'klient: wybór częstotliwości i tematów');
+    await pg.getByText('Do 2 w tygodniu', { exact: true }).click(); await pg.waitForTimeout(200);
+    await pg.screenshot({ path: out + '/p-powiadomienia.png', fullPage: true });
+    await go('/admin/push');
+    t = await body();
+    check(t.includes('osób z aplikacją') && t.includes('przypomnienie dzień przed wizytą'), 'panel: statystyki i automaty z bazy');
+    await pg.getByLabel('Wolne miejsca dziś wieczorem').click(); await pg.waitForTimeout(1200);
+    check(psql("select enabled from push_automations where key = 'last_minute'") === 'f', 'przełącznik automatu zapisany w bazie');
+    await pg.getByText('+ Nowa wiadomość', { exact: true }).click(); await pg.waitForTimeout(1500);
+    await pg.getByText('Wolne miejsca dziś', { exact: true }).last().click(); await pg.waitForTimeout(800);
+    check((await body()).includes('na telefon:'), 'nowa wiadomość: zasięg policzony przez bazę');
+    await pg.screenshot({ path: out + '/p-push-nowa.png', fullPage: true });
+    await pg.getByText('Wyślij', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(['sent', 'scheduled'].includes(psql("select status from push_campaigns where title = 'Dziś wieczorem są wolne miejsca 🔥'")),
+      'wiadomość zapisana w bazie (wysłana albo czeka do 9:00)');
+    check(psql("select count(*) from push_messages m join push_campaigns c on c.id = m.campaign_id where c.title = 'Dziś wieczorem są wolne miejsca 🔥'") ===
+      psql("select case when status = 'sent' then (select count(*) from profiles)::text else '0' end from push_campaigns where title = 'Dziś wieczorem są wolne miejsca 🔥'"),
+      'rozesłana do wszystkich kont (albo czeka na rano)');
+    await go('/admin/push');
+    check((await body()).includes('dziś wieczorem są wolne miejsca'), 'historia wysłanych w panelu');
+    await pg.screenshot({ path: out + '/p-push.png', fullPage: true });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -253,6 +282,11 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(lastDialog().startsWith('Masz bilet'), 'demo: bilet na wydarzenie');
     await go('/wiedza');
     check((await body()).includes('5 zasad dobrego saunowania'), 'demo: artykuły w Wiedzy');
+    await go('/');
+    check(await pg.getByLabel('Wiadomości: 2 nowe').count() === 1, 'demo: dzwonek z liczbą nowych wiadomości');
+    await pg.getByLabel('Wiadomości: 2 nowe').click(); await pg.waitForTimeout(800);
+    check((await body()).includes('dziś wieczorem są wolne miejsca'), 'demo: skrzynka wiadomości');
+    await pg.screenshot({ path: out + '/d-wiadomosci.png' });
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
   }
 

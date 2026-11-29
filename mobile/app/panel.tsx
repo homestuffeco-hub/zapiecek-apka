@@ -45,6 +45,7 @@ function OwnerPanel() {
   ] as const;
   const tiles0 = [
     { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
+    { label: 'Powiadomienia', sub: 'wyślij wiadomość, automaty', to: '/admin/push' },
     { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${newInquiries === 1 ? 'nowe' : 'nowych'}` : 'firmy, urodziny, grupy', to: '/admin/zapytania' },
   ] as const;
   const tiles2 = [
