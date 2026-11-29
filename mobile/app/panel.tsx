@@ -1,33 +1,49 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useCatalog } from '@/src/catalog';
+import { ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { useAvailability } from '@/src/availability';
+import { roomsOf, useCatalog } from '@/src/catalog';
 import { ownerTasks } from '@/src/mock';
+import { nextDays, dayLabel } from '@/src/slots';
 import { C } from '@/src/theme';
 
-// Panel właściciela (jasny motyw). Docelowo dostęp tylko dla roli admin.
-const rows = [
-  { name: 'Gabinet 1', blocks: [[10, 11, 'Relaks'], [13, 14.5, 'Kamienie'], [16, 17, 'Relaks']] },
-  { name: 'Gabinet 2', blocks: [[11.5, 12.5, 'Sportowy'], [17, 18, 'Plecy']] },
-  { name: 'Strefa saun', blocks: [[17, 23, 'Wieczór 19/23 os.']] },
-] as const;
-const DAY_START = 10, DAY_LEN = 13; // 10:00–23:00
+// Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
+const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
+const DAYS = nextDays(7);
+const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
 
-export default function OwnerPanel() {
+export default function OwnerPanelScreen() {
+  return <OwnerGate title="Panel właściciela"><OwnerPanel /></OwnerGate>;
+}
+
+function OwnerPanel() {
   const [done, setDone] = useState<boolean[]>(ownerTasks.map(() => false));
+  const [dayIdx, setDayIdx] = useState(0);
   const cat = useCatalog();
+  const { busy, shifts } = useAvailability();
+  const day = DAYS[dayIdx];
+  const rooms = roomsOf(cat);
+  const nameOf = (id: string | null) => cat.therapists.find((x) => x.id === id)?.name ?? '';
+  const colorOf = (id: string | null) => cat.therapists.find((x) => x.id === id)?.color ?? '#9A5F24';
+  const today = busy.filter((b) => b.start.toDateString() === day.key);
+  const massages = today.filter((b) => b.roomId && b.therapistId);
+  const dayShifts = shifts.filter((s) => s.start.toDateString() === day.key);
   const tiles = [
     { label: 'Masaże', sub: `${cat.services.filter((x) => !x.archived && x.visible !== false).length} w ofercie`, to: '/admin/masaze' },
     { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
     { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
   ] as const;
   const t = { color: C.panelText };
+  const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
+
   return (
     <View style={{ flex: 1, backgroundColor: C.panelBg }}>
       <Stack.Screen options={{ title: 'Panel właściciela' }} />
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+        <ModeBadge />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[['9', 'masaży'], ['19/23', 'osób na wieczór'], ['2', 'zapytania']].map(([n, l]) => (
+          {[[String(massages.length), 'masaży'], [String(dayShifts.length), 'dyżurów dochodzących'], [String(cat.therapists.filter((x) => x.active).length), 'masażystów']].map(([n, l]) => (
             <View key={l} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12 }}>
               <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
               <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
@@ -45,23 +61,44 @@ export default function OwnerPanel() {
             </Pressable>
           ))}
         </View>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/grafik')}
+          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
+          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Grafik masażystów</Text>
+          <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Otwieraj i zamykaj dyżury dochodzących</Text>
+        </Pressable>
 
-        <Text style={[t, { fontWeight: '800' }]}>Kalendarz pokoi</Text>
-        <View style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 }}>
-          {rows.map((r) => (
-            <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#4A3D34' }}>{r.name}</Text>
-              <View style={{ flex: 1, height: 26, borderRadius: 6, backgroundColor: '#F1EAE1', overflow: 'hidden' }}>
-                {r.blocks.map(([s, e, label]) => (
-                  <View key={`${s}`} style={{ position: 'absolute', top: 0, bottom: 0, left: `${((s - DAY_START) / DAY_LEN) * 100}%`,
-                    width: `${((e - s) / DAY_LEN) * 100}%`, backgroundColor: label.startsWith('Najem') || label.startsWith('Prywatna') ? '#557366' : '#9A5F24',
-                    borderRadius: 6, justifyContent: 'center', paddingHorizontal: 4 }}>
-                    <Text numberOfLines={1} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
+        <Text style={[t, { fontWeight: '800' }]}>Gabinety</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          {DAYS.map((d, i) => (
+            <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} onPress={() => setDayIdx(i)}
+              style={{ paddingHorizontal: 12, minHeight: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: i === dayIdx ? '#9A5F24' : '#fff', borderWidth: 1, borderColor: '#E6DCCF' }}>
+              <Text style={{ color: i === dayIdx ? '#fff' : C.panelText, fontWeight: '600', fontSize: 13 }}>{i === 0 ? 'Dziś' : `${d.dow} ${d.num}`}</Text>
+            </Pressable>
           ))}
+        </ScrollView>
+        <View style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 }}>
+          {rooms.map((r) => {
+            const blocks = today.filter((b) => b.roomId === r.id);
+            return (
+              <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#4A3D34' }}>{r.name}</Text>
+                <View style={{ flex: 1, height: 26, borderRadius: 6, backgroundColor: '#F1EAE1', overflow: 'hidden' }}>
+                  {blocks.map((b) => {
+                    const s = clamp(hours(b.start)), e = clamp(hours(b.end));
+                    if (e <= s) return null;
+                    return (
+                      <View key={`${+b.start}-${b.therapistId}`} style={{ position: 'absolute', top: 0, bottom: 0, left: `${((s - DAY_START) / DAY_LEN) * 100}%`,
+                        width: `${((e - s) / DAY_LEN) * 100}%`, backgroundColor: b.therapistId ? colorOf(b.therapistId) : '#C9BBAA',
+                        borderRadius: 4, justifyContent: 'center', paddingHorizontal: 3 }}>
+                        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{b.therapistId ? nameOf(b.therapistId) : ''}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+          <Text style={{ color: '#6B5A4C', fontSize: 11 }}>8:00–23:00 · kolor = masażysta, szary = sprzątanie{massages.length ? '' : ' · brak wizyt tego dnia'}</Text>
         </View>
 
         <Text style={[t, { fontWeight: '800' }]}>Do zrobienia</Text>
@@ -74,11 +111,6 @@ export default function OwnerPanel() {
               <Text style={{ flex: 1, fontSize: 14, color: done[i] ? '#8A7B6E' : C.panelText, textDecorationLine: done[i] ? 'line-through' : 'none' }}>{task}</Text>
             </Pressable>
           ))}
-        </View>
-
-        <View style={{ backgroundColor: C.bg, borderRadius: 14, padding: 14, gap: 6 }}>
-          <Text style={{ color: C.text, fontWeight: '800' }}>Nowe zapytanie: wynajem całego obiektu</Text>
-          <Text style={{ color: C.muted, fontSize: 12 }}>Firma · 14 osób · pt 19 gru, 16:00–22:00</Text>
         </View>
       </ScrollView>
     </View>

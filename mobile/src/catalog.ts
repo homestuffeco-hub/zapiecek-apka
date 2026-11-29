@@ -74,8 +74,13 @@ export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${
 
 // Odczyt z bazy. includeHidden: panel właściciela (ukryte i zarchiwizowane też).
 type ApiCatalog = { categories: Category[]; services: Service[]; therapists: Therapist[]; rooms: Room[] };
+// Prawdziwa aplikacja nie pokazuje danych przykładowych: do czasu wczytania z bazy lista jest pusta.
+export function clearCatalog() {
+  loaded = false;
+  commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [] });
+}
 export async function reloadCatalog(includeHidden: boolean) {
-  if (getMode() === 'demo') { if (!state.rooms) commit({ ...state, rooms: demoRooms }); return; }
+  if (getMode() === 'demo') { if (!state.services.length || !state.rooms?.length) commit(loadDemo()); return; }
   const c = await call<ApiCatalog>('app_catalog', { p_include_hidden: includeHidden });
   if (!c) return;
   loaded = true;

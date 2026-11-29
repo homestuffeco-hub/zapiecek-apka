@@ -8,7 +8,7 @@ type Filter = 'all' | 'visible' | 'hidden' | 'archived';
 const FILTERS: [Filter, string][] = [['all', 'Wszystkie'], ['visible', 'Widoczne'], ['hidden', 'Ukryte'], ['archived', 'Archiwum']];
 
 export default function AdminServicesScreen() {
-  return <OwnerGate><AdminServices /></OwnerGate>;
+  return <OwnerGate title="Masaże"><AdminServices /></OwnerGate>;
 }
 
 function AdminServices() {

@@ -6,7 +6,7 @@ import { catalog, useCatalog } from '@/src/catalog';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function AdminCategoriesScreen() {
-  return <OwnerGate><AdminCategories /></OwnerGate>;
+  return <OwnerGate title="Kategorie"><AdminCategories /></OwnerGate>;
 }
 
 function AdminCategories() {

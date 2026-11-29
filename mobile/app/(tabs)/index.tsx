@@ -2,7 +2,10 @@ import { seatsLeft } from '../../src/plural';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isBookable, useCatalog } from '@/src/catalog';
 import { events } from '@/src/mock';
+import { retry, useSession } from '@/src/session';
+import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
 
@@ -15,6 +18,10 @@ const shortcuts = [
 
 export default function StartScreen() {
   const next = events[0];
+  const session = useSession();
+  const cat = useCatalog();
+  const visit = session.bookings[0];
+  const offer = cat.services.filter(isBookable).length;
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
@@ -24,15 +31,32 @@ export default function StartScreen() {
           <Text style={st.muted}>Studzianki · ul. Podgórna 11</Text>
         </View>
 
-        <Card>
-          <Text style={st.label}>Twoja następna wizyta</Text>
-          <Text style={st.h2}>Masaż relaksacyjny 60 min</Text>
-          <Text style={st.muted}>sob., 6 grudnia · 16:00 · Gabinet 1</Text>
-          <View style={st.row}>
-            <Button label="Zmień termin" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-            <Button label="Dodaj saunę" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
-          </View>
-        </Card>
+        {session.error && session.mode !== 'demo' ? (
+          <Card style={{ borderColor: C.danger }}>
+            <Text style={st.label}>Brak połączenia</Text>
+            <Text style={st.body}>{session.error}</Text>
+            <Button label="Spróbuj ponownie" variant="ghost" onPress={() => retry()} />
+          </Card>
+        ) : null}
+
+        {visit ? (
+          <Card>
+            <Text style={st.label}>Twoja następna wizyta</Text>
+            <Text style={st.h2}>{visit.service ?? 'Masaż'}{visit.minutes ? ` ${visit.minutes} min` : ''}</Text>
+            <Text style={st.muted}>{visit.start ? formatDateTime(new Date(visit.start)) : ''}{visit.therapist ? ` · ${visit.therapist}` : ''}{visit.room ? ` · ${visit.room}` : ''}</Text>
+            <View style={st.row}>
+              <Button label="Moje wizyty" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/konto')} />
+              <Button label="Dodaj saunę" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+            </View>
+          </Card>
+        ) : (
+          <Card>
+            <Text style={st.label}>Masaż w Zapiecku</Text>
+            <Text style={st.h2}>Wybierz masaż, osobę i godzinę</Text>
+            <Text style={st.muted}>{offer} masaży w ofercie · rezerwacja zajmie minutę</Text>
+            <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
+          </Card>
+        )}
 
         <View style={st.row}>
           {shortcuts.map((s) => (

@@ -1,8 +1,8 @@
 // Kto korzysta z aplikacji i w jakim trybie. Start aplikacji: bootstrap() w app/_layout.tsx.
 import { useSyncExternalStore } from 'react';
 import { call, fetchMe, getMode, initBackend, onBackendChange, type Me, type Mode } from './backend';
-import { reloadCatalog, setCatalogScope } from './catalog';
-import { reloadAvailability } from './availability';
+import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
+import { clearAvailability, reloadAvailability } from './availability';
 
 export type MyBooking = {
   id: string; status: string; service: string | null; minutes: number | null; price: number | null;
@@ -45,11 +45,14 @@ export async function refreshSession() {
 }
 
 let started = false;
+let load: () => Promise<void> = async () => {};
+export const retry = () => load();
 export async function bootstrap() {
   if (started) return;
   started = true;
   await initBackend();
-  const load = async () => {
+  if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); }
+  load = async () => {
     const { isOwner } = await refreshSession();
     try {
       await Promise.all([reloadCatalog(isOwner), reloadAvailability()]);

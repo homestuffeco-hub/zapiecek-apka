@@ -4,7 +4,7 @@ import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/
 import { catalog, useCatalog } from '@/src/catalog';
 
 export default function AdminTherapistsScreen() {
-  return <OwnerGate><AdminTherapists /></OwnerGate>;
+  return <OwnerGate title="Masażyści"><AdminTherapists /></OwnerGate>;
 }
 
 function AdminTherapists() {

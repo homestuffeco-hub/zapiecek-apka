@@ -1,15 +1,15 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useCatalog } from '@/src/catalog';
-import { busy, rooms } from '@/src/mock';
+import { addShift, removeShift, useAvailability } from '@/src/availability';
+import { roomsOf, useCatalog } from '@/src/catalog';
+import { useSession } from '@/src/session';
 import { dayLabel, nextDays, worksOn } from '@/src/slots';
-import { shiftStore, useShifts } from '@/src/store';
 import { C } from '@/src/theme';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
-// „Mój grafik” — masażysta sam otwiera dyżury, a klienci od razu widzą te godziny w rezerwacji.
-// Docelowo: zalogowany masażysta widzi tylko swój grafik (RLS: own_shifts), zapis do provider_shifts.
+// „Mój grafik” — dochodzący masażysta sam otwiera dyżury, a klienci od razu widzą te godziny w rezerwacji.
+// Masażysta zmienia tylko swój grafik, właściciel — grafik każdego (pilnuje baza: shift_add / shift_remove).
 const DAYS = nextDays(14);
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
@@ -17,44 +17,68 @@ const hm = (d: Date) => fmt(d.getHours() * 60 + d.getMinutes());
 const PRESETS: [string, number, number][] = [['Rano', 600, 840], ['Popołudnie', 840, 1080], ['Wieczór', 1020, 1260]];
 
 export default function ScheduleScreen() {
-  const shifts = useShifts();
-  const therapists = useCatalog().therapists.filter((x) => x.active);
-  const [me, setMe] = useState(therapists.find((t) => t.external)!.id); // w wersji próbnej: wybór „kim jestem”
+  const session = useSession();
+  const cat = useCatalog();
+  const { busy, shifts } = useAvailability();
+  const therapists = cat.therapists.filter((x) => x.active);
+  const rooms = roomsOf(cat);
+  const own = session.me?.therapistId ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const me = session.isOwner ? (picked ?? therapists.find((t) => t.external)?.id ?? therapists[0]?.id ?? null) : own;
   const [idx, setIdx] = useState(1);
   const [from, setFrom] = useState(14 * 60);
   const [to, setTo] = useState(20 * 60);
+  const [saving, setSaving] = useState(false);
   const day = DAYS[idx];
-  const t = therapists.find((x) => x.id === me)!;
-  const at = (min: number) => new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate(), Math.floor(min / 60), min % 60);
+  const t = therapists.find((x) => x.id === me);
 
-  const myShifts = shifts.filter((s) => s.therapistId === me && s.start.toDateString() === day.key)
-    .sort((a, b) => +a.start - +b.start);
-  const myBookings = busy.filter((b) => b.therapistId === me && b.start.toDateString() === day.key);
+  if (!t) {
+    return (
+      <View style={st.screen}>
+        <Stack.Screen options={{ title: 'Mój grafik', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+        <View style={st.content}>
+          <View style={st.card}>
+            <Text style={st.h2}>Grafik dla masażystów</Text>
+            <Text style={st.muted}>{session.me
+              ? 'To konto nie jest jeszcze powiązane z masażystą. Poproś właściciela, żeby je połączył z Twoim grafikiem.'
+              : 'Zaloguj się kontem masażysty, żeby otwierać swoje dyżury.'}</Text>
+            {!session.me ? <Button label="Przejdź do konta" onPress={() => router.push('/konto')} /> : null}
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  const at = (min: number) => new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate(), Math.floor(min / 60), min % 60);
+  const myShifts = shifts.filter((s) => s.therapistId === t.id && s.start.toDateString() === day.key).sort((a, b) => +a.start - +b.start);
+  const myBookings = busy.filter((b) => b.therapistId === t.id && b.roomId && b.start.toDateString() === day.key);
   const weekly = t.hours?.[day.date.getDay()];
 
-  const add = (f = from, e = to) => {
-    const err = shiftStore.add({ therapistId: me, start: at(f), end: at(e) });
-    if (err) notify('Nie można dodać dyżuru', err);
+  const run = async (fn: () => Promise<string | null>, title: string) => {
+    if (saving) return;
+    setSaving(true);
+    const err = await fn();
+    setSaving(false);
+    if (err) notify(title, err);
   };
-  const remove = (id: string, start: Date, end: Date) => {
-    // Ta sama zasada co w bazie: nie usuwamy dyżuru, na który są już zapisani klienci.
-    if (busy.some((b) => b.therapistId === me && b.start < end && start < b.end)) {
-      return notify('Masz w tym czasie klientów', 'Najpierw przenieś ich wizyty, potem usuń dyżur.');
-    }
-    shiftStore.remove(id);
-  };
+  const add = (f = from, e = to) => run(() => addShift(t.id, at(f), at(e)), 'Nie można dodać dyżuru');
+  const remove = (id: string) => run(() => removeShift(id), 'Nie można usunąć dyżuru');
   const step = (v: number, d: number) => Math.min(23 * 60, Math.max(7 * 60, v + d));
 
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Mój grafik', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      <Stack.Screen options={{ title: session.isOwner ? 'Grafik masażystów' : 'Mój grafik', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
       <ScrollView contentContainerStyle={st.content}>
-        <View style={[st.card, { borderStyle: 'dashed' }]}>
-          <Text style={st.muted}>Wersja próbna — wybierz, kim jesteś (po zalogowaniu będzie to automatyczne):</Text>
-          <View style={st.wrap}>
-            {therapists.map((x) => <Chip key={x.id} label={`${x.name}${x.external ? ' (dochodzi)' : ''}`} selected={x.id === me} onPress={() => setMe(x.id)} />)}
+        {session.isOwner ? (
+          <View style={[st.card, { gap: 8 }]}>
+            <Text style={st.muted}>Jako właściciel możesz otwierać dyżury każdemu. Wybierz masażystę:</Text>
+            <View style={st.wrap}>
+              {therapists.map((x) => <Chip key={x.id} label={`${x.name}${x.external ? ' (dochodzi)' : ''}`} selected={x.id === t.id} onPress={() => setPicked(x.id)} />)}
+            </View>
           </View>
-        </View>
+        ) : (
+          <Text style={st.h2}>{t.name}</Text>
+        )}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {DAYS.map((d, i) => {
@@ -78,16 +102,16 @@ export default function ScheduleScreen() {
         {myShifts.map((s) => (
           <View key={s.id} style={[st.card, { flexDirection: 'row', alignItems: 'center' }]}>
             <Text style={[st.h2, { flex: 1 }]}>{hm(s.start)}–{hm(s.end)}</Text>
-            <Button label="Usuń" variant="ghost" onPress={() => remove(s.id, s.start, s.end)} />
+            <Button label="Usuń" variant="ghost" onPress={() => remove(s.id)} />
           </View>
         ))}
-        {!weekly && !myShifts.length ? <Text style={st.muted}>Tego dnia nie masz dyżuru — klienci nie mogą się do Ciebie zapisać.</Text> : null}
+        {!weekly && !myShifts.length ? <Text style={st.muted}>Tego dnia brak dyżuru — klienci nie mogą się zapisać.</Text> : null}
 
-        {myBookings.length ? <SectionTitle>Twoi klienci tego dnia</SectionTitle> : null}
+        {myBookings.length ? <SectionTitle>Wizyty tego dnia</SectionTitle> : null}
         {myBookings.map((b) => (
-          <View key={+b.start} style={[st.card, { gap: 2 }]}>
+          <View key={`${+b.start}-${b.roomId}`} style={[st.card, { gap: 2 }]}>
             <Text style={st.body}>{hm(b.start)}–{hm(b.end)} · masaż</Text>
-            <Text style={st.muted}>{rooms.find((r) => r.id === b.roomId)!.name}</Text>
+            <Text style={st.muted}>{rooms.find((r) => r.id === b.roomId)?.name ?? 'Gabinet'}</Text>
           </View>
         ))}
 
@@ -108,7 +132,7 @@ export default function ScheduleScreen() {
               </View>
             </View>
           ))}
-          <Button label={`Otwórz ${fmt(from)}–${fmt(to)}`} onPress={() => add()} />
+          <Button label={saving ? 'Zapisuję…' : `Otwórz ${fmt(from)}–${fmt(to)}`} onPress={() => add()} />
         </View>
         <Text style={st.muted}>Klienci od razu zobaczą te godziny w rezerwacji masażu.</Text>
       </ScrollView>

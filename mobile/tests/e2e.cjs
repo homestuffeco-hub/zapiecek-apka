@@ -1,0 +1,150 @@
+// Test całej aplikacji w przeglądarce telefonu (Playwright), trzy tryby:
+//  preview — atrapa connectora Supabase (jak podgląd na claude.ai) → lokalny PostgreSQL z migracjami i katalogiem,
+//  demo    — dane przykładowe,
+//  live    — prawdziwa aplikacja bez dostępu do Supabase (sprawdza komunikat o braku połączenia).
+// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql.
+// Użycie (w mobile/): npx expo export --platform web --output-dir /tmp/web && PGHOST=… PGPORT=… node tests/e2e.cjs /tmp/web /tmp/shots preview
+const { chromium, devices } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const { execFileSync } = require('child_process');
+const [root, out, mode] = process.argv.slice(2); // mode: preview | demo | live
+const D = process.env.PGHOST || '/var/tmp/pgt'; // lokalny PostgreSQL z bazą testową (patrz nagłówek)
+const psql = (sql) => execFileSync('psql', ['-h', D, '-p', process.env.PGPORT || '5499', '-U', 'postgres', '-d', process.env.PGDATABASE || 'e2e', '-At', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const srv = http.createServer((q, r) => {
+  let p = path.join(root, decodeURIComponent(q.url.split('?')[0]));
+  if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(root, 'index.html');
+  r.end(fs.readFileSync(p));
+}).listen(8790);
+const results = [];
+const check = (cond, name) => { results.push(`${cond ? 'OK  ' : 'FAIL'} ${name}`); };
+const DOW = ['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'];
+const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}`; };
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
+  const pg = await ctx.newPage();
+  const errors = [];
+  pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  pg.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  const dialogs = [];
+  pg.on('dialog', async (d) => { dialogs.push(d.message()); await d.accept(); });
+  const lastDialog = () => dialogs[dialogs.length - 1] || '';
+  const go = async (p) => { await pg.goto('http://localhost:8790' + p); await pg.waitForTimeout(1800); };
+  const body = async () => (await pg.locator('body').innerText()).toLowerCase(); // nagłówki kart mają styl WIELKICH LITER
+
+  if (mode === 'preview') {
+    let calls = 0;
+    await pg.exposeFunction('__pgQuery', (sql) => {
+      calls++;
+      try { return { json: psql(`select coalesce(json_agg(t), '[]'::json) from (${sql}) t`) }; }
+      catch (e) { return { error: 'Failed to run sql query: ' + String(e.stderr || e.message) }; }
+    });
+    await pg.addInitScript(() => {
+      const mcp = { callTool: async (server, tool, input) => {
+        if (server !== 'Supabase' || tool !== 'execute_sql') throw { code: 'not_in_manifest', message: 'poza manifestem' };
+        const r = await window.__pgQuery(input.query);
+        if (r.error) throw { code: 'tool_error', message: JSON.stringify({ error: { name: 'HttpException', message: r.error } }) };
+        return { payload: { result: 'Below is the result of the SQL query.\n\n<untrusted-data-e2e>\n' + r.json + '\n</untrusted-data-e2e>\n\nUse this data' } };
+      } };
+      window.claude = { use: async (n) => (n === 'mcp' ? mcp : null) };
+    });
+
+    await go('/konto');
+    check((await body()).includes('podgląd na żywo'), 'konto: tryb podglądu na żywo');
+    check((await body()).includes('panel właściciela'), 'konto: właściciel widzi panel');
+
+    await go('/admin/masaze');
+    let t = await body();
+    check(t.includes('15 widocznych dla klientów · 1 ukrytych'), 'panel: 15 widocznych i 1 ukryty — prosto z bazy');
+    await pg.screenshot({ path: out + '/p-masaze.png', fullPage: true });
+
+    await pg.getByLabel('Masaż bambusami widoczny dla klientów').click(); await pg.waitForTimeout(1200);
+    check(psql("select active from services where name = 'Masaż bambusami'") === 'f', 'przełącznik chowa masaż w bazie');
+
+    await pg.getByText('+ Dodaj masaż').click(); await pg.waitForTimeout(1000);
+    await pg.getByLabel('Nazwa', { exact: true }).fill('Masaż czekoladą');
+    await pg.getByLabel('Cena za 60 minut').fill('210');
+    await pg.getByText('Nowość', { exact: true }).click();
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select s.badge || ' ' || v.duration_minutes || ' ' || v.price from services s join service_variants v on v.service_id = s.id where s.name = 'Masaż czekoladą'") === 'new 60 210.00',
+      'nowy masaż zapisany w bazie (Nowość, 60 min, 210 zł)');
+
+    await go('/admin/masaze');
+    await pg.getByLabel('Edytuj Masaż relaksacyjny', { exact: true }).click(); await pg.waitForTimeout(1200);
+    await pg.getByLabel('Cena za 60 minut').fill('199');
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select price from service_variants where id = md5('zapiecek:v-relaks-60')::uuid") === '199.00', 'zmiana ceny trafia do tego samego wariantu');
+
+    await go('/admin/kategorie');
+    await pg.getByLabel('Nazwa nowej kategorii').fill('relaks');
+    await pg.getByText('+ Dodaj kategorię').click(); await pg.waitForTimeout(1500);
+    check(lastDialog() === 'Taka kategoria już jest.', 'błąd z bazy pokazany po ludzku: „' + lastDialog() + '”');
+    await pg.getByLabel('Nazwa nowej kategorii').fill('Dla par');
+    await pg.getByText('+ Dodaj kategorię').click(); await pg.waitForTimeout(1500);
+    check(psql("select count(*) from service_categories where name = 'Dla par'") === '1', 'nowa kategoria w bazie');
+
+    await go('/admin/masazysci');
+    await pg.getByLabel('Edytuj Nowy masażysta 4').click(); await pg.waitForTimeout(1200);
+    await pg.getByLabel('Imię', { exact: true }).fill('Kasia');
+    await pg.getByText('Przyjmuje klientów', { exact: true }).click();
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select display_name || ' ' || active from providers where id = md5('zapiecek:t-nowy-4')::uuid") === 'Kasia true', 'masażystka Kasia zapisana i włączona');
+
+    await go('/grafik');
+    await pg.getByText('Siergiej (dochodzi)', { exact: true }).click(); await pg.waitForTimeout(300);
+    await pg.locator(`[aria-label^="${inDays(2)}"]`).first().click(); await pg.waitForTimeout(300);
+    await pg.getByText('Popołudnie 14:00–18:00').click(); await pg.waitForTimeout(1800);
+    check(psql("select count(*) from provider_shifts where provider_id = md5('zapiecek:t-siergiej')::uuid") === '1', 'dyżur Siergieja zapisany w bazie');
+    await pg.getByText('Popołudnie 14:00–18:00').click(); await pg.waitForTimeout(1500);
+    check(lastDialog().includes('nachodzi'), 'nakładający się dyżur odrzucony przez bazę');
+    await pg.screenshot({ path: out + '/p-grafik.png', fullPage: true });
+
+    await go('/masaz');
+    t = await body();
+    check(!t.includes('masaż bambusami') && t.includes('masaż czekoladą'), 'klient: ukryty znika, nowy widoczny');
+    await pg.getByText('Siergiej', { exact: true }).click(); await pg.waitForTimeout(300);
+    await pg.locator(`[aria-label="${inDays(2)}"]`).click(); await pg.waitForTimeout(500);
+    const hours = await pg.locator('text=/^\\d\\d:\\d\\d$/').allInnerTexts();
+    check(hours[0] === '14:00' && hours[hours.length - 1] === '17:00', 'godziny u Siergieja z dyżuru 14–18: ' + hours.join(' '));
+    await pg.getByText(hours[0], { exact: true }).click();
+    await pg.getByText('Nie mam przeciwwskazań do masażu').click();
+    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
+    check(lastDialog().toLowerCase().includes('w podglądzie rezerwacje są wyłączone'), 'w podglądzie rezerwacja jasno wyłączona');
+    await pg.screenshot({ path: out + '/p-masaz.png', fullPage: true });
+    check(calls > 10, `zapytania szły przez connector (${calls})`);
+  }
+
+  if (mode === 'demo') {
+    await pg.addInitScript(() => { window.__ZAPIECEK_MODE__ = 'demo'; });
+    await go('/konto');
+    check((await body()).includes('dane przykładowe'), 'demo: tryb danych przykładowych');
+    await go('/masaz');
+    const hours = await pg.locator('text=/^\\d\\d:\\d\\d$/').allInnerTexts();
+    await pg.getByText(hours[0], { exact: true }).click();
+    await pg.getByText('Nie mam przeciwwskazań do masażu').click();
+    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
+    check(lastDialog().startsWith('Zarezerwowano'), 'demo: rezerwacja lokalna działa');
+  }
+
+  if (mode === 'live') {
+    // Kontener nie ma dostępu do Supabase — sprawdzamy, że aplikacja nie udaje danych i mówi, co się dzieje.
+    await go('/');
+    const t = await body();
+    check(t.includes('brak połączenia') && t.includes('spróbuj ponownie'), 'live bez sieci: komunikat i „Spróbuj ponownie”');
+    check(!t.includes('masaż relaksacyjny'), 'live bez sieci: brak przykładowych masaży udających prawdziwe');
+    await go('/konto');
+    check((await body()).includes('zaloguj się') && (await body()).includes('nie masz konta? załóż je'), 'live: formularz logowania');
+    check(!(await body()).includes('panel właściciela'), 'live niezalogowany: brak panelu');
+    await go('/admin/masaze');
+    check((await body()).includes('tylko dla właściciela'), 'live niezalogowany: panel zablokowany');
+    await pg.screenshot({ path: out + '/l-konto.png' });
+  }
+
+  const realErrors = errors.filter((e) => !/Failed to fetch|ERR_|net::|supabase\.co/.test(e));
+  check(realErrors.length === 0, 'brak błędów w konsoli' + (realErrors.length ? ': ' + realErrors.slice(0, 3).join(' | ') : ''));
+  console.log(results.join('\n'));
+  await b.close(); srv.close();
+})().catch((e) => { console.log(results.join('\n')); console.log('PRZERWANO:', e.message.split('\n')[0]); process.exit(1); });

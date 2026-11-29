@@ -102,3 +102,6 @@ export function nextDays(count: number, from = new Date()): DayItem[] {
 }
 
 export const dayLabel = (d: DayItem) => `${d.dow}, ${d.num} ${d.mon}`;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+// np. „pon, 1 gru, 13:00” — bez Intl, działa tak samo na każdym telefonie
+export const formatDateTime = (d: Date) => `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;

@@ -64,7 +64,11 @@ export function fallBackToDemo(reason: string) {
 
 // ---------- wywołanie funkcji bazy ----------
 export class ApiError extends Error {
-  constructor(message: string, readonly code?: string) { super(message); }
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
 }
 
 const FN_NAME = /^[a-z_][a-z0-9_]*$/;
@@ -132,7 +136,8 @@ export function parseSqlRows(res: unknown): Record<string, unknown>[] {
 
 // Komunikaty z bazy po ludzku: bez kodów i technicznych dopisków.
 export function cleanMessage(msg: string): string {
-  const m = msg.match(/ERROR:\s+(?:[0-9A-Z]{5}:\s+)?([^\n]+)/);
+  // „Failed to run sql query: ERROR:  P0001: Wpisz nazwę…\nCONTEXT: …” — także gdy całość jest zapisana w JSON (\n jako tekst)
+  const m = msg.match(/ERROR:\s+(?:[0-9A-Z]{5}:\s+)?(.+?)(?:\\n|\n|"|$)/);
   let out = (m ? m[1] : msg).trim();
   try {
     const j = JSON.parse(out);

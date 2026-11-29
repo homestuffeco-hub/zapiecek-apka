@@ -16,6 +16,8 @@ shiftStore.subscribe(() => { if (getMode() === 'demo') set({ ...state, shifts: s
 type Row = { roomId: string | null; therapistId: string | null; start: string; end: string; id?: string };
 const DAYS_AHEAD = 15;
 
+export function clearAvailability() { set({ busy: [], shifts: [], loadedAt: 0 }); }
+
 export async function reloadAvailability() {
   if (getMode() === 'demo') { set({ busy: demoBusy, shifts: shiftStore.get(), loadedAt: Date.now() }); return; }
   const from = new Date(); from.setHours(0, 0, 0, 0);

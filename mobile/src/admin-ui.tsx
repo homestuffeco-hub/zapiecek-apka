@@ -1,5 +1,5 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSession } from './session';
 import { notify } from './ui';
@@ -112,12 +112,14 @@ export function act(p: Promise<unknown>) {
 }
 
 // Panel tylko dla właściciela. W aplikacji: konto z rolą właściciela; w podglądzie i trybie przykładowym — zawsze.
-export function OwnerGate({ children }: { children: React.ReactNode }) {
+export function OwnerGate({ children, title }: { children: React.ReactNode; title: string }) {
   const s = useSession();
-  if (!s.ready) return <View style={[as.screen, as.content]}><Text style={as.hint}>Wczytuję…</Text></View>;
+  const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!s.ready) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>Wczytuję…</Text></View>;
   if (s.isOwner) return <>{children}</>;
   return (
     <View style={[as.screen, as.content]}>
+      {header}
       <Card>
         <Text style={as.h2}>Tylko dla właściciela</Text>
         <Text style={as.body}>{s.me ? 'To konto nie ma uprawnień właściciela.' : 'Zaloguj się kontem właściciela, żeby zarządzać ofertą.'}</Text>

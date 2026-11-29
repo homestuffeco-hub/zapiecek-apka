@@ -14,7 +14,7 @@ const blank = (categoryId: string | null): Service => ({
 const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
 
 export default function AdminServiceEditScreen() {
-  return <OwnerGate><AdminServiceEdit /></OwnerGate>;
+  return <OwnerGate title="Masaż"><AdminServiceEdit /></OwnerGate>;
 }
 
 function AdminServiceEdit() {

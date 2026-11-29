@@ -17,7 +17,7 @@ const blank = (): Therapist => ({
 });
 
 export default function AdminTherapistEditScreen() {
-  return <OwnerGate><AdminTherapistEdit /></OwnerGate>;
+  return <OwnerGate title="Masażysta"><AdminTherapistEdit /></OwnerGate>;
 }
 
 function AdminTherapistEdit() {
