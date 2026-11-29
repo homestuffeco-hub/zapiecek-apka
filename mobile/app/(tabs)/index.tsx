@@ -3,6 +3,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isBookable, useCatalog } from '@/src/catalog';
 import { plural, seatsLeft } from '@/src/plural';
+import { useContent } from '@/src/content';
+import { PostCard } from '@/src/content-ui';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
@@ -30,6 +32,7 @@ export default function StartScreen() {
   const session = useSession();
   const cat = useCatalog();
   const { sauna, events } = useSauna();
+  const { posts } = useContent();
   const next = nextEvent(events);
   const tonight = sauna?.evenings[0];
   const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end ? tonight : null;
@@ -97,12 +100,9 @@ export default function StartScreen() {
           ))}
         </View>
 
-        <Card style={{ backgroundColor: '#4A3020', borderColor: '#4A3020' }}>
-          <Text style={[st.label, { color: C.text }]}>Promocja</Text>
-          <Text style={st.h2}>Masaż + wieczór w saunie we dwoje</Text>
-          <Text style={st.muted}>Voucher na święta, wyślesz od razu z aplikacji.</Text>
-          <Button label="Zobacz ofertę" style={{ alignSelf: 'flex-start' }} />
-        </Card>
+        {posts.slice(0, 3).map((p) => (
+          <PostCard key={p.id} p={p} onCta={p.ctaTarget ? () => router.push(p.ctaTarget as '/masaz') : undefined} />
+        ))}
 
         {next ? (
           <>

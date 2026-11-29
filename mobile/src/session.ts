@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { call, fetchMe, getMode, initBackend, onBackendChange, type Me, type Mode } from './backend';
 import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
+import { clearContent, reloadContent } from './content';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 
 export type MyBooking = {
@@ -53,11 +54,11 @@ export async function bootstrap() {
   if (started) return;
   started = true;
   await initBackend();
-  if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); }
+  if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); clearContent(); }
   load = async () => {
     const { isOwner } = await refreshSession();
     try {
-      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents()]);
+      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent()]);
       set({ ready: true, mode: getMode(), error: null });
     } catch (e) {
       set({ ready: true, mode: getMode(), error: (e as Error).message });

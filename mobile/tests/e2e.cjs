@@ -206,6 +206,28 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     t = await body();
     check(t.includes('wynajem całego obiektu') && t.includes('acme'), 'plan dnia: wynajem jutro');
     await pg.screenshot({ path: out + '/p-plan.png' });
+
+    // --- aktualności i Wiedza ---
+    await go('/admin/aktualnosci');
+    check((await body()).includes('szkic — klienci nie widzą'), 'panel: wpis startowy jako szkic');
+    await pg.getByLabel('Masaż + wieczór w saunie we dwoje na ekranie Start').click(); await pg.waitForTimeout(1500);
+    check(psql("select published_at is not null from posts where title like 'Masaż + wieczór%'") === 't', 'przełącznik publikuje wpis w bazie');
+    await go('/');
+    check((await body()).includes('masaż + wieczór w saunie we dwoje'), 'start: promocja z bazy');
+    await pg.screenshot({ path: out + '/p-start.png' });
+    await go('/wiedza');
+    t = await body();
+    check(t.includes('5 zasad dobrego saunowania') && t.includes('kiedy nie korzystać z sauny'), 'wiedza: artykuły z bazy');
+    await pg.getByLabel('Kiedy nie korzystać z sauny — przeciwwskazania').click(); await pg.waitForTimeout(800);
+    check((await body()).includes('nie porada medyczna'), 'artykuł otwiera się z pełną treścią');
+    await pg.screenshot({ path: out + '/p-artykul.png' });
+    await go('/admin/wiedza');
+    await pg.getByText('+ Nowy artykuł', { exact: true }).click(); await pg.waitForTimeout(1000);
+    await pg.getByLabel('Tytuł', { exact: true }).fill('Skóra po saunie');
+    await pg.getByLabel('Treść', { exact: true }).fill('Balsam i woda.');
+    await pg.getByText('Widoczny dla klientów', { exact: true }).click();
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(psql("select published from education_articles where title = 'Skóra po saunie'") === 't', 'nowy artykuł opublikowany w bazie');
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -229,6 +251,8 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
     await pg.getByText(/^Potwierdź/).click(); await pg.waitForTimeout(800);
     check(lastDialog().startsWith('Masz bilet'), 'demo: bilet na wydarzenie');
+    await go('/wiedza');
+    check((await body()).includes('5 zasad dobrego saunowania'), 'demo: artykuły w Wiedzy');
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
   }
 
