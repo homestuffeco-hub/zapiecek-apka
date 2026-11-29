@@ -1,12 +1,13 @@
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ModeBadge, OwnerGate } from '@/src/admin-ui';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
-import { ownerTasks } from '@/src/mock';
+import { reloadInquiries, useOwner } from '@/src/owner';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
+import { TasksCard } from '@/src/tasks';
 import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
@@ -19,8 +20,10 @@ export default function OwnerPanelScreen() {
 }
 
 function OwnerPanel() {
-  const [done, setDone] = useState<boolean[]>(ownerTasks.map(() => false));
   const [dayIdx, setDayIdx] = useState(0);
+  const { inquiries } = useOwner();
+  useEffect(() => { reloadInquiries().catch(() => {}); }, []);
+  const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
   const { sauna, events } = useSauna();
@@ -37,6 +40,10 @@ function OwnerPanel() {
     { label: 'Masaże', sub: `${cat.services.filter((x) => !x.archived && x.visible !== false).length} w ofercie`, to: '/admin/masaze' },
     { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
     { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
+  ] as const;
+  const tiles0 = [
+    { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
+    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${newInquiries === 1 ? 'nowe' : 'nowych'}` : 'firmy, urodziny, grupy', to: '/admin/zapytania' },
   ] as const;
   const tiles2 = [
     { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
@@ -57,6 +64,16 @@ function OwnerPanel() {
               <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
               <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
             </View>
+          ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {tiles0.map((x) => (
+            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
+              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
+              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
+              <Text style={{ color: x.label.startsWith('Zapytania') && newInquiries ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: x.label.startsWith('Zapytania') && newInquiries ? '700' : '400' }}>{x.sub}</Text>
+            </Pressable>
           ))}
         </View>
 
@@ -128,16 +145,7 @@ function OwnerPanel() {
         </View>
 
         <Text style={[t, { fontWeight: '800' }]}>Do zrobienia</Text>
-        <View style={{ backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 12 }}>
-          {ownerTasks.map((task, i) => (
-            <Pressable key={task} accessibilityRole="checkbox" accessibilityState={{ checked: done[i] }}
-              onPress={() => setDone(done.map((d, j) => (j === i ? !d : d)))}
-              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: '#9A5F24', backgroundColor: done[i] ? '#9A5F24' : 'transparent' }} />
-              <Text style={{ flex: 1, fontSize: 14, color: done[i] ? '#8A7B6E' : C.panelText, textDecorationLine: done[i] ? 'line-through' : 'none' }}>{task}</Text>
-            </Pressable>
-          ))}
-        </View>
+        <TasksCard />
       </ScrollView>
     </View>
   );

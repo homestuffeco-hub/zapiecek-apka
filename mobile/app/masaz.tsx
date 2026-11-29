@@ -5,6 +5,7 @@ import { bookMassage, useAvailability } from '@/src/availability';
 import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { cancelPolicy } from '@/src/mock';
+import { setMyBookingNote } from '@/src/owner';
 import { bookEvening, useSauna } from '@/src/sauna';
 import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, useSession } from '@/src/session';
@@ -73,8 +74,9 @@ export default function MassageScreen() {
     }
     setSaving(true);
     try {
-      await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
+      const bookingId = await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes });
+      if (note.trim()) await setMyBookingNote(bookingId, note).catch(() => {});
       let saunaNote = '';
       if (withSauna && evening) {
         try {
@@ -87,6 +89,7 @@ export default function MassageScreen() {
       await refreshBookings();
       setTime(null);
       setAddSauna(false);
+      setNote('');
       notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${saunaNote}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);

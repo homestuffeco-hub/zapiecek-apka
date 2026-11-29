@@ -1,0 +1,139 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { formatPrice } from '@/src/catalog';
+import { acceptInquiry, cancelRental, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus } from '@/src/owner';
+import { dayLabel, dayOf, formatDateTime, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
+
+const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fmtDur = (m: number) => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+const DAYS = nextDays(180).map((d) => isoDate(d.date));
+const statusColor = (q: Inquiry) =>
+  q.status === 'new' ? A.danger : q.status === 'accepted' ? A.ok : q.status === 'offer_sent' ? A.accent : A.muted;
+
+export default function AdminInquiryScreen() {
+  return <OwnerGate title="Zapytanie"><AdminInquiry /></OwnerGate>;
+}
+
+function AdminInquiry() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { inquiries, inquiriesLoaded } = useOwner();
+  const q = inquiries.find((x) => x.id === id) ?? null;
+  useEffect(() => { if (!inquiriesLoaded) reloadInquiries().catch(() => {}); }, [inquiriesLoaded]);
+  const [note, setNote] = useState<string | null>(null);
+  const [price, setPrice] = useState<string | null>(null);
+  const [day, setDay] = useState(DAYS[1]);
+  const [startMin, setStartMin] = useState(18 * 60);
+  const [duration, setDuration] = useState(5 * 60);
+  const [busy, setBusy] = useState(false);
+  const header = <Stack.Screen options={{ title: 'Zapytanie o wynajem', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!q) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{inquiriesLoaded ? 'Nie ma takiego zapytania.' : 'Wczytuję…'}</Text></View>;
+
+  const noteText = note ?? q.ownerNote ?? '';
+  const priceText = price ?? (q.price == null ? '' : String(q.price));
+  const dirty = (note != null && note !== (q.ownerNote ?? '')) || (price != null && price !== (q.price == null ? '' : String(q.price)));
+  const accepted = q.status === 'accepted';
+  const d0 = dayOf(day).date;
+  const start = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), 0, startMin);
+  const end = new Date(+start + duration * 60_000);
+  const nextDay = end.getDate() !== start.getDate();
+
+  const run = async (fn: () => Promise<void>, ok?: [string, string?]) => {
+    setBusy(true);
+    try { await fn(); if (ok) notify(ok[0], ok[1]); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
+  };
+  const setStatus = (status: InquiryStatus) => run(() => updateInquiry(q.id, { status }));
+  const saveNote = () => run(async () => { await updateInquiry(q.id, { ownerNote: noteText, price: priceText }); setNote(null); setPrice(null); }, ['Zapisano']);
+  const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
+  const accept = () => {
+    if (parsedPrice != null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) return notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 2500.');
+    confirmAsk('Zablokować termin?', `${dayLabel(dayOf(day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\nSauna i gabinety będą w tym czasie niedostępne dla klientów.`,
+      'Zablokuj', () => run(() => acceptInquiry(q.id, start, end, parsedPrice), ['Termin zablokowany', 'Wynajem jest w planie dnia. Wieczór w saunie w tym czasie klienci widzą jako wynajęty.']));
+  };
+  const cancel = () => confirmAsk('Odwołać wynajem?', 'Termin wróci do puli — klienci znowu będą mogli rezerwować saunę i masaże.', 'Odwołaj',
+    () => run(() => cancelRental(q.id), ['Wynajem odwołany']));
+
+  return (
+    <View style={as.screen}>
+      {header}
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <Text style={[as.hint, { color: statusColor(q), fontWeight: '800' }]}>{INQUIRY_STATUS[q.status]}</Text>
+        <Text style={as.h1}>{q.company ?? q.name}</Text>
+        <Card>
+          {q.company ? <Text style={as.body}>{q.name}</Text> : null}
+          {q.phone ? <Btn kind="link" label={`Zadzwoń: ${q.phone}`} onPress={() => Linking.openURL(`tel:${q.phone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
+          {q.email ? <Btn kind="link" label={`Napisz: ${q.email}`} onPress={() => Linking.openURL(`mailto:${q.email}?subject=${encodeURIComponent('Wynajem Sauny Zapiecek')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
+          <Text style={as.hint}>{[q.people ? `${q.people} osób` : null, q.when ? `termin: ${q.when}` : null].filter(Boolean).join(' · ') || 'Bez liczby osób i terminu'}</Text>
+          {q.message ? <Text style={as.body}>„{q.message}”</Text> : null}
+          <Text style={as.hint}>Wysłane {formatDateTime(new Date(q.createdAt))}</Text>
+        </Card>
+
+        {!accepted ? (
+          <Card>
+            <Label>Status</Label>
+            <View style={as.wrap}>
+              {(['new', 'offer_sent', 'rejected'] as InquiryStatus[]).map((s) => (
+                <Pill key={s} label={s === 'new' ? 'Nowe' : s === 'offer_sent' ? 'Oferta wysłana' : 'Odrzucone'} selected={q.status === s} onPress={() => setStatus(s)} />
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
+        <Card>
+          <Field label="Notatka" hint="Tylko dla Ciebie: ustalenia, menu, zaliczka…" value={noteText} onChangeText={setNote} multiline max={2000} />
+          <Row right={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <TextInput value={priceText} onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" placeholder="np. 2500"
+                placeholderTextColor="#A99A8C" accessibilityLabel="Cena oferty" style={[as.input, { width: 110, textAlign: 'right' }]} />
+              <Text style={as.body}>zł</Text>
+            </View>}>
+            <Label hint="Kwota za cały wynajem">Cena oferty</Label>
+          </Row>
+          {dirty ? <Btn label={busy ? 'Zapisuję…' : 'Zapisz notatkę i cenę'} onPress={saveNote} disabled={busy} /> : null}
+        </Card>
+
+        {accepted && q.start && q.end ? (
+          <Card style={{ borderColor: A.ok }}>
+            <Label>Zablokowany termin</Label>
+            <Text style={[as.body, { fontWeight: '800' }]}>{dayLabel(dayOf(isoDate(q.start)))} · {timeRange(q.start, q.end)}</Text>
+            <Text style={as.hint}>{q.price != null ? `Cena: ${formatPrice(q.price)} · ` : ''}w tym czasie sauna i gabinety są niedostępne dla klientów</Text>
+            <Btn label="Odwołaj wynajem" kind="danger" onPress={cancel} disabled={busy} />
+          </Card>
+        ) : null}
+
+        {!accepted && q.status !== 'rejected' ? (
+          <Card>
+            <Label hint="Gdy klient potwierdzi — zablokuj cały obiekt na ten czas">Przyjmij i zablokuj termin</Label>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {DAYS.map((iso) => {
+                const d = dayOf(iso);
+                const on = iso === day;
+                return (
+                  <Pressable key={iso} accessibilityRole="button" accessibilityLabel={`Wynajem ${dayLabel(d)}`} onPress={() => setDay(iso)}
+                    style={{ width: 54, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+                      borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
+                    <Text style={{ fontSize: 11, color: on ? '#fff' : A.muted }}>{d.dow}</Text>
+                    <Text style={{ fontSize: 17, fontWeight: '800', color: on ? '#fff' : A.text }}>{d.num}</Text>
+                    <Text style={{ fontSize: 10, color: on ? '#fff' : A.muted }}>{d.mon}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Row right={<Stepper label="Początek wynajmu" value={startMin} step={30} min={8 * 60} max={23 * 60 + 30} format={toHHMM} onChange={setStartMin} />}>
+              <Label>Od</Label>
+            </Row>
+            <Row right={<Stepper label="Czas wynajmu" value={duration} step={30} min={60} max={24 * 60} format={fmtDur} onChange={setDuration} />}>
+              <Label hint={`do ${formatTime(end)}${nextDay ? ' następnego dnia' : ''}`}>Jak długo</Label>
+            </Row>
+            <Btn label={busy ? 'Chwileczkę…' : `Zablokuj: ${dayLabel(dayOf(day))}, ${timeRange(start, end)}`} onPress={accept} disabled={busy} />
+          </Card>
+        ) : null}
+
+        <Btn label="Wróć do listy" kind="secondary" onPress={() => router.back()} />
+      </ScrollView>
+    </View>
+  );
+}

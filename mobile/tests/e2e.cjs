@@ -169,6 +169,43 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/p-wydarzenia.png', fullPage: true });
     await go('/');
     check((await body()).includes('najbliższe wydarzenie') && (await body()).includes('noc saunowa testowa'), 'start: najbliższe wydarzenie z bazy');
+
+    // --- narzędzia właściciela: zadania, zapytanie o wynajem, plan dnia ---
+    await go('/panel');
+    await pg.getByLabel('Nowe zadanie').fill('Zamówić ręczniki');
+    await pg.getByText('Na dziś', { exact: true }).click();
+    await pg.getByText('Dodaj', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(psql("select title || ' ' || (due_date = (now() at time zone 'Europe/Warsaw')::date) from tasks") === 'Zamówić ręczniki true', 'zadanie zapisane w bazie (na dziś)');
+    await pg.getByLabel('Zamówić ręczniki', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(psql("select done from tasks where title = 'Zamówić ręczniki'") === 't', 'odhaczone zadanie zapisane w bazie');
+    await pg.screenshot({ path: out + '/p-panel.png' });
+
+    await go('/zapytanie');
+    await pg.getByLabel('Imię i nazwisko').fill('Anna Testowa');
+    await pg.getByLabel('Firma (opcjonalnie)').fill('ACME');
+    await pg.getByLabel('Telefon').fill('600 200 300');
+    await pg.getByLabel('Liczba osób').fill('25');
+    await pg.getByLabel('Czego potrzebujecie?').fill('Wigilia firmowa');
+    await pg.getByText('Wyślij zapytanie', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(lastDialog().startsWith('Dziękujemy') && psql("select company || ' ' || people || ' ' || status from venue_inquiries") === 'ACME 25 new',
+      'zapytanie o wynajem zapisane w bazie');
+    await go('/admin/zapytania');
+    check((await body()).includes('acme · anna testowa'), 'zapytanie widoczne w panelu');
+    await pg.getByLabel('Zapytanie: ACME').click(); await pg.waitForTimeout(1200);
+    await pg.getByText('Oferta wysłana', { exact: true }).last().click(); await pg.waitForTimeout(1200); // lista zostaje pod spodem w stosie ekranów
+    check(psql('select status from venue_inquiries') === 'offer_sent', 'status „oferta wysłana” w bazie');
+    await pg.getByText(/^Zablokuj: /).click(); await pg.waitForTimeout(1800);
+    check(psql('select status from venue_inquiries') === 'accepted'
+      && psql('select count(*) from resource_reservations rr join venue_inquiries q on q.booking_id = rr.booking_id where rr.active') === '4',
+      'przyjęcie blokuje cały obiekt (4 zasoby)');
+    await pg.screenshot({ path: out + '/p-zapytanie.png' });
+    await go('/sauna');
+    check(await pg.locator(`[aria-label="${inDays(1)}, wynajęte"]`).count() === 1, 'klient: jutrzejszy wieczór wynajęty');
+    await go('/plan');
+    await pg.getByText('Jutro', { exact: true }).click(); await pg.waitForTimeout(1500);
+    t = await body();
+    check(t.includes('wynajem całego obiektu') && t.includes('acme'), 'plan dnia: wynajem jutro');
+    await pg.screenshot({ path: out + '/p-plan.png' });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 

@@ -177,6 +177,7 @@ export default function AccountScreen() {
           <Text style={st.muted}>Przypomnienia o wizytach wysyłamy zawsze — to część usługi.</Text>
         </Card>
 
+        {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
         {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={() => signOut()} /> : null}

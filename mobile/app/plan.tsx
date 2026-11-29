@@ -1,0 +1,172 @@
+import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
+import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
+import { plural } from '@/src/plural';
+import { eveningStatusLabel } from '@/src/sauna';
+import { useSession } from '@/src/session';
+import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
+import { notify } from '@/src/ui';
+
+// Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
+// masażysta — swoje masaże (z uwagami klientów) i swoje dyżury.
+const DAYS = nextDays(14);
+const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
+const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+
+export default function DayPlanScreen() {
+  const s = useSession();
+  if (!s.ready) return <View style={[as.screen, as.content]}>{title}<Text style={as.hint}>Wczytuję…</Text></View>;
+  if (!s.isOwner && !s.me?.therapistId) {
+    return (
+      <View style={[as.screen, as.content]}>
+        {title}
+        <Card>
+          <Text style={as.h2}>Plan dnia</Text>
+          <Text style={as.body}>Plan dnia widzą właściciel i masażyści. Zaloguj się swoim kontem.</Text>
+          <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />
+        </Card>
+      </View>
+    );
+  }
+  return <DayPlan />;
+}
+
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={[as.h2, { marginTop: 6 }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function DayPlan() {
+  const [day, setDay] = useState(isoDate(new Date()));
+  const [agenda, setAgenda] = useState<Agenda | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setAgenda(null); setError(null);
+    loadAgenda(day).then((a) => { if (alive) setAgenda(a); }).catch((e) => { if (alive) setError((e as Error).message); });
+    return () => { alive = false; };
+  }, [day, version]);
+
+  const a = agenda;
+  const ev = a?.sauna && a.sauna.status !== 'closed' ? a.sauna : null;
+  const summary = a ? [
+    `${a.massages.length} ${plural(a.massages.length, 'masaż', 'masaże', 'masaży')}`,
+    a.owner && ev ? `sauna: ${ev.taken}/${ev.capacity}` : null,
+    a.owner && a.events.length ? `${a.events.length} ${plural(a.events.length, 'wydarzenie', 'wydarzenia', 'wydarzeń')}` : null,
+    a.owner && a.rentals.length ? 'wynajem obiektu' : null,
+  ].filter(Boolean).join(' · ') : '';
+  const empty = a && !a.massages.length && !a.shifts.length && !ev && !a.events.length && !a.rentals.length && !a.tasks.length;
+
+  return (
+    <View style={as.screen}>
+      {title}
+      <ScrollView contentContainerStyle={as.content}>
+        <ModeBadge />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          {DAYS.map((d, i) => {
+            const iso = isoDate(d.date);
+            const on = iso === day;
+            return (
+              <Pressable key={iso} accessibilityRole="button" accessibilityLabel={dayLabel(d)} onPress={() => setDay(iso)}
+                style={{ paddingHorizontal: 12, minHeight: 38, borderRadius: 19, justifyContent: 'center', borderWidth: 1,
+                  borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
+                <Text style={{ color: on ? '#fff' : A.text, fontWeight: '700', fontSize: 13 }}>{i === 0 ? 'Dziś' : i === 1 ? 'Jutro' : `${d.dow} ${d.num}`}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <Text style={as.h1}>{dayLabel(dayOf(day))}</Text>
+        {a ? <Text style={as.hint}>{summary}</Text> : null}
+        {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
+        {!a && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
+        {empty ? <Card><Text style={as.body}>Spokojny dzień — nic nie zaplanowano.</Text></Card> : null}
+
+        {a?.massages.length ? (
+          <Section label="Masaże">
+            {a.massages.map((m) => (
+              <Card key={m.bookingId} style={{ gap: 6, borderLeftWidth: 5, borderLeftColor: m.color }}>
+                <Text style={[as.body, { fontWeight: '800' }]}>{timeRange(m.start, m.end)} · {m.client}</Text>
+                <Text style={as.hint}>{m.service ?? 'Masaż'}{m.minutes ? ` · ${m.minutes} min` : ''} · {m.therapist} · {m.room}{m.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+                {m.note ? (
+                  <View style={{ backgroundColor: A.accentSoft, borderRadius: 10, padding: 8 }}>
+                    <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>Uwagi klienta: </Text>{m.note}</Text>
+                  </View>
+                ) : null}
+                {m.phone || m.email ? (
+                  <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
+                    {m.phone ? <Btn kind="link" label={`Zadzwoń: ${m.phone}`} onPress={() => Linking.openURL(`tel:${m.phone!.replace(/\s/g, '')}`)} /> : null}
+                    {m.email ? <Btn kind="link" label={m.email} onPress={() => Linking.openURL(`mailto:${m.email}`)} /> : null}
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </Section>
+        ) : null}
+
+        {a?.owner && ev ? (
+          <Section label="Sauna">
+            <Pressable accessibilityRole="button" accessibilityLabel="Wieczór w saunie — goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
+              <Card style={{ gap: 4 }}>
+                <Text style={[as.body, { fontWeight: '800' }]}>{ev.start && ev.end ? timeRange(ev.start, ev.end) : ''} · {osob(ev.taken)} z {ev.capacity}</Text>
+                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zobaczyć gości</Text>
+              </Card>
+            </Pressable>
+          </Section>
+        ) : null}
+
+        {a?.owner && a.events.length ? (
+          <Section label="Wydarzenia">
+            {a.events.map((e) => (
+              <Pressable key={e.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: e.id } })}>
+                <Card style={{ gap: 4 }}>
+                  <Text style={[as.body, { fontWeight: '800' }]}>{timeRange(e.start, e.end)} · {e.title}</Text>
+                  <Text style={as.hint}>{e.type} · sprzedane {e.taken} z {e.capacity}</Text>
+                </Card>
+              </Pressable>
+            ))}
+          </Section>
+        ) : null}
+
+        {a?.owner && a.rentals.length ? (
+          <Section label="Wynajem całego obiektu">
+            {a.rentals.map((r) => (
+              <Card key={r.bookingId} style={{ gap: 4, borderLeftWidth: 5, borderLeftColor: A.accent }}>
+                <Text style={[as.body, { fontWeight: '800' }]}>{timeRange(r.start, r.end)} · {r.name}</Text>
+                {r.note ? <Text style={as.hint}>{r.note}</Text> : null}
+              </Card>
+            ))}
+          </Section>
+        ) : null}
+
+        {a?.shifts.length ? (
+          <Section label="Dyżury">
+            {a.shifts.map((s, i) => (
+              <Text key={`${s.therapistId}-${i}`} style={as.body}>{timeRange(s.start, s.end)} · {s.therapist}</Text>
+            ))}
+          </Section>
+        ) : null}
+
+        {a?.owner && a.tasks.length ? (
+          <Section label="Zadania na ten dzień">
+            {a.tasks.map((t) => (
+              <Pressable key={t.id} accessibilityRole="checkbox" accessibilityState={{ checked: false }} accessibilityLabel={t.title}
+                onPress={() => setTaskDone(t.id, true).then(() => setVersion((v) => v + 1)).catch((e) => notify('Nie udało się', (e as Error).message))}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: A.accent }} />
+                <Text style={[as.body, { flex: 1 }, t.important && { fontWeight: '700' }]}>{t.important ? '❗ ' : ''}{t.title}
+                  {t.dueDate && t.dueDate < day ? <Text style={{ color: A.danger, fontSize: 12 }}>  (zaległe)</Text> : null}</Text>
+              </Pressable>
+            ))}
+          </Section>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}

@@ -51,12 +51,12 @@ export function clearSauna() { set({ sauna: null, types: [], events: [], ownerEv
 let loadDays = 14;
 
 // ---------- odczyt ----------
-type Raw = Record<string, unknown>;
+export type Raw = Record<string, unknown>;
 const num = (v: unknown) => Number(v ?? 0);
 const price = (v: unknown) => (v == null ? null : Number(v));
 const date = (v: unknown) => (v ? new Date(String(v)) : null);
 
-function parseEvening(r: Raw): Evening {
+export function parseEvening(r: Raw): Evening {
   return {
     date: String(r.date), sessionId: (r.sessionId as string) ?? null, start: date(r.start), end: date(r.end),
     capacity: num(r.capacity), taken: num(r.taken), left: num(r.left), price: price(r.price),
