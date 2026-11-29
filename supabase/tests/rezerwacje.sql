@@ -1,6 +1,6 @@
 \set ON_ERROR_STOP 0
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
-insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-000000000001','Klient A','client'),('00000000-0000-0000-0000-000000000002','Klient B','client');
+insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-000000000001','Klient A','client'),('00000000-0000-0000-0000-000000000002','Klient B','client') on conflict (id) do update set full_name = excluded.full_name, role = excluded.role;
 insert into locations(id,name) values ('10000000-0000-0000-0000-000000000000','Sauna Zapiecek');
 insert into resources(id,location_id,kind,name) values ('20000000-0000-0000-0000-000000000000','10000000-0000-0000-0000-000000000000','venue','Cały obiekt');
 insert into resources(id,location_id,parent_id,kind,name,buffer_minutes) values ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000000','20000000-0000-0000-0000-000000000000','massage_room','Gabinet 1',15);
@@ -44,7 +44,7 @@ select count(*) as wszystkich_rezerwacji from bookings;
 -- ===== Wynajem całego obiektu (dodane 29.11.2026, wersja v4) =====
 reset test.uid;
 insert into auth.users values ('00000000-0000-0000-0000-0000000000aa');
-insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-0000000000aa','Wlasciciel','admin');
+insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-0000000000aa','Wlasciciel','admin') on conflict (id) do update set full_name = excluded.full_name, role = excluded.role;
 insert into bookings(id,location_id,client_id) values ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000000','00000000-0000-0000-0000-0000000000aa');
 insert into sessions(id,service_id,resource_id,starts_at,ends_at,capacity) values ('50000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002', date_trunc('day',now())+interval '2 day 19 hours', date_trunc('day',now())+interval '2 day 22 hours', 12);
 \echo '--- V1: wynajem obiektu jutro 9-12 (koliduje z masażem 10:00 i turą sauny z gośćmi) → błąd'
@@ -75,7 +75,7 @@ select book_session('50000000-0000-0000-0000-000000000001',1);
 -- ===== Grafik masażystów: dyżury dochodzących (migracja 0002) =====
 reset role; reset test.uid;
 insert into auth.users values ('00000000-0000-0000-0000-0000000000b1');
-insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-0000000000b1','Gość 1','external_therapist');
+insert into profiles(id,full_name,role) values ('00000000-0000-0000-0000-0000000000b1','Gość 1','external_therapist') on conflict (id) do update set full_name = excluded.full_name, role = excluded.role;
 insert into providers(id,location_id,display_name,is_external,profile_id) values ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000000','Gość 1',true,'00000000-0000-0000-0000-0000000000b1');
 insert into resources(id,location_id,parent_id,kind,name,buffer_minutes) values ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000000','20000000-0000-0000-0000-000000000000','massage_room','Gabinet 2',15);
 grant insert, update, delete on provider_shifts to authenticated;
