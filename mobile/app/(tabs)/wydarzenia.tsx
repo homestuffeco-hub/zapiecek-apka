@@ -1,14 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Switch, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
+import { setEventsNotify, useMySettings } from '@/src/settings';
 import { dayOf, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, CheckRow, Chip, Counter, notify, st } from '@/src/ui';
+import { AppSwitch, Button, Card, CheckRow, Chip, Counter, notify, st } from '@/src/ui';
 
 const bilety = (n: number) => `${n} ${plural(n, 'bilet', 'bilety', 'biletów')}`;
 const leftText = (e: SaunaEvent) =>
@@ -23,7 +24,7 @@ export default function EventsScreen() {
   const [seats, setSeats] = useState(1);
   const [healthOk, setHealthOk] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [notifyOn, setNotifyOn] = useState(true); // domyślnie włączone (decyzja właściciela)
+  const settings = useMySettings(); // domyślnie włączone (decyzja właściciela); zalogowany — zapis w bazie
   const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
   const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
 
@@ -127,8 +128,8 @@ export default function EventsScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={[st.muted, { flex: 1 }]}>Powiadom mnie o nowych wydarzeniach</Text>
-          <Switch value={notifyOn} onValueChange={setNotifyOn} trackColor={{ true: C.accent, false: C.line }}
-            accessibilityLabel="Powiadomienia o wydarzeniach" />
+          <AppSwitch value={settings.events} label="Powiadomienia o wydarzeniach"
+            onChange={(v) => { setEventsNotify(v).catch((err) => notify('Nie udało się zapisać', (err as Error).message)); }} />
         </View>
       </ScrollView>
     </SafeAreaView>

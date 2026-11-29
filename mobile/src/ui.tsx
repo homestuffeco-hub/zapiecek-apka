@@ -1,4 +1,4 @@
-import { Alert, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View, type ViewStyle } from 'react-native';
 import { C, R, S } from './theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -96,4 +96,10 @@ export function CheckRow({ label, checked, onToggle }: { label: string; checked:
       <Text style={[st.body, { flex: 1 }]}>{label}</Text>
     </Pressable>
   );
+}
+
+// Przełącznik w kolorach marki (na web React Native potrzebuje osobnych kolorów „włączonego” kciuka).
+export function AppSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const web = { activeThumbColor: C.text, activeTrackColor: C.accent } as object;
+  return <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent, false: C.line }} thumbColor={C.text} accessibilityLabel={label} {...web} />;
 }

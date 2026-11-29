@@ -265,6 +265,10 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/konto');
     check((await body()).includes('zaloguj się') && (await body()).includes('nie masz konta? załóż je'), 'live: formularz logowania');
     check(!(await body()).includes('panel właściciela'), 'live niezalogowany: brak panelu');
+    await pg.getByText('Nie masz konta? Załóż je', { exact: true }).click(); await pg.waitForTimeout(400);
+    check(await pg.getByLabel('Rejestracja: Promocje SMS').isChecked() && await pg.getByLabel('Rejestracja: Newsletter e-mail').isChecked(),
+      'rejestracja: przełączniki promocji domyślnie włączone');
+    await pg.screenshot({ path: out + '/l-rejestracja.png' });
     await go('/admin/masaze');
     check((await body()).includes('tylko dla właściciela'), 'live niezalogowany: panel zablokowany');
     await pg.screenshot({ path: out + '/l-konto.png' });

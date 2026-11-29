@@ -5,6 +5,7 @@ import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
+import { loadMySettings } from './settings';
 
 export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
@@ -38,6 +39,7 @@ export async function refreshSession() {
   try {
     me = await fetchMe();
     if (me) bookings = (await call<MyBooking[]>('app_my_bookings')) ?? [];
+    await loadMySettings(!!me).catch(() => {});
   } catch (e) {
     error = (e as Error).message;
   }

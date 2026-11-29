@@ -1,25 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
 import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
+import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, setConsent, useMySettings, type ConsentKey } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
 import { refreshBookings, useSession, type MyBooking } from '@/src/session';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
+import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
 
-// Zgody marketingowe: osobne, domyślnie włączone (decyzja właściciela 29.11.2026), zapisywane z datą do tabeli consents.
-const consentLabels = {
-  marketing_push: 'Promocje i nowości w powiadomieniach',
-  marketing_sms: 'Promocje SMS',
-  marketing_email: 'Newsletter e-mail',
-} as const;
-type ConsentKey = keyof typeof consentLabels;
-
+// Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
 const roleLabel = (role?: string, therapist?: string | null) =>
   role === 'admin' ? 'Właściciel' : therapist ? 'Masażysta' : 'Klient';
@@ -31,6 +25,7 @@ function AuthForm() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({ ...DEFAULT_CONSENTS });
 
   const submit = async () => {
     if (!email.includes('@')) return notify('Wpisz adres e-mail');
@@ -40,7 +35,7 @@ function AuthForm() {
       if (mode === 'login') {
         await signIn(email, password);
       } else {
-        const r = await signUp(email, password, name);
+        const r = await signUp(email, password, name, consents);
         if (r.needsConfirmation) setSentTo(email.trim());
       }
     } catch (e) {
@@ -73,6 +68,18 @@ function AuthForm() {
       <TextInput value={password} onChangeText={setPassword} placeholder={mode === 'register' ? 'Hasło (min. 8 znaków)' : 'Hasło'}
         placeholderTextColor="#8A7B6E" secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
         style={input} accessibilityLabel="Hasło" onSubmitEditing={submit} />
+      {mode === 'register' ? (
+        <View style={{ gap: 2 }}>
+          <Text style={st.muted}>Chcę dostawać informacje o promocjach i nowościach:</Text>
+          {CONSENT_KEYS.map((k) => (
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+              <Text style={[st.body, { flex: 1 }]}>{CONSENT_LABELS[k]}</Text>
+              <AppSwitch value={consents[k]} onChange={(v) => setConsents({ ...consents, [k]: v })} label={`Rejestracja: ${CONSENT_LABELS[k]}`} />
+            </View>
+          ))}
+          <Text style={st.muted}>Możesz to zmienić w każdej chwili w Koncie.</Text>
+        </View>
+      ) : null}
       <Button label={busy ? 'Chwileczkę…' : mode === 'login' ? 'Zaloguj' : 'Załóż konto'} onPress={busy ? undefined : submit} />
       <Button variant="ghost" label={mode === 'login' ? 'Nie masz konta? Załóż je' : 'Masz konto? Zaloguj się'}
         onPress={() => setMode(mode === 'login' ? 'register' : 'login')} />
@@ -111,9 +118,8 @@ function BookingRow({ b }: { b: MyBooking }) {
 
 export default function AccountScreen() {
   const s = useSession();
-  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({
-    marketing_push: true, marketing_sms: true, marketing_email: true,
-  });
+  const settings = useMySettings();
+  const toggleConsent = (k: ConsentKey, v: boolean) => setConsent(k, v).catch((e) => notify('Nie udało się zapisać', (e as Error).message));
   const live = s.mode === 'live';
   const canSchedule = s.isOwner || !!s.me?.therapistId;
 
@@ -165,17 +171,18 @@ export default function AccountScreen() {
           </Card>
         ) : null}
 
-        <Card>
-          <Text style={st.label}>Zgody</Text>
-          {(Object.keys(consentLabels) as ConsentKey[]).map((k) => (
-            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
-              <Text style={[st.body, { flex: 1 }]}>{consentLabels[k]}</Text>
-              <Switch value={consents[k]} onValueChange={(v) => setConsents({ ...consents, [k]: v })}
-                trackColor={{ true: C.accent, false: C.line }} accessibilityLabel={consentLabels[k]} />
-            </View>
-          ))}
-          <Text style={st.muted}>Przypomnienia o wizytach wysyłamy zawsze — to część usługi.</Text>
-        </Card>
+        {!live || s.me ? (
+          <Card>
+            <Text style={st.label}>Powiadomienia</Text>
+            {CONSENT_KEYS.map((k) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+                <Text style={[st.body, { flex: 1 }]}>{CONSENT_LABELS[k]}</Text>
+                <AppSwitch value={settings.consents[k]} onChange={(v) => toggleConsent(k, v)} label={CONSENT_LABELS[k]} />
+              </View>
+            ))}
+            <Text style={st.muted}>Przypomnienia o wizytach wysyłamy zawsze — to część usługi.</Text>
+          </Card>
+        ) : null}
 
         {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
