@@ -5,7 +5,8 @@ import { ModeBadge, OwnerGate } from '@/src/admin-ui';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { ownerTasks } from '@/src/mock';
-import { nextDays, dayLabel } from '@/src/slots';
+import { nextEvent, useSauna } from '@/src/sauna';
+import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
@@ -22,6 +23,9 @@ function OwnerPanel() {
   const [dayIdx, setDayIdx] = useState(0);
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
+  const { sauna, events } = useSauna();
+  const tonight = sauna?.evenings[0];
+  const upcomingEvent = nextEvent(events);
   const day = DAYS[dayIdx];
   const rooms = roomsOf(cat);
   const nameOf = (id: string | null) => cat.therapists.find((x) => x.id === id)?.name ?? '';
@@ -34,6 +38,11 @@ function OwnerPanel() {
     { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
     { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
   ] as const;
+  const tiles2 = [
+    { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
+    { label: 'Wydarzenia', sub: `${events.length} ${events.length === 1 ? 'nadchodzące' : 'nadchodzących'}`, to: '/admin/wydarzenia' },
+  ] as const;
+  const saunaToday = tonight && tonight.status !== 'closed' && tonight.date === isoDate(new Date()) ? `${tonight.taken}/${tonight.capacity}` : '—';
   const t = { color: C.panelText };
   const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
 
@@ -43,7 +52,7 @@ function OwnerPanel() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <ModeBadge />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {[[String(massages.length), 'masaży'], [String(dayShifts.length), 'dyżurów dochodzących'], [String(cat.therapists.filter((x) => x.active).length), 'masażystów']].map(([n, l]) => (
+          {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
             <View key={l} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12 }}>
               <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
               <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
@@ -61,6 +70,23 @@ function OwnerPanel() {
             </Pressable>
           ))}
         </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {tiles2.map((x) => (
+            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
+              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
+              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
+              <Text style={{ color: x.label === 'Sauna' && sauna?.price == null ? '#B3261E' : '#6B5A4C', fontSize: 12 }}>{x.sub}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {upcomingEvent ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: upcomingEvent.id } })}
+            style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
+            <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Najbliższe wydarzenie · {dayLabel(dayOf(isoDate(upcomingEvent.start)))}</Text>
+            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{upcomingEvent.title}</Text>
+            <Text style={{ color: '#6B5A4C', fontSize: 12 }}>sprzedane {upcomingEvent.taken} z {upcomingEvent.capacity}{upcomingEvent.waiting ? ` · czeka ${upcomingEvent.waiting}` : ''}</Text>
+          </Pressable>
+        ) : null}
         <Pressable accessibilityRole="button" onPress={() => router.push('/grafik')}
           style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
           <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Grafik masażystów</Text>

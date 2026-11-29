@@ -70,3 +70,30 @@ export function confirmAsk(title: string, message: string, yesLabel: string, onY
     Alert.alert(title, message, [{ text: 'Anuluj', style: 'cancel' }, { text: yesLabel, style: 'destructive', onPress: onYes }]);
   }
 }
+
+// Licznik osób / biletów (− 2 +).
+export function Counter({ label, value, min, max, onChange }: {
+  label: string; value: number; min: number; max: number; onChange: (v: number) => void;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ color: C.text, fontWeight: '700' }}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Button label="−" variant="ghost" onPress={() => onChange(Math.max(min, value - 1))} style={value <= min ? { opacity: 0.4 } : undefined} />
+        <Text accessibilityLabel={`${label}: ${value}`} style={{ color: C.text, fontSize: 18, fontWeight: '800', minWidth: 28, textAlign: 'center' }}>{value}</Text>
+        <Button label="+" variant="ghost" onPress={() => onChange(Math.min(max, value + 1))} style={value >= max ? { opacity: 0.4 } : undefined} />
+      </View>
+    </View>
+  );
+}
+
+// Pole „zaznacz” (np. brak przeciwwskazań).
+export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={onToggle}
+      style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: checked ? C.accent : 'transparent' }} />
+      <Text style={[st.body, { flex: 1 }]}>{label}</Text>
+    </Pressable>
+  );
+}

@@ -1,42 +1,129 @@
-import { plural } from '../../src/plural';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { events } from '@/src/mock';
+import { formatPrice } from '@/src/catalog';
+import { plural } from '@/src/plural';
+import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
+import { refreshBookings, useSession } from '@/src/session';
+import { dayOf, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, Chip, st, notify } from '@/src/ui';
+import { Button, Card, CheckRow, Chip, Counter, notify, st } from '@/src/ui';
 
-const filters = ['Wszystkie', 'Noce saunowe', 'Ceremonie'];
+const bilety = (n: number) => `${n} ${plural(n, 'bilet', 'bilety', 'biletów')}`;
+const leftText = (e: SaunaEvent) =>
+  e.status === 'full' ? 'Brak miejsc' : e.status === 'started' ? 'Trwa — zapisy zamknięte' : e.status === 'private' ? 'Wydarzenie prywatne'
+    : `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.capacity} ${plural(e.capacity, 'biletu', 'biletów', 'biletów')}`;
 
 export default function EventsScreen() {
-  const [filter, setFilter] = useState(filters[0]);
+  const { events, types, loaded } = useSauna();
+  const session = useSession();
+  const [filter, setFilter] = useState('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [seats, setSeats] = useState(1);
+  const [healthOk, setHealthOk] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [notifyOn, setNotifyOn] = useState(true); // domyślnie włączone (decyzja właściciela)
-  const shown = events.filter((e) =>
-    filter === 'Wszystkie' ? true : filter === 'Ceremonie' ? e.title.includes('Ceremonia') : !e.title.includes('Ceremonia'));
+  const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
+  const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
+
+  const needLogin = () => {
+    if (session.mode === 'live' && !session.me) {
+      notify('Zaloguj się', 'Żeby zarezerwować bilet, zaloguj się albo załóż konto — zajmie to minutę.');
+      router.push('/konto');
+      return true;
+    }
+    return false;
+  };
+  const book = async (e: SaunaEvent) => {
+    const n = Math.min(seats, Math.max(1, Math.min(MAX_SEATS, e.left)));
+    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (needLogin()) return;
+    setSaving(true);
+    try {
+      await bookEvent(e.id, n);
+      await refreshBookings();
+      setOpenId(null);
+      notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. Płatność na miejscu.`);
+    } catch (err) {
+      notify('Nie udało się zarezerwować', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const waitlist = async (e: SaunaEvent) => {
+    if (needLogin()) return;
+    try {
+      if (e.meWaiting) { await leaveWaitlist(e.id); notify('Wypisano z listy oczekujących'); }
+      else { await joinWaitlist(e.id, seats); notify('Jesteś na liście oczekujących', 'Gdy zwolni się miejsce, damy znać.'); }
+    } catch (err) {
+      notify('Nie udało się', (err as Error).message);
+    }
+  };
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
         <Text style={st.h1}>Wydarzenia</Text>
         <Text style={st.muted}>Noce saunowe, ceremonie, warsztaty</Text>
-        <View style={st.wrap}>
-          {filters.map((f) => <Chip key={f} label={f} selected={f === filter} onPress={() => setFilter(f)} />)}
-        </View>
+        {usedTypes.length > 1 ? (
+          <View style={st.wrap}>
+            <Chip label="Wszystkie" selected={filter === 'all'} onPress={() => setFilter('all')} />
+            {usedTypes.map((t) => <Chip key={t.id} label={t.name} selected={filter === t.id} onPress={() => setFilter(t.id)} />)}
+          </View>
+        ) : null}
 
-        {shown.map((e) => (
-          <Card key={e.id}>
-            <Text style={st.label}>{e.day} {e.month} · {e.time}</Text>
-            <Text style={st.h2}>{e.title}</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ color: e.left === 0 ? C.danger : C.text, fontWeight: '700' }}>
-                {e.left === 0 ? 'Brak miejsc' : `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.total} biletów`}
-              </Text>
-              <Text style={{ color: C.text, fontWeight: '800' }}>{e.price}</Text>
-            </View>
-            <Button label={e.left === 0 ? 'Lista oczekujących' : 'Zarezerwuj bilet'}
-              onPress={() => notify(e.left === 0 ? 'Zapisano na listę' : 'Masz bilet', 'Kod QR znajdziesz w zakładce Konto.')} />
+        {!shown.length ? (
+          <Card>
+            <Text style={st.body}>{loaded || session.ready ? 'Wkrótce nowe wydarzenia.' : 'Wczytuję…'}</Text>
+            <Text style={st.muted}>Włącz powiadomienia poniżej — damy znać, gdy ruszą zapisy.</Text>
           </Card>
-        ))}
+        ) : null}
+
+        {shown.map((e) => {
+          const d = dayOf(isoDate(e.start));
+          const open = openId === e.id;
+          const max = Math.max(1, Math.min(MAX_SEATS, e.left));
+          return (
+            <Card key={e.id}>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{d.num}</Text>
+                  <Text style={[st.muted, { fontSize: 11, textTransform: 'uppercase' }]}>{d.mon}</Text>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={st.label}>{e.type} · {d.dow} {timeRange(e.start, e.end)}</Text>
+                  <Text style={st.h2}>{e.title}</Text>
+                </View>
+              </View>
+              {e.description ? <Text style={st.muted} numberOfLines={open ? undefined : 2}>{e.description}</Text> : null}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                <Text style={{ color: e.status === 'open' ? C.text : C.danger, fontWeight: '700', flex: 1 }}>{leftText(e)}</Text>
+                <Text style={{ color: C.text, fontWeight: '800' }}>{e.price != null ? formatPrice(e.price) : ''}</Text>
+              </View>
+              {e.mine > 0 ? <Text style={{ color: C.accent, fontWeight: '700' }}>Masz {bilety(e.mine)} — szczegóły w zakładce Konto.</Text> : null}
+
+              {e.status === 'open' && !open ? (
+                <Button label="Zarezerwuj bilet" onPress={() => { setOpenId(e.id); setSeats(1); setHealthOk(false); }} />
+              ) : null}
+              {e.status === 'open' && open ? (
+                <View style={{ gap: 8 }}>
+                  <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
+                  <CheckRow label="Nie mam przeciwwskazań do korzystania z sauny" checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                  <View style={st.row}>
+                    <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => setOpenId(null)} />
+                    <Button label={saving ? 'Rezerwuję…' : `Potwierdź${e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
+                      style={{ flex: 2, ...(!healthOk || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
+                  </View>
+                </View>
+              ) : null}
+              {e.status === 'full' ? (
+                <Button label={e.meWaiting ? 'Wypisz mnie z listy oczekujących' : 'Lista oczekujących'} variant={e.meWaiting ? 'ghost' : 'primary'}
+                  onPress={() => waitlist(e)} />
+              ) : null}
+            </Card>
+          );
+        })}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={[st.muted, { flex: 1 }]}>Powiadom mnie o nowych wydarzeniach</Text>

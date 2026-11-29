@@ -35,30 +35,26 @@ export const initialShifts: Shift[] = [
 
 export const cancelPolicy = 'Bezpłatna zmiana lub odwołanie do [X] h przed wizytą.'; // [DO POTWIERDZENIA]
 
-// ---------- SAUNA: jedno wejście na cały wieczór ----------
-export const saunaEvening = {
-  time: '17:00–23:00',
-  price: '[CENA]', // za osobę [DO POTWIERDZENIA]
+// ---------- SAUNA I WYDARZENIA (tylko tryb przykładowy; prawdziwe dane: src/sauna.ts → baza) ----------
+// Jedno wejście na cały wieczór 17:00–23:00 z dostępem do wszystkiego. Cenę, limit i dni ustawia właściciel w panelu.
+export const saunaDemo = {
+  name: 'Wieczór w saunie',
+  short: 'Jedno wejście na cały wieczór — korzystasz ze wszystkiego',
+  description: 'Sauna sucha — do 15 osób\nSauna mokra — do 8 osób\nBasen\nPrysznice\nDomki\nLeżaki\nOgnisko',
   capacity: 23, // limit osób na wieczór [DO POTWIERDZENIA] (roboczo: 15 + 8 miejsc w saunach)
-  included: [
-    'Sauna sucha — do 15 osób',
-    'Sauna mokra — do 8 osób',
-    'Basen',
-    'Prysznice',
-    'Domki',
-    'Leżaki',
-    'Ognisko',
-  ],
+  hours: ['17:00', '23:00'] as [string, string],
+  takenByOffset: { 0: 12, 1: 6, 2: 21, 3: 23, 5: 17, 6: 19 } as Record<number, number>, // zapisani: dziś + n dni
 };
-// Ile osób już zapisanych na dany wieczór (przykład): klucz = przesunięcie dnia od dziś
-export const eveningTaken: Record<number, number> = { 0: 12, 1: 6, 2: 21, 3: 23, 5: 17, 6: 19 };
 
-// ---------- WYDARZENIA ----------
-export type EventItem = { id: string; day: string; month: string; title: string; time: string; left: number; total: number; price: string };
-export const events: EventItem[] = [
-  { id: 'e1', day: '12', month: 'GRU', title: 'Noc saunowa: ceremonie zapachowe', time: '19:00–01:00', left: 8, total: 30, price: '[CENA]' },
-  { id: 'e2', day: '20', month: 'GRU', title: 'Ceremonia świąteczna: pomarańcza i goździk', time: '17:00', left: 14, total: 20, price: '[CENA]' },
-  { id: 'e3', day: '31', month: 'GRU', title: 'Sylwester w saunie', time: '20:00–02:00', left: 0, total: 30, price: '[CENA]' },
+export const eventTypesDemo = [
+  { id: 'et-noc', name: 'Noc saunowa' },
+  { id: 'et-cer', name: 'Ceremonia zapachowa' },
+  { id: 'et-war', name: 'Warsztaty' },
+];
+export const eventsDemo = [
+  { id: 'e1', typeId: 'et-noc', title: 'Noc saunowa: ceremonie zapachowe', description: 'Pięć ceremonii z saunamistrzem, ognisko i ciepła kolacja.', inDays: 5, start: '19:00', minutes: 360, capacity: 30, taken: 22 },
+  { id: 'e2', typeId: 'et-cer', title: 'Ceremonia: pomarańcza i goździk', description: 'Świąteczny seans z aromatami i naparem.', inDays: 9, start: '18:00', minutes: 60, capacity: 20, taken: 6 },
+  { id: 'e3', typeId: 'et-war', title: 'Warsztaty: jak saunować z głową', description: 'Dla początkujących: czas, temperatura, schładzanie, odpoczynek.', inDays: 16, start: '12:00', minutes: 120, capacity: 12, taken: 12 },
 ];
 
 export const articles = [

@@ -4,8 +4,9 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { bookMassage, useAvailability } from '@/src/availability';
 import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
-import { cancelPolicy, saunaEvening } from '@/src/mock';
-import { dayLabel, freeSlots, nextDays, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
+import { cancelPolicy } from '@/src/mock';
+import { bookEvening, useSauna } from '@/src/sauna';
+import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
@@ -16,6 +17,7 @@ export default function MassageScreen() {
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
   const session = useSession();
+  const { sauna } = useSauna();
   const rooms = roomsOf(cat);
   const [saving, setSaving] = useState(false);
   const services = cat.services.filter(isBookable);
@@ -43,6 +45,9 @@ export default function MassageScreen() {
     [day, service, variant, who, shifts, busy, cat],
   );
   const slot = slots.find((s) => s.time === time) ?? null;
+  // Upsell: wieczór w saunie tego samego dnia (tylko gdy są wolne miejsca)
+  const evening = sauna?.evenings.find((e) => e.date === isoDate(day.date) && e.status === 'open' && e.start && e.end) ?? null;
+  const withSauna = addSauna && !!evening;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
 
@@ -70,9 +75,19 @@ export default function MassageScreen() {
     try {
       await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes });
+      let saunaNote = '';
+      if (withSauna && evening) {
+        try {
+          await bookEvening(evening.date, 1);
+          saunaNote = `\n+ wieczór w saunie ${timeRange(evening.start!, evening.end!)}`;
+        } catch (e) {
+          saunaNote = `\n\nMasaż zarezerwowany, ale wieczoru w saunie nie udało się dodać: ${(e as Error).message}`;
+        }
+      }
       await refreshBookings();
       setTime(null);
-      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${addSauna ? `\n+ wieczór w saunie ${saunaEvening.time}` : ''}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
+      setAddSauna(false);
+      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${saunaNote}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);
     } finally {
@@ -139,14 +154,16 @@ export default function MassageScreen() {
           </View>
         )}
 
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} onPress={() => setAddSauna(!addSauna)}
-          style={[st.card, { borderStyle: 'dashed', borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
-            <Text style={st.muted}>{saunaEvening.time} · sauny, basen, ognisko · {saunaEvening.price} / os.</Text>
-          </View>
-          <Chip label={addSauna ? 'Dodano' : 'Dodaj'} selected={addSauna} onPress={() => setAddSauna(!addSauna)} />
-        </Pressable>
+        {evening ? (
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} onPress={() => setAddSauna(!addSauna)}
+            style={[st.card, { borderStyle: 'dashed', borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
+              <Text style={st.muted}>{timeRange(evening.start!, evening.end!)} · sauny, basen, ognisko{evening.price != null ? ` · ${formatPrice(evening.price)} / os.` : ''}</Text>
+            </View>
+            <Chip label={addSauna ? 'Dodano' : 'Dodaj'} selected={addSauna} onPress={() => setAddSauna(!addSauna)} />
+          </Pressable>
+        ) : null}
 
         <SectionTitle>5. Przed masażem</SectionTitle>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} onPress={() => setHealthOk(!healthOk)}
@@ -166,7 +183,7 @@ export default function MassageScreen() {
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {formatPrice(variant.price)}{addSauna ? ` + wieczór w saunie ${saunaEvening.price}` : ''}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {formatPrice(variant.price)}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
           </View>
         ) : null}
 

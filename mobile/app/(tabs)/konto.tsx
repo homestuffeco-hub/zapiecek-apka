@@ -5,8 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
 import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
 import { formatPrice } from '@/src/catalog';
+import { plural } from '@/src/plural';
+import { reloadEvents, reloadSauna } from '@/src/sauna';
 import { refreshBookings, useSession, type MyBooking } from '@/src/session';
-import { formatDateTime } from '@/src/slots';
+import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 
@@ -80,21 +82,27 @@ function AuthForm() {
 
 function BookingRow({ b }: { b: MyBooking }) {
   const start = b.start ? new Date(b.start) : null;
-  const cancel = () => confirmAsk('Odwołać wizytę?', `${b.service ?? 'Masaż'}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
+  const end = b.end ? new Date(b.end) : null;
+  const massage = b.kind === 'masaz';
+  const title = b.service ?? (massage ? 'Masaż' : 'Wieczór w saunie');
+  const seats = b.seats ?? 1;
+  const total = b.price == null ? null : massage ? b.price : b.price * seats;
+  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
-      await refreshBookings();
-      notify('Odwołano', 'Termin jest znowu wolny.');
+      await Promise.all([refreshBookings(), massage ? null : reloadSauna(), massage ? null : reloadEvents()]);
+      notify('Odwołano', massage ? 'Termin jest znowu wolny.' : 'Miejsca wróciły do puli.');
     } catch (e) {
       notify('Nie udało się odwołać', (e as Error).message);
     }
   });
   return (
     <View style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
-      <Text style={[st.body, { fontWeight: '700' }]}>{b.service ?? 'Masaż'}{b.minutes ? ` · ${b.minutes} min` : ''}</Text>
-      <Text style={st.muted}>{start ? formatDateTime(start) : ''}{b.therapist ? ` · ${b.therapist}` : ''}{b.room ? ` · ${b.room}` : ''}</Text>
+      <Text style={st.label}>{massage ? 'Masaż' : b.kind === 'sauna' ? 'Sauna' : 'Wydarzenie'}</Text>
+      <Text style={[st.body, { fontWeight: '700' }]}>{title}{b.minutes ? ` · ${b.minutes} min` : ''}{!massage ? ` · ${seats} ${plural(seats, 'osoba', 'osoby', 'osób')}` : ''}</Text>
+      <Text style={st.muted}>{start ? formatDateTime(start) : ''}{!massage && end ? `–${formatTime(end)}` : ''}{b.therapist ? ` · ${b.therapist}` : ''}{b.room ? ` · ${b.room}` : ''}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={st.muted}>{formatPrice(b.price)} · płatność na miejscu{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+        <Text style={st.muted}>{total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         <Button label="Odwołaj" variant="ghost" onPress={cancel} />
       </View>
     </View>
@@ -140,7 +148,10 @@ export default function AccountScreen() {
             {s.bookings.length ? s.bookings.map((b) => <BookingRow key={b.id} b={b} />) : (
               <>
                 <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text>
-                <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
+                <View style={st.row}>
+                  <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
+                  <Button label="Wieczór w saunie" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+                </View>
               </>
             )}
           </Card>

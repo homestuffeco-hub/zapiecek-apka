@@ -1,11 +1,11 @@
-import { seatsLeft } from '../../src/plural';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isBookable, useCatalog } from '@/src/catalog';
-import { events } from '@/src/mock';
-import { retry, useSession } from '@/src/session';
-import { formatDateTime } from '@/src/slots';
+import { plural, seatsLeft } from '@/src/plural';
+import { nextEvent, useSauna } from '@/src/sauna';
+import { retry, useSession, type MyBooking } from '@/src/session';
+import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
 
@@ -16,10 +16,23 @@ const shortcuts = [
   { label: 'Karnety', to: '/konto' },
 ] as const;
 
+const visitTitle = (v: MyBooking) =>
+  v.kind === 'masaz' ? `${v.service ?? 'Masaż'}${v.minutes ? ` ${v.minutes} min` : ''}`
+    : `${v.service ?? 'Wieczór w saunie'}${v.seats ? ` · ${v.seats} ${plural(v.seats, 'osoba', 'osoby', 'osób')}` : ''}`;
+const visitWhen = (v: MyBooking) => {
+  if (!v.start) return '';
+  const start = new Date(v.start);
+  if (v.kind === 'masaz') return `${formatDateTime(start)}${v.therapist ? ` · ${v.therapist}` : ''}${v.room ? ` · ${v.room}` : ''}`;
+  return `${formatDateTime(start)}${v.end ? `–${formatTime(new Date(v.end))}` : ''}`;
+};
+
 export default function StartScreen() {
-  const next = events[0];
   const session = useSession();
   const cat = useCatalog();
+  const { sauna, events } = useSauna();
+  const next = nextEvent(events);
+  const tonight = sauna?.evenings[0];
+  const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end ? tonight : null;
   const visit = session.bookings[0];
   const offer = cat.services.filter(isBookable).length;
   return (
@@ -41,12 +54,14 @@ export default function StartScreen() {
 
         {visit ? (
           <Card>
-            <Text style={st.label}>Twoja następna wizyta</Text>
-            <Text style={st.h2}>{visit.service ?? 'Masaż'}{visit.minutes ? ` ${visit.minutes} min` : ''}</Text>
-            <Text style={st.muted}>{visit.start ? formatDateTime(new Date(visit.start)) : ''}{visit.therapist ? ` · ${visit.therapist}` : ''}{visit.room ? ` · ${visit.room}` : ''}</Text>
+            <Text style={st.label}>{visit.kind === 'masaz' ? 'Twoja następna wizyta' : 'Twoja najbliższa rezerwacja'}</Text>
+            <Text style={st.h2}>{visitTitle(visit)}</Text>
+            <Text style={st.muted}>{visitWhen(visit)}</Text>
             <View style={st.row}>
               <Button label="Moje wizyty" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/konto')} />
-              <Button label="Dodaj saunę" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+              {visit.kind === 'masaz'
+                ? <Button label="Dodaj saunę" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+                : <Button label="Dodaj masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />}
             </View>
           </Card>
         ) : (
@@ -57,6 +72,21 @@ export default function StartScreen() {
             <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
           </Card>
         )}
+
+        {tonightOpen ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/sauna')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={st.label}>Dziś wieczorem w saunie</Text>
+                <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{timeRange(tonightOpen.start!, tonightOpen.end!)}</Text>
+                <Text style={[st.muted, tonightOpen.status === 'full' && { color: C.danger }]}>
+                  {tonightOpen.status === 'full' ? 'Brak miejsc — zapisz się na listę oczekujących' : seatsLeft(tonightOpen.left)}
+                </Text>
+              </View>
+              <Text style={{ color: C.accent, fontWeight: '700' }}>{tonightOpen.status === 'full' ? 'Zobacz' : 'Rezerwuj'}</Text>
+            </Card>
+          </Pressable>
+        ) : null}
 
         <View style={st.row}>
           {shortcuts.map((s) => (
@@ -74,19 +104,23 @@ export default function StartScreen() {
           <Button label="Zobacz ofertę" style={{ alignSelf: 'flex-start' }} />
         </Card>
 
-        <Text style={st.h2}>Najbliższe wydarzenie</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/wydarzenia')}>
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{next.day}</Text>
-              <Text style={st.muted}>{next.month}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{next.title}</Text>
-              <Text style={st.muted}>{next.time} · {seatsLeft(next.left).toLowerCase()}</Text>
-            </View>
-          </Card>
-        </Pressable>
+        {next ? (
+          <>
+            <Text style={st.h2}>Najbliższe wydarzenie</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.push('/wydarzenia')}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{dayOf(isoDate(next.start)).num}</Text>
+                  <Text style={[st.muted, { textTransform: 'uppercase' }]}>{dayOf(isoDate(next.start)).mon}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{next.title}</Text>
+                  <Text style={st.muted}>{timeRange(next.start, next.end)} · {next.status === 'full' ? 'brak miejsc' : seatsLeft(next.left).toLowerCase()}</Text>
+                </View>
+              </Card>
+            </Pressable>
+          </>
+        ) : null}
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/wiedza')}
           style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A3D34', borderRadius: 16, padding: 12, flexDirection: 'row', gap: 12 }}>

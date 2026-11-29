@@ -3,10 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { call, fetchMe, getMode, initBackend, onBackendChange, type Me, type Mode } from './backend';
 import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
+import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 
 export type MyBooking = {
-  id: string; status: string; service: string | null; minutes: number | null; price: number | null;
-  therapist: string | null; room: string | null; start: string | null;
+  id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
+  seats: number | null; price: number | null; // wieczór i wydarzenie: cena za osobę × seats
+  therapist: string | null; room: string | null; start: string | null; end: string | null;
 };
 export type SessionState = {
   ready: boolean;
@@ -51,11 +53,11 @@ export async function bootstrap() {
   if (started) return;
   started = true;
   await initBackend();
-  if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); }
+  if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); }
   load = async () => {
     const { isOwner } = await refreshSession();
     try {
-      await Promise.all([reloadCatalog(isOwner), reloadAvailability()]);
+      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents()]);
       set({ ready: true, mode: getMode(), error: null });
     } catch (e) {
       set({ ready: true, mode: getMode(), error: (e as Error).message });

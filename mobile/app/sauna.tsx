@@ -1,91 +1,170 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { eveningTaken, saunaEvening } from '@/src/mock';
-import { plural, seatsLeft } from '@/src/plural';
-import { dayLabel, nextDays } from '@/src/slots';
+import { formatPrice } from '@/src/catalog';
+import { plural } from '@/src/plural';
+import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
+import { refreshBookings, useSession } from '@/src/session';
+import { dayLabel, dayOf, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, SectionTitle, st, notify } from '@/src/ui';
+import { Button, Card, CheckRow, Counter, SectionTitle, notify, st } from '@/src/ui';
 
-const DAYS = nextDays(14);
+const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
+const chipText = (e: Evening) =>
+  e.status === 'open' ? `${e.left} ${plural(e.left, 'wolne', 'wolne', 'wolnych')}`
+    : ({ full: 'pełne', closed: 'nieczynne', private: 'wynajęte', past: 'zamknięte' } as const)[e.status];
 
-// Wejście na saunę = jeden wieczór 17–23 z dostępem do całej strefy.
-// W bazie: jedna sesja (sessions) na wieczór z limitem osób; rezerwacja przez book_session.
+// Wieczór w saunie = jedno wejście na cały wieczór z dostępem do wszystkiego.
+// Wolne miejsca liczy baza (app_sauna_evenings); rezerwacja: book_sauna_evening — limit pilnuje baza.
 export default function SaunaScreen() {
-  const [idx, setIdx] = useState(0);
+  const { sauna, loaded } = useSauna();
+  const session = useSession();
+  const evenings = sauna?.evenings ?? [];
+  const [picked, setPicked] = useState<string | null>(null);
   const [people, setPeople] = useState(2);
-  const day = DAYS[idx];
-  const left = saunaEvening.capacity - (eveningTaken[idx] ?? 0);
-  const full = left < people;
+  const [healthOk, setHealthOk] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const firstBookable = evenings.find((e) => e.status === 'open' || e.status === 'full') ?? evenings[0];
+  const ev = evenings.find((e) => e.date === picked) ?? firstBookable ?? null;
+  const maxPeople = ev?.status === 'open' ? Math.max(1, Math.min(MAX_SEATS, ev.left)) : MAX_SEATS;
+  const n = Math.min(people, maxPeople);
+  const header = <Stack.Screen options={{ title: 'Wieczór w saunie', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
 
-  const confirm = () => {
-    // Docelowo: supabase.rpc('book_session', { p_session, p_seats: people }) albo zapis na listę oczekujących
-    notify(full ? 'Zapisano na listę oczekujących' : 'Zarezerwowano',
-      `${dayLabel(day)} · ${saunaEvening.time}\n${people} ${plural(people, 'osoba', 'osoby', 'osób')}`);
+  if (!sauna || !ev) {
+    return (
+      <View style={st.screen}>
+        {header}
+        <View style={st.content}>
+          <Text style={st.body}>{loaded || session.ready ? 'Wieczory w saunie pojawią się tu wkrótce.' : 'Wczytuję…'}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  const day = dayOf(ev.date);
+  const hours = ev.start && ev.end ? timeRange(ev.start, ev.end) : '';
+  const total = ev.price != null ? ev.price * n : null;
+  const needLogin = () => {
+    if (session.mode === 'live' && !session.me) {
+      notify('Zaloguj się', 'Żeby zarezerwować wieczór, zaloguj się albo załóż konto — zajmie to minutę.');
+      router.push('/konto');
+      return true;
+    }
+    return false;
+  };
+
+  const book = async () => {
+    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (needLogin()) return;
+    setSaving(true);
+    try {
+      await bookEvening(ev.date, n);
+      await refreshBookings();
+      notify('Zarezerwowano', `${dayLabel(day)} · ${hours}\n${osob(n)}${total != null ? ` · ${formatPrice(total)}` : ''}\n\nPłatność na miejscu. Do zobaczenia w Zapiecku!`);
+    } catch (e) {
+      notify('Nie udało się zarezerwować', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const waitlist = async () => {
+    if (needLogin() || !ev.sessionId) return;
+    setSaving(true);
+    try {
+      if (ev.meWaiting) {
+        await leaveWaitlist(ev.sessionId);
+        notify('Wypisano z listy oczekujących');
+      } else {
+        await joinWaitlist(ev.sessionId, n);
+        notify('Jesteś na liście oczekujących', 'Gdy zwolni się miejsce, damy znać.');
+      }
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Wieczór w saunie', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      {header}
       <ScrollView contentContainerStyle={st.content}>
-        <View style={[st.card, { gap: 6 }]}>
+        <Card style={{ gap: 6 }}>
           <Text style={st.label}>Jedno wejście na cały wieczór</Text>
-          <Text style={st.h2}>{saunaEvening.time}</Text>
-          <Text style={st.muted}>{saunaEvening.price} za osobę · korzystasz ze wszystkiego:</Text>
-          {saunaEvening.included.map((x) => (
-            <Text key={x} style={st.body}>·  {x}</Text>
-          ))}
-        </View>
+          <Text style={st.h2}>{hours || 'Wieczór w saunie'}</Text>
+          <Text style={st.muted}>{ev.price != null ? `${formatPrice(ev.price)} za osobę` : 'Cenę podamy wkrótce'} · korzystasz ze wszystkiego:</Text>
+          {includedList(sauna).map((x) => <Text key={x} style={st.body}>·  {x}</Text>)}
+        </Card>
 
         <SectionTitle>Wybierz wieczór</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {DAYS.map((d, i) => {
-            const on = i === idx;
-            const l = saunaEvening.capacity - (eveningTaken[i] ?? 0);
+          {evenings.map((e) => {
+            const on = e.date === ev.date;
+            const d = dayOf(e.date);
+            const dim = e.status !== 'open' && e.status !== 'full';
             return (
-              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}, ${l === 0 ? 'brak miejsc' : seatsLeft(l)}`}
-                onPress={() => setIdx(i)}
+              <Pressable key={e.date} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}, ${chipText(e)}`} onPress={() => setPicked(e.date)}
                 style={{ width: 62, height: 72, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 1,
-                  backgroundColor: on ? C.accent : C.surface }}>
+                  backgroundColor: on ? C.accent : C.surface, opacity: dim && !on ? 0.45 : 1 }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
-                <Text style={{ fontSize: 10, fontWeight: '700', color: on ? C.onAccent : l === 0 ? C.danger : l <= 5 ? C.accent : C.muted }}>
-                  {l === 0 ? 'pełne' : `${l} ${plural(l, 'wolne', 'wolne', 'wolnych')}`}
+                <Text style={{ fontSize: 10, fontWeight: '700', color: on ? C.onAccent : e.status === 'full' ? C.danger : e.status === 'open' && e.left <= 5 ? C.accent : C.muted }}>
+                  {chipText(e)}
                 </Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
-        <View style={[st.card, { gap: 8 }]}>
+        <Card style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: C.text, fontWeight: '800' }}>{dayLabel(day)}</Text>
-            <Text style={{ color: left === 0 ? C.danger : left <= 5 ? C.accent : C.muted, fontWeight: '700' }}>
-              {left === 0 ? 'Brak miejsc' : seatsLeft(left)}
+            <Text style={{ color: C.text, fontWeight: '800' }}>{dayLabel(day)}{hours ? ` · ${hours}` : ''}</Text>
+            <Text style={{ color: ev.status === 'open' ? (ev.left <= 5 ? C.accent : C.muted) : C.danger, fontWeight: '700' }}>
+              {ev.status === 'open' ? `${ev.left} ${plural(ev.left, 'wolne miejsce', 'wolne miejsca', 'wolnych miejsc')}` : chipText(ev)}
             </Text>
           </View>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
-            <View style={{ height: 6, borderRadius: 3, width: `${((saunaEvening.capacity - left) / saunaEvening.capacity) * 100}%`,
-              backgroundColor: left === 0 ? C.danger : C.accent }} />
-          </View>
-        </View>
+          {ev.status === 'open' || ev.status === 'full' ? (
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line }}>
+              <View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, (ev.taken / Math.max(1, ev.capacity)) * 100)}%`,
+                backgroundColor: ev.status === 'full' ? C.danger : C.accent }} />
+            </View>
+          ) : null}
+          {ev.status === 'closed' ? <Text style={st.muted}>Tego dnia sauna jest nieczynna. Wybierz inny wieczór.</Text> : null}
+          {ev.status === 'private' ? <Text style={st.muted}>Tego dnia obiekt jest wynajęty na wydarzenie prywatne.</Text> : null}
+          {ev.status === 'past' ? <Text style={st.muted}>Zapisy przez aplikację kończą się 2 godziny przed zamknięciem. Zadzwoń — może coś się znajdzie.</Text> : null}
+          {ev.mine > 0 ? <Text style={{ color: C.accent, fontWeight: '700' }}>Masz rezerwację: {osob(ev.mine)} — szczegóły w zakładce Konto.</Text> : null}
+          {ev.waiting > 0 && ev.status === 'full' ? <Text style={st.muted}>Na liście oczekujących: {osob(ev.waiting)}{ev.meWaiting ? ' (w tym Ty)' : ''}</Text> : null}
+        </Card>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: C.text, fontWeight: '700' }}>Liczba osób</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Button label="−" variant="ghost" onPress={() => setPeople(Math.max(1, people - 1))} />
-            <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{people}</Text>
-            <Button label="+" variant="ghost" onPress={() => setPeople(Math.min(10, people + 1))} />
-          </View>
-        </View>
+        {ev.status === 'open' || ev.status === 'full' ? (
+          <>
+            <Counter label="Liczba osób" value={n} min={1} max={maxPeople} onChange={setPeople} />
+            {ev.status === 'open' ? (
+              <>
+                <CheckRow label="Nie mam przeciwwskazań do korzystania z sauny" checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                <Pressable onPress={() => router.push('/wiedza')}>
+                  <Text style={{ color: C.accent, fontSize: 13 }}>Kiedy nie korzystać z sauny — sprawdź</Text>
+                </Pressable>
+                <Card style={{ gap: 4 }}>
+                  <Text style={st.label}>Podsumowanie</Text>
+                  <Text style={st.body}>{dayLabel(day)} · {hours}</Text>
+                  <Text style={st.muted}>{osob(n)}{total != null ? ` · razem ${formatPrice(total)}` : ''} · płatność na miejscu</Text>
+                </Card>
+                <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : book}
+                  style={!healthOk || saving ? { opacity: 0.5 } : undefined} />
+              </>
+            ) : (
+              <Button label={saving ? 'Chwileczkę…' : ev.meWaiting ? 'Wypisz mnie z listy oczekujących' : 'Zapisz mnie na listę oczekujących'}
+                variant={ev.meWaiting ? 'ghost' : 'primary'} onPress={saving ? undefined : waitlist} />
+            )}
+          </>
+        ) : null}
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/zapytanie')}
           style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A3D34', borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10 }}>
           <Text style={[st.muted, { flex: 1 }]}>Cały obiekt tylko dla Was? Wieczór dla grupy lub firmy</Text>
           <Text style={{ color: C.accent, fontWeight: '700' }}>Zapytaj</Text>
         </Pressable>
-
-        <Button label={full ? 'Zapisz mnie na listę oczekujących' : 'Rezerwuję'} onPress={confirm} />
       </ScrollView>
     </View>
   );

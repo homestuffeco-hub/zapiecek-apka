@@ -105,3 +105,12 @@ export const dayLabel = (d: DayItem) => `${d.dow}, ${d.num} ${d.mon}`;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 // np. „pon, 1 gru, 13:00” — bez Intl, działa tak samo na każdym telefonie
 export const formatDateTime = (d: Date) => `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+export const formatTime = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+export const timeRange = (a: Date, b: Date) => `${formatTime(a)}–${formatTime(b)}`;
+// Data w zapisie bazy (RRRR-MM-DD, dzień w Polsce) ↔ dzień do wyświetlenia
+export const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+export function dayOf(iso: string): DayItem {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return { date, key: date.toDateString(), dow: DOW[date.getDay()], num: date.getDate(), mon: MON[date.getMonth()] };
+}

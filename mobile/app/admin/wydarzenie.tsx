@@ -1,0 +1,203 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { GuestsCard } from '@/src/guests';
+import { plural } from '@/src/plural';
+import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
+import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
+
+type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string };
+const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fmtDur = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+const DAY_CHOICES = 120;
+
+function fromEvent(e: SaunaEvent): Form {
+  return {
+    typeId: e.typeId, title: e.title, description: e.description, day: isoDate(e.start),
+    startMin: e.start.getHours() * 60 + e.start.getMinutes(), durationMin: Math.round((+e.end - +e.start) / 60_000),
+    capacity: e.capacity, price: e.price == null ? '' : String(e.price),
+  };
+}
+function blank(typeId: string): Form {
+  const t = new Date();
+  const sat = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (((6 - t.getDay() + 7) % 7) || 7)); // najbliższa sobota
+  return { typeId, title: '', description: '', day: isoDate(sat), startMin: 19 * 60, durationMin: 240, capacity: 20, price: '' };
+}
+function toDraft(f: Form, id: string | null): EventDraft | string {
+  const title = f.title.trim();
+  if (!f.typeId) return 'Wybierz rodzaj wydarzenia.';
+  if (!title) return 'Wpisz nazwę wydarzenia.';
+  if (title.length > 80) return 'Nazwa może mieć najwyżej 80 znaków.';
+  const price = f.price.trim() === '' ? null : Number(f.price.replace(',', '.'));
+  if (price != null && (!Number.isFinite(price) || price < 0)) return 'Wpisz cenę w złotych, np. 120 (puste = do ustalenia, 0 = bezpłatne).';
+  const d = dayOf(f.day).date;
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, f.startMin);
+  return { id, typeId: f.typeId, title, description: f.description.trim(), start, end: new Date(+start + f.durationMin * 60_000), capacity: f.capacity, price };
+}
+
+export default function AdminEventEditScreen() {
+  return <OwnerGate title="Wydarzenie"><AdminEventEdit /></OwnerGate>;
+}
+
+function AdminEventEdit() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { ownerEvents, types, sauna } = useSauna();
+  const isNew = !id || id === 'new';
+  const existing = isNew ? null : ownerEvents.find((e) => e.id === id) ?? null;
+  useEffect(() => { if (!isNew && !getSaunaState().ownerEvents.some((e) => e.id === id)) reloadOwnerEvents().catch(() => {}); }, [id, isNew]);
+  const [form, setForm] = useState<Form | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (form) return;
+    if (existing) setForm(fromEvent(existing));
+    else if (isNew && types.length) setForm(blank(types[0].id));
+  }, [existing, isNew, types, form]);
+
+  const title = isNew ? 'Nowe wydarzenie' : 'Wydarzenie';
+  const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!form) {
+    return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{isNew && !types.length ? 'Wczytuję rodzaje wydarzeń…' : 'Wczytuję…'}</Text></View>;
+  }
+
+  const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  const editable = !existing || (existing.status !== 'cancelled' && existing.status !== 'past');
+  const draft = toDraft(form, existing?.id ?? null);
+  const startDate = typeof draft === 'string' ? null : draft.start;
+  const endDate = typeof draft === 'string' ? null : draft.end;
+  const nextDay = startDate && endDate && endDate.getDate() !== startDate.getDate();
+  const sameDayEvening = sauna?.evenings.find((e) => e.date === form.day && e.status !== 'closed' && e.start && e.end);
+  const days = nextDays(DAY_CHOICES).map((d) => isoDate(d.date));
+  if (!days.includes(form.day)) days.unshift(form.day);
+
+  const save = async () => {
+    if (typeof draft === 'string') return notify('Popraw, zanim zapiszesz', draft);
+    if (!existing && +draft.start <= Date.now()) return notify('Popraw, zanim zapiszesz', 'Wydarzenie musi być w przyszłości.');
+    setSaving(true);
+    try {
+      await saunaAdmin.saveEvent(draft);
+      router.back();
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const duplicate = async () => {
+    if (typeof draft === 'string') return notify('Popraw, zanim powielisz', draft);
+    const week = 7 * 86_400_000;
+    try {
+      const copy = await saunaAdmin.saveEvent({ ...draft, id: null, start: new Date(+draft.start + week), end: new Date(+draft.end + week) });
+      notify('Powielono', `${draft.title} — ${dayLabel(dayOf(isoDate(new Date(+draft.start + week))))}`);
+      router.replace({ pathname: '/admin/wydarzenie', params: { id: copy } });
+    } catch (e) {
+      notify('Nie udało się powielić', (e as Error).message);
+    }
+  };
+  const remove = () => {
+    if (!existing) return;
+    const sold = existing.taken > 0;
+    confirmAsk(sold ? 'Odwołać wydarzenie?' : 'Usunąć wydarzenie?',
+      sold ? `Na „${existing.title}” są już zapisani goście (${existing.taken} os.). Ich rezerwacje zostaną anulowane — daj im znać.` : `„${existing.title}” zniknie z aplikacji.`,
+      sold ? 'Odwołaj' : 'Usuń', async () => {
+        try {
+          const r = await saunaAdmin.removeEvent(existing.id);
+          notify(r.deleted ? 'Usunięto' : 'Odwołano', r.deleted ? undefined
+            : `Anulowano ${r.cancelledBookings} ${plural(r.cancelledBookings, 'rezerwację', 'rezerwacje', 'rezerwacji')}. Klienci widzą, że wydarzenie zostało odwołane.`);
+          router.back();
+        } catch (e) {
+          notify('Nie udało się', (e as Error).message);
+        }
+      });
+  };
+
+  return (
+    <View style={as.screen}>
+      {header}
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        {existing ? (
+          <Text style={[as.hint, { color: existing.status === 'cancelled' ? A.danger : A.ok }]}>
+            {eventStatusLabel(existing)} · sprzedane {existing.taken} z {existing.capacity}{existing.waiting ? ` · czeka ${existing.waiting}` : ''}
+          </Text>
+        ) : null}
+        {!editable ? <Text style={as.hint}>To wydarzenie jest {existing?.status === 'cancelled' ? 'odwołane' : 'zakończone'} — nie można go już zmieniać. Możesz je powielić.</Text> : null}
+
+        <Card>
+          <Label>Rodzaj</Label>
+          <View style={as.wrap}>
+            {types.map((t) => <Pill key={t.id} label={t.name} selected={form.typeId === t.id} onPress={() => editable && set({ typeId: t.id })} />)}
+          </View>
+          <Field label="Nazwa" max={80} value={form.title} editable={editable} onChangeText={(t) => set({ title: t })} placeholder="np. Noc saunowa: ceremonie zapachowe" autoFocus={isNew} />
+          <Field label="Opis" hint="Program, co zabrać, czy jest kolacja…" value={form.description} editable={editable} multiline max={2000}
+            onChangeText={(t) => set({ description: t })} />
+        </Card>
+
+        <Card>
+          <Label hint={startDate && endDate ? `${dayLabel(dayOf(form.day))} · ${timeRange(startDate, endDate)}${nextDay ? ' (koniec następnego dnia)' : ''}` : undefined}>Termin</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            {days.map((iso) => {
+              const d = dayOf(iso);
+              const on = iso === form.day;
+              return (
+                <Pressable key={iso} accessibilityRole="button" accessibilityLabel={dayLabel(d)} disabled={!editable} onPress={() => set({ day: iso })}
+                  style={{ width: 54, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+                    borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
+                  <Text style={{ fontSize: 11, color: on ? '#fff' : A.muted }}>{d.dow}</Text>
+                  <Text style={{ fontSize: 17, fontWeight: '800', color: on ? '#fff' : A.text }}>{d.num}</Text>
+                  <Text style={{ fontSize: 10, color: on ? '#fff' : A.muted }}>{d.mon}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Row right={<Stepper label="Początek" value={form.startMin} step={30} min={6 * 60} max={23 * 60 + 30} format={toHHMM} onChange={(m) => editable && set({ startMin: m })} />}>
+            <Label>Początek</Label>
+          </Row>
+          <Row right={<Stepper label="Czas trwania" value={form.durationMin} step={30} min={30} max={12 * 60} format={fmtDur} onChange={(m) => editable && set({ durationMin: m })} />}>
+            <Label hint={endDate ? `koniec o ${formatTime(endDate)}` : undefined}>Czas trwania</Label>
+          </Row>
+          {sameDayEvening ? (
+            <Text style={as.hint}>Tego dnia jest też zwykły wieczór w saunie ({timeRange(sameDayEvening.start!, sameDayEvening.end!)}). Jeśli wydarzenie go zastępuje, zamknij ten wieczór w Panel → Sauna.</Text>
+          ) : null}
+        </Card>
+
+        <Card>
+          <Row right={<Stepper label="Liczba miejsc" value={form.capacity} step={1} min={Math.max(1, existing?.taken ?? 1)} max={500} format={(v) => String(v)} onChange={(v) => editable && set({ capacity: v })} />}>
+            <Label hint={existing?.taken ? `Sprzedane: ${existing.taken} — mniej się nie da` : undefined}>Liczba miejsc</Label>
+          </Row>
+          <View style={as.wrap}>
+            {[10, 20, 30, 50].filter((n) => n >= (existing?.taken ?? 0)).map((n) => (
+              <Pill key={n} label={`${n} miejsc`} selected={form.capacity === n} onPress={() => editable && set({ capacity: n })} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}><Label hint="Za osobę · puste = do ustalenia, 0 = bezpłatne">Cena biletu</Label></View>
+            <TextInput value={form.price} editable={editable} onChangeText={(t) => set({ price: t.replace(/[^\d.,]/g, '') })} keyboardType="decimal-pad"
+              placeholder="np. 120" placeholderTextColor="#A99A8C" accessibilityLabel="Cena biletu" style={[as.input, { width: 110, textAlign: 'right' }]} />
+            <Text style={as.body}>zł</Text>
+          </View>
+        </Card>
+
+        {existing ? (
+          <GuestsCard sessionId={existing.id} day={null} left={existing.left}
+            canAdd={existing.status !== 'cancelled' && existing.status !== 'past' && existing.status !== 'private'}
+            version={`${existing.taken}-${existing.waiting}`} />
+        ) : null}
+
+        {existing ? (
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn label="Powiel za tydzień" kind="secondary" onPress={duplicate} style={{ flex: 1 }} />
+            {editable ? <Btn label={existing.taken ? 'Odwołaj' : 'Usuń'} kind="danger" onPress={remove} style={{ flex: 1 }} /> : null}
+          </View>
+        ) : null}
+      </ScrollView>
+      {editable ? (
+        <View style={as.bottomBar}>
+          <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
+          <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
+        </View>
+      ) : null}
+    </View>
+  );
+}

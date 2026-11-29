@@ -1,0 +1,96 @@
+// Lista gości na wieczór w saunie albo wydarzenie (panel właściciela): kto przyjdzie, ile osób, kontakt,
+// dopisanie gościa z telefonu (zajmuje miejsca jak rezerwacja z aplikacji) i odwołanie.
+import { useCallback, useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
+import { plural } from './plural';
+import { saunaAdmin, type GuestList } from './sauna';
+import { confirmAsk, notify } from './ui';
+
+const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
+
+export function GuestsCard({ sessionId, day, left, canAdd, version }: {
+  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown;
+}) {
+  const [list, setList] = useState<GuestList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [seats, setSeats] = useState(2);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setList(await saunaAdmin.guests(sessionId, day));
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [sessionId, day]);
+  useEffect(() => { load(); }, [load, version]);
+
+  const add = async () => {
+    if (!name.trim()) return notify('Wpisz imię i nazwisko gościa');
+    setSaving(true);
+    try {
+      await saunaAdmin.addGuest({ sessionId, day, seats: Math.min(seats, Math.max(1, left)), name, phone });
+      setName(''); setPhone(''); setSeats(2);
+      await load();
+    } catch (e) {
+      notify('Nie udało się dopisać', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const cancel = (bookingId: string, who: string, n: number) =>
+    confirmAsk('Odwołać rezerwację?', `${who} · ${osob(n)}. Miejsca wrócą do puli.`, 'Odwołaj', async () => {
+      try { await saunaAdmin.cancelGuest(bookingId); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+    });
+
+  const guests = list?.guests ?? [];
+  const people = guests.reduce((a, g) => a + g.seats, 0);
+  return (
+    <>
+      <Card>
+        <Label hint={guests.length ? `${guests.length} ${plural(guests.length, 'rezerwacja', 'rezerwacje', 'rezerwacji')} · razem ${osob(people)}` : undefined}>Goście</Label>
+        {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
+        {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
+        {list && !guests.length ? <Text style={as.hint}>Nikt się jeszcze nie zapisał.</Text> : null}
+        {guests.map((g) => (
+          <View key={g.bookingId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[as.body, { fontWeight: '700' }]}>{g.name} · {osob(g.seats)}</Text>
+              <Text style={as.hint}>
+                {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note,
+                  g.source === 'admin' ? 'dopisany przez Ciebie' : 'z aplikacji'].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />
+          </View>
+        ))}
+        {list?.waiting.length ? (
+          <View style={{ gap: 4, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
+            <Text style={as.label}>Lista oczekujących ({list.waiting.length})</Text>
+            {list.waiting.map((w, i) => (
+              <Text key={`${w.email}-${i}`} style={as.hint}>{i + 1}. {w.name} · {osob(w.seats)}{w.phone ? ` · tel. ${w.phone}` : ''}{w.email ? ` · ${w.email}` : ''}</Text>
+            ))}
+            <Text style={as.hint}>Gdy zwolni się miejsce, zadzwoń albo napisz do pierwszej osoby z listy.</Text>
+          </View>
+        ) : null}
+      </Card>
+
+      {canAdd ? (
+        <Card>
+          <Label hint="Rezerwacja przez telefon albo Messengera — wpisz ją tutaj, żeby limit miejsc się zgadzał">Dopisz gościa</Label>
+          <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
+          <Field label="Telefon" hint="Opcjonalnie" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="np. 600 100 200" />
+          <Row right={<Stepper label="Liczba osób" value={Math.min(seats, Math.max(1, left))} step={1} min={1} max={Math.max(1, left)} format={(v) => String(v)} onChange={setSeats} />}>
+            <Label hint={`Wolnych miejsc: ${left}`}>Liczba osób</Label>
+          </Row>
+          <Btn label={saving ? 'Zapisuję…' : 'Dopisz gościa'} onPress={add} disabled={saving || left < 1} />
+          {left < 1 ? <Text style={as.hint}>Brak wolnych miejsc — zwiększ limit, żeby dopisać kolejną osobę.</Text> : null}
+        </Card>
+      ) : null}
+    </>
+  );
+}

@@ -75,14 +75,26 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled }: {
   );
 }
 
-export function Stepper({ value, onChange, step, min, max, format }: {
+export function Stepper({ value, onChange, step, min, max, format, compact, label }: {
   value: number; onChange: (v: number) => void; step: number; min: number; max: number; format: (v: number) => string;
+  compact?: boolean; label?: string;
 }) {
+  const box = compact ? { width: 38, height: 40 } : null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="mniej" onPress={() => onChange(Math.max(min, value - step))} style={as.step}><Text style={as.stepText}>−</Text></Pressable>
-      <Text style={{ minWidth: 64, textAlign: 'center', fontSize: 16, fontWeight: '800', color: A.text }}>{format(value)}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="więcej" onPress={() => onChange(Math.min(max, value + step))} style={as.step}><Text style={as.stepText}>+</Text></Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 4 : 6 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: mniej` : 'mniej'} onPress={() => onChange(Math.max(min, value - step))} style={[as.step, box]}><Text style={as.stepText}>−</Text></Pressable>
+      <Text style={{ minWidth: compact ? 50 : 64, textAlign: 'center', fontSize: compact ? 15 : 16, fontWeight: '800', color: A.text }}>{format(value)}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: więcej` : 'więcej'} onPress={() => onChange(Math.min(max, value + step))} style={[as.step, box]}><Text style={as.stepText}>+</Text></Pressable>
+    </View>
+  );
+}
+
+// Wiersz „etykieta po lewej, przycisk/licznik po prawej” — etykieta zawija się, licznik zawsze mieści się na ekranie.
+export function Row({ children, right }: { children: React.ReactNode; right: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flex: 1 }}>{children}</View>
+      {right}
     </View>
   );
 }

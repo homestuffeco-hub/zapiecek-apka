@@ -2,8 +2,9 @@
 //  preview — atrapa connectora Supabase (jak podgląd na claude.ai) → lokalny PostgreSQL z migracjami i katalogiem,
 //  demo    — dane przykładowe,
 //  live    — prawdziwa aplikacja bez dostępu do Supabase (sprawdza komunikat o braku połączenia).
-// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql.
+// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql + seed_sauna_events.sql.
 // Użycie (w mobile/): npx expo export --platform web --output-dir /tmp/web && PGHOST=… PGPORT=… node tests/e2e.cjs /tmp/web /tmp/shots preview
+process.env.TZ = 'Europe/Warsaw'; // daty jak w bazie (dzień w Polsce)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { execFileSync } = require('child_process');
@@ -24,7 +25,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
 
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
+  const ctx = await b.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1, timezoneId: 'Europe/Warsaw', locale: 'pl-PL' });
   const pg = await ctx.newPage();
   const errors = [];
   pg.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -119,6 +120,55 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
     check(lastDialog().toLowerCase().includes('w podglądzie rezerwacje są wyłączone'), 'w podglądzie rezerwacja jasno wyłączona');
     await pg.screenshot({ path: out + '/p-masaz.png', fullPage: true });
+
+    // --- sauna: ustawienia, pojedynczy wieczór, gość z telefonu ---
+    await go('/admin/sauna');
+    t = await body();
+    check(t.includes('wieczory w saunie') && t.includes('ustaw cenę'), 'panel sauny: z bazy, przypomina o cenie');
+    await pg.screenshot({ path: out + '/p-sauna-top.png' });
+    await pg.getByLabel('Cena wejścia').fill('79');
+    await pg.getByText('Zapisz ustawienia', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select price from services where id = md5('zapiecek:s-sauna-wieczor')::uuid") === '79.00', 'cena wieczoru zapisana w bazie (79 zł)');
+    await pg.getByLabel(`${inDays(3)} otwarte`).click(); await pg.waitForTimeout(1500);
+    check(psql(`select cancelled from sessions where kind = 'sauna_evening' and evening_date = (now() at time zone 'Europe/Warsaw')::date + 3`) === 't',
+      'przełącznik zamyka jeden wieczór w bazie');
+    await pg.screenshot({ path: out + '/p-sauna-panel.png', fullPage: true });
+    await pg.getByLabel(`Wieczór ${inDays(2)}`).click(); await pg.waitForTimeout(1500);
+    await pg.getByLabel('Imię i nazwisko', { exact: true }).fill('Jan Telefon');
+    await pg.getByLabel('Telefon', { exact: true }).fill('600 100 200');
+    await pg.getByText('Dopisz gościa', { exact: true }).last().click(); await pg.waitForTimeout(1800);
+    check(psql(`select bi.seats || ' ' || b.notes from bookings b join booking_items bi on bi.booking_id = b.id join sessions s on s.id = bi.session_id
+      where b.booked_for_name = 'Jan Telefon' and s.evening_date = (now() at time zone 'Europe/Warsaw')::date + 2`) === '2 tel. 600 100 200', 'gość z telefonu zapisany (2 os.)');
+    check((await body()).includes('jan telefon · 2 osoby'), 'gość widoczny na liście gości');
+    await pg.screenshot({ path: out + '/p-wieczor.png', fullPage: true });
+
+    // --- wydarzenia: nowe wydarzenie w panelu ---
+    await go('/admin/wydarzenia');
+    await pg.getByText('+ Dodaj wydarzenie', { exact: true }).click(); await pg.waitForTimeout(1200);
+    await pg.getByLabel('Nazwa', { exact: true }).fill('Noc saunowa testowa');
+    await pg.getByLabel('Cena biletu').fill('120');
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select capacity || ' ' || price || ' ' || to_char(starts_at at time zone 'Europe/Warsaw', 'HH24:MI') from sessions where kind = 'event' and title = 'Noc saunowa testowa'") === '20 120.00 19:00',
+      'wydarzenie zapisane w bazie (20 miejsc, 120 zł, 19:00)');
+    check((await body()).includes('noc saunowa testowa'), 'wydarzenie na liście w panelu');
+
+    // --- klient: sauna i wydarzenia z bazy ---
+    await go('/sauna');
+    t = await body();
+    check(t.includes('79 zł za osobę') && t.includes('sauna sucha'), 'klient: cena i „co w cenie” z bazy');
+    check(await pg.locator(`[aria-label="${inDays(3)}, nieczynne"]`).count() === 1, 'klient: zamknięty wieczór oznaczony „nieczynne”');
+    await pg.locator(`[aria-label^="${inDays(2)},"]`).click(); await pg.waitForTimeout(300);
+    check((await body()).includes('21 wolnych miejsc'), 'klient: gość z telefonu zajął miejsca (21 wolnych)');
+    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
+    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
+    check(lastDialog().toLowerCase().includes('w podglądzie rezerwacje są wyłączone'), 'sauna: w podglądzie rezerwacja jasno wyłączona');
+    await pg.screenshot({ path: out + '/p-sauna.png', fullPage: true });
+    await go('/wydarzenia');
+    t = await body();
+    check(t.includes('noc saunowa testowa') && t.includes('120 zł') && t.includes('zostało 20 z 20 biletów'), 'klient: wydarzenie z bazy z ceną i miejscami');
+    await pg.screenshot({ path: out + '/p-wydarzenia.png', fullPage: true });
+    await go('/');
+    check((await body()).includes('najbliższe wydarzenie') && (await body()).includes('noc saunowa testowa'), 'start: najbliższe wydarzenie z bazy');
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -132,6 +182,17 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Nie mam przeciwwskazań do masażu').click();
     await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
     check(lastDialog().startsWith('Zarezerwowano'), 'demo: rezerwacja lokalna działa');
+    await go('/sauna');
+    await pg.locator(`[aria-label^="${inDays(4)},"]`).click(); await pg.waitForTimeout(300);
+    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
+    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
+    check(lastDialog().startsWith('Zarezerwowano') && (await body()).includes('masz rezerwację: 2 osoby'), 'demo: wieczór w saunie zarezerwowany');
+    await go('/wydarzenia');
+    await pg.getByText('Zarezerwuj bilet', { exact: true }).first().click(); await pg.waitForTimeout(300);
+    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
+    await pg.getByText(/^Potwierdź/).click(); await pg.waitForTimeout(800);
+    check(lastDialog().startsWith('Masz bilet'), 'demo: bilet na wydarzenie');
+    await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
   }
 
   if (mode === 'live') {

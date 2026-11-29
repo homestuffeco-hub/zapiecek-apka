@@ -1,0 +1,77 @@
+// Wieczory w saunie i wydarzenia w trybie przykładowym (bez bazy): te same zasady, co pilnuje baza.
+// Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/sauna.test.mjs
+import assert from 'node:assert/strict';
+globalThis.__ZAPIECEK_MODE__ = 'demo';
+const { initBackend } = await import('../src/backend.ts');
+await initBackend();
+const s = await import('../src/sauna.ts');
+const { isoDate } = await import('../src/slots.ts');
+const ok = (n) => console.log('OK', n);
+const day = (n) => { const t = new Date(); return isoDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)); };
+const ev = (n) => s.getSaunaState().sauna.evenings.find((e) => e.date === day(n));
+const dow = (n) => { const t = new Date(); return String(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n).getDay()); };
+
+await s.reloadSauna();
+await s.reloadEvents();
+assert.equal(s.getSaunaState().sauna.evenings.length, 14); ok('1 14 wieczorów od dziś');
+assert.equal(ev(3).status, 'full'); assert.equal(ev(3).left, 0); ok('2 komplet: 23 z 23');
+assert.equal(ev(4).status, 'open'); assert.equal(ev(4).left, 23); ok('3 pusty wieczór: 23 wolne miejsca');
+assert.deepEqual(s.includedList(s.getSaunaState().sauna).slice(0, 2), ['Sauna sucha — do 15 osób', 'Sauna mokra — do 8 osób']); ok('4 lista „co w cenie”');
+
+await s.bookEvening(day(4), 2);
+assert.equal(ev(4).left, 21); assert.equal(ev(4).mine, 2); ok('5 rezerwacja zabiera miejsca i jest „moja”');
+await assert.rejects(s.bookEvening(day(4), 21), /od 1 do 20 osób/); ok('6 najwyżej 20 osób w jednej rezerwacji');
+await assert.rejects(s.bookEvening(day(3), 1), /Brak wolnych miejsc/); ok('7 pełny wieczór odrzuca rezerwację');
+await s.bookEvening(day(4), 19);
+await assert.rejects(s.bookEvening(day(4), 3), /Wolnych miejsc: 2/); ok('8 nadsprzedaż zablokowana (zostały 2)');
+
+await assert.rejects(s.saunaAdmin.setEvening(day(4), false), /najpierw odwołaj/); ok('9 wieczoru z gośćmi nie da się zamknąć');
+await assert.rejects(s.saunaAdmin.setEvening(day(4), true, 10), /nie może być mniejszy/); ok('10 limit nie mniejszy niż liczba gości');
+await s.saunaAdmin.setEvening(day(8), false);
+assert.equal(ev(8).status, 'closed'); assert.equal(ev(8).override, true); ok('11 właściciel zamyka pusty wieczór');
+await assert.rejects(s.bookEvening(day(8), 1), /nieczynna/); ok('12 zamknięty wieczór: brak rezerwacji');
+await s.saunaAdmin.setEvening(day(9), true, 30);
+assert.equal(ev(9).capacity, 30); ok('13 limit na jeden wieczór');
+
+// grafik: dzień tygodnia jak day(10) zamknięty; day(3) ma ten sam dzień tygodnia i gości → zostaje otwarty
+const hours = { ...s.getSaunaState().sauna.hours };
+delete hours[dow(10)];
+const kept = await s.saunaAdmin.saveSettings({ price: 79, capacity: 25, description: 'Sauna\nBasen', hours });
+assert.equal(kept, 1); ok('14 zamknięcie dnia w grafiku: wieczór z gośćmi zostaje otwarty');
+assert.equal(ev(10).status, 'closed'); assert.equal(ev(3).status, 'open'); assert.equal(ev(3).capacity, 25); ok('15 pusty dzień zamknięty, nowy limit 25');
+assert.equal(ev(4).price, 79); assert.deepEqual(s.includedList(s.getSaunaState().sauna), ['Sauna', 'Basen']); ok('16 nowa cena i opis');
+assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
+
+// goście z telefonu
+await s.saunaAdmin.addGuest({ sessionId: null, day: day(5), seats: 3, name: ' Jan Telefon ', phone: '600 100 200' });
+const g = await s.saunaAdmin.guests(null, day(5));
+assert.equal(g.guests[0].name, 'Jan Telefon'); assert.equal(g.guests[0].note, 'tel. 600 100 200'); ok('18 gość z telefonu na liście');
+await assert.rejects(s.saunaAdmin.addGuest({ sessionId: null, day: day(5), seats: 1, name: ' ', phone: '' }), /Wpisz imię/); ok('19 gość bez nazwiska odrzucony');
+const before = ev(5).taken;
+await s.saunaAdmin.cancelGuest(g.guests[0].bookingId);
+assert.equal(ev(5).taken, before - 3); ok('20 odwołanie gościa zwalnia miejsca');
+
+// wydarzenia
+const st = () => s.getSaunaState();
+assert.equal(st().events.length, 3); assert.equal(st().types.length, 3); ok('21 3 wydarzenia i 3 rodzaje');
+const [e1, , e3] = st().events;
+await s.bookEvent(e1.id, 2);
+assert.equal(st().events[0].taken, e1.taken + 2); assert.equal(st().events[0].mine, 2); ok('22 bilety kupione');
+assert.equal(e3.status, 'full');
+await assert.rejects(s.bookEvent(e3.id, 1), /Brak wolnych miejsc/); ok('23 pełne wydarzenie');
+await s.joinWaitlist(e3.id, 1);
+assert.equal(st().events[2].meWaiting, true); ok('24 lista oczekujących');
+await s.leaveWaitlist(e3.id);
+assert.equal(st().events[2].meWaiting, false); ok('25 wypisanie z listy');
+const past = new Date(Date.now() - 86_400_000);
+await assert.rejects(s.saunaAdmin.saveEvent({ typeId: 'et-war', title: 'X', description: '', start: past, end: new Date(+past + 3_600_000), capacity: 10, price: null }), /w przyszłości/);
+ok('26 wydarzenie w przeszłości odrzucone');
+const start = new Date(Date.now() + 3 * 86_400_000);
+const id = await s.saunaAdmin.saveEvent({ typeId: 'et-war', title: ' Warsztaty ', description: '', start, end: new Date(+start + 7_200_000), capacity: 12, price: 0 });
+assert.ok(st().events.some((e) => e.id === id && e.title === 'Warsztaty' && e.price === 0)); ok('27 nowe wydarzenie widoczne dla klientów');
+assert.deepEqual(await s.saunaAdmin.removeEvent(id), { deleted: true, cancelledBookings: 0 }); ok('28 wydarzenie bez biletów znika');
+const r = await s.saunaAdmin.removeEvent(e1.id);
+assert.equal(r.deleted, false); ok('29 wydarzenie z biletami zostaje odwołane');
+assert.ok(!st().events.some((e) => e.id === e1.id)); assert.equal(st().ownerEvents.find((e) => e.id === e1.id)?.status, 'cancelled');
+ok('30 klient nie widzi odwołanego, właściciel widzi');
+assert.equal(s.nextEvent(st().events)?.id, st().events[0].id); ok('31 najbliższe wydarzenie na start');
