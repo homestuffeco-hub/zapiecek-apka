@@ -19,7 +19,7 @@ end $$;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com');
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'client', 'nowe konto ma profil klienta');
 update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000a001';
-select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'admin', 'pierwsze potwierdzone konto zostaje właścicielem');
+select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'admin', 'potwierdzone konto z zaproszenia zostaje właścicielem');
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000d001', 'darek@example.com', now());
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000d001') = 'client', 'kolejne potwierdzone konto zostaje klientem');
 update providers set profile_id = '00000000-0000-0000-0000-00000000d001' where id = md5('zapiecek:t-darek')::uuid;

@@ -2,15 +2,17 @@
 -- Baza: migracje + seed_zapiecek.sql + seed_sauna_events.sql. Daty liczone od dziś (zawsze w przyszłości).
 \ir _helpers.sql
 
--- konta: właściciel (pierwszy potwierdzony), klienci A, B, C
+-- konta: właściciel (z zaproszenia, patrz run_local.sh), klienci A, B, C, D
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c001', 'klient.a@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c002', 'klient.b@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c003', 'klient.c@example.com', now());
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c004', 'klient.d@example.com', now());
 \set OWNER '00000000-0000-0000-0000-00000000a001'
 \set A '00000000-0000-0000-0000-00000000c001'
 \set B '00000000-0000-0000-0000-00000000c002'
 \set C '00000000-0000-0000-0000-00000000c003'
+\set D '00000000-0000-0000-0000-00000000c004'
 select pg_temp.next_dow(1) as mon, pg_temp.next_dow(2) as tue, pg_temp.next_dow(3) as wed, pg_temp.next_dow(4) as thu,
        pg_temp.next_dow(5) as fri, pg_temp.next_dow(6) as sat, pg_temp.next_dow(7) as sun, pg_temp.next_dow(1) + 7 as mon2 \gset
 
@@ -57,8 +59,10 @@ set test.uid = :'B';
 select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 21)', :'tue'), 'od 1 do 20 osób', 'jedna rezerwacja: najwyżej 20 osób');
 select book_sauna_evening(:'tue', 20) as b_booking \gset
 select pg_temp.check(:'b_booking' is not null, 'B rezerwuje 20 osób');
+select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 1)', :'tue'), 'najwyżej 20 miejsc', 'B: ponad 20 miejsc łącznie na ten sam wieczór — odmowa');
+set test.uid = :'D';
 select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 2)', :'tue'), 'Wolnych miejsc: 1', 'nadsprzedaż zablokowana');
-select pg_temp.check(book_sauna_evening(:'tue', 1) is not null, 'B bierze ostatnie miejsce');
+select pg_temp.check(book_sauna_evening(:'tue', 1) is not null, 'D bierze ostatnie miejsce');
 select pg_temp.check(pg_temp.ev(:'tue')->>'status' = 'full' and (pg_temp.ev(:'tue')->>'left')::int = 0, 'wtorek pełny');
 select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 1)', :'tue'), 'Brak wolnych miejsc', 'pełny wieczór: brak miejsc');
 select pg_temp.expect_error($q$select book_sauna_evening(current_date - 1, 1)$q$, 'już minął', 'miniony wieczór odrzucony');

@@ -10,6 +10,8 @@ fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
   psql -q -d "$1" -v ON_ERROR_STOP=1 -f tests/auth_shim.sql >/dev/null || exit 1
   for f in migrations/*.sql; do psql -q -d "$1" -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "BŁĄD migracji $f"; exit 1; }; done
   psql -q -d "$1" -v ON_ERROR_STOP=1 -f tests/grants.sql >/dev/null || exit 1
+  # właściciel z zaproszenia (0016) — w żywej bazie: owner_invites z adresem właściciela
+  psql -q -d "$1" -v ON_ERROR_STOP=1 -c "insert into owner_invites (email) values ('wlasciciel@example.com')" >/dev/null || exit 1
   if [ "$2" = 1 ]; then
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_zapiecek.sql >/dev/null || { echo "BŁĄD katalogu"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_sauna_events.sql >/dev/null || { echo "BŁĄD danych sauny"; exit 1; }
@@ -51,12 +53,18 @@ fresh zapiecek_t10 1
 out=$(psql -d zapiecek_t10 -f tests/push.sql 2>&1)
 echo "push.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t11 1
+out=$(psql -d zapiecek_t11 -f tests/review_fixes.sql 2>&1)
+echo "review_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
-psql -q -d zapiecek_t5 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000e1', 'rownolegle@example.com', now())" >/dev/null
+# 30 różnych klientów (jedna osoba może mieć najwyżej 20 miejsc na wieczór — 0016)
+psql -q -d zapiecek_t5 -c "insert into auth.users (id, email, email_confirmed_at) select ('00000000-0000-0000-0000-0000000000' || lpad(to_hex(i), 2, '0'))::uuid, 'rownolegle' || i || '@example.com', now() from generate_series(1, 30) i" >/dev/null
 d=$(psql -At -d zapiecek_t5 -c "select (now() at time zone 'Europe/Warsaw')::date + 10")
 for i in $(seq 1 30); do
-  PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e1" psql -q -At -d zapiecek_t5 -c "select book_sauna_evening('$d', 1)" >/dev/null 2>&1 &
+  u=$(printf '00000000-0000-0000-0000-0000000000%02x' "$i")
+  PGOPTIONS="$PGOPTIONS -c test.uid=$u" psql -q -At -d zapiecek_t5 -c "select book_sauna_evening('$d', 1)" >/dev/null 2>&1 &
 done
 wait
 sold=$(psql -At -d zapiecek_t5 -c "select coalesce(sum(bi.seats), 0) from booking_items bi join sessions s on s.id = bi.session_id where s.evening_date = '$d'")

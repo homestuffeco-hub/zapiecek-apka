@@ -14,7 +14,7 @@ exception when others then
   return 'FAIL ' || name || ' (' || sqlerrm || ')';
 end $$;
 
--- konta: właściciel (pierwszy potwierdzony), Darek, klientka
+-- konta: właściciel (z zaproszenia, patrz run_local.sh), Darek, klientka
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000d001', 'Darek@Example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c001', 'klientka@example.com', now());
