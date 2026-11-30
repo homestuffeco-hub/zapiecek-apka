@@ -16,7 +16,7 @@ const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
   { label: 'Sauna', to: '/sauna' },
   { label: 'Wydarzenia', to: '/wydarzenia' },
-  { label: 'Karnety', to: '/konto' },
+  { label: 'Bony 🎁', to: '/bony' },
 ] as const;
 
 const visitTitle = (v: MyBooking) =>

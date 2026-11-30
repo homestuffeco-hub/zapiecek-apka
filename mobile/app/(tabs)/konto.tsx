@@ -13,6 +13,7 @@ import { refreshBookings, useSession, type MyBooking } from '@/src/session';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
+import { clearMyVouchers, useVouchers } from '@/src/vouchers';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
@@ -122,6 +123,9 @@ export default function AccountScreen() {
   const settings = useMySettings();
   const live = s.mode === 'live';
   const canSchedule = s.isOwner || !!s.me?.therapistId;
+  const { mine } = useVouchers();
+  const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
+  const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
@@ -163,12 +167,16 @@ export default function AccountScreen() {
           </Card>
         ) : null}
 
-        {!live ? (
-          <Card>
-            <Text style={st.label}>Moje karnety i bilety</Text>
-            <Text style={st.body}>Karnet 5 wejść na saunę · zostały 3</Text>
-            <Text style={st.muted}>Przykład — karnety i bilety pojawią się w kolejnym etapie.</Text>
-          </Card>
+        {!live || s.me ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Moje bony" onPress={() => router.push('/bony')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={st.label}>Moje bony</Text>
+                <Text style={st.body}>{myVouchers.length ? `${myVouchers.length} ${plural(myVouchers.length, 'bon', 'bony', 'bonów')}${pendingVouchers ? ` · ${pendingVouchers} do opłacenia` : ''}` : 'Kup bon na prezent albo dodaj otrzymany'}</Text>
+              </View>
+              <Text style={{ color: C.accent, fontWeight: '700' }}>🎁</Text>
+            </Card>
+          </Pressable>
         ) : null}
 
         {!live || s.me ? (
@@ -188,7 +196,7 @@ export default function AccountScreen() {
         {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
         {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
-        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); await signOut(); }} /> : null}
+        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); await signOut(); }} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',

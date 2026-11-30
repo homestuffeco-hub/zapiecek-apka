@@ -2,7 +2,7 @@
 //  preview — atrapa connectora Supabase (jak podgląd na claude.ai) → lokalny PostgreSQL z migracjami i katalogiem,
 //  demo    — dane przykładowe,
 //  live    — prawdziwa aplikacja bez dostępu do Supabase (sprawdza komunikat o braku połączenia).
-// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql + seed_sauna_events.sql.
+// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql + seed_sauna_events.sql + seed_content.sql + seed_vouchers.sql.
 // Użycie (w mobile/): npx expo export --platform web --output-dir /tmp/web && PGHOST=… PGPORT=… node tests/e2e.cjs /tmp/web /tmp/shots preview
 process.env.TZ = 'Europe/Warsaw'; // daty jak w bazie (dzień w Polsce)
 const { chromium, devices } = require('playwright');
@@ -257,6 +257,41 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/admin/push');
     check((await body()).includes('dziś wieczorem są wolne miejsca'), 'historia wysłanych w panelu');
     await pg.screenshot({ path: out + '/p-push.png', fullPage: true });
+    // --- bony podarunkowe ---
+    await go('/panel');
+    check((await body()).includes('bony podarunkowe'), 'panel: kafelek bonów');
+    await go('/admin/bony-oferta');
+    t = await body();
+    check(t.includes('bon 100 zł') && t.includes('rytuał zapiecek'), 'oferta bonów z bazy');
+    await pg.getByLabel('Odbiorca przelewu').fill('Sauna Zapiecek');
+    await pg.getByLabel('Numer konta').fill('61 1090 1014 0000 0712 1981 2874');
+    await pg.getByText('Zapisz ustawienia', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select settings->'vouchers'->>'transferAccount' from locations") === 'PL61 1090 1014 0000 0712 1981 2874', 'numer konta do przelewu zapisany w bazie');
+    await go('/admin/bon-nowy');
+    await pg.getByText('Bon 200 zł · 200 zł', { exact: true }).click();
+    await pg.getByLabel('Dla kogo', { exact: true }).fill('Kasia');
+    await pg.getByLabel('Od kogo', { exact: true }).fill('Tomek');
+    await pg.getByText(/^Sprzedaj · /).click(); await pg.waitForTimeout(2200);
+    const vcode = psql("select code from vouchers where recipient_name = 'Kasia'");
+    check(/^ZAP-/.test(vcode) && (await body()).includes(vcode.toLowerCase()) && psql("select status || ' ' || paid_with from vouchers where recipient_name = 'Kasia'") === 'active cash',
+      'bon sprzedany i opłacony gotówką — kod z bazy na karcie');
+    await pg.screenshot({ path: out + '/p-bon.png', fullPage: true });
+    await pg.getByLabel('Kwota', { exact: true }).fill('50');
+    await pg.getByText('Wykorzystaj', { exact: true }).last().click(); await pg.waitForTimeout(1800);
+    check(psql("select balance from vouchers where recipient_name = 'Kasia'") === '150.00', 'wykorzystano 50 zł — w bazie zostało 150 zł');
+    await go('/admin/bony');
+    await pg.getByLabel('Kod bonu do sprawdzenia').fill(vcode.toLowerCase());
+    await pg.getByText('Sprawdź kod', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check((await body()).includes('zostało 150 zł z 200 zł'), 'recepcja: kod wpisany małymi literami otwiera bon');
+    await go('/admin/bony');
+    await pg.screenshot({ path: out + '/p-bony-panel.png', fullPage: true });
+    await go('/bony');
+    t = await body();
+    check(t.includes('bon 300 zł') && t.includes('inna kwota') && t.includes('albo przelewem'), 'klient: sklep z bonami z bazy (z przelewem)');
+    await pg.screenshot({ path: out + '/p-bony-sklep.png', fullPage: true });
+    await pg.getByLabel('Wybierz Bon 100 zł').click(); await pg.waitForTimeout(800);
+    await pg.getByText(/^Zamawiam/).click(); await pg.waitForTimeout(800);
+    check(lastDialog().toLowerCase().includes('w podglądzie zamawianie bonów jest wyłączone'), 'w podglądzie zamawianie bonu jasno wyłączone');
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -287,6 +322,18 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Wiadomości: 2 nowe').click(); await pg.waitForTimeout(800);
     check((await body()).includes('dziś wieczorem są wolne miejsca'), 'demo: skrzynka wiadomości');
     await pg.screenshot({ path: out + '/d-wiadomosci.png' });
+    await go('/bony');
+    check((await body()).includes('moje bony') && (await body()).includes('zostało 80 zł'), 'demo: moje bony (ile zostało)');
+    await pg.getByLabel('Wybierz Bon 100 zł').click(); await pg.waitForTimeout(600);
+    await pg.getByLabel('Dla kogo').fill('Babcia');
+    await pg.getByText('Przelewem', { exact: true }).click();
+    await pg.getByText(/^Zamawiam/).click(); await pg.waitForTimeout(800);
+    check((await body()).includes('zamówienie przyjęte') && (await body()).includes('pl61 1090 1014 0000 0712 1981 2874'), 'demo: zamówienie bonu z danymi do przelewu');
+    await pg.screenshot({ path: out + '/d-bon-zamowiony.png', fullPage: true });
+    await pg.getByText('Moje bony', { exact: true }).last().click(); await pg.waitForTimeout(800);
+    await pg.getByLabel('Mój bon: Bon 200 zł').last().click(); await pg.waitForTimeout(800);
+    check((await body()).includes('wyślij kod na whatsapp') && (await body()).includes('kod'), 'demo: mój bon z kodem i wysyłką');
+    await pg.screenshot({ path: out + '/d-bon.png', fullPage: true });
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
   }
 

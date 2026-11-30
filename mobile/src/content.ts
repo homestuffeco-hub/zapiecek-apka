@@ -22,6 +22,7 @@ export const CTA_TARGETS = [
   { target: '/wydarzenia', name: 'Wydarzenia', label: 'Zobacz wydarzenia' },
   { target: '/zapytanie', name: 'Wynajem', label: 'Zapytaj o termin' },
   { target: '/wiedza', name: 'Wiedza', label: 'Czytaj' },
+  { target: '/bony', name: 'Bony', label: 'Kup bon' },
 ] as const;
 export const ctaLabel = (target: string | null) => CTA_TARGETS.find((x) => x.target === target)?.label ?? null;
 

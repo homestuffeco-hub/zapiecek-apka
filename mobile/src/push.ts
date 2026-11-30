@@ -11,7 +11,7 @@ export type Campaign = {
   recipients: number; pushed: number; delivered: number; inbox: number; failed: number; read: number;
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
-export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge';
+export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry';
 export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
@@ -25,6 +25,7 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
 export const ROUTES: { route: string; label: string }[] = [
   { route: '/', label: 'Start' }, { route: '/sauna', label: 'Sauna' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
+  { route: '/bony', label: 'Bony podarunkowe' },
 ];
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż, wieczór w saunie, wydarzenie' },
@@ -32,6 +33,7 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
   { key: 'waitlist', label: 'Zwolniło się miejsce', hint: 'Do osób z listy oczekujących' },
   { key: 'last_minute', label: 'Wolne miejsca dziś wieczorem', hint: 'Raz dziennie, gdy zostało dużo miejsc w saunie' },
   { key: 'nudge', label: '„Dawno Cię nie było”', hint: 'Raz w tygodniu do osób, które dawno nie przyszły' },
+  { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
 ];
 
 // Gotowe, przyjacielskie szablony — właściciel tylko poprawia szczegóły.
@@ -48,6 +50,8 @@ export const TEMPLATES: { key: string; label: string; topic: CampaignTopic; rout
     body: 'W tym tygodniu masaż + wieczór w saunie w lepszej cenie. Zarezerwuj, zanim miejsca znikną.' },
   { key: 'nudge', label: 'Dawno Cię nie było', topic: 'nudges', route: '/sauna', audience: 'lapsed:30', title: 'Dawno Cię nie było 🌿',
     body: 'Tydzień w biegu? Daj sobie wieczór w saunie — odpoczynek też jest w planie dnia. Czekamy na Ciebie!' },
+  { key: 'vouchers', label: 'Bony na prezent', topic: 'promotions', route: '/bony', title: 'Prezent, który się pamięta 🎁',
+    body: 'Bon na masaż albo wieczór w saunie — zamówisz go w aplikacji i wyślesz z telefonu. Idealny pod choinkę!' },
   { key: 'custom', label: 'Własna', topic: 'events', route: '/', title: '', body: '' },
 ];
 
@@ -145,6 +149,6 @@ const demoOverview: Overview = {
   devices: 97, people: 92, accounts: 131,
   automations: {
     reminder_24h: { enabled: true, params: {} }, reminder_2h: { enabled: true, params: {} }, waitlist: { enabled: true, params: {} },
-    last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} },
+    last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
   },
 };
