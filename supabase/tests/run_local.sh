@@ -14,6 +14,7 @@ fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_zapiecek.sql >/dev/null || { echo "BŁĄD katalogu"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_sauna_events.sql >/dev/null || { echo "BŁĄD danych sauny"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_content.sql >/dev/null || { echo "BŁĄD treści"; exit 1; }
+    psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_vouchers.sql >/dev/null || { echo "BŁĄD bonów"; exit 1; }
   fi
 }
 fresh zapiecek_t1 0
@@ -51,6 +52,20 @@ fresh zapiecek_t10 1
 out=$(psql -d zapiecek_t10 -f tests/push.sql 2>&1)
 echo "push.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t11 1
+out=$(psql -d zapiecek_t11 -f tests/vouchers.sql 2>&1)
+echo "vouchers.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+# 10 osób w recepcji naraz realizuje po 50 zł z jednego bonu 200 zł → przechodzą dokładnie 4, na bonie zostaje 0 zł
+fresh zapiecek_t12 1
+psql -q -d zapiecek_t12 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now())" >/dev/null
+vid=$(PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1" psql -At -d zapiecek_t12 -c "select admin_sell_voucher('{\"value\": 200, \"paidWith\": \"cash\"}')->>'id'" -U tester)
+for i in $(seq 1 10); do
+  PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1" psql -q -At -U tester -d zapiecek_t12 -c "select admin_redeem_voucher('$vid', 50)" >/dev/null 2>&1 &
+done
+wait
+red=$(psql -At -d zapiecek_t12 -c "select count(*) || ' realizacji, zostało ' || (select balance from vouchers where id = '$vid') || ' zł' from voucher_redemptions where voucher_id = '$vid'")
+echo "równoległe realizacje bonu 200 zł po 50 zł: $red (oczekiwane 4 realizacji, zostało 0.00 zł)"
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
 psql -q -d zapiecek_t5 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000e1', 'rownolegle@example.com', now())" >/dev/null
