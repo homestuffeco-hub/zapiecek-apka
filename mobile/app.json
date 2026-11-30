@@ -54,6 +54,11 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "1e6cd4e4-d753-4432-a379-d78b50d7694b"
+      }
     }
   }
 }
