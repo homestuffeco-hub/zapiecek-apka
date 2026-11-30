@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
+import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { leftText, loadMyPasses } from '@/src/passes';
 import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, timeRange } from '@/src/slots';
@@ -26,10 +28,12 @@ export default function SaunaScreen() {
   const [people, setPeople] = useState(2);
   const [healthOk, setHealthOk] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [payPass, setPayPass] = useState(true);
   const firstBookable = evenings.find((e) => e.status === 'open' || e.status === 'full') ?? evenings[0];
   const ev = evenings.find((e) => e.date === picked) ?? firstBookable ?? null;
   const maxPeople = ev?.status === 'open' ? Math.max(1, Math.min(MAX_SEATS, ev.left)) : MAX_SEATS;
   const n = Math.min(people, maxPeople);
+  const pass = useBestPass(sauna && ev ? { serviceId: sauna.serviceId, entries: n, day: ev.date } : null);
   const header = <Stack.Screen options={{ title: 'Wieczór w saunie', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
 
   if (!sauna || !ev) {
@@ -60,9 +64,12 @@ export default function SaunaScreen() {
     if (needLogin()) return;
     setSaving(true);
     try {
-      await bookEvening(ev.date, n);
+      const usePass = payPass && pass ? pass : null;
+      await bookEvening(ev.date, n, usePass?.id ?? null);
       await refreshBookings();
-      notify('Zarezerwowano', `${dayLabel(day)} · ${hours}\n${osob(n)}${total != null ? ` · ${formatPrice(total)}` : ''}\n\nPłatność na miejscu. Do zobaczenia w Zapiecku!`);
+      if (usePass) await loadMyPasses(true).catch(() => {});
+      notify('Zarezerwowano', `${dayLabel(day)} · ${hours}\n${osob(n)}${!usePass && total != null ? ` · ${formatPrice(total)}` : ''}\n\n${usePass
+        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - n)}.` : 'Płatność na miejscu.'} Do zobaczenia w Zapiecku!`);
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);
     } finally {
@@ -147,10 +154,11 @@ export default function SaunaScreen() {
                 <Pressable onPress={() => router.push('/wiedza')}>
                   <Text style={{ color: C.accent, fontSize: 13 }}>Kiedy nie korzystać z sauny — sprawdź</Text>
                 </Pressable>
+                <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={n} />
                 <Card style={{ gap: 4 }}>
                   <Text style={st.label}>Podsumowanie</Text>
                   <Text style={st.body}>{dayLabel(day)} · {hours}</Text>
-                  <Text style={st.muted}>{osob(n)}{total != null ? ` · razem ${formatPrice(total)}` : ''} · płatność na miejscu</Text>
+                  <Text style={st.muted}>{osob(n)}{pass && payPass ? ' · płacisz karnetem' : `${total != null ? ` · razem ${formatPrice(total)}` : ''} · płatność na miejscu`}</Text>
                 </Card>
                 <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : book}
                   style={!healthOk || saving ? { opacity: 0.5 } : undefined} />

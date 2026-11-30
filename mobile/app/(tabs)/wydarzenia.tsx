@@ -4,6 +4,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
+import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { setEventsNotify, useMySettings } from '@/src/settings';
@@ -24,9 +26,13 @@ export default function EventsScreen() {
   const [seats, setSeats] = useState(1);
   const [healthOk, setHealthOk] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [payPass, setPayPass] = useState(true);
   const settings = useMySettings(); // domyślnie włączone (decyzja właściciela); zalogowany — zapis w bazie
   const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
   const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
+  const openEvent = events.find((e) => e.id === openId) ?? null;
+  const openSeats = openEvent ? Math.min(seats, Math.max(1, Math.min(MAX_SEATS, openEvent.left))) : 1;
+  const evPass = useBestPass(openEvent ? { serviceId: openEvent.typeId, entries: openSeats, day: isoDate(openEvent.start) } : null);
 
   const needLogin = () => {
     if (session.mode === 'live' && !session.me) {
@@ -42,10 +48,13 @@ export default function EventsScreen() {
     if (needLogin()) return;
     setSaving(true);
     try {
-      await bookEvent(e.id, n);
+      const usePass = payPass && evPass ? evPass : null;
+      await bookEvent(e.id, n, usePass?.id ?? null);
       await refreshBookings();
+      if (usePass) await loadMyPasses(true).catch(() => {});
       setOpenId(null);
-      notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. Płatność na miejscu.`);
+      notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
+        ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`);
     } catch (err) {
       notify('Nie udało się zarezerwować', (err as Error).message);
     } finally {
@@ -111,9 +120,10 @@ export default function EventsScreen() {
                 <View style={{ gap: 8 }}>
                   <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
                   <CheckRow label="Nie mam przeciwwskazań do korzystania z sauny" checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                  <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} />
                   <View style={st.row}>
                     <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => setOpenId(null)} />
-                    <Button label={saving ? 'Rezerwuję…' : `Potwierdź${e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
+                    <Button label={saving ? 'Rezerwuję…' : `Potwierdź${evPass && payPass ? ' · karnet' : e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
                       style={{ flex: 2, ...(!healthOk || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
                   </View>
                 </View>

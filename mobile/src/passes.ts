@@ -1,0 +1,359 @@
+// Karnety: sklep i „Moje karnety” (klient), płatność karnetem przy rezerwacji, panel właściciela (sprzedaż, wejścia).
+// Baza: migracja 0017 (reguły i uprawnienia sprawdza baza). Tryb przykładowy — wszystko w pamięci telefonu.
+import { useSyncExternalStore } from 'react';
+import { ApiError, call, getMode } from './backend';
+import type { Raw } from './sauna';
+import { plural } from './plural';
+import { isoDate } from './slots';
+import { seedPassOffers } from './voucher-seed';
+import { addMonths, PAID_WITH, type PaidWith } from './vouchers';
+
+export type PassKind = 'sauna' | 'massage' | 'event';
+export type PassState = 'pending' | 'active' | 'expired' | 'used' | 'cancelled';
+export type PassOffer = {
+  id: string; title: string; description: string; serviceId: string; variantId: string | null; kind: PassKind; service: string | null;
+  minutes: number | null; entries: number; price: number; single: number | null; validMonths: number; visible: boolean;
+};
+export type PassUse = { id: number; entries: number; at: string; undone: boolean; bookingId: string | null; note: string | null; visit: string | null };
+export type Pass = {
+  id: string; number: number; title: string; description: string | null; serviceId: string; variantId: string | null; kind: PassKind;
+  service: string | null; minutes: number | null; entries: number; left: number; price: number; state: PassState;
+  validUntil: string | null; validMonths: number; payChoice: 'onsite' | 'transfer' | null; paidWith: PaidWith | null; paidAt: string | null;
+  createdAt: string; cancelReason: string | null; source: 'app' | 'admin';
+  holderName: string | null; holderPhone: string | null; holderEmail: string | null; account: boolean; note: string | null;
+  uses: PassUse[]; transfer: { name: string; account: string; title: string; amount: number } | null;
+};
+export type PassOverview = { pending: number; active: number; entriesLeft: number; expiringSoon: number; soldMonth: number; soldMonthValue: number; usedMonth: number };
+export type PassOfferDraft = {
+  id?: string | null; title: string; description: string; serviceId: string | null; variantId: string | null; entries: number; price: string;
+  validMonths: number; visible: boolean;
+};
+export type PassSale = { offerId: string | null; clientId: string | null; holderName: string; holderPhone: string; note: string; paid: boolean; paidWith: PaidWith };
+export type ClientHit = { id: string; name: string; email: string | null; phone: string | null };
+export type PassFilter = 'all' | PassState;
+
+export const PASS_STATE: Record<PassState, string> = {
+  pending: 'Czeka na płatność', active: 'Aktywny', expired: 'Wygasł', used: 'Wykorzystany', cancelled: 'Anulowany',
+};
+export const PASS_FILTERS: { key: PassFilter; label: string }[] = [
+  { key: 'active', label: 'Aktywne' }, { key: 'pending', label: 'Do opłacenia' }, { key: 'expired', label: 'Wygasłe' },
+  { key: 'used', label: 'Wykorzystane' }, { key: 'cancelled', label: 'Anulowane' }, { key: 'all', label: 'Wszystkie' },
+];
+export const PREVIEW_NO_PASS = 'W podglądzie kupowanie karnetów jest wyłączone — klient kupuje w aplikacji po zalogowaniu. Ty sprzedajesz karnety w Panelu → Karnety.';
+export { PAID_WITH };
+
+const wejsc = (n: number) => (n === 1 ? 'wejście' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'wejścia' : 'wejść');
+export const entriesText = (n: number) => `${n} ${wejsc(n)}`;
+// „zostało 1 wejście”, „zostały 3 wejścia”, „zostało 5 wejść”
+export const leftText = (n: number) => `${plural(n, 'zostało', 'zostały', 'zostało')} ${entriesText(n)}`;
+// „zostanie 1 wejście”, „zostaną 3 wejścia”
+export const willRemainText = (n: number) => `${plural(n, 'zostanie', 'zostaną', 'zostanie')} ${entriesText(n)}`;
+// „Oszczędzasz 85 zł” — gdy znamy cenę pojedynczej wizyty.
+export const saving = (o: { entries: number; price: number; single: number | null }) =>
+  o.single != null && o.single * o.entries > o.price ? Math.round(o.single * o.entries - o.price) : 0;
+
+// Czy karnet pasuje do rezerwacji (usługa, czas masażu, ważny w dniu wizyty, dość wejść).
+export function passFits(p: Pass, need: { serviceId: string; variantId?: string | null; entries: number; day: string }) {
+  return p.state === 'active' && p.serviceId === need.serviceId && (!p.variantId || p.variantId === (need.variantId ?? null))
+    && p.left >= need.entries && (!p.validUntil || p.validUntil >= need.day);
+}
+
+// ---------- stan ----------
+type State = { offers: PassOffer[]; orderable: boolean; transfer: boolean; mine: Pass[]; mineLoaded: boolean;
+  adminOffers: PassOffer[]; list: Pass[]; overview: PassOverview | null };
+let state: State = { offers: [], orderable: true, transfer: false, mine: [], mineLoaded: false, adminOffers: [], list: [], overview: null };
+const listeners = new Set<() => void>();
+const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+export const usePasses = () => useSyncExternalStore(subscribe, () => state, () => state);
+export const getPassState = () => state;
+export function clearMyPasses() { set({ mine: [], mineLoaded: false }); }
+const isDemo = () => getMode() === 'demo';
+
+const num = (v: unknown) => (v == null ? null : Number(v));
+const str = (v: unknown) => (v == null || v === '' ? null : String(v));
+const kindOf = (v: unknown): PassKind => (v === 'sauna' || v === 'event' ? v : 'massage');
+export const parsePassOffer = (r: Raw): PassOffer => ({
+  id: String(r.id), title: String(r.title ?? ''), description: String(r.description ?? ''), serviceId: String(r.serviceId ?? ''),
+  variantId: str(r.variantId), kind: kindOf(r.kind), service: str(r.service), minutes: num(r.minutes), entries: Number(r.entries ?? 0),
+  price: Number(r.price ?? 0), single: num(r.single), validMonths: Number(r.validMonths ?? 3), visible: r.visible !== false,
+});
+export const parsePass = (r: Raw): Pass => {
+  const t = r.transfer as Raw | undefined;
+  return {
+    id: String(r.id), number: Number(r.number ?? 0), title: String(r.title ?? ''), description: str(r.description), serviceId: String(r.serviceId ?? ''),
+    variantId: str(r.variantId), kind: kindOf(r.kind), service: str(r.service), minutes: num(r.minutes), entries: Number(r.entries ?? 0),
+    left: Number(r.left ?? 0), price: Number(r.price ?? 0), state: (r.state as PassState) ?? 'pending', validUntil: str(r.validUntil),
+    validMonths: Number(r.validMonths ?? 3), payChoice: (str(r.payChoice) as Pass['payChoice']) ?? null, paidWith: (str(r.paidWith) as PaidWith | null) ?? null,
+    paidAt: str(r.paidAt), createdAt: String(r.createdAt ?? ''), cancelReason: str(r.cancelReason), source: r.source === 'app' ? 'app' : 'admin',
+    holderName: str(r.holderName), holderPhone: str(r.holderPhone), holderEmail: str(r.holderEmail), account: !!r.account, note: str(r.note),
+    uses: ((r.uses as Raw[]) ?? []).map((u) => ({ id: Number(u.id), entries: Number(u.entries ?? 1), at: String(u.at ?? ''), undone: !!u.undone,
+      bookingId: str(u.bookingId), note: str(u.note), visit: str(u.visit) })),
+    transfer: t ? { name: String(t.name ?? ''), account: String(t.account ?? ''), title: String(t.title ?? ''), amount: Number(t.amount ?? 0) } : null,
+  };
+};
+
+// ---------- klient ----------
+export async function loadPassShop() {
+  if (isDemo()) { set({ offers: demoOffers().filter((o) => o.visible), orderable: true, transfer: true }); return; }
+  const r = await call<Raw>('app_pass_shop');
+  const s = (r?.settings as Raw) ?? {};
+  set({ offers: ((r?.offers as Raw[]) ?? []).map(parsePassOffer), orderable: s.onlineOrders !== false, transfer: !!s.transfer });
+}
+
+export async function loadMyPasses(loggedIn: boolean) {
+  if (isDemo()) { set({ mine: demoPasses().map(withState), mineLoaded: true }); return; }
+  if (getMode() !== 'live' || !loggedIn) { set({ mine: [], mineLoaded: true }); return; }
+  const r = await call<Raw[]>('app_my_passes');
+  set({ mine: (r ?? []).map(parsePass), mineLoaded: true });
+}
+
+export async function orderPass(offerId: string, payChoice: 'onsite' | 'transfer'): Promise<Pass> {
+  const mode = getMode();
+  if (mode === 'preview') throw new ApiError(PREVIEW_NO_PASS);
+  if (mode === 'demo') {
+    const o = demoOffers().find((x) => x.id === offerId && x.visible);
+    if (!o) throw new ApiError('Tego karnetu nie ma już w ofercie.');
+    if (demoPasses().filter((p) => p.status === 'pending').length >= 3) throw new ApiError('Masz już 3 karnety czekające na płatność. Opłać je albo anuluj, zanim zamówisz kolejny.');
+    const p = demoBase({ ...fromOffer(o), status: 'pending', payChoice, source: 'app' });
+    demoPasses().unshift(p);
+    await loadMyPasses(true);
+    return withState(p);
+  }
+  const r = await call<Raw>('order_pass', { p: { offerId, payChoice } });
+  await loadMyPasses(true);
+  return parsePass(r);
+}
+
+export async function cancelMyPassOrder(id: string) {
+  if (getMode() === 'preview') throw new ApiError(PREVIEW_NO_PASS);
+  if (isDemo()) {
+    const p = demoPasses().find((x) => x.id === id && x.status === 'pending');
+    if (!p) throw new ApiError('Tego zamówienia nie można już anulować.');
+    Object.assign(p, { status: 'cancelled', cancelReason: 'Anulowane przez klienta' });
+  } else {
+    await call('cancel_my_pass_order', { p_id: id });
+  }
+  await loadMyPasses(true);
+}
+
+// W trybie przykładowym rezerwacja „zużywa” wejścia lokalnie (w bazie robi to book_* z p_pass).
+export function demoSpendPass(id: string, entries: number) {
+  if (!isDemo()) return;
+  const p = demoPasses().find((x) => x.id === id);
+  if (!p) return;
+  p.uses.push({ id: demoUse++, entries, at: new Date().toISOString(), undone: false, bookingId: 'demo', note: null, visit: null });
+  if (left(p) <= 0) p.status = 'used';
+  set({ mine: demoPasses().map(withState) });
+}
+
+// ---------- właściciel ----------
+export const passAdmin = {
+  async offers() {
+    if (isDemo()) { set({ adminOffers: [...demoOffers()] }); return; }
+    set({ adminOffers: ((await call<Raw[]>('admin_pass_offers')) ?? []).map(parsePassOffer) });
+  },
+  async saveOffer(d: PassOfferDraft): Promise<string> {
+    let id: string;
+    if (isDemo()) id = demoSaveOffer(d);
+    else id = await call<string>('admin_save_pass_offer', { p: d });
+    await Promise.all([passAdmin.offers(), loadPassShop()]);
+    return id;
+  },
+  async setOfferVisible(id: string, visible: boolean) {
+    if (isDemo()) { const o = demoOffers().find((x) => x.id === id); if (o) o.visible = visible; }
+    else await call('admin_set_pass_offer_visible', { p_id: id, p_visible: visible });
+    await Promise.all([passAdmin.offers(), loadPassShop()]);
+  },
+  async moveOffer(id: string, dir: -1 | 1) {
+    if (isDemo()) {
+      const l = demoOffers(), i = l.findIndex((x) => x.id === id), j = i + dir;
+      if (i >= 0 && j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]];
+    } else {
+      await call('admin_move_pass_offer', { p_id: id, p_dir: dir });
+    }
+    await Promise.all([passAdmin.offers(), loadPassShop()]);
+  },
+  async deleteOffer(id: string): Promise<'deleted' | 'archived'> {
+    let r: 'deleted' | 'archived';
+    if (isDemo()) {
+      const l = demoOffers(), i = l.findIndex((x) => x.id === id);
+      r = demoPasses().some((p) => p.offerId === id) ? 'archived' : 'deleted';
+      if (i >= 0) l.splice(i, 1);
+    } else {
+      r = await call<'deleted' | 'archived'>('admin_delete_pass_offer', { p_id: id });
+    }
+    await Promise.all([passAdmin.offers(), loadPassShop()]);
+    return r;
+  },
+  async findClients(q: string): Promise<ClientHit[]> {
+    if (isDemo()) {
+      const t = q.trim().toLowerCase();
+      return t.length < 2 ? [] : [{ id: 'demo-client', name: 'Ala Nowak (przykład)', email: 'ala@example.com', phone: '600 700 800' }].filter((c) => c.name.toLowerCase().includes(t) || c.email.includes(t));
+    }
+    const r = await call<Raw[]>('admin_find_clients', { p_query: q });
+    return (r ?? []).map((c) => ({ id: String(c.id), name: String(c.name ?? ''), email: str(c.email), phone: str(c.phone) }));
+  },
+  async sell(s: PassSale): Promise<Pass> {
+    const p = { offerId: s.offerId, clientId: s.clientId, holderName: s.holderName, holderPhone: s.holderPhone, note: s.note, paid: s.paid, paidWith: s.paid ? s.paidWith : null };
+    if (isDemo()) return withState(demoSell(p));
+    return parsePass(await call<Raw>('admin_sell_pass', { p }));
+  },
+  async list(filter: PassFilter, search: string) {
+    if (isDemo()) {
+      const q = search.trim().toLowerCase();
+      set({ list: demoPasses().map(withState).filter((p) => (filter === 'all' || p.state === filter)
+        && (!q || String(p.number) === q || (p.holderName ?? '').toLowerCase().includes(q) || (p.holderPhone ?? '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '#'))) });
+      return;
+    }
+    set({ list: ((await call<Raw[]>('admin_passes', { p_filter: filter, p_search: search.trim() || null })) ?? []).map(parsePass) });
+  },
+  async get(id: string): Promise<Pass> {
+    if (isDemo()) { const p = demoPasses().find((x) => x.id === id); if (!p) throw new ApiError('Nie ma takiego karnetu.'); return withState(p); }
+    return parsePass(await call<Raw>('admin_pass', { p_id: id }));
+  },
+  async overview() {
+    if (isDemo()) {
+      const all = demoPasses().map(withState), month = isoDate(new Date()).slice(0, 7);
+      set({ overview: { pending: all.filter((p) => p.state === 'pending').length, active: all.filter((p) => p.state === 'active').length,
+        entriesLeft: all.filter((p) => p.state === 'active').reduce((s, p) => s + p.left, 0), expiringSoon: 0,
+        soldMonth: all.filter((p) => p.paidAt?.slice(0, 7) === month && p.state !== 'cancelled').length,
+        soldMonthValue: all.filter((p) => p.paidAt?.slice(0, 7) === month && p.state !== 'cancelled').reduce((s, p) => s + p.price, 0),
+        usedMonth: all.flatMap((p) => p.uses).filter((u) => !u.undone && u.at.slice(0, 7) === month).reduce((s, u) => s + u.entries, 0) } });
+      return;
+    }
+    const r = await call<Raw>('admin_pass_overview');
+    set({ overview: { pending: Number(r?.pending ?? 0), active: Number(r?.active ?? 0), entriesLeft: Number(r?.entriesLeft ?? 0),
+      expiringSoon: Number(r?.expiringSoon ?? 0), soldMonth: Number(r?.soldMonth ?? 0), soldMonthValue: Number(r?.soldMonthValue ?? 0), usedMonth: Number(r?.usedMonth ?? 0) } });
+  },
+  async markPaid(id: string, paidWith: PaidWith): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.id === id);
+      if (!p || p.status !== 'pending') throw new ApiError('Ten karnet nie czeka na płatność.');
+      Object.assign(p, { status: 'active', paidWith, paidAt: new Date().toISOString(), validUntil: addMonths(isoDate(new Date()), p.validMonths) });
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_mark_pass_paid', { p_id: id, p_with: paidWith }));
+  },
+  async use(id: string, entries: number, note: string): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.id === id);
+      if (!p) throw new ApiError('Nie ma takiego karnetu.');
+      if (p.status !== 'active') throw new ApiError(p.status === 'used' ? 'Na karnecie nie ma już wejść.' : 'Karnet nie jest aktywny.');
+      if (left(p) < entries) throw new ApiError(`Na karnecie ${leftText(left(p))}.`);
+      p.uses.push({ id: demoUse++, entries, at: new Date().toISOString(), undone: false, bookingId: null, note: note.trim() || null, visit: null });
+      if (left(p) === 0) p.status = 'used';
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_use_pass', { p_id: id, p_entries: entries, p_note: note.trim() || null }));
+  },
+  async undo(useId: number): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.uses.some((u) => u.id === useId && !u.undone));
+      if (!p) throw new ApiError('Nie ma czego cofać.');
+      p.uses.find((u) => u.id === useId)!.undone = true;
+      p.status = 'active';
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_undo_pass_use', { p_id: useId }));
+  },
+  async extend(id: string, validUntil: string): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.id === id);
+      if (!p || p.status !== 'active') throw new ApiError('Ważność można zmienić tylko opłaconemu karnetowi z wejściami.');
+      p.validUntil = validUntil;
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_extend_pass', { p_id: id, p_valid_until: validUntil }));
+  },
+  async cancel(id: string, reason: string): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.id === id);
+      if (!p || (p.status !== 'pending' && p.status !== 'active')) throw new ApiError('Tego karnetu nie da się anulować.');
+      Object.assign(p, { status: 'cancelled', cancelReason: reason.trim() || null });
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_cancel_pass', { p_id: id, p_reason: reason.trim() || null }));
+  },
+  async update(id: string, patch: { holderName?: string; holderPhone?: string; note?: string }): Promise<Pass> {
+    if (isDemo()) {
+      const p = demoPasses().find((x) => x.id === id);
+      if (!p) throw new ApiError('Nie ma takiego karnetu.');
+      for (const [k, v] of Object.entries(patch)) (p as unknown as Record<string, unknown>)[k] = (v ?? '').trim() || null;
+      return withState(p);
+    }
+    return parsePass(await call<Raw>('admin_update_pass', { p_id: id, p: patch }));
+  },
+};
+
+// ---------- tryb przykładowy ----------
+type DemoPass = Omit<Pass, 'state' | 'left'> & { status: 'pending' | 'active' | 'used' | 'cancelled'; offerId: string | null };
+let demoSeq = 501;
+let demoUse = 1;
+const left = (p: DemoPass) => p.entries - p.uses.filter((u) => !u.undone).reduce((s, u) => s + u.entries, 0);
+function withState(p: DemoPass): Pass {
+  const { status, offerId: _o, ...rest } = p;
+  const state: PassState = status === 'active' && p.validUntil && p.validUntil < isoDate(new Date()) ? 'expired' : status;
+  return { ...rest, state, left: left(p) };
+}
+let demoOfferList: PassOffer[] | null = null;
+function demoOffers(): PassOffer[] {
+  if (!demoOfferList) {
+    demoOfferList = [
+      { id: 'po-sauna-5', title: 'Karnet 5 wieczorów w saunie', description: 'Pięć wieczorów w cenie czterech. Płacisz nim przy rezerwacji — także za osobę towarzyszącą.',
+        serviceId: 'demo-sauna', variantId: null, kind: 'sauna', service: 'Wieczór w saunie', minutes: null, entries: 5, price: 316, single: 79, validMonths: 3, visible: true },
+      ...seedPassOffers.map((o) => ({ id: o.key, title: o.title, description: o.description, serviceId: o.serviceKey, variantId: o.variantKey, kind: 'massage' as const,
+        service: 'Masaż relaksacyjny', minutes: 60, entries: o.entries, price: o.price, single: 170, validMonths: o.validMonths, visible: true })),
+    ];
+  }
+  return demoOfferList;
+}
+const fromOffer = (o: PassOffer): Partial<DemoPass> => ({ title: o.title, description: o.description, serviceId: o.serviceId, variantId: o.variantId,
+  kind: o.kind, service: o.service, minutes: o.minutes, entries: o.entries, price: o.price, validMonths: o.validMonths, offerId: o.id });
+function demoBase(o: Partial<DemoPass>): DemoPass {
+  return {
+    id: `p-${(demoSeq).toString(36)}-${Math.random().toString(36).slice(2, 6)}`, number: demoSeq++, title: 'Karnet', description: null, serviceId: 'demo-sauna',
+    variantId: null, kind: 'sauna', service: null, minutes: null, entries: 5, price: 0, status: 'pending', validUntil: null, validMonths: 3,
+    payChoice: null, paidWith: null, paidAt: null, createdAt: new Date().toISOString(), cancelReason: null, source: 'admin',
+    holderName: 'Ty (przykład)', holderPhone: null, holderEmail: null, account: true, note: null, uses: [], transfer: null, offerId: null, ...o,
+  };
+}
+let demoList: DemoPass[] | null = null;
+function demoPasses(): DemoPass[] {
+  if (!demoList) {
+    const o = demoOffers()[0];
+    demoList = [demoBase({ ...fromOffer(o), status: 'active', paidWith: 'cash', paidAt: new Date().toISOString(), validUntil: addMonths(isoDate(new Date()), 3),
+      uses: [{ id: demoUse++, entries: 2, at: new Date().toISOString(), undone: false, bookingId: null, note: 'Wieczór dla 2 osób', visit: null }] })];
+  }
+  for (const p of demoList) {
+    p.transfer = p.status === 'pending' && p.payChoice === 'transfer'
+      ? { name: 'Sauna Zapiecek', account: 'PL61 1090 1014 0000 0712 1981 2874', title: `Karnet nr ${p.number}`, amount: p.price } : null;
+  }
+  return demoList;
+}
+function demoSell(p: { offerId: string | null; clientId: string | null; holderName: string; holderPhone: string; note: string; paid: boolean; paidWith: PaidWith | null }): DemoPass {
+  const o = demoOffers().find((x) => x.id === p.offerId);
+  if (!o) throw new ApiError('Wybierz karnet z oferty.');
+  if (!p.clientId && !p.holderName.trim()) throw new ApiError('Wybierz klienta z aplikacji albo wpisz imię i nazwisko — karnet jest imienny.');
+  if (p.paid && !p.paidWith) throw new ApiError('Zaznacz, jak klient zapłacił.');
+  const x = demoBase({ ...fromOffer(o), holderName: p.holderName.trim() || 'Ala Nowak (przykład)', holderPhone: p.holderPhone.trim() || null, note: p.note.trim() || null,
+    account: !!p.clientId, status: p.paid ? 'active' : 'pending', paidWith: p.paid ? p.paidWith : null, paidAt: p.paid ? new Date().toISOString() : null,
+    validUntil: p.paid ? addMonths(isoDate(new Date()), o.validMonths) : null });
+  demoPasses().unshift(x);
+  return x;
+}
+function demoSaveOffer(d: PassOfferDraft): string {
+  const title = d.title.trim();
+  if (!title) throw new ApiError('Wpisz nazwę karnetu.');
+  if (!d.serviceId) throw new ApiError('Wybierz, na co jest karnet (sauna, masaż albo wydarzenie).');
+  if (d.entries < 2 || d.entries > 50) throw new ApiError('Liczba wejść: od 2 do 50.');
+  const price = Number(d.price.replace(',', '.'));
+  if (!d.price.trim() || !Number.isFinite(price) || price <= 0) throw new ApiError('Podaj cenę karnetu.');
+  const l = demoOffers();
+  const o = d.id ? l.find((x) => x.id === d.id) : null;
+  const patch = { title, description: d.description.trim(), serviceId: d.serviceId, variantId: d.variantId, entries: d.entries, price, validMonths: d.validMonths, visible: d.visible };
+  if (o) { Object.assign(o, patch); return o.id; }
+  const id = `po-${Date.now().toString(36)}`;
+  l.push({ id, kind: d.serviceId === 'demo-sauna' ? 'sauna' : 'massage', service: null, minutes: null, single: null, ...patch });
+  return id;
+}

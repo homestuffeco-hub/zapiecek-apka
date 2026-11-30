@@ -1,6 +1,7 @@
 // Zajętość gabinetów i masażystów + dyżury (grafik) — z bazy (app_availability) albo przykładowe.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { demoSpendPass } from './passes';
 import { busy as demoBusy } from './mock';
 import type { Busy, Shift } from './slots';
 import { shiftStore } from './store';
@@ -61,16 +62,18 @@ export async function removeShift(id: string): Promise<string | null> {
 }
 
 // Rezerwacja masażu. W podglądzie wyłączona (rezerwuje zalogowany klient w aplikacji).
-export async function bookMassage(b: { serviceId: string; variantId: string; roomId: string; therapistId: string; start: Date; durationMin: number }) {
+export async function bookMassage(b: { serviceId: string; variantId: string; roomId: string; therapistId: string; start: Date; durationMin: number; passId?: string | null }) {
   const mode = getMode();
   if (mode === 'preview') throw new ApiError('W podglądzie rezerwacje są wyłączone — klient rezerwuje w aplikacji po zalogowaniu.');
   if (mode === 'demo') {
     demoBusy.push({ roomId: b.roomId, therapistId: b.therapistId, start: b.start, end: new Date(b.start.getTime() + b.durationMin * 60_000) });
     set({ ...state, busy: [...demoBusy] });
+    if (b.passId) demoSpendPass(b.passId, 1);
     return 'demo';
   }
   const id = await call<string>('book_appointment', {
     p_service: b.serviceId, p_resource: b.roomId, p_provider: b.therapistId, p_start: b.start.toISOString(), p_variant: b.variantId,
+    ...(b.passId ? { p_pass: b.passId } : {}),
   });
   await reloadAvailability();
   return id;

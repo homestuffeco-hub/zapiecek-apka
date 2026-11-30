@@ -15,7 +15,7 @@ import { Button, Card, st } from '@/src/ui';
 const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
   { label: 'Sauna', to: '/sauna' },
-  { label: 'Wydarzenia', to: '/wydarzenia' },
+  { label: 'Karnety', to: '/karnety' },
   { label: 'Bony 🎁', to: '/bony' },
 ] as const;
 

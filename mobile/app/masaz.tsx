@@ -6,6 +6,8 @@ import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLab
 import { ServiceCard } from '@/src/components';
 import { cancelPolicy } from '@/src/mock';
 import { setMyBookingNote } from '@/src/owner';
+import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { leftText, loadMyPasses } from '@/src/passes';
 import { bookEvening, useSauna } from '@/src/sauna';
 import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
@@ -37,6 +39,7 @@ export default function MassageScreen() {
   const [addSauna, setAddSauna] = useState(false);
   const [healthOk, setHealthOk] = useState(false);
   const [note, setNote] = useState('');
+  const [payPass, setPayPass] = useState(true);
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
@@ -55,6 +58,7 @@ export default function MassageScreen() {
   const withSauna = addSauna && !!evening;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
+  const pass = useBestPass(service && variant ? { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date) } : null);
 
   if (!service || !variant) {
     return (
@@ -78,8 +82,10 @@ export default function MassageScreen() {
     }
     setSaving(true);
     try {
+      const usePass = payPass && pass ? pass : null;
       const bookingId = await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
-        start: slot.start, durationMin: variant.minutes });
+        start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null });
+      if (usePass) await loadMyPasses(true).catch(() => {});
       if (note.trim()) await setMyBookingNote(bookingId, note).catch(() => {});
       let saunaNote = '';
       if (withSauna && evening) {
@@ -94,7 +100,8 @@ export default function MassageScreen() {
       setTime(null);
       setAddSauna(false);
       setNote('');
-      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${saunaNote}\n\nPrzypomnienie wyślemy dzień wcześniej.`);
+      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${saunaNote}\n\n${usePass
+        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}Przypomnienie wyślemy dzień wcześniej.`);
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);
     } finally {
@@ -185,16 +192,17 @@ export default function MassageScreen() {
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
 
+        <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} />
         {slot ? (
           <View style={[st.card, { gap: 4 }]}>
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {formatPrice(variant.price)}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(variant.price)}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
           </View>
         ) : null}
 
-        <Text style={st.muted}>Płatność na miejscu. {cancelPolicy}</Text>
+        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelPolicy}</Text>
         <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || !healthOk || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>

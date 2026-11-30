@@ -1,0 +1,109 @@
+import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { PassRow } from '@/src/pass-ui';
+import { entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
+import { useSession } from '@/src/session';
+import { C } from '@/src/theme';
+import { Button, Card, Chip, notify, st } from '@/src/ui';
+import { money } from '@/src/vouchers';
+
+// Karnety: płacisz z góry za kilka wejść (taniej), potem rezerwujesz w aplikacji jednym dotknięciem „Zapłać karnetem”.
+export default function PassesScreen() {
+  const s = useSession();
+  const { offers, orderable, transfer, mine } = usePasses();
+  const [open, setOpen] = useState<string | null>(null);
+  const [pay, setPay] = useState<'onsite' | 'transfer'>('onsite');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { loadPassShop().catch(() => {}); }, []);
+  useEffect(() => { loadMyPasses(!!s.me).catch(() => {}); }, [s.me?.id, s.mode]);
+  const current = mine.filter((p) => p.state === 'active' || p.state === 'pending');
+  const old = mine.filter((p) => !(p.state === 'active' || p.state === 'pending'));
+
+  const buy = async (o: PassOffer) => {
+    if (s.mode === 'live' && !s.me) {
+      notify('Zaloguj się', 'Karnet jest imienny — kupisz go po zalogowaniu, a potem płacisz nim przy rezerwacji.');
+      router.push('/konto');
+      return;
+    }
+    setBusy(true);
+    try {
+      const p = await orderPass(o.id, pay);
+      setOpen(null);
+      const t = p.transfer;
+      notify('Zamówienie przyjęte 🎟️', t
+        ? `Przelej ${money(t.amount)} na konto ${t.account} (${t.name}), tytuł: ${t.title}. Gdy przelew dotrze, karnet będzie gotowy.`
+        : `Zapłać ${money(p.price)} przy najbliższej wizycie w Zapiecku — od razu po opłaceniu karnet będzie gotowy.`);
+      router.push({ pathname: '/karnet', params: { id: p.id } });
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={st.screen}>
+      <Stack.Screen options={{ title: 'Karnety', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      <ScrollView contentContainerStyle={st.content}>
+        <Card style={{ borderColor: C.accent }}>
+          <Text style={st.label}>Częściej znaczy taniej</Text>
+          <Text style={st.h2}>Karnety 🎟️</Text>
+          <Text style={st.body}>Płacisz raz za kilka wejść, a potem przy rezerwacji w aplikacji wybierasz „Zapłać karnetem”. Nic nie nosisz, niczego nie zgubisz.</Text>
+        </Card>
+
+        {current.length ? (
+          <>
+            <Text style={st.section}>Moje karnety</Text>
+            {current.map((p) => <PassRow key={p.id} p={p} />)}
+          </>
+        ) : null}
+
+        <Text style={st.section}>Kup karnet</Text>
+        {offers.map((o) => {
+          const save = saving(o);
+          const isOpen = open === o.id;
+          return (
+            <Card key={o.id} style={isOpen ? { borderColor: C.accent } : undefined}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Wybierz ${o.title}`} onPress={() => setOpen(isOpen ? null : o.id)} style={{ gap: 3 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                  <Text style={[st.h2, { flex: 1 }]}>{o.title}</Text>
+                  <Text style={{ color: C.accent, fontSize: 18, fontWeight: '800' }}>{money(o.price)}</Text>
+                </View>
+                {o.description ? <Text style={st.muted}>{o.description}</Text> : null}
+                <Text style={st.muted}>{entriesText(o.entries)} · ważny {o.validMonths} mies.{save ? ` · oszczędzasz ${money(save)}` : ''}</Text>
+              </Pressable>
+              {isOpen ? (
+                orderable ? (
+                  <>
+                    <View style={st.wrap}>
+                      <Chip label="Zapłacę na miejscu" selected={pay === 'onsite'} onPress={() => setPay('onsite')} />
+                      {transfer ? <Chip label="Przelewem" selected={pay === 'transfer'} onPress={() => setPay('transfer')} /> : null}
+                    </View>
+                    <Button label={busy ? 'Chwileczkę…' : `Kupuję · ${money(o.price)}`} onPress={busy ? undefined : () => buy(o)} />
+                  </>
+                ) : <Text style={st.muted}>Ten karnet kupisz na miejscu w Zapiecku.</Text>
+              ) : null}
+            </Card>
+          );
+        })}
+        {!offers.length ? <Text style={st.muted}>Karnety pojawią się tu wkrótce. Zapytaj o nie na miejscu.</Text> : null}
+
+        <Card>
+          <Text style={st.label}>Jak to działa</Text>
+          <Text style={st.body}>1. Wybierasz karnet i płacisz na miejscu{transfer ? ' albo przelewem' : ''}.</Text>
+          <Text style={st.body}>2. Rezerwujesz wieczór, masaż albo wydarzenie — włączasz „Zapłać karnetem”.</Text>
+          <Text style={st.body}>3. Odwołasz rezerwację — wejście wraca na karnet.</Text>
+          <Text style={st.muted}>Na wieczór w saunie możesz zabrać kogoś bliskiego: 2 osoby = 2 wejścia z karnetu.</Text>
+        </Card>
+
+        {old.length ? (
+          <>
+            <Text style={st.section}>Wykorzystane i nieaktualne</Text>
+            {old.map((p) => <PassRow key={p.id} p={p} />)}
+          </>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}

@@ -2,7 +2,7 @@
 //  preview — atrapa connectora Supabase (jak podgląd na claude.ai) → lokalny PostgreSQL z migracjami i katalogiem,
 //  demo    — dane przykładowe,
 //  live    — prawdziwa aplikacja bez dostępu do Supabase (sprawdza komunikat o braku połączenia).
-// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql + seed_sauna_events.sql + seed_content.sql + seed_vouchers.sql.
+// Przygotowanie: baza „e2e” = supabase/tests/auth_shim.sql + migrations/*.sql + tests/grants.sql + seed_zapiecek.sql + seed_sauna_events.sql + seed_content.sql + seed_vouchers.sql + seed_passes.sql (i zaproszenie wlasciciel@example.com).
 // Użycie (w mobile/): npx expo export --platform web --output-dir /tmp/web && PGHOST=… PGPORT=… node tests/e2e.cjs /tmp/web /tmp/shots preview
 process.env.TZ = 'Europe/Warsaw'; // daty jak w bazie (dzień w Polsce)
 const { chromium, devices } = require('playwright');
@@ -259,7 +259,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/p-push.png', fullPage: true });
     // --- bony podarunkowe ---
     await go('/panel');
-    check((await body()).includes('bony podarunkowe'), 'panel: kafelek bonów');
+    check((await body()).includes('bony 🎁') && (await body()).includes('karnety 🎟️'), 'panel: kafelki bonów i karnetów');
     await go('/admin/bony-oferta');
     t = await body();
     check(t.includes('bon 100 zł') && t.includes('rytuał zapiecek'), 'oferta bonów z bazy');
@@ -292,6 +292,34 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Wybierz Bon 100 zł').click(); await pg.waitForTimeout(800);
     await pg.getByText(/^Zamawiam/).click(); await pg.waitForTimeout(800);
     check(lastDialog().toLowerCase().includes('w podglądzie zamawianie bonów jest wyłączone'), 'w podglądzie zamawianie bonu jasno wyłączone');
+    // --- karnety ---
+    await go('/admin/karnety-oferta');
+    check((await body()).includes('karnet 5 masaży relaksacyjnych 60 min'), 'oferta karnetów z bazy');
+    await pg.getByText('+ Dodaj karnet', { exact: true }).click(); await pg.waitForTimeout(1200);
+    await pg.getByText('Wieczór w saunie', { exact: true }).first().click(); await pg.waitForTimeout(200);
+    await pg.getByText('5 w cenie 4 = 316 zł', { exact: true }).click();
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select title || ' ' || entries || ' ' || price from pass_offers where service_id = md5('zapiecek:s-sauna-wieczor')::uuid") === 'Karnet 5 × wieczór w saunie 5 316.00',
+      'karnet na saunę zapisany w bazie (5 w cenie 4 = 316 zł)');
+    await go('/admin/karnet-nowy');
+    await pg.getByText('Karnet 5 × wieczór w saunie · 316 zł', { exact: true }).click();
+    await pg.getByLabel('Imię i nazwisko', { exact: true }).fill('Pan Jan');
+    await pg.getByLabel('Telefon', { exact: true }).fill('601 111 222');
+    await pg.getByText(/^Sprzedaj · /).click(); await pg.waitForTimeout(2200);
+    check(psql("select status || ' ' || holder_name || ' ' || entries_total from passes where holder_name = 'Pan Jan'") === 'active Pan Jan 5', 'karnet sprzedany na imię (aktywny, 5 wejść)');
+    await pg.getByText('Odbij 1 wejście', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select pass_left(id) from passes where holder_name = 'Pan Jan'") === '4', 'recepcja: odbite wejście — w bazie zostały 4');
+    await pg.screenshot({ path: out + '/p-karnet.png', fullPage: true });
+    await go('/admin/karnety');
+    check((await body()).includes('pan jan') && (await body()).includes('zostały 4 wejścia'), 'lista karnetów w panelu');
+    await pg.screenshot({ path: out + '/p-karnety-panel.png', fullPage: true });
+    await go('/karnety');
+    t = await body();
+    check(t.includes('karnet 5 × wieczór w saunie') && t.includes('oszczędzasz 79 zł'), 'klient: karnety z bazy z oszczędnością');
+    await pg.screenshot({ path: out + '/p-karnety.png', fullPage: true });
+    await pg.getByLabel('Wybierz Karnet 5 × wieczór w saunie').click(); await pg.waitForTimeout(400);
+    await pg.getByText(/^Kupuję · /).click(); await pg.waitForTimeout(800);
+    check(lastDialog().toLowerCase().includes('w podglądzie kupowanie karnetów jest wyłączone'), 'w podglądzie kupowanie karnetu jasno wyłączone');
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -334,6 +362,15 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Mój bon: Bon 200 zł').last().click(); await pg.waitForTimeout(800);
     check((await body()).includes('wyślij kod na whatsapp') && (await body()).includes('kod'), 'demo: mój bon z kodem i wysyłką');
     await pg.screenshot({ path: out + '/d-bon.png', fullPage: true });
+    await go('/karnety');
+    check((await body()).includes('moje karnety') && (await body()).includes('zostały 3 wejścia'), 'demo: moje karnety (ile wejść zostało)');
+    await go('/sauna');
+    await pg.locator(`[aria-label^="${inDays(5)},"]`).click(); await pg.waitForTimeout(300);
+    check((await body()).includes('zapłać karnetem'), 'demo: przy rezerwacji sauny — „Zapłać karnetem”');
+    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
+    await pg.screenshot({ path: out + '/d-sauna-karnet.png', fullPage: true });
+    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
+    check(lastDialog().includes('Opłacone karnetem — na karnecie zostało 1 wejście'), 'demo: wieczór dla 2 osób opłacony karnetem');
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
   }
 

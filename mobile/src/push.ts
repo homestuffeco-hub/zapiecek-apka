@@ -11,7 +11,7 @@ export type Campaign = {
   recipients: number; pushed: number; delivered: number; inbox: number; failed: number; read: number;
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
-export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry';
+export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry';
 export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
@@ -25,7 +25,7 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
 export const ROUTES: { route: string; label: string }[] = [
   { route: '/', label: 'Start' }, { route: '/sauna', label: 'Sauna' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
-  { route: '/bony', label: 'Bony podarunkowe' },
+  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' },
 ];
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż, wieczór w saunie, wydarzenie' },
@@ -34,6 +34,7 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
   { key: 'last_minute', label: 'Wolne miejsca dziś wieczorem', hint: 'Raz dziennie, gdy zostało dużo miejsc w saunie' },
   { key: 'nudge', label: '„Dawno Cię nie było”', hint: 'Raz w tygodniu do osób, które dawno nie przyszły' },
   { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
+  { key: 'pass_expiry', label: 'Karnet wkrótce wygasa', hint: '14 i 3 dni przed końcem, gdy zostały wejścia' },
 ];
 
 // Gotowe, przyjacielskie szablony — właściciel tylko poprawia szczegóły.
@@ -150,5 +151,6 @@ const demoOverview: Overview = {
   automations: {
     reminder_24h: { enabled: true, params: {} }, reminder_2h: { enabled: true, params: {} }, waitlist: { enabled: true, params: {} },
     last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
+    pass_expiry: { enabled: true, params: {} },
   },
 };

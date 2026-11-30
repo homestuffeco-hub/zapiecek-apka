@@ -11,6 +11,7 @@ import { registerForPush } from './notifications';
 import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
 import { loadMyVouchers, loadShop } from './vouchers';
+import { loadMyPasses, loadPassShop } from './passes';
 
 export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
@@ -47,6 +48,7 @@ export async function refreshSession() {
     await loadMySettings(!!me).catch(() => {});
     await reloadInbox(!!me).catch(() => {});
     await loadMyVouchers(!!me).catch(() => {});
+    await loadMyPasses(!!me).catch(() => {});
     if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
   } catch (e) {
     error = (e as Error).message;
@@ -68,7 +70,7 @@ export async function bootstrap() {
   load = async () => {
     const { isOwner } = await refreshSession();
     try {
-      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), loadShop().catch(() => {})]);
+      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), loadShop().catch(() => {}), loadPassShop().catch(() => {})]);
       lastFresh = Date.now();
       set({ ready: true, mode: getMode(), error: null });
     } catch (e) {

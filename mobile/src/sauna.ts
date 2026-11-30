@@ -2,6 +2,7 @@
 // Limitu miejsc, terminów zapisów i uprawnień pilnuje baza — tu jest odczyt, wywołania i prosta symulacja dla trybu przykładowego.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
 import { isoDate } from './slots';
 
@@ -120,7 +121,7 @@ export const eventStatusLabel = (e: SaunaEvent) =>
   ({ open: 'zapisy otwarte', full: 'brak miejsc', started: 'trwa', past: 'odbyło się', cancelled: 'odwołane', private: 'wynajęte' })[e.status];
 
 // ---------- rezerwacje klienta ----------
-export async function bookEvening(day: string, seats: number): Promise<string> {
+export async function bookEvening(day: string, seats: number, passId: string | null = null): Promise<string> {
   const mode = getMode();
   if (mode === 'preview') throw new ApiError(PREVIEW_NO_BOOKING);
   if (mode === 'demo') {
@@ -131,15 +132,16 @@ export async function bookEvening(day: string, seats: number): Promise<string> {
     demoSeats(seats, ev.left, false);
     const s = demoSession(day);
     s.taken += seats; s.mine += seats; s.meWaiting = false;
+    if (passId) demoSpendPass(passId, seats);
     await reloadSauna();
     return 'demo';
   }
-  const id = await call<string>('book_sauna_evening', { p_date: day, p_seats: seats });
+  const id = await call<string>('book_sauna_evening', { p_date: day, p_seats: seats, ...(passId ? { p_pass: passId } : {}) });
   await reloadSauna();
   return id;
 }
 
-export async function bookEvent(id: string, seats: number): Promise<string> {
+export async function bookEvent(id: string, seats: number, passId: string | null = null): Promise<string> {
   const mode = getMode();
   if (mode === 'preview') throw new ApiError(PREVIEW_NO_BOOKING);
   if (mode === 'demo') {
@@ -150,10 +152,11 @@ export async function bookEvent(id: string, seats: number): Promise<string> {
     demoCheck(f.status === 'started' || f.status === 'past', 'To wydarzenie już się rozpoczęło.');
     demoSeats(seats, f.left, false);
     e.taken += seats; e.mine += seats; e.meWaiting = false;
+    if (passId) demoSpendPass(passId, seats);
     await reloadEvents();
     return 'demo';
   }
-  const bookingId = await call<string>('book_session', { p_session: id, p_seats: seats });
+  const bookingId = await call<string>('book_session', { p_session: id, p_seats: seats, ...(passId ? { p_pass: passId } : {}) });
   await reloadEvents();
   return bookingId;
 }

@@ -11,6 +11,7 @@ import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { TasksCard } from '@/src/tasks';
 import { useDays } from '@/src/clock';
 import { useVouchers, voucherAdmin } from '@/src/vouchers';
+import { passAdmin, usePasses } from '@/src/passes';
 import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
@@ -27,7 +28,8 @@ function OwnerPanel() {
   const { inquiries } = useOwner();
   const { posts, articles } = useContent();
   const { overview: vo } = useVouchers();
-  useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); }, []);
+  const { overview: po } = usePasses();
+  useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
@@ -89,11 +91,20 @@ function OwnerPanel() {
           ))}
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Bony podarunkowe" onPress={() => router.push('/admin/bony')}
-          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || vouchersWarn ? (vouchersWarn ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
-          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Bony podarunkowe 🎁</Text>
-          <Text style={{ color: vouchersWarn ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: vouchersWarn ? '700' : '400' }}>{vouchersSub}</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Bony podarunkowe" onPress={() => router.push('/admin/bony')}
+            style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || vouchersWarn ? (vouchersWarn ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
+            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Bony 🎁</Text>
+            <Text style={{ color: vouchersWarn ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: vouchersWarn ? '700' : '400' }}>{vouchersSub}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Karnety" onPress={() => router.push('/admin/karnety')}
+            style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || po?.pending ? (po?.pending ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
+            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Karnety 🎟️</Text>
+            <Text style={{ color: po?.pending ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: po?.pending ? '700' : '400' }}>
+              {po?.pending ? `${po.pending} do opłacenia` : po ? `${po.active} aktywnych · odbij wejście` : 'sprzedaj, odbij wejście'}
+            </Text>
+          </Pressable>
+        </View>
 
         <Text style={[t, { fontWeight: '800' }]}>Zarządzaj ofertą</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>

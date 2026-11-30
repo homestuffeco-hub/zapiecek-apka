@@ -9,6 +9,7 @@ const options = [
   { title: 'Wieczór w saunie', desc: '17:00–23:00 · sauny, basen, domki, ognisko', to: '/sauna' },
   { title: 'Wydarzenie', desc: 'Noce saunowe i ceremonie', to: '/wydarzenia' },
   { title: 'Wynajem dla grupy lub firmy', desc: 'Cały obiekt na wieczór — na zapytanie', to: '/zapytanie' },
+  { title: 'Karnety 🎟️', desc: 'Kilka wejść taniej — płacisz nimi przy rezerwacji', to: '/karnety' },
   { title: 'Bon podarunkowy 🎁', desc: 'Masaż, sauna albo kwota — wyślesz z telefonu', to: '/bony' },
 ] as const;
 
