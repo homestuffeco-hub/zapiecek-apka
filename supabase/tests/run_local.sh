@@ -17,6 +17,7 @@ fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_sauna_events.sql >/dev/null || { echo "BŁĄD danych sauny"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_content.sql >/dev/null || { echo "BŁĄD treści"; exit 1; }
     psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_vouchers.sql >/dev/null || { echo "BŁĄD bonów"; exit 1; }
+    psql -q -d "$1" -v ON_ERROR_STOP=1 -f seed_passes.sql >/dev/null || { echo "BŁĄD karnetów"; exit 1; }
   fi
 }
 fresh zapiecek_t1 0
@@ -72,6 +73,20 @@ fresh zapiecek_t13 1
 out=$(psql -d zapiecek_t13 -f tests/review_fixes.sql 2>&1)
 echo "review_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t15 1
+out=$(psql -d zapiecek_t15 -f tests/passes.sql 2>&1)
+echo "passes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+# 10 rezerwacji naraz (różne wieczory, po 1 osobie) jednym karnetem na 5 wejść → przechodzi dokładnie 5, zostaje 0 wejść
+fresh zapiecek_t14 1
+psql -q -d zapiecek_t14 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e2', 'karnet@example.com', now())" >/dev/null
+pid=$(PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1" psql -At -U tester -d zapiecek_t14 -c "select admin_sell_pass(jsonb_build_object('offerId', admin_save_pass_offer(jsonb_build_object('title', 'K5', 'serviceId', md5('zapiecek:s-sauna-wieczor')::uuid, 'entries', 5, 'price', 300)), 'clientId', '00000000-0000-0000-0000-0000000000e2', 'paidWith', 'cash'))->>'id'")
+for i in $(seq 1 10); do
+  PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e2" psql -q -At -U tester -d zapiecek_t14 -c "select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + $i, 1, null, '$pid')" >/dev/null 2>&1 &
+done
+wait
+res=$(psql -At -d zapiecek_t14 -c "select (select count(*) from bookings where status = 'confirmed') || ' rezerwacji, zostało ' || pass_left('$pid') || ' wejść'")
+echo "równoległe rezerwacje karnetem na 5 wejść: $res (oczekiwane 5 rezerwacji, zostało 0 wejść)"
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
 # 30 różnych klientów (jedna osoba może mieć najwyżej 20 miejsc na wieczór — 0016)
