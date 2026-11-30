@@ -1,5 +1,5 @@
-import { router, Stack } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { bookMassage, useAvailability } from '@/src/availability';
 import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
@@ -8,14 +8,17 @@ import { cancelPolicy } from '@/src/mock';
 import { setMyBookingNote } from '@/src/owner';
 import { bookEvening, useSauna } from '@/src/sauna';
 import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
-import { refreshBookings, useSession } from '@/src/session';
+import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
+import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
-const DAYS = nextDays(14);
 
 export default function MassageScreen() {
+  const DAYS = useDays(14);
   const cat = useCatalog();
+  // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
+  useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const { busy, shifts } = useAvailability();
   const session = useSession();
   const { sauna } = useSauna();
@@ -37,7 +40,8 @@ export default function MassageScreen() {
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
-  const day = DAYS.find((d) => d.key === dayKey)!;
+  // po północy wybrany dzień mógł wypaść z listy — wtedy jutro
+  const day = DAYS.find((d) => d.key === dayKey) ?? DAYS[1];
   const able = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));

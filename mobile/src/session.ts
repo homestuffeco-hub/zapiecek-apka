@@ -1,6 +1,8 @@
 // Kto korzysta z aplikacji i w jakim trybie. Start aplikacji: bootstrap() w app/_layout.tsx.
 import { useSyncExternalStore } from 'react';
-import { call, fetchMe, getMode, initBackend, onBackendChange, type Me, type Mode } from './backend';
+import { AppState } from 'react-native';
+import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
+import { tickClock } from './clock';
 import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
@@ -65,13 +67,33 @@ export async function bootstrap() {
     const { isOwner } = await refreshSession();
     try {
       await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent()]);
+      lastFresh = Date.now();
       set({ ready: true, mode: getMode(), error: null });
     } catch (e) {
       set({ ready: true, mode: getMode(), error: (e as Error).message });
     }
   };
   onBackendChange(() => { load(); });
+  // Telefon trzyma aplikację w tle godzinami: po powrocie — dzisiejsza data, ważne logowanie i świeże wolne terminy.
+  AppState.addEventListener('change', (st) => {
+    if (st === 'active') {
+      tickClock();
+      setAutoRefresh(true);
+      refreshIfStale(2 * 60_000);
+    } else {
+      setAutoRefresh(false);
+    }
+  });
   await load();
+}
+
+// Wolne terminy, wieczory, wydarzenia i moje wizyty — ponownie z bazy, jeśli są starsze niż maxAgeMs
+// (w tym czasie inni klienci rezerwują i odwołują). Woła to powrót do aplikacji i wejście na ekran rezerwacji.
+let lastFresh = 0;
+export async function refreshIfStale(maxAgeMs = 60_000) {
+  if (!state.ready || Date.now() - lastFresh < maxAgeMs) return;
+  lastFresh = Date.now();
+  await Promise.allSettled([reloadAvailability(), reloadSauna(), reloadEvents(), refreshBookings()]);
 }
 
 export async function refreshBookings() {

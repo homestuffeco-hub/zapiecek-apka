@@ -6,12 +6,12 @@ import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
 import { plural } from '@/src/plural';
 import { eveningStatusLabel } from '@/src/sauna';
 import { useSession } from '@/src/session';
+import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
 import { notify } from '@/src/ui';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
 // masażysta — swoje masaże (z uwagami klientów) i swoje dyżury.
-const DAYS = nextDays(14);
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
 
@@ -43,6 +43,7 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 function DayPlan() {
+  const DAYS = useDays(14);
   const [day, setDay] = useState(isoDate(new Date()));
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,15 +1,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
 import { acceptInquiry, cancelRental, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus } from '@/src/owner';
+import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, formatDateTime, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
 const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtDur = (m: number) => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
-const DAYS = nextDays(180).map((d) => isoDate(d.date));
 const statusColor = (q: Inquiry) =>
   q.status === 'new' ? A.danger : q.status === 'accepted' ? A.ok : q.status === 'offer_sent' ? A.accent : A.muted;
 
@@ -18,6 +18,8 @@ export default function AdminInquiryScreen() {
 }
 
 function AdminInquiry() {
+  const days180 = useDays(180);
+  const DAYS = useMemo(() => days180.map((d) => isoDate(d.date)), [days180]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { inquiries, inquiriesLoaded } = useOwner();
   const q = inquiries.find((x) => x.id === id) ?? null;

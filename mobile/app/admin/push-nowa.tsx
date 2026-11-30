@@ -5,10 +5,10 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Steppe
 import { pushAdmin, ROUTES, TEMPLATES, TOPIC_LABELS, type CampaignTopic, type Reach } from '@/src/push';
 import { useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate, nextDays } from '@/src/slots';
+import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { confirmAsk, notify } from '@/src/ui';
 
-const DAYS = nextDays(14);
 const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const TOPICS = (Object.keys(TOPIC_LABELS) as CampaignTopic[]).filter((t) => t !== 'info');
 
@@ -18,6 +18,7 @@ export default function AdminPushNewScreen() {
 }
 
 function AdminPushNew() {
+  const DAYS = useDays(14);
   const params = useLocalSearchParams<{ template?: string; title?: string; body?: string; route?: string; routeId?: string; audience?: string }>();
   const start = TEMPLATES.find((t) => t.key === params.template) ?? TEMPLATES[0];
   const [tpl, setTpl] = useState(start.key);

@@ -1,10 +1,10 @@
-import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
-import { refreshBookings, useSession } from '@/src/session';
+import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, CheckRow, Counter, SectionTitle, notify, st } from '@/src/ui';
@@ -18,6 +18,8 @@ const chipText = (e: Evening) =>
 // Wolne miejsca liczy baza (app_sauna_evenings); rezerwacja: book_sauna_evening — limit pilnuje baza.
 export default function SaunaScreen() {
   const { sauna, loaded } = useSauna();
+  // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
+  useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const session = useSession();
   const evenings = sauna?.evenings ?? [];
   const [picked, setPicked] = useState<string | null>(null);

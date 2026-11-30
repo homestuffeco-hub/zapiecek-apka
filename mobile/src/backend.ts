@@ -54,6 +54,13 @@ export function initBackend(): Promise<Mode> {
   return ready;
 }
 
+// Telefon: logowanie odświeża się tylko, gdy aplikacja jest na ekranie (zalecenie Supabase dla React Native;
+// na stronie supabase-js robi to sam).
+export function setAutoRefresh(on: boolean) {
+  if (!client || Platform.OS === 'web') return;
+  if (on) client.auth.startAutoRefresh(); else client.auth.stopAutoRefresh();
+}
+
 // Gdy podgląd nie może użyć connectora (np. ogląda go ktoś bez dostępu) — przejdź na dane przykładowe.
 export function fallBackToDemo(reason: string) {
   if (mode === 'demo') return;

@@ -9,11 +9,11 @@ import { reloadInquiries, useOwner } from '@/src/owner';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { TasksCard } from '@/src/tasks';
+import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
 const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
-const DAYS = nextDays(7);
 const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
 
 export default function OwnerPanelScreen() {
@@ -21,6 +21,7 @@ export default function OwnerPanelScreen() {
 }
 
 function OwnerPanel() {
+  const DAYS = useDays(7);
   const [dayIdx, setDayIdx] = useState(0);
   const { inquiries } = useOwner();
   const { posts, articles } = useContent();

@@ -5,18 +5,19 @@ import { addShift, removeShift, useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useSession } from '@/src/session';
 import { dayLabel, nextDays, worksOn } from '@/src/slots';
+import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
 // „Mój grafik” — dochodzący masażysta sam otwiera dyżury, a klienci od razu widzą te godziny w rezerwacji.
 // Masażysta zmienia tylko swój grafik, właściciel — grafik każdego (pilnuje baza: shift_add / shift_remove).
-const DAYS = nextDays(14);
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 const hm = (d: Date) => fmt(d.getHours() * 60 + d.getMinutes());
 const PRESETS: [string, number, number][] = [['Rano', 600, 840], ['Popołudnie', 840, 1080], ['Wieczór', 1020, 1260]];
 
 export default function ScheduleScreen() {
+  const DAYS = useDays(14);
   const session = useSession();
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
