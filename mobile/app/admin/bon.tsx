@@ -1,0 +1,171 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { isoDate } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
+import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
+import { addMonths, money, PAID_WITH, plDate, voucherAdmin, type PaidWith, type Voucher } from '@/src/vouchers';
+
+const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
+
+// Jeden bon: pokaż / wyślij / wydrukuj, opłacenie, wykorzystanie (całość albo część), cofnięcie, ważność, poprawki.
+export default function AdminVoucherScreen() {
+  return <OwnerGate title="Bon"><AdminVoucher /></OwnerGate>;
+}
+
+function AdminVoucher() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [v, setV] = useState<Voucher | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [method, setMethod] = useState<PaidWith>('cash');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { voucherAdmin.get(id).then(setV).catch((e) => setError((e as Error).message)); }, [id]);
+  const header = <Stack.Screen options={{ title: v ? `Bon nr ${v.number}` : 'Bon', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!v) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
+
+  const run = async (fn: () => Promise<Voucher | void>, ok?: [string, string?]) => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (r) setV(r);
+      if (ok) notify(ok[0], ok[1]);
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const live = v.state === 'active' || v.state === 'expired';
+  const redeem = () => {
+    let a: number | null = null;
+    if (v.kind === 'amount') {
+      a = amount.trim() ? Number(amount.replace(',', '.')) : v.balance;
+      if (a == null || !Number.isFinite(a) || a <= 0) return notify('Wpisz kwotę', 'Ile złotych klient płaci bonem?');
+    }
+    const what = v.kind === 'amount' ? `${money(a)} z bonu (zostanie ${money(Math.max(0, (v.balance ?? 0) - (a ?? 0)))})` : `${v.title} — w całości`;
+    confirmAsk('Wykorzystać bon?', what, 'Wykorzystaj', () => run(async () => {
+      const r = await voucherAdmin.redeem(v.id, a, note);
+      setAmount(''); setNote('');
+      return r;
+    }, ['Gotowe', v.kind === 'amount' ? 'Kwota odjęta od bonu.' : 'Bon wykorzystany.']));
+  };
+  const base = v.validUntil && v.validUntil > isoDate(new Date()) ? v.validUntil : isoDate(new Date());
+  const extend = (m: number) => {
+    const d = addMonths(base, m);
+    confirmAsk('Przedłużyć ważność?', `Nowa data: ${plDate(d)}`, 'Przedłuż', () => run(() => voucherAdmin.extend(v.id, d), ['Ważność przedłużona', `Do ${plDate(d)}`]));
+  };
+  const fields: [keyof Voucher, string, number][] = [
+    ['recipientName', 'Dla kogo', 60], ['fromName', 'Od kogo', 60], ['message', 'Życzenia', 200], ['buyerName', 'Kupujący', 80], ['buyerPhone', 'Telefon kupującego', 30], ['note', 'Notatka (tylko dla Ciebie)', 500],
+  ];
+
+  return (
+    <View style={as.screen}>
+      {header}
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <StateBadge state={v.state} />
+          <Text style={as.hint}>{v.source === 'app' ? 'zamówiony w aplikacji' : 'sprzedany w Zapiecku'} · {plDate(v.createdAt.slice(0, 10))}</Text>
+        </View>
+        <VoucherCard v={v} />
+
+        {v.state === 'pending' ? (
+          <Card>
+            <Text style={as.h2}>Klient zapłacił?</Text>
+            <Text style={as.hint}>{v.payChoice === 'transfer' ? `Sprawdź przelew z tytułem „Bon nr ${v.number}” na ${money(v.value)}.` : `Do zapłaty ${money(v.value)}.`} Po opłaceniu klient dostanie kod i powiadomienie.</Text>
+            <View style={as.wrap}>{METHODS.map((m) => <Pill key={m} label={PAID_WITH[m]} selected={method === m} onPress={() => setMethod(m)} />)}</View>
+            <Btn label={`Opłacony — ${PAID_WITH[method].toLowerCase()}`} onPress={busy ? undefined : () => run(() => voucherAdmin.markPaid(v.id, method), ['Bon opłacony', 'Kod jest aktywny.'])} />
+          </Card>
+        ) : null}
+
+        {v.state === 'active' ? (
+          <Card>
+            <Text style={as.h2}>Wykorzystaj bon</Text>
+            {v.kind === 'amount' ? (
+              <Field label="Kwota" hint={`Na bonie: ${money(v.balance)}. Puste = cała reszta.`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={String(v.balance ?? '')} />
+            ) : <Text style={as.hint}>Bon na usługę wykorzystuje się w całości.</Text>}
+            <Field label="Za co (opcjonalnie)" value={note} onChangeText={setNote} max={200} placeholder="np. masaż 60 min, Ania" />
+            <Btn label="Wykorzystaj" onPress={busy ? undefined : redeem} />
+          </Card>
+        ) : null}
+
+        {v.code && (v.state === 'active' || v.state === 'pending') ? (
+          <Card>
+            <Text style={as.h2}>Wyślij albo wydrukuj</Text>
+            <Btn label={Platform.OS === 'web' ? 'Drukuj albo zapisz PDF' : 'Wyślij bon (PDF)'} kind="secondary" onPress={busy ? undefined : () => run(() => shareVoucherPdf(v))} />
+            <Btn label="Wyślij kod na WhatsApp" kind="secondary" onPress={() => run(() => shareVoucherWhatsApp(v))} />
+            {Platform.OS !== 'web' ? <Btn label="Drukuj" kind="secondary" onPress={busy ? undefined : () => run(() => printVoucher(v))} /> : null}
+            {v.state === 'pending' ? <Text style={[as.hint, { color: A.danger }]}>Bon jest jeszcze nieopłacony — kod zadziała dopiero po opłaceniu.</Text> : null}
+          </Card>
+        ) : null}
+
+        {live ? (
+          <Card>
+            <Label hint={v.validUntil ? `Teraz: do ${plDate(v.validUntil)}` : undefined}>Przedłuż ważność</Label>
+            <View style={as.wrap}>
+              {[1, 3, 6].map((m) => <Pill key={m} label={`+${m} ${m === 1 ? 'miesiąc' : 'miesiące'}`} onPress={() => extend(m)} />)}
+            </View>
+          </Card>
+        ) : null}
+
+        <Card>
+          <Text style={as.h2}>Kto kupił</Text>
+          <Text style={as.body}>{v.buyerName ?? 'bez imienia'}{v.buyerAccount ? ' (konto w aplikacji)' : ''}</Text>
+          {v.buyerPhone ? <Btn kind="link" label={`Zadzwoń: ${v.buyerPhone}`} onPress={() => Linking.openURL(`tel:${v.buyerPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
+          {v.buyerEmail ? <Text style={as.hint}>{v.buyerEmail}</Text> : null}
+          {v.holderName ? <Text style={as.hint}>Dodany do konta: {v.holderName}</Text> : null}
+          <Text style={as.hint}>{v.paidAt ? `Opłacony ${plDate(v.paidAt.slice(0, 10))}${v.paidWith ? ` · ${PAID_WITH[v.paidWith].toLowerCase()}` : ''}` : 'Nieopłacony'}</Text>
+          {v.note ? <Text style={as.body}>Notatka: {v.note}</Text> : null}
+          {edit ? (
+            <>
+              {fields.map(([k, label, max]) => (
+                <Field key={k} label={label} value={edit[k] ?? ''} max={max} multiline={k === 'message' || k === 'note'}
+                  onChangeText={(t) => setEdit({ ...edit, [k]: t })} />
+              ))}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setEdit(null)} />
+                <Btn label="Zapisz" style={{ flex: 1 }} onPress={busy ? undefined : () => run(async () => {
+                  const r = await voucherAdmin.update(v.id, edit);
+                  setEdit(null);
+                  return r;
+                }, ['Zapisano'])} />
+              </View>
+            </>
+          ) : (
+            <Btn label="Popraw imiona, życzenia, notatkę" kind="link" style={{ alignSelf: 'flex-start' }}
+              onPress={() => setEdit(Object.fromEntries(fields.map(([k]) => [k, String(v[k] ?? '')])))} />
+          )}
+        </Card>
+
+        {v.redemptions.length ? (
+          <Card>
+            <Text style={as.h2}>Historia</Text>
+            {v.redemptions.map((r) => (
+              <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[as.body, { flex: 1 }, r.undone && { textDecorationLine: 'line-through', color: A.muted }]}>
+                  {plDate(r.at.slice(0, 10))} · {r.amount == null ? 'w całości' : money(r.amount)}{r.note ? ` · ${r.note}` : ''}
+                </Text>
+                {!r.undone && v.state !== 'cancelled' ? (
+                  <Btn kind="link" label="Cofnij" onPress={() => confirmAsk('Cofnąć?', 'Jeśli to była pomyłka — kwota wróci na bon.', 'Cofnij',
+                    () => run(() => voucherAdmin.undo(r.id), ['Cofnięte']))} />
+                ) : null}
+              </View>
+            ))}
+          </Card>
+        ) : null}
+
+        {v.state === 'pending' || v.state === 'active' ? (
+          <Btn kind="danger" label={v.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj bon (zwrot pieniędzy)'}
+            onPress={() => confirmAsk(v.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować bon?',
+              v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Kod przestanie działać. Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.',
+              'Anuluj', () => run(() => voucherAdmin.cancel(v.id, v.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
+        ) : null}
+        {v.cancelReason && v.state === 'cancelled' ? <Text style={as.hint}>Powód: {v.cancelReason}</Text> : null}
+      </ScrollView>
+    </View>
+  );
+}

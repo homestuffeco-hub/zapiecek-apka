@@ -1,0 +1,107 @@
+import { router, Stack } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { notify } from '@/src/ui';
+import { money, PAID_WITH, useVouchers, voucherAdmin, type PaidWith, type VoucherKind } from '@/src/vouchers';
+
+const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
+
+// Sprzedaż bonu w recepcji albo przez telefon. Po zapisaniu — karta bonu do pokazania, wysłania albo druku.
+export default function SellVoucherScreen() {
+  return <OwnerGate title="Sprzedaj bon"><SellVoucher /></OwnerGate>;
+}
+
+function SellVoucher() {
+  const { adminOffers, settings } = useVouchers();
+  useEffect(() => { voucherAdmin.offers().catch(() => {}); }, []);
+  const offers = adminOffers.filter((o) => o.visible);
+  const [offerId, setOfferId] = useState<string | null>(null);
+  const [custom, setCustom] = useState(false);
+  const [kind, setKind] = useState<VoucherKind>('amount');
+  const [value, setValue] = useState('');
+  const [title, setTitle] = useState('');
+  const [recipientName, setRecipient] = useState('');
+  const [fromName, setFrom] = useState('');
+  const [message, setMessage] = useState('');
+  const [buyerName, setBuyer] = useState('');
+  const [buyerPhone, setPhone] = useState('');
+  const [note, setNote] = useState('');
+  const [paid, setPaid] = useState(true);
+  const [paidWith, setPaidWith] = useState<PaidWith>('cash');
+  const [months, setMonths] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const offer = offers.find((o) => o.id === offerId) ?? null;
+  const defMonths = offer?.validMonths ?? settings?.validMonths ?? 6;
+  const m = months ?? defMonths;
+
+  const sell = async () => {
+    if (!offer && !custom) return notify('Wybierz bon', 'Z oferty albo „Inny bon”.');
+    setBusy(true);
+    try {
+      const v = await voucherAdmin.sell({ offerId: offer?.id ?? null, kind, title, value, recipientName, fromName, message, buyerName, buyerPhone, note,
+        paid, paidWith, validMonths: months });
+      router.replace({ pathname: '/admin/bon', params: { id: v.id } });
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={as.screen}>
+      <Stack.Screen options={{ title: 'Sprzedaj bon', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <Card>
+          <Label>Bon</Label>
+          <View style={as.wrap}>
+            {offers.map((o) => (
+              <Pill key={o.id} label={`${o.title} · ${money(o.price)}`} selected={offerId === o.id && !custom}
+                onPress={() => { setOfferId(o.id); setCustom(false); setMonths(null); }} />
+            ))}
+            <Pill label="Inny bon" selected={custom} onPress={() => { setCustom(true); setOfferId(null); setMonths(null); }} />
+          </View>
+          {custom ? (
+            <>
+              <View style={as.wrap}>
+                <Pill label="Na kwotę" selected={kind === 'amount'} onPress={() => setKind('amount')} />
+                <Pill label="Na usługę" selected={kind === 'service'} onPress={() => setKind('service')} />
+              </View>
+              <Field label={kind === 'amount' ? 'Kwota bonu (zł)' : 'Cena (zł)'} value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="np. 250" />
+              <Field label={kind === 'amount' ? 'Nazwa (opcjonalnie)' : 'Na co jest bon'} hint={kind === 'amount' ? 'Puste = „Bon 250 zł”' : 'np. Masaż dla dwojga'}
+                value={title} onChangeText={setTitle} max={60} />
+            </>
+          ) : null}
+        </Card>
+
+        <Card>
+          <Label hint="Pojawi się na bonie. Możesz pominąć.">Na bonie</Label>
+          <Field label="Dla kogo" value={recipientName} onChangeText={setRecipient} max={60} placeholder="np. Kasia" />
+          <Field label="Od kogo" value={fromName} onChangeText={setFrom} max={60} placeholder="np. Tomek" />
+          <Field label="Życzenia" value={message} onChangeText={setMessage} max={200} multiline placeholder="np. Wszystkiego najlepszego!" />
+        </Card>
+
+        <Card>
+          <ToggleRow label="Klient już zapłacił" hint={paid ? 'Bon od razu aktywny' : 'Bon czeka na płatność (np. zamówienie przez telefon)'} value={paid} onChange={setPaid} />
+          {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
+          <Row right={<Stepper value={m} onChange={setMonths} step={1} min={1} max={36} format={(x) => `${x} mies.`} compact label="Ważność" />}>
+            <Label hint="od dnia płatności">Ważność</Label>
+          </Row>
+        </Card>
+
+        <Card>
+          <Label hint="Gdyby bon zginął — znajdziesz go po imieniu albo telefonie.">Kupujący (opcjonalnie)</Label>
+          <Field label="Imię i nazwisko" value={buyerName} onChangeText={setBuyer} max={80} />
+          <Field label="Telefon" value={buyerPhone} onChangeText={setPhone} max={30} keyboardType="phone-pad" />
+          <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
+        </Card>
+      </ScrollView>
+      <View style={as.bottomBar}>
+        <Btn label={busy ? 'Chwileczkę…' : `Sprzedaj${offer ? ` · ${money(offer.price)}` : custom && value ? ` · ${money(Number(value.replace(',', '.')) || 0)}` : ''}`}
+          onPress={busy ? undefined : sell} style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}

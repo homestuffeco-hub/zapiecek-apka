@@ -9,6 +9,7 @@ import { reloadInquiries, useOwner } from '@/src/owner';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { TasksCard } from '@/src/tasks';
+import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
@@ -24,7 +25,8 @@ function OwnerPanel() {
   const [dayIdx, setDayIdx] = useState(0);
   const { inquiries } = useOwner();
   const { posts, articles } = useContent();
-  useEffect(() => { reloadInquiries().catch(() => {}); }, []);
+  const { overview: vo } = useVouchers();
+  useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
   const { busy, shifts } = useAvailability();
@@ -56,6 +58,8 @@ function OwnerPanel() {
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
     { label: 'Wiedza', sub: `${articles.length} ${articles.length === 1 ? 'artykuł' : articles.length >= 2 && articles.length <= 4 ? 'artykuły' : 'artykułów'}`, to: '/admin/wiedza' },
   ] as const;
+  const vouchersWarn = !!vo?.pending;
+  const vouchersSub = vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${vo.active} aktywnych · sprzedaj, sprawdź kod` : 'sprzedaj, sprawdź kod';
   const saunaToday = tonight && tonight.status !== 'closed' && tonight.date === isoDate(new Date()) ? `${tonight.taken}/${tonight.capacity}` : '—';
   const t = { color: C.panelText };
   const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
@@ -83,6 +87,12 @@ function OwnerPanel() {
             </Pressable>
           ))}
         </View>
+
+        <Pressable accessibilityRole="button" accessibilityLabel="Bony podarunkowe" onPress={() => router.push('/admin/bony')}
+          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || vouchersWarn ? (vouchersWarn ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
+          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Bony podarunkowe 🎁</Text>
+          <Text style={{ color: vouchersWarn ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: vouchersWarn ? '700' : '400' }}>{vouchersSub}</Text>
+        </Pressable>
 
         <Text style={[t, { fontWeight: '800' }]}>Zarządzaj ofertą</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
