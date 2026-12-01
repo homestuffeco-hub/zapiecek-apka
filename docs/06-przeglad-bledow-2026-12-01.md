@@ -14,6 +14,8 @@ a stan żywej bazy sprawdzaj przez connector Supabase (`list_migrations`).
 - Całość w przeglądarce na emulowanym telefonie Pixel 7: `mobile/tests/e2e.cjs` — podgląd 66/66, dane przykładowe 14/14, live 7/7.
 
 ## Baza danych — migracja `supabase/migrations/0018_fixes_2026_12_01.sql`
+**Wgrana do żywej bazy 01.12.2026** (za zgodą właściciela, przez connector Supabase). Sprawdzone po wgraniu: sumy MD5 definicji 7 zmienionych funkcji, wyzwalacze, uprawnienia, reguły i klucze obce = lokalna, przetestowana baza; Security Advisor — bez nowych uwag (te same, celowe co wcześniej: publiczne funkcje aplikacji, `owner_invites` bez reguł).
+
 
 | ID | Waga | Co widać | Gdzie był błąd |
 |----|------|----------|----------------|
