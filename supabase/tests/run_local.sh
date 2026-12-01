@@ -77,6 +77,10 @@ fresh zapiecek_t15 1
 out=$(psql -d zapiecek_t15 -f tests/passes.sql 2>&1)
 echo "passes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t16 1
+out=$(psql -d zapiecek_t16 -f tests/fixes_2026_12_01.sql 2>&1)
+echo "fixes_2026_12_01.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 rezerwacji naraz (różne wieczory, po 1 osobie) jednym karnetem na 5 wejść → przechodzi dokładnie 5, zostaje 0 wejść
 fresh zapiecek_t14 1
 psql -q -d zapiecek_t14 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e2', 'karnet@example.com', now())" >/dev/null
