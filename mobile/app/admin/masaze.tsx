@@ -65,8 +65,8 @@ function AdminServices() {
                     <>
                       {filter === 'all' && !q ? (
                         <View>
-                          <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(catalog.moveService(s.id, -1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
-                          <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(catalog.moveService(s.id, 1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
+                          <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(catalog.moveService(s.id, -1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
+                          <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(catalog.moveService(s.id, 1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
                         </View>
                       ) : null}
                       <AdminSwitch value={!hidden} onChange={(v) => act(catalog.setVisible(s.id, v))} label={`${s.name} widoczny dla klientów`} />

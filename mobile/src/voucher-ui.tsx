@@ -10,6 +10,10 @@ const K = { bg: '#211A16', line: '#3A2F28', gold: '#D9A05B', text: '#F3EBE1', mu
 export const STATE_COLOR: Record<VoucherState, string> = {
   pending: '#D9A05B', active: '#5FB58A', expired: '#E07A6B', used: '#9C8F84', cancelled: '#9C8F84',
 };
+// to samo na jasnym tle panelu (kontrast ≥ 4,5:1; zielony #5FB58A na białym miał 2,48:1)
+export const STATE_COLOR_LIGHT: Record<VoucherState, string> = {
+  pending: '#8A5A1E', active: '#2E6B4E', expired: '#B3261E', used: '#6B5A4C', cancelled: '#6B5A4C',
+};
 
 export function VoucherCard({ v }: { v: Voucher }) {
   const faded = v.state === 'used' || v.state === 'expired' || v.state === 'cancelled';
@@ -55,8 +59,8 @@ export function VoucherCard({ v }: { v: Voucher }) {
   );
 }
 
-export function StateBadge({ state }: { state: VoucherState }) {
-  return <Text style={{ color: STATE_COLOR[state], fontSize: 12, fontWeight: '800' }}>{STATE_LABEL[state]}</Text>;
+export function StateBadge({ state, light }: { state: VoucherState; light?: boolean }) {
+  return <Text style={{ color: (light ? STATE_COLOR_LIGHT : STATE_COLOR)[state], fontSize: 12, fontWeight: '800' }}>{STATE_LABEL[state]}</Text>;
 }
 
 // ---------- druk i PDF ----------

@@ -13,7 +13,7 @@ import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type DayIte
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
-import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
+import { Button, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
 
 export default function MassageScreen() {
@@ -151,7 +151,7 @@ export default function MassageScreen() {
             const on = d.key === day.key;
             const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
             return (
-              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
+              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} accessibilityState={{ selected: on, disabled: closed }} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
                 style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: on ? C.accent : C.surface, opacity: closed ? 0.35 : 1 }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
@@ -175,7 +175,7 @@ export default function MassageScreen() {
         )}
 
         {evening ? (
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} onPress={() => setAddSauna(!addSauna)}
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} aria-checked={addSauna} onPress={() => setAddSauna(!addSauna)}
             style={[st.card, { borderStyle: 'dashed', borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
@@ -189,14 +189,12 @@ export default function MassageScreen() {
         ) : null}
 
         <SectionTitle>5. Przed masażem</SectionTitle>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} onPress={() => setHealthOk(!healthOk)}
-          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }}>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel="Nie mam przeciwwskazań do masażu" onPress={() => setHealthOk(!healthOk)}
+          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
           <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
           <Text style={[st.body, { flex: 1 }]}>Nie mam przeciwwskazań do masażu</Text>
         </Pressable>
-        <Pressable onPress={() => router.push('/wiedza')}>
-          <Text style={{ color: C.accent, fontSize: 13 }}>Sprawdź listę przeciwwskazań</Text>
-        </Pressable>
+        <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
         <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />

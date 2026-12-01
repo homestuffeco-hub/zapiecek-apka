@@ -32,8 +32,8 @@ function AdminArticles() {
               {!a.published ? <Text style={as.hint}>Szkic — klienci nie widzą</Text> : null}
             </Pressable>
             <View>
-              <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(contentAdmin.moveArticle(a.id, -1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
-              <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(contentAdmin.moveArticle(a.id, 1))} hitSlop={6}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
+              <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(contentAdmin.moveArticle(a.id, -1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
+              <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(contentAdmin.moveArticle(a.id, 1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
             </View>
             <AdminSwitch value={a.published} label={`${a.title} widoczny dla klientów`} onChange={(v) => publish(a, v)} />
           </Card>

@@ -50,7 +50,7 @@ export default function InquiryScreen() {
             <TextInput accessibilityLabel={f.label} value={form[f.key]} onChangeText={(v) => setForm({ ...form, [f.key]: v })}
               multiline={f.multiline} placeholder={f.placeholder} placeholderTextColor="#8A7B6E" keyboardType={f.keyboard}
               autoCapitalize={f.key === 'email' ? 'none' : 'sentences'} maxLength={f.multiline ? 2000 : 200}
-              style={{ minHeight: f.multiline ? 96 : 44, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text,
+              style={{ minHeight: f.multiline ? 96 : 48, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text,
                 paddingHorizontal: 12, paddingVertical: f.multiline ? 10 : 0, fontSize: 15, textAlignVertical: f.multiline ? 'top' : 'center' }} />
           </View>
         ))}

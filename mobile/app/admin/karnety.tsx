@@ -58,7 +58,7 @@ function AdminPasses() {
           <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Karnet nr ${p.number}: ${p.title}`} onPress={() => open(p)}
             style={({ pressed }) => [as.card, { gap: 4, paddingVertical: 10 }, pressed && { borderColor: A.accent }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <PassBadge state={p.state} />
+              <PassBadge state={p.state} light />
               <Text style={as.hint}>nr {p.number}</Text>
             </View>
             <Text style={[as.body, { fontWeight: '700' }]}>{p.holderName ?? 'bez imienia'}</Text>

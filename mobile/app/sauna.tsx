@@ -9,7 +9,7 @@ import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useS
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, CheckRow, Counter, SectionTitle, notify, st } from '@/src/ui';
+import { Button, Card, CheckRow, Counter, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const chipText = (e: Evening) =>
@@ -114,7 +114,7 @@ export default function SaunaScreen() {
             return (
               <Pressable key={e.date} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}, ${chipText(e)}`} onPress={() => setPicked(e.date)}
                 style={{ width: 62, height: 72, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 1,
-                  backgroundColor: on ? C.accent : C.surface, opacity: dim && !on ? 0.45 : 1 }}>
+                  backgroundColor: on ? C.accent : C.surface, opacity: dim && !on ? 0.75 : 1 }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
                 <Text style={{ fontSize: 10, fontWeight: '700', color: on ? C.onAccent : e.status === 'full' ? C.danger : e.status === 'open' && e.left <= 5 ? C.accent : C.muted }}>
@@ -151,9 +151,7 @@ export default function SaunaScreen() {
             {ev.status === 'open' ? (
               <>
                 <CheckRow label="Nie mam przeciwwskazań do korzystania z sauny" checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
-                <Pressable onPress={() => router.push('/wiedza')}>
-                  <Text style={{ color: C.accent, fontSize: 13 }}>Kiedy nie korzystać z sauny — sprawdź</Text>
-                </Pressable>
+                <TextLink label="Kiedy nie korzystać z sauny — sprawdź" onPress={() => router.push('/wiedza')} />
                 <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={n} />
                 <Card style={{ gap: 4 }}>
                   <Text style={st.label}>Podsumowanie</Text>

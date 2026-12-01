@@ -105,7 +105,7 @@ export default function VouchersScreen() {
         ) : null}
 
         {shop?.terms ? (
-          <Pressable accessibilityRole="button" onPress={() => setTerms(!terms)}>
+          <Pressable accessibilityRole="button" onPress={() => setTerms(!terms)} style={{ minHeight: 48, justifyContent: 'center' }}>
             <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{terms ? 'Ukryj regulamin bonu' : 'Regulamin bonu'}</Text>
             {terms ? <Text style={[st.muted, { marginTop: 6 }]}>{shop.terms}</Text> : null}
           </Pressable>

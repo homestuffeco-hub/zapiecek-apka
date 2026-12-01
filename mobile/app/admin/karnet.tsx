@@ -55,7 +55,7 @@ function AdminPass() {
         <ModeBadge />
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <PassBadge state={p.state} />
+            <PassBadge state={p.state} light />
             <Text style={as.hint}>{p.source === 'app' ? 'kupiony w aplikacji' : 'sprzedany w Zapiecku'} · {money(p.price)}</Text>
           </View>
           <Text style={as.h1}>{p.holderName ?? 'bez imienia'}</Text>

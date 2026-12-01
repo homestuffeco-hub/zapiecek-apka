@@ -1,6 +1,6 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
 import { router, Stack } from 'expo-router';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from './session';
 import { notify } from './ui';
@@ -39,25 +39,40 @@ export function Field({ label, hint, max, value, ...rest }: TextInputProps & { l
 
 export function ToggleRow({ label, hint, value, onChange }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }}
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
       <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
-      <AdminSwitch value={value} onChange={onChange} label={label} />
+      {/* sam wygląd przełącznika — dotyka się całego wiersza (przełącznik w przycisku myli czytnik ekranu) */}
+      <SwitchLook value={value} />
     </Pressable>
+  );
+}
+
+function SwitchLook({ value }: { value: boolean }) {
+  return (
+    <View style={{ width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: value ? A.accent : A.line, alignItems: value ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' }} />
+    </View>
   );
 }
 
 // Przełącznik w kolorach marki (na web RN potrzebuje osobnych propsów kolorów).
 export function AdminSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const web = { activeThumbColor: '#fff', activeTrackColor: A.accent } as object;
-  return <Switch value={value} onValueChange={onChange} trackColor={{ true: A.accent, false: A.line }} thumbColor="#fff" accessibilityLabel={label} {...web} />;
+  // pole dotyku 48×48 (systemowy Switch na Androidzie ok. 40×20), rola „przełącznik” dla czytnika ekranu
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label} onPress={() => onChange(!value)}
+      style={{ minWidth: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+      <SwitchLook value={value} />
+    </Pressable>
+  );
 }
 
 export function Pill({ label, selected, onPress, tone }: { label: string; selected?: boolean; onPress?: () => void; tone?: 'danger' }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}
-      style={[as.pill, selected && { backgroundColor: A.accent, borderColor: A.accent }, tone === 'danger' && { borderColor: A.danger }]}>
-      <Text style={[as.pillText, selected && { color: '#fff' }, tone === 'danger' && { color: A.danger }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}>
+      <View style={[as.pill, selected && { backgroundColor: A.accent, borderColor: A.accent }, tone === 'danger' && { borderColor: A.danger }]}>
+        <Text style={[as.pillText, selected && { color: '#fff' }, tone === 'danger' && { color: A.danger }]}>{label}</Text>
+      </View>
     </Pressable>
   );
 }
@@ -70,7 +85,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled }: {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
       style={({ pressed }) => [as.btn, { backgroundColor: bg }, kind === 'secondary' && { borderWidth: 1, borderColor: A.line },
-        kind === 'link' && { minHeight: 40, paddingHorizontal: 4 }, (pressed || disabled) && { opacity: 0.6 }, style]}>
+        kind === 'link' && { minHeight: 48, minWidth: 48, paddingHorizontal: 4 }, (pressed || disabled) && { opacity: 0.6 }, style]}>
       <Text style={{ color, fontSize: 15, fontWeight: '700' }}>{label}</Text>
     </Pressable>
   );
@@ -114,10 +129,12 @@ export const as = StyleSheet.create({
   pill: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1, borderColor: A.line, justifyContent: 'center', backgroundColor: A.card },
   pillText: { fontSize: 14, fontWeight: '600', color: A.text },
   btn: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
-  step: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: A.card },
+  step: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: A.card },
   stepText: { fontSize: 20, fontWeight: '700', color: A.text },
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: 'rgba(246,241,234,0.97)', borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // strzałki ▲▼ (kolejność na liście): szerokie pole dotyku
+  arrow: { minWidth: 48, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
 });
 
 // Dolny pasek z przyciskami (Zapisz / Anuluj / + Dodaj). Na Androidzie z przyciskami nawigacji i na iPhone z kreską

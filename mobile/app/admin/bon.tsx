@@ -68,7 +68,7 @@ function AdminVoucher() {
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <StateBadge state={v.state} />
+          <StateBadge state={v.state} light />
           <Text style={as.hint}>{v.source === 'app' ? 'zamówiony w aplikacji' : 'sprzedany w Zapiecku'} · {plDate(v.createdAt.slice(0, 10))}</Text>
         </View>
         <VoucherCard v={v} />

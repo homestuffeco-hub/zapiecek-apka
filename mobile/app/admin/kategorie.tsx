@@ -47,8 +47,8 @@ function AdminCategories() {
                   <Text style={as.hint}>{count(c.id)} masaży · dotknij, by zmienić nazwę</Text>
                 </Pressable>
                 <View>
-                  <Pressable disabled={i === 0} onPress={() => act(catalog.moveCategory(c.id, -1))} accessibilityLabel="Wyżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
-                  <Pressable disabled={i === list.length - 1} onPress={() => act(catalog.moveCategory(c.id, 1))} accessibilityLabel="Niżej" hitSlop={6}><Text style={{ fontSize: 18, color: i === list.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
+                  <Pressable disabled={i === 0} onPress={() => act(catalog.moveCategory(c.id, -1))} accessibilityLabel="Wyżej" hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
+                  <Pressable disabled={i === list.length - 1} onPress={() => act(catalog.moveCategory(c.id, 1))} accessibilityLabel="Niżej" hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: i === list.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
                 </View>
                 <Pressable accessibilityLabel={`Usuń kategorię ${c.name}`} hitSlop={8}
                   onPress={() => confirmAsk('Usunąć kategorię?', `Masaże z „${c.name}” nie znikną — trafią do „Bez kategorii”.`, 'Usuń', () => act(catalog.removeCategory(c.id)))}>

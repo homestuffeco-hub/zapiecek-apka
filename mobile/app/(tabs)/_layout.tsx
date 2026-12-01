@@ -17,7 +17,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: C.muted,
         tabBarStyle: { backgroundColor: '#211B17', borderTopColor: C.line, height: 56 + insets.bottom },
         tabBarIconStyle: { display: 'none' },
-        tabBarItemStyle: { justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 0 },
+        tabBarItemStyle: { justifyContent: 'center', paddingVertical: 0, paddingHorizontal: 0 },
         tabBarLabelStyle: { fontSize: narrow ? 10 : 11, fontWeight: '600', letterSpacing: narrow ? -0.2 : 0 },
         tabBarIcon: () => null,
       }}>

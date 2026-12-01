@@ -52,7 +52,7 @@ export default function StartScreen() {
           </View>
           {session.mode === 'demo' || session.me ? (
             <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Wiadomości: ${unread} nowe` : 'Wiadomości'} onPress={() => router.push('/wiadomosci')}
-              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 20 }}>🔔</Text>
               {unread ? (
                 <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
@@ -110,7 +110,7 @@ export default function StartScreen() {
         <View style={st.row}>
           {shortcuts.map((s) => (
             <Pressable key={s.label} accessibilityRole="button" onPress={() => router.push(s.to)}
-              style={{ flex: 1, backgroundColor: C.surface, borderRadius: 14, paddingVertical: 16, alignItems: 'center' }}>
+              style={{ flex: 1, minHeight: 48, backgroundColor: C.surface, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: C.text, fontSize: 12, fontWeight: '600' }}>{s.label}</Text>
             </Pressable>
           ))}

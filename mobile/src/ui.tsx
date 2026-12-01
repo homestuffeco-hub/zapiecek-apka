@@ -1,4 +1,4 @@
-import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View, type ViewStyle } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { C, R, S } from './theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -20,10 +20,22 @@ export function Button({ label, onPress, variant = 'primary', style }: {
 export function Chip({ label, selected, onPress, disabled }: {
   label: string; selected?: boolean; onPress?: () => void; disabled?: boolean;
 }) {
+  // Wygląd 40 pt, ale pole dotyku 48 pt (minimum Google) — przezroczysty margines dookoła.
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress}
-      style={[st.chip, selected && { backgroundColor: C.accent, borderColor: C.accent }]}>
-      <Text style={[st.chipText, selected && { color: C.onAccent }, disabled && { color: '#6E6259' }]}>{label}</Text>
+      style={{ minHeight: 48, justifyContent: 'center' }}>
+      <View style={[st.chip, selected && { backgroundColor: C.accent, borderColor: C.accent }]}>
+        <Text style={[st.chipText, selected && { color: C.onAccent }, disabled && { color: '#6E6259' }]}>{label}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// Link tekstowy (np. „Sprawdź listę przeciwwskazań”) z polem dotyku 48 pt.
+export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}>
+      <Text style={{ color: C.accent, fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -43,7 +55,8 @@ export const st = StyleSheet.create({
   muted: { color: C.muted, fontSize: 13 },
   label: { color: C.accent, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
   section: { color: C.muted, fontSize: 13, fontWeight: '700', marginTop: S.xs },
-  btn: { minHeight: 44, borderRadius: 12, paddingHorizontal: S.lg, alignItems: 'center', justifyContent: 'center' },
+  // 48 = najmniejszy cel dotyku według Google (Accessibility Scanner / raport przedpremierowy)
+  btn: { minHeight: 48, minWidth: 48, borderRadius: 12, paddingHorizontal: S.lg, alignItems: 'center', justifyContent: 'center' },
   btnPrimary: { backgroundColor: C.accent },
   btnGhost: { borderWidth: 1, borderColor: C.line },
   btnText: { fontSize: 15, fontWeight: '700' },
@@ -91,16 +104,23 @@ export function Counter({ label, value, min, max, onChange }: {
 // Pole „zaznacz” (np. brak przeciwwskazań).
 export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={onToggle}
-      style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 44 }}>
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={label} onPress={onToggle}
+      style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
       <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: checked ? C.accent : 'transparent' }} />
       <Text style={[st.body, { flex: 1 }]}>{label}</Text>
     </Pressable>
   );
 }
 
-// Przełącznik w kolorach marki (na web React Native potrzebuje osobnych kolorów „włączonego” kciuka).
+// Przełącznik w kolorach marki. Własny (nie systemowy Switch): pole dotyku 48×48 — systemowy na Androidzie ma ok. 40×20
+// i Google (Accessibility Scanner / raport przedpremierowy) zgłasza go jako za mały; czytnik ekranu słyszy „przełącznik, włączony”.
 export function AppSwitch({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
-  const web = { activeThumbColor: C.text, activeTrackColor: C.accent } as object;
-  return <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent, false: C.line }} thumbColor={C.text} accessibilityLabel={label} {...web} />;
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label} onPress={() => onChange(!value)}
+      style={{ minWidth: 52, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 44, height: 26, borderRadius: 13, padding: 3, backgroundColor: value ? C.accent : C.line, alignItems: value ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.text }} />
+      </View>
+    </Pressable>
+  );
 }

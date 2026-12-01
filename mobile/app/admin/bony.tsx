@@ -73,7 +73,7 @@ function AdminVouchers() {
           <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`Bon nr ${v.number}: ${v.title}`} onPress={() => open(v)}
             style={({ pressed }) => [as.card, { gap: 3, paddingVertical: 10 }, pressed && { borderColor: A.accent }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <StateBadge state={v.state} />
+              <StateBadge state={v.state} light />
               <Text style={as.hint}>nr {v.number}</Text>
             </View>
             <Text style={[as.body, { fontWeight: '700' }]}>{v.title}</Text>
