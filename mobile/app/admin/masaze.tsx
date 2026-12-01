@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
 import { badgeLabel, catalog, formatPrice, minPrice, useCatalog, type Service } from '@/src/catalog';
 
 type Filter = 'all' | 'visible' | 'hidden' | 'archived';
@@ -82,9 +82,9 @@ function AdminServices() {
         <Btn label="Kategorie" kind="link" onPress={() => router.push('/admin/kategorie')} />
         <Text style={as.hint}>Przełącznik po prawej od razu chowa lub pokazuje masaż klientom. Strzałkami ustawiasz kolejność na liście.</Text>
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Dodaj masaż" onPress={() => open('new')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

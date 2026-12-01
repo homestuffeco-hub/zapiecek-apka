@@ -1,7 +1,7 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
 import { entriesText, passAdmin, saving, usePasses } from '@/src/passes';
 import { money } from '@/src/vouchers';
 
@@ -43,9 +43,9 @@ function PassOffers() {
           );
         })}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Dodaj karnet" onPress={() => edit('new')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

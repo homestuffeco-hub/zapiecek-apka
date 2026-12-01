@@ -34,7 +34,8 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
 
 export const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  content: { padding: S.xl, gap: S.md, paddingBottom: 40 },
+  // dół: zapas na systemowy pasek telefonu (ekrany bez dolnych zakładek sięgają do samego dołu ekranu)
+  content: { padding: S.xl, gap: S.md, paddingBottom: 72 },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, gap: S.sm, borderWidth: 1, borderColor: C.line },
   h1: { color: C.text, fontSize: 24, fontWeight: '800' },
   h2: { color: C.text, fontSize: 18, fontWeight: '700' },

@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
 import { catalog, useCatalog } from '@/src/catalog';
 
 export default function AdminTherapistsScreen() {
@@ -39,9 +39,9 @@ function AdminTherapists() {
         ))}
         <Text style={as.hint}>Kolejność tutaj = kolejność wyboru „Kto masuje” u klienta.</Text>
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Dodaj masażystę" onPress={() => open('new')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

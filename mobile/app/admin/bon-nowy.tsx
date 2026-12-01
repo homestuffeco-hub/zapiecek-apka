@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { notify } from '@/src/ui';
 import { money, PAID_WITH, useVouchers, voucherAdmin, type PaidWith, type VoucherKind } from '@/src/vouchers';
 
@@ -98,10 +98,10 @@ function SellVoucher() {
           <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label={busy ? 'Chwileczkę…' : `Sprzedaj${offer ? ` · ${money(offer.price)}` : custom && value ? ` · ${money(Number(value.replace(',', '.')) || 0)}` : ''}`}
           onPress={busy ? undefined : sell} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

@@ -9,7 +9,7 @@ import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, pushSummary, useMySetti
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
-import { refreshBookings, useSession, type MyBooking } from '@/src/session';
+import { cancelDeadline, notOver, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
@@ -97,6 +97,11 @@ function BookingRow({ b }: { b: MyBooking }) {
   const title = b.service ?? (massage ? 'Masaż' : 'Wieczór w saunie');
   const seats = b.seats ?? 1;
   const total = b.price == null ? null : massage ? b.price : b.price * seats;
+  // Odwołać w aplikacji można do rozpoczęcia (wieczór w saunie: do zamknięcia zapisów) — potem baza i tak odmówi.
+  const now = new Date();
+  const deadline = cancelDeadline(b);
+  const canCancel = !deadline || deadline > now;
+  const over = !notOver(b, now);
   const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
@@ -112,8 +117,11 @@ function BookingRow({ b }: { b: MyBooking }) {
       <Text style={[st.body, { fontWeight: '700' }]}>{title}{b.minutes ? ` · ${b.minutes} min` : ''}{!massage ? ` · ${seats} ${plural(seats, 'osoba', 'osoby', 'osób')}` : ''}</Text>
       <Text style={st.muted}>{start ? formatDateTime(start) : ''}{!massage && end ? `–${formatTime(end)}` : ''}{b.therapist ? ` · ${b.therapist}` : ''}{b.room ? ` · ${b.room}` : ''}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={st.muted}>{total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
-        <Button label="Odwołaj" variant="ghost" onPress={cancel} />
+        <Text style={[st.muted, { flex: 1 }]}>{b.pass
+          ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
+          : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+        {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
+          : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}
       </View>
     </View>
   );
@@ -134,7 +142,15 @@ export default function AccountScreen() {
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={st.h1}>Konto</Text>
 
-        {live && !s.me ? <AuthForm /> : null}
+        {live && !s.ready && !s.me ? <Card><Text style={st.muted}>Wczytuję konto…</Text></Card> : null}
+        {live && s.ready && !s.me && s.error ? (
+          <Card style={{ borderColor: C.danger }}>
+            <Text style={st.label}>Brak połączenia</Text>
+            <Text style={st.body}>{s.error}</Text>
+            <Button label="Spróbuj ponownie" variant="ghost" onPress={() => retry()} />
+          </Card>
+        ) : null}
+        {live && s.ready && !s.me ? <AuthForm /> : null}
 
         {live && s.me ? (
           <Card>

@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
 import { pushAdmin, ROUTES, TEMPLATES, TOPIC_LABELS, type CampaignTopic, type Reach } from '@/src/push';
 import { useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate, nextDays } from '@/src/slots';
@@ -165,10 +165,10 @@ function AdminPushNew() {
         <Btn label="Wyślij też na WhatsApp" kind="secondary" onPress={whatsapp} />
         <Text style={as.hint}>Otworzy WhatsApp z gotowym tekstem — wybierasz grupę i wysyłasz.</Text>
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={sending ? 'Wysyłam…' : later ? 'Zaplanuj' : 'Wyślij'} onPress={send} disabled={sending} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

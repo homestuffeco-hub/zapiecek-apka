@@ -9,7 +9,7 @@ import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { leftText, loadMyPasses } from '@/src/passes';
 import { bookEvening, useSauna } from '@/src/sauna';
-import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type Therapist as SlotTherapist } from '@/src/slots';
+import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
@@ -34,7 +34,8 @@ export default function MassageScreen() {
   const [serviceId, setServiceId] = useState(services[0]?.id);
   const [variantId, setVariantId] = useState<string | undefined>(services[0]?.variants[0]?.id);
   const [who, setWho] = useState<string>('any');
-  const [dayKey, setDayKey] = useState(DAYS[1].key);
+  // null = sam wybierz pierwszy dzień z wolnymi godzinami (wcześniej zawsze „jutro”, nawet gdy jutro nikt nie pracuje)
+  const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [addSauna, setAddSauna] = useState(false);
   const [healthOk, setHealthOk] = useState(false);
@@ -43,15 +44,19 @@ export default function MassageScreen() {
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
-  // po północy wybrany dzień mógł wypaść z listy — wtedy jutro
-  const day = DAYS.find((d) => d.key === dayKey) ?? DAYS[1];
   const able = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
-  const slots = useMemo(
-    () => (service && variant ? freeSlots({ day: day.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []),
-    [day, service, variant, who, shifts, busy, cat],
-  );
+  const slotsOn = (d: DayItem) =>
+    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []);
+  // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
+  const autoDay = useMemo(() => DAYS.find((d) => slotsOn(d).length > 0) ?? DAYS[0],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [DAYS, service, variant, who, shifts, busy, cat]);
+  // wybrany dzień mógł wypaść z listy po północy — wtedy znowu pierwszy wolny
+  const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? autoDay;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, cat]);
   const slot = slots.find((s) => s.time === time) ?? null;
   // Upsell: wieczór w saunie tego samego dnia (tylko gdy są wolne miejsca)
   const evening = sauna?.evenings.find((e) => e.date === isoDate(day.date) && e.status === 'open' && e.start && e.end) ?? null;
@@ -69,7 +74,8 @@ export default function MassageScreen() {
     );
   }
 
-  const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null);
+  // inny masaż albo osoba → znowu pierwszy dzień z wolnymi godzinami
+  const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null); setDayKey(null);
     if (who !== 'any' && !staff.find((t) => t.id === who && therapistDoes(t, s.id))) setWho('any'); };
   const shown = services.filter((s) => catId === 'all' || s.categoryId === catId);
 
@@ -135,14 +141,14 @@ export default function MassageScreen() {
 
         <SectionTitle>2. Kto masuje</SectionTitle>
         <View style={st.wrap}>
-          <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); }} />
-          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); }} />)}
+          <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />
+          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
         </View>
 
         <SectionTitle>3. Dzień</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {DAYS.map((d) => {
-            const on = d.key === dayKey;
+            const on = d.key === day.key;
             const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
             return (
               <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
@@ -175,7 +181,10 @@ export default function MassageScreen() {
               <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
               <Text style={st.muted}>{timeRange(evening.start!, evening.end!)} · sauny, basen, ognisko{evening.price != null ? ` · ${formatPrice(evening.price)} / os.` : ''}</Text>
             </View>
-            <Chip label={addSauna ? 'Dodano' : 'Dodaj'} selected={addSauna} onPress={() => setAddSauna(!addSauna)} />
+            {/* sam wygląd przycisku — dotyka się całej karty (przycisk w przycisku przeszkadzał czytnikom ekranu) */}
+            <View style={[st.chip, addSauna && { backgroundColor: C.accent, borderColor: C.accent }]}>
+              <Text style={[st.chipText, addSauna && { color: C.onAccent }]}>{addSauna ? 'Dodano' : 'Dodaj'}</Text>
+            </View>
           </Pressable>
         ) : null}
 

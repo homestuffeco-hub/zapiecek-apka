@@ -63,11 +63,27 @@ function open(data: Record<string, unknown> | undefined) {
   else router.push('/wiadomosci');
 }
 
+// To samo dotknięcie potrafi przyjść dwa razy (zdarzenie + „ostatnie powiadomienie” przy starcie aplikacji z powiadomienia),
+// a „ostatnie powiadomienie” pamiętane jest do końca życia procesu — bez czyszczenia ekran otwierał się dwa razy
+// albo aplikacja wracała do starego powiadomienia. Każde dotknięcie obsługujemy raz i czyścimy po obsłużeniu.
+const handled = new Set<string>();
+const responseKey = (r: Notifications.NotificationResponse) => `${r.notification.request.identifier}:${r.actionIdentifier}`;
+function handleTap(r: Notifications.NotificationResponse | null | undefined) {
+  if (!r) return;
+  const key = responseKey(r);
+  if (handled.has(key)) return;
+  handled.add(key);
+  try { Notifications.clearLastNotificationResponse(); } catch { Notifications.clearLastNotificationResponseAsync?.().catch(() => {}); }
+  open(r.notification.request.content.data);
+}
+
 export function listenForNotificationTaps(): () => void {
   if (!native) return () => {};
-  const sub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data));
-  Notifications.getLastNotificationResponseAsync()
-    .then((r) => { if (r) open(r.notification.request.content.data); })
-    .catch(() => {});
+  const sub = Notifications.addNotificationResponseReceivedListener(handleTap);
+  try {
+    handleTap(Notifications.getLastNotificationResponse());
+  } catch {
+    Notifications.getLastNotificationResponseAsync().then(handleTap).catch(() => {});
+  }
   return () => sub.remove();
 }

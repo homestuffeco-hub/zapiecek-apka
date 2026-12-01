@@ -7,7 +7,7 @@ import { useContent } from '@/src/content';
 import { PostCard } from '@/src/content-ui';
 import { useInbox } from '@/src/push';
 import { nextEvent, useSauna } from '@/src/sauna';
-import { retry, useSession, type MyBooking } from '@/src/session';
+import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
@@ -38,7 +38,8 @@ export default function StartScreen() {
   const next = nextEvent(events);
   const tonight = sauna?.evenings[0];
   const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end ? tonight : null;
-  const visit = session.bookings[0];
+  // najbliższa wizyta, która jeszcze się nie skończyła (lista z bazy zawiera też wizyty z ostatniej doby)
+  const visit = session.bookings.find((b) => notOver(b));
   const offer = cat.services.filter(isBookable).length;
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
@@ -86,7 +87,7 @@ export default function StartScreen() {
           <Card>
             <Text style={st.label}>Masaż w Zapiecku</Text>
             <Text style={st.h2}>Wybierz masaż, osobę i godzinę</Text>
-            <Text style={st.muted}>{offer} masaży w ofercie · rezerwacja zajmie minutę</Text>
+            <Text style={st.muted}>{offer} {plural(offer, 'masaż', 'masaże', 'masaży')} w ofercie · rezerwacja zajmie minutę</Text>
             <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
           </Card>
         )}

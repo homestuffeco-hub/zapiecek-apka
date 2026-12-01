@@ -1,7 +1,7 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { leftText, passAdmin, PASS_FILTERS, usePasses, type Pass, type PassFilter } from '@/src/passes';
 import { money, plDate } from '@/src/vouchers';
@@ -69,9 +69,9 @@ function AdminPasses() {
           </Pressable>
         ))}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Sprzedaj karnet" onPress={() => router.push('/admin/karnet-nowy')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

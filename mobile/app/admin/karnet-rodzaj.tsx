@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { useCatalog } from '@/src/catalog';
 import { entriesText, passAdmin, usePasses, type PassOfferDraft } from '@/src/passes';
 import { useSauna } from '@/src/sauna';
@@ -108,10 +108,10 @@ function PassOffer() {
         </Card>
         {existing ? <Btn kind="danger" label="Usuń z oferty" onPress={remove} /> : null}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} onPress={busy ? undefined : save} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

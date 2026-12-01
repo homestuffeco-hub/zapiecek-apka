@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { contentAdmin, getContentState, type ArticleDraft } from '@/src/content';
 import { ArticleBody } from '@/src/content-ui';
 import { C } from '@/src/theme';
@@ -64,10 +64,10 @@ function AdminArticle() {
         ) : null}
         {existing ? <Btn label="Usuń artykuł" kind="danger" onPress={remove} /> : null}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

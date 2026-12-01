@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { catalog, getCatalog, newId, useCatalog, type Therapist } from '@/src/catalog';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -160,10 +160,10 @@ function AdminTherapistEdit() {
             })} />
         ) : null}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

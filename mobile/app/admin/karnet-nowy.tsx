@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { entriesText, PAID_WITH, passAdmin, usePasses, type ClientHit } from '@/src/passes';
 import { notify } from '@/src/ui';
 import { money, type PaidWith } from '@/src/vouchers';
@@ -96,9 +96,9 @@ function SellPass() {
           <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label={busy ? 'Chwileczkę…' : `Sprzedaj${offer ? ` · ${money(offer.price)}` : ''}`} onPress={busy ? undefined : sell} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

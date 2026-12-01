@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, act, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, act, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { BADGES, catalog, getCatalog, newId, therapistDoes, useCatalog, validateService, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { C } from '@/src/theme';
@@ -138,10 +138,10 @@ function AdminServiceEdit() {
           </View>
         ) : null}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

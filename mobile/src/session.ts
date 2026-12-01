@@ -17,6 +17,19 @@ export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
   seats: number | null; price: number | null; // wieczór i wydarzenie: cena za osobę × seats
   therapist: string | null; room: string | null; start: string | null; end: string | null;
+  pass?: { number: number; title: string; entries: number } | null; // opłacone karnetem (app_my_bookings → booking_pass)
+};
+
+// Do kiedy klient sam odwoła rezerwację w aplikacji — ta sama zasada co w bazie (cancel_booking):
+// masaż i wydarzenie — do rozpoczęcia, wieczór w saunie — do zamknięcia zapisów (2 h przed końcem).
+export function cancelDeadline(b: MyBooking): Date | null {
+  if (b.kind === 'sauna' && b.end) return new Date(new Date(b.end).getTime() - 2 * 3_600_000);
+  return b.start ? new Date(b.start) : null;
+}
+// Wizyta jeszcze przed nami albo trwa (app_my_bookings zwraca też wizyty z ostatniej doby).
+export const notOver = (b: MyBooking, now = new Date()) => {
+  const end = b.end ? new Date(b.end) : b.start ? new Date(b.start) : null;
+  return !end || end > now;
 };
 export type SessionState = {
   ready: boolean;
@@ -27,7 +40,9 @@ export type SessionState = {
   error: string | null;
 };
 
-let state: SessionState = { ready: false, mode: 'demo', me: null, isOwner: true, bookings: [], error: null };
+// isOwner na starcie = false: zanim baza powie, kim jest użytkownik, nikt nie widzi przycisków właściciela
+// (wcześniej przez 1–3 s po uruchomieniu każdy klient widział „Panel właściciela”, „Grafik”, „Plan dnia”).
+let state: SessionState = { ready: false, mode: 'demo', me: null, isOwner: false, bookings: [], error: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<SessionState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -45,17 +60,20 @@ export async function refreshSession() {
   try {
     me = await fetchMe();
     if (me) bookings = (await call<MyBooking[]>('app_my_bookings')) ?? [];
-    await loadMySettings(!!me).catch(() => {});
-    await reloadInbox(!!me).catch(() => {});
-    await loadMyVouchers(!!me).catch(() => {});
-    await loadMyPasses(!!me).catch(() => {});
-    if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
   } catch (e) {
     error = (e as Error).message;
   }
   const isOwner = ownerFor(mode, me);
   setCatalogScope(isOwner);
+  // konto pokazujemy od razu; ustawienia, skrzynka, bony i karnety dochodzą równolegle (wcześniej po kolei, 4 × czekanie)
   set({ mode, me, isOwner, bookings, error });
+  await Promise.all([
+    loadMySettings(!!me).catch(() => {}),
+    reloadInbox(!!me).catch(() => {}),
+    loadMyVouchers(!!me).catch(() => {}),
+    loadMyPasses(!!me).catch(() => {}),
+  ]);
+  if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
   return { mode, isOwner };
 }
 
@@ -66,6 +84,8 @@ export async function bootstrap() {
   if (started) return;
   started = true;
   await initBackend();
+  // tryb znany od razu (ekrany nie pokazują „Dane przykładowe” w prawdziwej aplikacji, zanim przyjdą dane)
+  set({ mode: getMode(), isOwner: ownerFor(getMode(), null) });
   if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); clearContent(); }
   load = async () => {
     const { isOwner } = await refreshSession();

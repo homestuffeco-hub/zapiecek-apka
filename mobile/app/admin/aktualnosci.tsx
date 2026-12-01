@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
 import { contentAdmin, POST_KINDS, reloadAdminPosts, useContent, type Post } from '@/src/content';
 import { dayLabel, dayOf } from '@/src/slots';
 
@@ -43,9 +43,9 @@ function AdminPosts() {
           );
         })}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Nowy wpis" onPress={() => open('new')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

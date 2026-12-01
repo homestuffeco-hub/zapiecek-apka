@@ -1,6 +1,7 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
 import { router, Stack } from 'expo-router';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from './session';
 import { notify } from './ui';
 
@@ -101,7 +102,8 @@ export function Row({ children, right }: { children: React.ReactNode; right: Rea
 
 export const as = StyleSheet.create({
   screen: { flex: 1, backgroundColor: A.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 120 },
+  // dół: miejsce na pasek z przyciskami (BottomBar) + systemowy pasek telefonu
+  content: { padding: 16, gap: 14, paddingBottom: 160 },
   card: { backgroundColor: A.card, borderRadius: 16, padding: 14, gap: 12, borderWidth: 1, borderColor: A.line },
   h1: { fontSize: 22, fontWeight: '800', color: A.text },
   h2: { fontSize: 16, fontWeight: '800', color: A.text },
@@ -117,6 +119,13 @@ export const as = StyleSheet.create({
   bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: 'rgba(246,241,234,0.97)', borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });
+
+// Dolny pasek z przyciskami (Zapisz / Anuluj / + Dodaj). Na Androidzie z przyciskami nawigacji i na iPhone z kreską
+// na dole odsuwa się od systemowego paska — wcześniej „Zapisz” wchodził pod przyciski telefonu.
+export function BottomBar({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[as.bottomBar, { paddingBottom: Math.max(24, insets.bottom + 12) }]}>{children}</View>;
+}
 
 // Akcja bez czekania na wynik (przełączniki, strzałki): błąd z bazy pokazujemy po ludzku.
 export function act(p: Promise<unknown>) {

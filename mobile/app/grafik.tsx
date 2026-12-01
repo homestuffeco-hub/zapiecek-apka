@@ -14,7 +14,9 @@ import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 const hm = (d: Date) => fmt(d.getHours() * 60 + d.getMinutes());
-const PRESETS: [string, number, number][] = [['Rano', 600, 840], ['Popołudnie', 840, 1080], ['Wieczór', 1020, 1260]];
+// Gotowe dyżury stykają się (10–14, 14–18, 18–22): można kliknąć dwa albo trzy po kolei, a godziny pracy się zsumują.
+// (Wcześniej „Wieczór” 17–21 nachodził na „Popołudnie” 14–18 i baza odrzucała go jako nakładający się dyżur.)
+const PRESETS: [string, number, number][] = [['Rano', 600, 840], ['Popołudnie', 840, 1080], ['Wieczór', 1080, 1320]];
 
 export default function ScheduleScreen() {
   const DAYS = useDays(14);

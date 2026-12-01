@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
 import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
@@ -199,10 +199,10 @@ function AdminEventEdit() {
         ) : null}
       </ScrollView>
       {editable ? (
-        <View style={as.bottomBar}>
+        <BottomBar>
           <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
           <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-        </View>
+        </BottomBar>
       ) : null}
     </View>
   );

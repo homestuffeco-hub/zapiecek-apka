@@ -1,7 +1,7 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
 import { notify } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
 import { FILTERS, money, plDate, useVouchers, voucherAdmin, voucherWorth, type Voucher, type VoucherFilter } from '@/src/vouchers';
@@ -83,9 +83,9 @@ function AdminVouchers() {
           </Pressable>
         ))}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Sprzedaj bon" onPress={() => router.push('/admin/bon-nowy')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

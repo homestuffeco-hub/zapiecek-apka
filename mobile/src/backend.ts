@@ -190,8 +190,10 @@ export async function signUp(email: string, password: string, fullName: string, 
   return { needsConfirmation: !data.session };
 }
 
+// Wylogowanie tylko na tym urządzeniu (domyślnie supabase-js wylogowuje WSZYSTKIE urządzenia tego konta —
+// wylogowanie z tabletu wyrzucało też z telefonu).
 export async function signOut() {
-  if (client) await client.auth.signOut();
+  if (client) await client.auth.signOut({ scope: 'local' });
   emit();
 }
 

@@ -6,6 +6,7 @@ import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useContent } from '@/src/content';
 import { reloadInquiries, useOwner } from '@/src/owner';
+import { plural } from '@/src/plural';
 import { nextEvent, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { TasksCard } from '@/src/tasks';
@@ -51,15 +52,15 @@ function OwnerPanel() {
   const tiles0 = [
     { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
     { label: 'Powiadomienia', sub: 'wyślij wiadomość, automaty', to: '/admin/push' },
-    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${newInquiries === 1 ? 'nowe' : 'nowych'}` : 'firmy, urodziny, grupy', to: '/admin/zapytania' },
+    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${plural(newInquiries, 'nowe', 'nowe', 'nowych')}` : 'firmy, urodziny, grupy', to: '/admin/zapytania' },
   ] as const;
   const tiles2 = [
     { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
-    { label: 'Wydarzenia', sub: `${events.length} ${events.length === 1 ? 'nadchodzące' : 'nadchodzących'}`, to: '/admin/wydarzenia' },
+    { label: 'Wydarzenia', sub: `${events.length} ${plural(events.length, 'nadchodzące', 'nadchodzące', 'nadchodzących')}`, to: '/admin/wydarzenia' },
   ] as const;
   const tiles3 = [
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
-    { label: 'Wiedza', sub: `${articles.length} ${articles.length === 1 ? 'artykuł' : articles.length >= 2 && articles.length <= 4 ? 'artykuły' : 'artykułów'}`, to: '/admin/wiedza' },
+    { label: 'Wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
   ] as const;
   const vouchersWarn = !!vo?.pending;
   const vouchersSub = vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${vo.active} aktywnych · sprzedaj, sprawdź kod` : 'sprzedaj, sprawdź kod';

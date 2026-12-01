@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { A, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
 import { eventStatusLabel, reloadOwnerEvents, useSauna, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, timeRange } from '@/src/slots';
@@ -44,9 +44,9 @@ function AdminEvents() {
         {old.length ? <Text style={[as.h2, { marginTop: 8 }]}>Minione i odwołane (30 dni)</Text> : null}
         {old.map(row)}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="+ Dodaj wydarzenie" onPress={() => open('new')} style={{ flex: 1 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

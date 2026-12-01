@@ -27,3 +27,10 @@ assert.ok(!times(run({ th: [staly, gosc], shifts: shift, busy: roomsFull })).inc
 assert.equal(times(run({ dur: 90 })).split(' ').pop(), '12:30'); ok('9 masaż 90 min mieści się przed końcem pracy');
 assert.equal(run({ n: t(10, 20) })[0].time, '12:30'); ok('10 min. 2 h wyprzedzenia');
 assert.equal(freeSlots({ day: new Date(2026, 11, 6), serviceId: 'x', durationMin: 60, rooms, therapists: [staly], shifts: [], busy: [], now }).length, 0); ok('11 niedziela: stały nie pracuje');
+// --- 01.12.2026: okna pracy stykające się / nachodzące liczą się jak jedno (tak samo baza: provider_works, 0018)
+const rano = { id: 'r', therapistId: 'go', start: t(10), end: t(14) };
+const popo = { id: 'p', therapistId: 'go', start: t(14), end: t(18) };
+assert.ok(times(run({ th: [gosc], shifts: [rano, popo] })).includes('13:30')); ok('12 dwa dyżury jeden po drugim: wizyta 13:30–14:30 na styku jest wolna');
+assert.ok(!times(run({ th: [gosc], shifts: [rano, { ...popo, start: t(15) }] })).includes('13:30')); ok('13 przerwa między dyżurami: 13:30 dalej niedostępne');
+assert.ok(times(run({ th: [{ ...staly, id: 'go' }], shifts: [{ id: 'x', therapistId: 'go', start: t(14), end: t(16) }] })).includes('13:30')); ok('14 stałe godziny 10–14 + dyżur 14–16: 13:30 wolne');
+assert.equal(times(run({ th: [gosc], shifts: [{ id: 'n', therapistId: 'go', start: t(20), end: new Date(2026, 11, 6, 0, 0) }] })).split(' ').pop(), '23:00'); ok('15 dyżur do północy: ostatni masaż 60 min o 23:00');

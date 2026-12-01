@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { contentAdmin, CTA_TARGETS, ctaLabel, getContentState, POST_KINDS, type PostDraft, type PostKind } from '@/src/content';
 import { PostCard } from '@/src/content-ui';
 import { dayLabel, dayOf, isoDate } from '@/src/slots';
@@ -83,10 +83,10 @@ function AdminPost() {
 
         {existing ? <Btn label="Usuń wpis" kind="danger" onPress={remove} /> : null}
       </ScrollView>
-      <View style={as.bottomBar}>
+      <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
         <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-      </View>
+      </BottomBar>
     </View>
   );
 }

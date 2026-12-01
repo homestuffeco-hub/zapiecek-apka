@@ -34,11 +34,24 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const minOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
 // Okna pracy masażysty w danym dniu, w minutach od północy: stałe godziny + dyżury.
+// Okna stykające się albo nachodzące łączymy w jedno (tak samo liczy baza — provider_works, migracja 0018):
+// „Rano” 10–14 + „Popołudnie” 14–18 = praca 10–18, więc wizyta 13:30–14:30 jest możliwa.
 export function workWindows(t: Therapist, day: Date, shifts: Shift[]): [number, number][] {
-  const out: [number, number][] = [];
+  const raw: [number, number][] = [];
   const weekly = t.hours?.[day.getDay()];
-  if (weekly) out.push([toMin(weekly[0]), toMin(weekly[1])]);
-  for (const s of shifts) if (s.therapistId === t.id && sameDay(s.start, day)) out.push([minOfDay(s.start), minOfDay(s.end)]);
+  if (weekly) raw.push([toMin(weekly[0]), toMin(weekly[1])]);
+  for (const s of shifts) {
+    if (s.therapistId !== t.id || !sameDay(s.start, day)) continue;
+    // dyżur do północy (albo dłużej) kończy się dla tego dnia o 24:00
+    raw.push([minOfDay(s.start), sameDay(s.end, day) ? minOfDay(s.end) : 24 * 60]);
+  }
+  raw.sort((a, b) => a[0] - b[0]);
+  const out: [number, number][] = [];
+  for (const w of raw) {
+    const last = out[out.length - 1];
+    if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]);
+    else out.push([w[0], w[1]]);
+  }
   return out;
 }
 export const worksOn = (t: Therapist, day: Date, shifts: Shift[]) => workWindows(t, day, shifts).length > 0;
