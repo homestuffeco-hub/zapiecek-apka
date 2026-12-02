@@ -112,3 +112,19 @@ fresh zapiecek_t18 1
 out=$(psql -d zapiecek_t18 -f tests/voucher_pay_reviews.sql 2>&1)
 echo "voucher_pay_reviews.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t19 1
+out=$(psql -d zapiecek_t19 -f tests/loyalty.sql 2>&1)
+echo "loyalty.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+# 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
+fresh zapiecek_t20 1
+psql -q -d zapiecek_t20 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e3', 'dukaty@example.com', now())" >/dev/null
+OWN="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1"; CLI="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e3"
+PGOPTIONS="$OWN" psql -q -At -U tester -d zapiecek_t20 -c "select admin_save_sauna_settings('{\"price\": 60}')" -c "select admin_adjust_dukaty('00000000-0000-0000-0000-0000000000e3', 450, 'Test równoległy')" >/dev/null
+ids=$(for i in $(seq 1 10); do PGOPTIONS="$CLI" psql -At -U tester -d zapiecek_t20 -c "select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + $i, 1)"; done)
+for b in $ids; do
+  PGOPTIONS="$CLI" psql -q -At -U tester -d zapiecek_t20 -c "select pay_booking_with_dukaty('$b', 100)" >/dev/null 2>&1 &
+done
+wait
+res=$(psql -At -d zapiecek_t20 -c "select (select count(*) from dukat_entries where kind = 'redeem') || ' płatności, zostało ' || dukat_balance('00000000-0000-0000-0000-0000000000e3') || ' dukatów'")
+echo "równoległe płatności dukatami (500 po 100): $res (oczekiwane 5 płatności, zostało 0 dukatów)"
