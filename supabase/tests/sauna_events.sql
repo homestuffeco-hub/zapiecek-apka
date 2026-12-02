@@ -160,8 +160,15 @@ select pg_temp.check(pg_temp.ev(:'mon2')->>'status' = 'open' and (pg_temp.ev(:'m
   and (pg_temp.ev(:'mon2')->>'capacity')::int = 25, 'dodatkowy wieczór w zamknięty dzień: 17:00, limit 25');
 
 -- --- wynajem całego obiektu zamyka wieczór dla klientów ---
+-- (funkcja wewnętrzna — w aplikacji woła ją admin_accept_inquiry; tu wprost jako baza)
+\c - postgres
+\ir _helpers.sql
+set test.uid = :'OWNER';
 insert into bookings (id, location_id, client_id, source) values ('90000000-0000-0000-0000-0000000000f1', md5('zapiecek:location')::uuid, :'OWNER', 'admin');
 select block_resource_tree(md5('zapiecek:venue')::uuid, tstzrange(pg_temp.at(:'sun', '16:00'), pg_temp.at(:'sun', '23:30')), '90000000-0000-0000-0000-0000000000f1');
+\c - tester
+\ir _helpers.sql
+set role authenticated;
 select pg_temp.check(pg_temp.ev(:'sun')->>'status' = 'private', 'niedziela wynajęta: wieczór prywatny');
 set test.uid = :'A';
 select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 1)', :'sun'), 'wynajęty', 'wynajęty wieczór: brak rezerwacji');

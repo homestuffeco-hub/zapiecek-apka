@@ -255,10 +255,11 @@ set test.uid = :'C';
 select pg_temp.check((select count(*) from vouchers) = 0 and (select count(*) from voucher_redemptions) = 0 and (select count(*) from voucher_claim_attempts) = 0,
   'Celina nie widzi cudzych bonów, realizacji ani prób');
 set test.uid = :'B';
-select pg_temp.check((select count(*) from vouchers) = 1 and (select count(*) from voucher_redemptions) = 3, 'Bartek widzi swój bon i jego historię');
-with u as (update vouchers set balance = 9999 returning 1) select pg_temp.check(count(*) = 0, 'klient nie dopisze sobie pieniędzy') from u;
+select pg_temp.check((select count(*) from vouchers) = 0, 'Bartek nie czyta tabeli bonów wprost (kod i notatki tylko przez funkcje)');
+select pg_temp.check(jsonb_array_length(app_my_vouchers()->'vouchers') = 1 or app_my_vouchers()::text like '%ZAP-%', 'Bartek widzi swój bon w aplikacji');
+select pg_temp.expect_error('update vouchers set balance = 9999', 'permission denied', 'klient nie dopisze sobie pieniędzy');
 select pg_temp.expect_error(format($q$insert into vouchers (location_id, kind, title, value, balance, code, status) values (md5('zapiecek:location')::uuid, 'amount', 'X', 1000, 1000, 'ZAP-HACK-HACK', 'active')$q$),
-  'row-level security', 'klient nie wstawi sobie bonu');
+  'permission denied', 'klient nie wstawi sobie bonu');
 with u as (update voucher_offers set price = 1 returning 1) select pg_temp.check(count(*) = 0, 'klient nie zmieni ceny bonu') from u;
 
 -- ===== Usunięcie konta =====

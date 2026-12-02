@@ -24,7 +24,7 @@ select pg_temp.expect_error($q$select submit_venue_inquiry('{"name": "Jan Kowals
 select pg_temp.expect_error($q$select submit_venue_inquiry('{"name": "Jan Kowalski", "email": "jan@"}')$q$, 'adres e-mail', 'zły e-mail');
 select pg_temp.expect_error($q$select submit_venue_inquiry('{"name": "Jan Kowalski", "email": "jan@x.pl", "people": "dwadzieścia"}')$q$, 'cyframi', 'liczba osób słownie odrzucona');
 select pg_temp.expect_error($q$select submit_venue_inquiry('{"name": "Jan Kowalski", "email": "jan@x.pl", "people": "0"}')$q$, 'od 1 do 1000', 'zero osób odrzucone');
-select pg_temp.expect_error($q$insert into venue_inquiries (location_id, contact_name) select id, 'spam' from locations$q$, 'row-level security', 'bezpośredni zapis do tabeli zablokowany');
+select pg_temp.expect_error($q$insert into venue_inquiries (location_id, contact_name) select id, 'spam' from locations$q$, 'permission denied', 'bezpośredni zapis do tabeli zablokowany');
 select pg_temp.expect_error($q$select admin_inquiries()$q$, 'permission denied', 'niezalogowany nie widzi zapytań');
 reset role;
 
@@ -86,7 +86,7 @@ reset test.uid;
 -- ===== Ochrona przed zalewem formularza =====
 \c - postgres
 \ir _helpers.sql
-insert into venue_inquiries (location_id, contact_name, email) select current_location(), 'spam ' || i, 'x@x.pl' from generate_series(1, 30) i;
+insert into venue_inquiries (location_id, contact_name, email) select current_location(), 'spam ' || i, 'x@x.pl' from generate_series(1, 120) i;
 \c - tester
 \ir _helpers.sql
 set role anon;

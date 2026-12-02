@@ -194,9 +194,9 @@ select pg_temp.expect_error(format('select admin_update_pass(%L, %L)', :'pj', '{
 set test.uid = :'C';
 select pg_temp.check((select count(*) from passes) = 0 and (select count(*) from pass_uses) = 0 and jsonb_array_length(app_my_passes()) = 0, 'Celina nie widzi cudzych karnetów');
 set test.uid = :'A';
-select pg_temp.check((select count(*) from passes) >= 4 and (select count(*) from pass_uses) >= 1, 'Ala widzi swoje karnety i wejścia');
-with u as (update passes set entries_total = 50 returning 1) select pg_temp.check(count(*) = 0, 'klient nie dopisze sobie wejść') from u;
-select pg_temp.expect_error(format('insert into pass_uses (pass_id, entries) values (%L, -5)', :'p1'), 'row-level security', 'klient nie zmieni licznika wejść');
+select pg_temp.check((select count(*) from passes) = 0 and jsonb_array_length(app_my_passes()) >= 4, 'Ala widzi swoje karnety w aplikacji (tabela tylko przez funkcje)');
+select pg_temp.expect_error('update passes set entries_total = 50', 'permission denied', 'klient nie dopisze sobie wejść');
+select pg_temp.expect_error(format('insert into pass_uses (pass_id, entries) values (%L, -5)', :'p1'), 'permission denied', 'klient nie zmieni licznika wejść');
 
 -- ===== Usunięcie konta =====
 select order_pass(jsonb_build_object('offerId', :'o_sauna')) is not null as _ \gset

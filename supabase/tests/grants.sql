@@ -1,4 +1,7 @@
--- Domyślne uprawnienia jak w Supabase (dostęp i tak ograniczają reguły RLS).
+-- Domyślne uprawnienia jak w Supabase: każda nowa tabela/funkcja/sekwencja w public dostaje
+-- pełne prawa dla anon i authenticated (dostęp ograniczają reguły RLS i odebrania w migracjach).
+-- Wgrywane PRZED migracjami — tak jak w prawdziwym projekcie Supabase.
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on all tables in schema public to anon, authenticated;
-grant usage on all sequences in schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;
