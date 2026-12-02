@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText, loadMyPasses } from '@/src/passes';
 import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
@@ -65,11 +66,12 @@ export default function SaunaScreen() {
     setSaving(true);
     try {
       const usePass = payPass && pass ? pass : null;
-      await bookEvening(ev.date, n, usePass?.id ?? null);
+      const bookingId = await bookEvening(ev.date, n, usePass?.id ?? null);
       await refreshBookings();
       if (usePass) await loadMyPasses(true).catch(() => {});
       notify('Zarezerwowano', `${dayLabel(day)} · ${hours}\n${osob(n)}${!usePass && total != null ? ` · ${formatPrice(total)}` : ''}\n\n${usePass
         ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - n)}.` : 'Płatność na miejscu.'} Do zobaczenia w Zapiecku!`);
+      if (!usePass && sauna) await offerVoucherAfterBooking(bookingId, { serviceId: sauna.serviceId, seats: n, day: ev.date });
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);
     } finally {

@@ -58,6 +58,7 @@ function RootLayoutNav() {
         <Stack.Screen name="panel" options={{ title: 'Panel właściciela' }} />
         <Stack.Screen name="powiadomienia" options={{ title: 'Powiadomienia' }} />
         <Stack.Screen name="wiadomosci" options={{ title: 'Wiadomości' }} />
+        <Stack.Screen name="opinia" options={{ title: 'Oceń wizytę' }} />
       </Stack>
     </ThemeProvider>
   );

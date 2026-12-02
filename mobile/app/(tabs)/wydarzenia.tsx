@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
@@ -49,12 +50,13 @@ export default function EventsScreen() {
     setSaving(true);
     try {
       const usePass = payPass && evPass ? evPass : null;
-      await bookEvent(e.id, n, usePass?.id ?? null);
+      const bookingId = await bookEvent(e.id, n, usePass?.id ?? null);
       await refreshBookings();
       if (usePass) await loadMyPasses(true).catch(() => {});
       setOpenId(null);
       notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
         ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`);
+      if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: e.typeId, seats: n, day: isoDate(e.start) });
     } catch (err) {
       notify('Nie udało się zarezerwować', (err as Error).message);
     } finally {

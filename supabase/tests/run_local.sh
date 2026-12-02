@@ -108,3 +108,7 @@ wait
 sold=$(psql -At -d zapiecek_t5 -c "select coalesce(sum(bi.seats), 0) from booking_items bi join sessions s on s.id = bi.session_id where s.evening_date = '$d'")
 evenings=$(psql -At -d zapiecek_t5 -c "select count(*) from sessions where evening_date = '$d'")
 echo "równoległe zapisy: sprzedano $sold z 23 miejsc, wieczorów w bazie: $evenings (oczekiwane 23 i 1)"
+fresh zapiecek_t18 1
+out=$(psql -d zapiecek_t18 -f tests/voucher_pay_reviews.sql 2>&1)
+echo "voucher_pay_reviews.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true

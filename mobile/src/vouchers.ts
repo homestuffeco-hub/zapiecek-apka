@@ -21,7 +21,7 @@ export type Transfer = { name: string; account: string; title: string; amount: n
 export type Redemption = { id: number; amount: number | null; note: string | null; at: string; undone: boolean };
 export type Voucher = {
   id: string; number: number; kind: VoucherKind; title: string; description: string | null; value: number; balance: number | null;
-  people: number; state: VoucherState; code: string | null; validUntil: string | null; validMonths: number;
+  people: number; serviceId: string | null; variantId: string | null; state: VoucherState; code: string | null; validUntil: string | null; validMonths: number;
   recipientName: string | null; fromName: string | null; message: string | null;
   payChoice: 'onsite' | 'transfer' | null; paidWith: PaidWith | null; paidAt: string | null; createdAt: string;
   cancelReason: string | null; source: 'app' | 'admin';
@@ -107,6 +107,7 @@ export const parseVoucher = (r: Raw): Voucher => {
   return {
     id: String(r.id), number: Number(r.number ?? 0), kind: r.kind === 'service' ? 'service' : 'amount', title: String(r.title ?? ''),
     description: str(r.description), value: Number(r.value ?? 0), balance: num(r.balance), people: Number(r.people ?? 1),
+    serviceId: str(r.serviceId), variantId: str(r.variantId),
     state: (r.state as VoucherState) ?? 'pending', code: str(r.code), validUntil: str(r.validUntil), validMonths: Number(r.validMonths ?? 6),
     recipientName: str(r.recipientName), fromName: str(r.fromName), message: str(r.message),
     payChoice: (str(r.payChoice) as Voucher['payChoice']) ?? null, paidWith: (str(r.paidWith) as PaidWith | null) ?? null, paidAt: str(r.paidAt),
@@ -377,7 +378,7 @@ let demoList: DemoVoucher[] | null = null;
 function demoBase(o: Partial<DemoVoucher>): DemoVoucher {
   return {
     id: `v-${(demoSeq).toString(36)}-${Math.random().toString(36).slice(2, 6)}`, number: demoSeq++, kind: 'amount', title: 'Bon', description: null,
-    value: 0, balance: null, people: 1, status: 'pending', code: demoCode(), validUntil: null, validMonths: demoSettings().validMonths,
+    value: 0, balance: null, people: 1, serviceId: null, variantId: null, status: 'pending', code: demoCode(), validUntil: null, validMonths: demoSettings().validMonths,
     recipientName: null, fromName: null, message: null, payChoice: null, paidWith: null, paidAt: null, createdAt: new Date().toISOString(),
     cancelReason: null, source: 'admin', buyerName: null, buyerPhone: null, buyerEmail: null, buyerAccount: false, holderName: null, note: null,
     redemptions: [], mine: null, transfer: null, offerId: null, ...o,
@@ -533,3 +534,22 @@ function demoOverview(): VoucherOverview {
     redeemedMonthValue: all.flatMap((v) => v.redemptions.filter((r) => !r.undone && r.at.slice(0, 7) === month).map((r) => r.amount ?? v.value)).reduce((s, x) => s + x, 0),
   };
 }
+
+// ---------- „Zapłać bonem” (ekran: src/voucher-pay.ts) ----------
+export type VoucherNeed = { serviceId: string | null | undefined; variantId?: string | null; seats: number; day: string | null };
+
+// Czy bon pasuje do wizyty (to samo sprawdza baza).
+export function voucherFits(v: Voucher, need: VoucherNeed) {
+  if (v.state !== 'active' || !v.validUntil) return false;
+  if (need.day && v.validUntil < need.day) return false;
+  if (v.kind === 'amount') return (v.balance ?? 0) > 0;
+  return !!v.serviceId && v.serviceId === need.serviceId && (!v.variantId || v.variantId === need.variantId) && need.seats <= v.people;
+}
+
+// Najpierw bon na usługę, potem ten, który najwcześniej traci ważność.
+export function bestVoucher(need: VoucherNeed, mine = state.mine): Voucher | null {
+  const fit = mine.filter((v) => voucherFits(v, need));
+  fit.sort((a, b) => (a.kind === b.kind ? (a.validUntil ?? '').localeCompare(b.validUntil ?? '') : a.kind === 'service' ? -1 : 1));
+  return fit[0] ?? null;
+}
+

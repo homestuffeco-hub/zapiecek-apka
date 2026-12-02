@@ -13,7 +13,8 @@ import { cancelDeadline, notOver, refreshBookings, retry, useSession, type MyBoo
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
-import { clearMyVouchers, useVouchers } from '@/src/vouchers';
+import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
+import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
@@ -207,6 +208,13 @@ const social = StyleSheet.create({
   text: { fontSize: 16, fontWeight: '700' },
 });
 
+// „Opłacone bonem nr 1003 (170 zł)” albo z dopłatą na miejscu.
+function voucherText(v: NonNullable<MyBooking['voucher']>, total: number | null) {
+  if (v.kind === 'service' || v.amount == null) return `Opłacone bonem nr ${v.number}`;
+  const rest = total == null ? 0 : Math.max(0, total - v.amount);
+  return `Bon nr ${v.number}: ${money(v.amount)}${rest > 0 ? ` · dopłata na miejscu ${formatPrice(rest)}` : ' · opłacone'}`;
+}
+
 function BookingRow({ b }: { b: MyBooking }) {
   const start = b.start ? new Date(b.start) : null;
   const end = b.end ? new Date(b.end) : null;
@@ -219,6 +227,8 @@ function BookingRow({ b }: { b: MyBooking }) {
   const deadline = cancelDeadline(b);
   const canCancel = !deadline || deadline > now;
   const over = !notOver(b, now);
+  const { mine } = useVouchers();
+  const voucher = b.pass || b.voucher ? null : bestVoucher(bookingNeed(b), mine);
   const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
@@ -236,10 +246,21 @@ function BookingRow({ b }: { b: MyBooking }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={[st.muted, { flex: 1 }]}>{b.pass
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
+          : b.voucher ? voucherText(b.voucher, total)
           : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
           : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}
       </View>
+      {canCancel && !b.pass && !b.voucher && voucher ? (
+        <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost"
+          onPress={() => askPayWithVoucher(b.id, voucher)} />
+      ) : null}
+      {canCancel && b.voucher ? (
+        <Button label="Nie płać bonem — bon wraca" variant="ghost" onPress={() => confirmAsk('Zrezygnować z płatności bonem?', 'Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.', 'Tak, oddaj bon', async () => {
+          try { await unpayVoucher(b.id); notify('Bon wrócił na konto'); } catch (e) { notify('Nie udało się', (e as Error).message); }
+        })} />
+      ) : null}
+      {over ? <Button label="⭐ Oceń wizytę" variant="ghost" onPress={() => router.push({ pathname: '/opinia', params: { b: b.id } })} /> : null}
     </View>
   );
 }
