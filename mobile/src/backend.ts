@@ -7,6 +7,8 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { PREVIEW_CONNECTOR, SUPABASE_KEY, SUPABASE_PROJECT_REF, SUPABASE_URL } from './config';
 
@@ -45,6 +47,8 @@ export function initBackend(): Promise<Mode> {
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: Platform.OS === 'web',
+        // PKCE: po logowaniu Google/Facebook wraca jednorazowy kod (nie tokeny w adresie) — bezpieczniej na telefonie
+        flowType: 'pkce',
       },
     });
     client.auth.onAuthStateChange(() => emit());
@@ -188,6 +192,161 @@ export async function signUp(email: string, password: string, fullName: string, 
   }
   emit();
   return { needsConfirmation: !data.session };
+}
+
+// ---------- logowanie bez hasła: Google, Facebook, kod z e-maila; „Nie pamiętam hasła” ----------
+export type OAuthProvider = 'google' | 'facebook';
+const PROVIDER_NAME: Record<OAuthProvider, string> = { google: 'Google', facebook: 'Facebooka' };
+
+// Które logowania są włączone w Supabase Auth (publiczne ustawienia projektu). null = nie wiadomo (brak sieci).
+let providersCache: Promise<Partial<Record<OAuthProvider | 'email', boolean>>> | null = null;
+export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email', boolean>>> {
+  if (providersCache) return providersCache;
+  providersCache = (async () => {
+    await initBackend();
+    if (mode !== 'live') return {};
+    try {
+      const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = (await r.json()) as { external?: Record<string, boolean> };
+      return { google: !!j.external?.google, facebook: !!j.external?.facebook, email: j.external?.email !== false };
+    } catch {
+      providersCache = null; // spróbuj ponownie następnym razem
+      return {};
+    }
+  })();
+  return providersCache;
+}
+
+// Adres powrotu do aplikacji po logowaniu w przeglądarce (musi być na liście „Redirect URLs” w Supabase Auth).
+export function authRedirectUrl(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.origin + '/';
+  return Linking.createURL('auth-callback'); // saunazapiecek://auth-callback
+}
+
+function authError(e: { message?: string } | null | undefined, provider?: OAuthProvider): ApiError {
+  const msg = e?.message ?? '';
+  if (/provider is not enabled|Unsupported provider/i.test(msg))
+    return new ApiError(provider ? `Logowanie przez ${PROVIDER_NAME[provider]} jeszcze nie jest włączone. Zaloguj się e-mailem.` : 'Ta metoda logowania jeszcze nie jest włączona.');
+  if (/expired|invalid|Token has expired/i.test(msg)) return new ApiError('Kod jest nieprawidłowy albo wygasł. Wyślij nowy.');
+  if (/rate limit|security purposes|only request this after/i.test(msg)) return new ApiError('Za dużo prób. Odczekaj minutę i spróbuj ponownie.');
+  if (/user email from external provider|email.*not.*provided/i.test(msg))
+    return new ApiError('Twoje konto na Facebooku nie ma adresu e-mail. Zaloguj się przez Google albo e-mailem.');
+  if (/Signups not allowed/i.test(msg)) return new ApiError('Nie ma konta z tym adresem. Załóż konto.');
+  if (/should be different/i.test(msg)) return new ApiError('Nowe hasło musi być inne niż dotychczasowe.');
+  return new ApiError(cleanMessage(msg || 'Nie udało się zalogować.'));
+}
+
+// Dokończenie logowania z adresu powrotu (kod PKCE w ?code=…, albo tokeny w #access_token=…).
+export async function completeAuthFromUrl(url: string): Promise<boolean> {
+  await initBackend();
+  if (!client || !url) return false;
+  const q = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
+  const h = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
+  const params = new URLSearchParams(q);
+  new URLSearchParams(h).forEach((v, k) => params.set(k, v));
+  const err = params.get('error_description') || params.get('error');
+  if (err) throw new ApiError(/cancel|denied/i.test(err) ? 'Logowanie przerwane.' : cleanMessage(err.replace(/\+/g, ' ')));
+  const code = params.get('code');
+  if (code) {
+    const { error } = await client.auth.exchangeCodeForSession(code);
+    if (error) throw authError(error);
+    emit();
+    return true;
+  }
+  const access = params.get('access_token');
+  const refresh = params.get('refresh_token');
+  if (access && refresh) {
+    const { error } = await client.auth.setSession({ access_token: access, refresh_token: refresh });
+    if (error) throw authError(error);
+    emit();
+    return true;
+  }
+  return false;
+}
+
+// „Kontynuuj z Google / Facebookiem”: przeglądarka logowania → powrót do aplikacji → sesja.
+// Zwraca false, gdy klient zamknął okno logowania.
+export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
+  await initBackend();
+  if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
+  const redirectTo = authRedirectUrl();
+  const web = Platform.OS === 'web';
+  const { data, error } = await client.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo,
+      skipBrowserRedirect: !web,
+      scopes: provider === 'facebook' ? 'email public_profile' : undefined,
+      queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
+    },
+  });
+  if (error) throw authError(error, provider);
+  if (web) return true; // strona przechodzi do Google/Facebooka i wraca sama (detectSessionInUrl)
+  if (!data?.url) throw new ApiError('Nie udało się otworzyć logowania.');
+  // Wyłączony dostawca pokazałby w przeglądarce surowy błąd — sprawdzamy wcześniej.
+  if ((await authProviders())[provider] === false) throw authError({ message: 'provider is not enabled' }, provider);
+  const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+  if (res.type !== 'success') return false;
+  return completeAuthFromUrl(res.url);
+}
+
+// Logowanie kodem z e-maila (bez hasła). Konto zakłada się samo przy pierwszym logowaniu.
+export async function sendEmailCode(email: string, opts?: { fullName?: string; consents?: Record<string, boolean> }) {
+  await initBackend();
+  if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
+  const e = email.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new ApiError('Sprawdź adres e-mail.');
+  const { error } = await client.auth.signInWithOtp({
+    email: e,
+    options: { shouldCreateUser: true, emailRedirectTo: authRedirectUrl(),
+      data: opts ? { full_name: opts.fullName?.trim() || undefined, consents: opts.consents ?? undefined } : undefined },
+  });
+  if (error) throw authError(error);
+}
+
+export const cleanCode = (code: string) => code.replace(/\D/g, '');
+
+export async function verifyEmailCode(email: string, code: string, type: 'email' | 'signup' = 'email') {
+  await initBackend();
+  if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
+  const token = cleanCode(code);
+  if (token.length < 6) throw new ApiError('Wpisz kod z e-maila (6 cyfr).');
+  const { error } = await client.auth.verifyOtp({ email: email.trim(), token, type });
+  if (error) throw authError(error);
+  emit();
+}
+
+// „Nie pamiętam hasła”: kod na e-mail → nowe hasło (bez otwierania linków w przeglądarce).
+export async function sendPasswordReset(email: string) {
+  await initBackend();
+  if (!client) throw new ApiError('Zmiana hasła działa w aplikacji, nie w podglądzie.');
+  const e = email.trim();
+  if (!e.includes('@')) throw new ApiError('Wpisz adres e-mail.');
+  const { error } = await client.auth.resetPasswordForEmail(e, { redirectTo: authRedirectUrl() });
+  if (error) throw authError(error);
+}
+
+export async function resetPasswordWithCode(email: string, code: string, newPassword: string) {
+  await initBackend();
+  if (!client) throw new ApiError('Zmiana hasła działa w aplikacji, nie w podglądzie.');
+  if (newPassword.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
+  const token = cleanCode(code);
+  if (token.length < 6) throw new ApiError('Wpisz kod z e-maila (6 cyfr).');
+  const { error } = await client.auth.verifyOtp({ email: email.trim(), token, type: 'recovery' });
+  if (error) throw authError(error);
+  const { error: e2 } = await client.auth.updateUser({ password: newPassword });
+  if (e2) throw authError(e2);
+  emit();
+}
+
+// Zmiana hasła zalogowanego (także konto z Google/Facebooka może dodać hasło).
+export async function changePassword(newPassword: string) {
+  await initBackend();
+  if (!client) throw new ApiError('Zmiana hasła działa w aplikacji, nie w podglądzie.');
+  if (newPassword.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
+  const { error } = await client.auth.updateUser({ password: newPassword });
+  if (error) throw authError(error);
 }
 
 // Wylogowanie tylko na tym urządzeniu (domyślnie supabase-js wylogowuje WSZYSTKIE urządzenia tego konta —

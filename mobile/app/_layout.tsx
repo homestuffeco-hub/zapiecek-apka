@@ -51,6 +51,7 @@ function RootLayoutNav() {
     <ThemeProvider value={DarkTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
         <Stack.Screen name="masaz" options={{ title: 'Masaż' }} />
         <Stack.Screen name="sauna" options={{ title: 'Strefa saun' }} />
         <Stack.Screen name="zapytanie" options={{ title: 'Wynajem dla grupy' }} />

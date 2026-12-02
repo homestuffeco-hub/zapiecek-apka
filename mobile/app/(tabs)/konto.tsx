@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
-import { deleteMyAccount, signIn, signOut, signUp } from '@/src/backend';
+import { authProviders, changePassword, cleanCode, deleteMyAccount, resetPasswordWithCode, sendEmailCode, sendPasswordReset, signIn, signInWithProvider, signOut, signUp, verifyEmailCode, type OAuthProvider } from '@/src/backend';
 import { unregisterPush } from '@/src/notifications';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, pushSummary, useMySettings, type ConsentKey } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
@@ -21,57 +21,136 @@ const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius
 const roleLabel = (role?: string, therapist?: string | null) =>
   role === 'admin' ? 'Właściciel' : therapist ? 'Masażysta' : 'Klient';
 
-function AuthForm() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({ ...DEFAULT_CONSENTS });
+type AuthStep = 'login' | 'register' | 'code' | 'reset';
 
-  const submit = async () => {
-    if (!email.includes('@')) return notify('Wpisz adres e-mail');
-    if (!password) return notify('Wpisz hasło');
+// Duże przyciski „Kontynuuj z Google / Facebookiem” — tylko te, które są włączone w Supabase Auth.
+function SocialButtons({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
+  const [enabled, setEnabled] = useState<Partial<Record<OAuthProvider, boolean>>>({});
+  useEffect(() => { authProviders().then(setEnabled).catch(() => {}); }, []);
+  const go = async (p: OAuthProvider) => {
     setBusy(true);
     try {
-      if (mode === 'login') {
-        await signIn(email, password);
-      } else {
-        const r = await signUp(email, password, name, consents);
-        if (r.needsConfirmation) setSentTo(email.trim());
-      }
+      await signInWithProvider(p);
     } catch (e) {
-      notify(mode === 'login' ? 'Nie udało się zalogować' : 'Nie udało się założyć konta', (e as Error).message);
+      notify('Nie udało się zalogować', (e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  const list = (['google', 'facebook'] as OAuthProvider[]).filter((p) => enabled[p]);
+  if (!list.length) return null;
+  return (
+    <View style={{ gap: 8 }}>
+      {list.map((p) => (
+        <Pressable key={p} accessibilityRole="button" disabled={busy} onPress={() => go(p)}
+          style={({ pressed }) => [social.btn, p === 'google' ? social.google : social.facebook, pressed && { opacity: 0.85 }]}>
+          <Text style={[social.icon, { color: p === 'google' ? '#1F1F1F' : '#FFFFFF' }]}>{p === 'google' ? 'G' : 'f'}</Text>
+          <Text style={[social.text, { color: p === 'google' ? '#1F1F1F' : '#FFFFFF' }]}>
+            {p === 'google' ? 'Kontynuuj z Google' : 'Kontynuuj z Facebookiem'}
+          </Text>
+        </Pressable>
+      ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
+        <Text style={st.muted}>albo e-mailem</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: C.line }} />
+      </View>
+    </View>
+  );
+}
 
-  if (sentTo) {
+function AuthForm() {
+  const [step, setStep] = useState<AuthStep>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  // kod został wysłany: 'signup' (potwierdzenie nowego konta), 'email' (logowanie kodem), 'recovery' (nowe hasło)
+  const [codeSent, setCodeSent] = useState<null | 'signup' | 'email' | 'recovery'>(null);
+  const [consents, setConsents] = useState<Record<ConsentKey, boolean>>({ ...DEFAULT_CONSENTS });
+
+  const go = (s: AuthStep) => { setStep(s); setCodeSent(null); setCode(''); setPassword(''); };
+  const run = async (fn: () => Promise<unknown>, failTitle: string) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { notify(failTitle, (e as Error).message); } finally { setBusy(false); }
+  };
+
+  const submit = () => {
+    if (!email.includes('@')) return notify('Wpisz adres e-mail');
+    if (step === 'login') {
+      if (!password) return notify('Wpisz hasło');
+      return run(() => signIn(email, password), 'Nie udało się zalogować');
+    }
+    if (step === 'register') {
+      if (!password) return notify('Wpisz hasło');
+      return run(async () => {
+        const r = await signUp(email, password, name, consents);
+        if (r.needsConfirmation) setCodeSent('signup');
+      }, 'Nie udało się założyć konta');
+    }
+    if (step === 'code') {
+      if (!codeSent) return run(async () => { await sendEmailCode(email); setCodeSent('email'); }, 'Nie udało się wysłać kodu');
+      return run(() => verifyEmailCode(email, code, 'email'), 'Nie udało się zalogować');
+    }
+    // reset
+    if (!codeSent) return run(async () => { await sendPasswordReset(email); setCodeSent('recovery'); }, 'Nie udało się wysłać kodu');
+    return run(async () => {
+      await resetPasswordWithCode(email, code, password);
+      notify('Hasło zmienione', 'Jesteś zalogowany.');
+    }, 'Nie udało się zmienić hasła');
+  };
+
+  const codeInput = (
+    <TextInput value={code} onChangeText={(t) => setCode(cleanCode(t).slice(0, 10))} placeholder="Kod z e-maila"
+      placeholderTextColor="#8A7B6E" keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
+      style={[input, { fontSize: 22, letterSpacing: 6, textAlign: 'center' }]} accessibilityLabel="Kod z e-maila" />
+  );
+
+  // Nowe konto czeka na potwierdzenie: kod z e-maila albo link
+  if (codeSent === 'signup') {
     return (
       <Card>
         <Text style={st.label}>Sprawdź skrzynkę</Text>
-        <Text style={st.body}>Wysłaliśmy wiadomość na {sentTo}. Kliknij w niej link „Confirm your mail”.</Text>
-        <Text style={st.muted}>Po kliknięciu przeglądarka może pokazać stronę z błędem — to normalne, konto jest już potwierdzone. Wróć tutaj i zaloguj się.</Text>
-        <Button label="Mam potwierdzone — zaloguj" onPress={() => { setSentTo(null); setMode('login'); }} />
+        <Text style={st.body}>Wysłaliśmy wiadomość na {email.trim()}. Wpisz kod z wiadomości albo kliknij w niej link.</Text>
+        {codeInput}
+        <Button label={busy ? 'Chwileczkę…' : 'Potwierdź konto'} onPress={busy ? undefined : () =>
+          run(() => verifyEmailCode(email, code, 'signup'), 'Nie udało się potwierdzić')} />
+        <Text style={st.muted}>Kliknąłeś link? Przeglądarka może pokazać stronę z błędem — konto i tak jest potwierdzone.</Text>
+        <Button variant="ghost" label="Mam potwierdzone — zaloguj" onPress={() => go('login')} />
       </Card>
     );
   }
 
+  const title = { login: 'Zaloguj się', register: 'Załóż konto', code: 'Zaloguj się kodem z e-maila', reset: 'Nie pamiętam hasła' }[step];
+  const action = step === 'login' ? 'Zaloguj' : step === 'register' ? 'Załóż konto'
+    : step === 'code' ? (codeSent ? 'Zaloguj' : 'Wyślij kod') : (codeSent ? 'Ustaw nowe hasło' : 'Wyślij kod');
+
   return (
     <Card>
-      <Text style={st.label}>{mode === 'login' ? 'Zaloguj się' : 'Załóż konto'}</Text>
-      {mode === 'register' ? (
+      {step === 'login' || step === 'register' ? <SocialButtons busy={busy} setBusy={setBusy} /> : null}
+      <Text style={st.label}>{title}</Text>
+      {step === 'code' && !codeSent ? <Text style={st.muted}>Bez hasła: wyślemy kod na Twój e-mail. Nie masz konta? Założy się samo.</Text> : null}
+      {step === 'reset' && !codeSent ? <Text style={st.muted}>Wyślemy kod na Twój e-mail, a potem ustawisz nowe hasło.</Text> : null}
+      {step === 'register' ? (
         <TextInput value={name} onChangeText={setName} placeholder="Imię i nazwisko" placeholderTextColor="#8A7B6E"
           autoComplete="name" style={input} accessibilityLabel="Imię i nazwisko" />
       ) : null}
       <TextInput value={email} onChangeText={setEmail} placeholder="E-mail" placeholderTextColor="#8A7B6E" autoCapitalize="none"
-        keyboardType="email-address" autoComplete="email" style={input} accessibilityLabel="E-mail" />
-      <TextInput value={password} onChangeText={setPassword} placeholder={mode === 'register' ? 'Hasło (min. 8 znaków)' : 'Hasło'}
-        placeholderTextColor="#8A7B6E" secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-        style={input} accessibilityLabel="Hasło" onSubmitEditing={submit} />
-      {mode === 'register' ? (
+        keyboardType="email-address" autoComplete="email" style={input} accessibilityLabel="E-mail" editable={!codeSent} />
+      {codeSent ? (
+        <>
+          <Text style={st.muted}>Wpisz kod, który wysłaliśmy na {email.trim()}. Nie widzisz? Sprawdź folder Spam.</Text>
+          {codeInput}
+        </>
+      ) : null}
+      {step === 'login' || step === 'register' || (step === 'reset' && codeSent) ? (
+        <TextInput value={password} onChangeText={setPassword}
+          placeholder={step === 'login' ? 'Hasło' : step === 'reset' ? 'Nowe hasło (min. 8 znaków)' : 'Hasło (min. 8 znaków)'}
+          placeholderTextColor="#8A7B6E" secureTextEntry autoComplete={step === 'login' ? 'current-password' : 'new-password'}
+          style={input} accessibilityLabel={step === 'reset' ? 'Nowe hasło' : 'Hasło'} onSubmitEditing={submit} />
+      ) : null}
+      {step === 'register' ? (
         <View style={{ gap: 2 }}>
           <Text style={st.muted}>Chcę dostawać informacje o promocjach i nowościach:</Text>
           {CONSENT_KEYS.map((k) => (
@@ -83,12 +162,50 @@ function AuthForm() {
           <Text style={st.muted}>Możesz to zmienić w każdej chwili w Koncie.</Text>
         </View>
       ) : null}
-      <Button label={busy ? 'Chwileczkę…' : mode === 'login' ? 'Zaloguj' : 'Załóż konto'} onPress={busy ? undefined : submit} />
-      <Button variant="ghost" label={mode === 'login' ? 'Nie masz konta? Załóż je' : 'Masz konto? Zaloguj się'}
-        onPress={() => setMode(mode === 'login' ? 'register' : 'login')} />
+      <Button label={busy ? 'Chwileczkę…' : action} onPress={busy ? undefined : submit} />
+      {codeSent ? <Button variant="ghost" label="Wyślij kod jeszcze raz" onPress={busy ? undefined : () => { setCodeSent(null); setCode(''); }} /> : null}
+      {step === 'login' ? (
+        <>
+          <Button variant="ghost" label="Zaloguj kodem z e-maila — bez hasła" onPress={() => go('code')} />
+          <Button variant="ghost" label="Nie pamiętam hasła" onPress={() => go('reset')} />
+          <Button variant="ghost" label="Nie masz konta? Załóż je" onPress={() => go('register')} />
+        </>
+      ) : (
+        <Button variant="ghost" label={step === 'register' ? 'Masz konto? Zaloguj się' : 'Wróć do logowania'} onPress={() => go('login')} />
+      )}
     </Card>
   );
 }
+
+// Ustaw / zmień hasło (także konto z Google/Facebooka albo z kodu e-mail może dodać hasło).
+function PasswordChange() {
+  const [open, setOpen] = useState(false);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return <Button label="Ustaw / zmień hasło" variant="ghost" onPress={() => setOpen(true)} />;
+  return (
+    <Card>
+      <Text style={st.label}>Nowe hasło</Text>
+      <TextInput value={pw} onChangeText={setPw} placeholder="Nowe hasło (min. 8 znaków)" placeholderTextColor="#8A7B6E"
+        secureTextEntry autoComplete="new-password" style={input} accessibilityLabel="Nowe hasło" />
+      <Button label={busy ? 'Chwileczkę…' : 'Zapisz hasło'} onPress={busy ? undefined : async () => {
+        setBusy(true);
+        try { await changePassword(pw); setPw(''); setOpen(false); notify('Hasło zapisane'); }
+        catch (e) { notify('Nie udało się zmienić hasła', (e as Error).message); }
+        finally { setBusy(false); }
+      }} />
+      <Button label="Anuluj" variant="ghost" onPress={() => { setPw(''); setOpen(false); }} />
+    </Card>
+  );
+}
+
+const social = StyleSheet.create({
+  btn: { minHeight: 52, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16 },
+  google: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DADCE0' },
+  facebook: { backgroundColor: '#1877F2' },
+  icon: { fontSize: 20, fontWeight: '800', width: 22, textAlign: 'center' },
+  text: { fontSize: 16, fontWeight: '700' },
+});
 
 function BookingRow({ b }: { b: MyBooking }) {
   const start = b.start ? new Date(b.start) : null;
@@ -225,6 +342,7 @@ export default function AccountScreen() {
         {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
         {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
+        {live && s.me ? <PasswordChange /> : null}
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); await signOut(); }} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
