@@ -58,6 +58,7 @@ function OwnerPanel() {
     { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
     { label: 'Wydarzenia', sub: `${events.length} ${plural(events.length, 'nadchodzące', 'nadchodzące', 'nadchodzących')}`, to: '/admin/wydarzenia' },
     { label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
+    { label: 'Program lojalnościowy', sub: 'dukaty, karta wizyt, kampanie, utarg', to: '/admin/lojalnosc' },
   ] as const;
   const tiles3 = [
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },

@@ -179,12 +179,12 @@ export async function signIn(email: string, password: string) {
   emit();
 }
 
-export async function signUp(email: string, password: string, fullName: string, consents?: Record<string, boolean>) {
+export async function signUp(email: string, password: string, fullName: string, consents?: Record<string, boolean>, referralCode?: string) {
   await initBackend();
   if (!client) throw new ApiError('Zakładanie konta działa w aplikacji, nie w podglądzie.');
   if (password.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
   const { data, error } = await client.auth.signUp({
-    email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {} } },
+    email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {}, ...(referralCode?.trim() ? { ref: referralCode.trim() } : {}) } },
   });
   if (error) {
     if (/already registered/i.test(error.message)) throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.');

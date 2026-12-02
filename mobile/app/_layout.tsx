@@ -59,6 +59,7 @@ function RootLayoutNav() {
         <Stack.Screen name="powiadomienia" options={{ title: 'Powiadomienia' }} />
         <Stack.Screen name="wiadomosci" options={{ title: 'Wiadomości' }} />
         <Stack.Screen name="opinia" options={{ title: 'Oceń wizytę' }} />
+        <Stack.Screen name="portfel" options={{ title: 'Mój portfel' }} />
       </Stack>
     </ThemeProvider>
   );

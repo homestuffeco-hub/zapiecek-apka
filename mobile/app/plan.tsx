@@ -1,5 +1,5 @@
-import { router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
 import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
@@ -9,6 +9,7 @@ import { useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
 import { notify } from '@/src/ui';
+import { settleParams, settleSummary, zl } from '@/src/loyalty';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
 // masażysta — swoje masaże (z uwagami klientów) i swoje dyżury.
@@ -48,6 +49,9 @@ function DayPlan() {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  // powrót z „Rozlicz wizytę” — odśwież plan (pierwsze wejście ładuje useEffect niżej)
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => { if (seen.current) setVersion((v) => v + 1); seen.current = true; }, []));
   useEffect(() => {
     let alive = true;
     setAgenda(null); setError(null);
@@ -85,6 +89,11 @@ function DayPlan() {
         </ScrollView>
         <Text style={as.h1}>{dayLabel(dayOf(day))}</Text>
         {a ? <Text style={as.hint}>{summary}</Text> : null}
+        {a?.revenue && a.revenue.count ? (
+          <Pressable accessibilityRole="button" onPress={() => router.push('/admin/lojalnosc')}>
+            <Text style={[as.body, { color: A.ok, fontWeight: '700' }]}>Utarg dnia: {zl(a.revenue.total)} · gotówka {zl(a.revenue.cash)} · karta/BLIK {zl(a.revenue.card)}</Text>
+          </Pressable>
+        ) : null}
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!a && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
         {empty ? <Card><Text style={as.body}>Spokojny dzień — nic nie zaplanowano.</Text></Card> : null}
@@ -98,6 +107,14 @@ function DayPlan() {
                 {m.note ? (
                   <View style={{ backgroundColor: A.accentSoft, borderRadius: 10, padding: 8 }}>
                     <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>Uwagi klienta: </Text>{m.note}</Text>
+                  </View>
+                ) : null}
+                {m.settle ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: A.line, paddingTop: 6 }}>
+                    <Text style={[as.body, { flex: 1, fontWeight: '700' }, m.settle.settled && { color: A.ok }]}>{settleSummary(m.settle, m.pass)}</Text>
+                    <Btn kind={m.settle.settled ? 'link' : 'secondary'} label={m.settle.settled ? 'Zmień' : 'Rozlicz'}
+                      onPress={() => router.push({ pathname: '/admin/rozlicz', params: settleParams({ bookingId: m.bookingId, name: m.client,
+                        what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist}`, price: m.price, pass: m.pass, s: m.settle! }) })} />
                   </View>
                 ) : null}
                 {m.phone || m.email ? (

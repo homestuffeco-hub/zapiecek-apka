@@ -7,12 +7,14 @@ import { busy as demoBusy, ownerTasks } from './mock';
 import { getSaunaState, parseEvening, type Evening, type Raw } from './sauna';
 import { isoDate } from './slots';
 import { shiftStore } from './store';
+import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
 
 export type Task = { id: string; title: string; dueDate: string | null; important: boolean; done: boolean; doneAt: string | null };
 export type AgendaMassage = {
   bookingId: string; start: Date; end: Date; service: string | null; minutes: number | null; price: number | null;
   therapistId: string; therapist: string; color: string; room: string; status: string;
   client: string; phone: string | null; email: string | null; note: string | null;
+  pass: boolean; settle: Settlement | null; // rozliczenie (tylko właściciel, 0021)
 };
 export type Agenda = {
   date: string; owner: boolean; massages: AgendaMassage[];
@@ -21,6 +23,7 @@ export type Agenda = {
   events: { id: string; title: string; type: string; start: Date; end: Date; taken: number; capacity: number }[];
   rentals: { bookingId: string; name: string; start: Date; end: Date; note: string | null }[];
   tasks: { id: string; title: string; dueDate: string | null; important: boolean }[];
+  revenue: { total: number; count: number; cash: number; card: number } | null; // utarg dnia (rozliczone wizyty)
 };
 export type InquiryStatus = 'new' | 'offer_sent' | 'accepted' | 'rejected' | 'cancelled';
 export type Inquiry = {
@@ -109,6 +112,7 @@ export async function loadAgenda(day: string): Promise<Agenda> {
       minutes: m.minutes == null ? null : Number(m.minutes), price: m.price == null ? null : Number(m.price),
       therapistId: String(m.therapistId), therapist: String(m.therapist ?? ''), color: String(m.color ?? '#8A7B6E'), room: String(m.room ?? ''),
       status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note),
+      pass: !!m.pass, settle: r?.owner && 'due' in m ? parseSettlement(m) : null,
     })),
     shifts: arr('shifts').map((s) => ({ therapistId: String(s.therapistId), therapist: String(s.therapist ?? ''), start: new Date(String(s.start)), end: new Date(String(s.end)) })),
     sauna: r?.sauna ? parseEvening(r.sauna as Raw) : null,
@@ -117,6 +121,8 @@ export async function loadAgenda(day: string): Promise<Agenda> {
     rentals: arr('rentals').map((x) => ({ bookingId: String(x.bookingId), name: String(x.name ?? 'Wynajem'), start: new Date(String(x.start)),
       end: new Date(String(x.end)), note: str(x.note) })),
     tasks: arr('tasks').map((t) => ({ id: String(t.id), title: String(t.title ?? ''), dueDate: str(t.dueDate), important: !!t.important })),
+    revenue: r?.revenue ? { total: Number((r.revenue as Raw).total ?? 0), count: Number((r.revenue as Raw).count ?? 0),
+      cash: Number((r.revenue as Raw).cash ?? 0), card: Number((r.revenue as Raw).card ?? 0) } : null,
   };
 }
 
@@ -218,7 +224,7 @@ function demoAgenda(day: string): Agenda {
     massages: demoBusy.filter((b) => b.therapistId && b.roomId && sameDay(b.start)).map((b, i) => ({
       bookingId: `demo-${i}`, start: b.start, end: b.end, service: 'Masaż (przykład)', minutes: Math.round((+b.end - +b.start) / 60_000), price: null,
       therapistId: b.therapistId!, therapist: name(b.therapistId), color: color(b.therapistId), room: room(b.roomId), status: 'confirmed',
-      client: 'Przykładowy klient', phone: null, email: null, note: null,
+      client: 'Przykładowy klient', phone: null, email: null, note: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
     })),
     shifts: shiftStore.get().filter((x) => sameDay(x.start)).map((x) => ({ therapistId: x.therapistId, therapist: name(x.therapistId), start: x.start, end: x.end })),
     sauna: s.sauna?.evenings.find((e) => e.date === day) ?? null,
@@ -226,5 +232,6 @@ function demoAgenda(day: string): Agenda {
     rentals: demoInquiries().filter((q) => q.status === 'accepted' && q.start && sameDay(q.start))
       .map((q) => ({ bookingId: q.id, name: q.company ?? q.name, start: q.start!, end: q.end!, note: q.phone })),
     tasks: demoTasks().filter((t) => !t.done && t.dueDate && t.dueDate <= day).map(({ id, title, dueDate, important }) => ({ id, title, dueDate, important })),
+    revenue: { total: 640, count: 4, cash: 300, card: 340 },
   };
 }

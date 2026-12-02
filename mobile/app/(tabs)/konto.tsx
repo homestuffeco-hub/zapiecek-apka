@@ -16,6 +16,8 @@ import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
 import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
+import { askPayWithDukaty, askUnpayDukaty, dukatyFor } from '@/src/dukaty-pay';
+import { clearWallet, dukaty, useWallet, visitsLeft, zl } from '@/src/loyalty';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
@@ -66,6 +68,7 @@ function AuthForm() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [refCode, setRefCode] = useState('');
   const [busy, setBusy] = useState(false);
   // kod został wysłany: 'signup' (potwierdzenie nowego konta), 'email' (logowanie kodem), 'recovery' (nowe hasło)
   const [codeSent, setCodeSent] = useState<null | 'signup' | 'email' | 'recovery'>(null);
@@ -86,7 +89,7 @@ function AuthForm() {
     if (step === 'register') {
       if (!password) return notify('Wpisz hasło');
       return run(async () => {
-        const r = await signUp(email, password, name, consents);
+        const r = await signUp(email, password, name, consents, refCode);
         if (r.needsConfirmation) setCodeSent('signup');
       }, 'Nie udało się założyć konta');
     }
@@ -150,6 +153,11 @@ function AuthForm() {
           placeholder={step === 'login' ? 'Hasło' : step === 'reset' ? 'Nowe hasło (min. 8 znaków)' : 'Hasło (min. 8 znaków)'}
           placeholderTextColor="#8A7B6E" secureTextEntry autoComplete={step === 'login' ? 'current-password' : 'new-password'}
           style={input} accessibilityLabel={step === 'reset' ? 'Nowe hasło' : 'Hasło'} onSubmitEditing={submit} />
+      ) : null}
+      {step === 'register' ? (
+        <TextInput value={refCode} onChangeText={(t) => setRefCode(t.replace(/[^0-9A-Za-z]/g, '').toUpperCase().slice(0, 12))}
+          placeholder="Kod polecający od znajomego (jeśli masz)" placeholderTextColor="#8A7B6E" autoCapitalize="characters" autoCorrect={false}
+          style={input} accessibilityLabel="Kod polecający od znajomego" />
       ) : null}
       {step === 'register' ? (
         <View style={{ gap: 2 }}>
@@ -228,7 +236,17 @@ function BookingRow({ b }: { b: MyBooking }) {
   const canCancel = !deadline || deadline > now;
   const over = !notOver(b, now);
   const { mine } = useVouchers();
-  const voucher = b.pass || b.voucher ? null : bestVoucher(bookingNeed(b), mine);
+  const wallet = useWallet();
+  const voucher = b.pass || b.voucher || b.settled ? null : bestVoucher(bookingNeed(b), mine);
+  const dk = canCancel ? dukatyFor(b, wallet) : null;
+  // nowa baza (0021) podaje „do zapłaty” po bonie i dukatach
+  const payLine = b.settled ? 'Rozliczona — dziękujemy za wizytę!'
+    : b.pass ? null
+    : b.due !== undefined && (b.voucher || b.dukaty)
+      ? [b.voucher ? `bon nr ${b.voucher.number}${b.voucher.amount != null ? `: ${money(b.voucher.amount)}` : ''}` : null,
+        b.dukaty ? `${dukaty(b.dukaty.points)}: ${zl(b.dukaty.value)}` : null,
+        b.due == null ? null : b.due > 0 ? `do zapłaty na miejscu ${formatPrice(b.due)}` : 'opłacone'].filter(Boolean).join(' · ')
+    : null;
   const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
@@ -246,8 +264,8 @@ function BookingRow({ b }: { b: MyBooking }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={[st.muted, { flex: 1 }]}>{b.pass
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
-          : b.voucher ? voucherText(b.voucher, total)
-          : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+          : payLine ?? (b.voucher ? voucherText(b.voucher, total)
+          : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
           : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}
       </View>
@@ -255,7 +273,13 @@ function BookingRow({ b }: { b: MyBooking }) {
         <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost"
           onPress={() => askPayWithVoucher(b.id, voucher)} />
       ) : null}
-      {canCancel && b.voucher ? (
+      {dk ? (
+        <Button label={`💰 Zapłać dukatami (masz ${dukaty(wallet!.balance)})`} variant="ghost" onPress={() => askPayWithDukaty(b)} />
+      ) : null}
+      {canCancel && b.dukaty && !b.settled ? (
+        <Button label="Nie płać dukatami — wracają do portfela" variant="ghost" onPress={() => askUnpayDukaty(b)} />
+      ) : null}
+      {canCancel && b.voucher && !b.settled ? (
         <Button label="Nie płać bonem — bon wraca" variant="ghost" onPress={() => confirmAsk('Zrezygnować z płatności bonem?', 'Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.', 'Tak, oddaj bon', async () => {
           try { await unpayVoucher(b.id); notify('Bon wrócił na konto'); } catch (e) { notify('Nie udało się', (e as Error).message); }
         })} />
@@ -274,6 +298,7 @@ export default function AccountScreen() {
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
   const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
   const myPasses = usePasses().mine.filter((p) => p.state === 'active' || p.state === 'pending');
+  const wallet = useWallet();
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
@@ -323,6 +348,18 @@ export default function AccountScreen() {
           </Card>
         ) : null}
 
+        {(!live || s.me) && wallet?.rules.enabled ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Mój portfel — dukaty i karta wizyt" onPress={() => router.push('/portfel')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={st.label}>Mój portfel</Text>
+                <Text style={st.body}>{dukaty(wallet.balance)} = {zl(wallet.value)}</Text>
+                {wallet.rules.stampsEnabled ? <Text style={st.muted}>Karta wizyt {wallet.card.count}/{wallet.card.size} · jeszcze {visitsLeft(wallet.card)} do nagrody</Text> : null}
+              </View>
+              <Text style={{ color: C.accent, fontWeight: '700' }}>💰</Text>
+            </Card>
+          </Pressable>
+        ) : null}
         {!live || s.me ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Moje karnety" onPress={() => router.push('/karnety')}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -364,7 +401,7 @@ export default function AccountScreen() {
         {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
         {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
         {live && s.me ? <PasswordChange /> : null}
-        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); await signOut(); }} /> : null}
+        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); }} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',

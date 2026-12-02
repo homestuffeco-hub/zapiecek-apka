@@ -269,6 +269,8 @@ select pg_temp.check((select (x->'stats'->>'outstanding')::int > 0 and (x->'stat
 select pg_temp.check((select (x->>'total')::numeric = 40 + 120 + 60 + 70 and (x->'byMethod'->>'cash')::numeric = 130 and (x->'byMethod'->>'blik')::numeric = 120
   and (x->'byKind'->>'sauna')::numeric = 180 from admin_revenue(:'today'::date, :'today'::date) x), 'utarg dnia: suma, gotówka, BLIK, sauna');
 select pg_temp.check((select (x->'revenue'->>'total')::numeric = 290 from app_day_agenda(:'today'::date) x), 'plan dnia: utarg dnia');
+select pg_temp.check((admin_send_push('{"topic": "promotions", "title": "Lato w Zapiecku", "body": "Podwójne dukaty.", "route": "/portfel"}')) is not null,
+  'powiadomienie o kampanii może prowadzić do portfela');
 reset role; reset test.uid;
 \c - postgres
 \ir _helpers.sql

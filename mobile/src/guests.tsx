@@ -1,16 +1,18 @@
 // Lista gości na wieczór w saunie albo wydarzenie (panel właściciela): kto przyjdzie, ile osób, kontakt,
 // dopisanie gościa z telefonu (zajmuje miejsca jak rezerwacja z aplikacji) i odwołanie.
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
 import { plural } from './plural';
 import { saunaAdmin, type GuestList } from './sauna';
 import { confirmAsk, notify } from './ui';
+import { settleParams, settleSummary } from './loyalty';
 
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 
-export function GuestsCard({ sessionId, day, left, canAdd, version }: {
-  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown;
+export function GuestsCard({ sessionId, day, left, canAdd, version, label }: {
+  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string;
 }) {
   const [list, setList] = useState<GuestList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,9 @@ export function GuestsCard({ sessionId, day, left, canAdd, version }: {
     }
   }, [sessionId, day]);
   useEffect(() => { load(); }, [load, version]);
+  // powrót z „Rozlicz wizytę” — odśwież listę
+  const seen = useRef(false);
+  useFocusEffect(useCallback(() => { if (seen.current) load(); seen.current = true; }, [load]));
 
   const add = async () => {
     if (!name.trim()) return notify('Wpisz imię i nazwisko gościa');
@@ -64,8 +69,16 @@ export function GuestsCard({ sessionId, day, left, canAdd, version }: {
                 {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note,
                   g.source === 'admin' ? 'dopisany przez Ciebie' : 'z aplikacji'].filter(Boolean).join(' · ')}
               </Text>
+              {g.settle ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={[as.body, { flex: 1, fontWeight: '700' }, g.settle.settled && { color: A.ok }]}>{settleSummary(g.settle, !!g.pass)}</Text>
+                  <Btn kind={g.settle.settled ? 'link' : 'secondary'} label={g.settle.settled ? 'Zmień' : 'Rozlicz'}
+                    onPress={() => router.push({ pathname: '/admin/rozlicz', params: settleParams({ bookingId: g.bookingId, name: g.name,
+                      what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`, price: g.price ?? null, pass: !!g.pass, s: g.settle! }) })} />
+                </View>
+              ) : null}
             </View>
-            <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />
+            {g.settle?.settled ? null : <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />}
           </View>
         ))}
         {list?.waiting.length ? (

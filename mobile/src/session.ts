@@ -12,6 +12,7 @@ import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
 import { loadMyVouchers, loadShop } from './vouchers';
 import { loadMyPasses, loadPassShop } from './passes';
+import { loadWallet } from './loyalty';
 
 export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
@@ -20,6 +21,9 @@ export type MyBooking = {
   pass?: { number: number; title: string; entries: number } | null; // opłacone karnetem (app_my_bookings → booking_pass)
   voucher?: { number: number; title: string; kind: 'amount' | 'service'; amount: number | null } | null; // opłacone bonem (0020)
   serviceId?: string | null; variantId?: string | null;
+  dukaty?: { points: number; value: number } | null; // część zapłacona dukatami (0021)
+  due?: number | null; // do zapłaty na miejscu (cena − bon − dukaty; karnet = 0; null = cena nieustalona)
+  settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)
 };
 
 // Do kiedy klient sam odwoła rezerwację w aplikacji — ta sama zasada co w bazie (cancel_booking):
@@ -74,6 +78,7 @@ export async function refreshSession() {
     reloadInbox(!!me).catch(() => {}),
     loadMyVouchers(!!me).catch(() => {}),
     loadMyPasses(!!me).catch(() => {}),
+    loadWallet(!!me).catch(() => {}),
   ]);
   if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
   return { mode, isOwner };

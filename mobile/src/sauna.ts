@@ -2,6 +2,7 @@
 // Limitu miejsc, terminów zapisów i uprawnień pilnuje baza — tu jest odczyt, wywołania i prosta symulacja dla trybu przykładowego.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
 import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
 import { isoDate } from './slots';
@@ -32,6 +33,7 @@ export type EventDraft = {
 export type Guest = {
   bookingId: string; name: string; bookedBy: string | null; email: string | null; phone: string | null;
   note: string | null; seats: number; source: string; createdAt: string;
+  pass?: boolean; price?: number | null; settle?: Settlement; // rozliczenie (0021)
 };
 export type Waiting = { name: string; email: string | null; phone: string | null; seats: number; createdAt: string };
 export type GuestList = { guests: Guest[]; waiting: Waiting[] };
@@ -221,10 +223,15 @@ export const saunaAdmin = {
   async guests(sessionId: string | null, day: string | null): Promise<GuestList> {
     if (getMode() === 'demo') {
       const t = sessionId ? demoTarget(sessionId) : day ? demo.evenings.get(day) : null;
-      return { guests: t?.guests ?? [], waiting: [] };
+      return { guests: (t?.guests ?? []).map((g) => ({ ...g, settle: demoSettlement(g.bookingId, null) })), waiting: [] };
     }
-    const r = await call<GuestList>('admin_session_guests', { p_session: sessionId, p_date: day });
-    return { guests: r?.guests ?? [], waiting: r?.waiting ?? [] };
+    const r = await call<{ guests: Raw[]; waiting: Waiting[] }>('admin_session_guests', { p_session: sessionId, p_date: day });
+    return {
+      guests: (r?.guests ?? []).map((g) => ({
+        ...(g as unknown as Guest), pass: !!g.pass, price: g.price == null ? null : Number(g.price), settle: 'due' in g ? parseSettlement(g) : undefined,
+      })),
+      waiting: r?.waiting ?? [],
+    };
   },
 
   async addGuest(a: { sessionId: string | null; day: string | null; seats: number; name: string; phone: string }) {

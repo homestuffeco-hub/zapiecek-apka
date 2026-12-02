@@ -186,7 +186,7 @@ function AdminEventEdit() {
         </Card>
 
         {existing ? (
-          <GuestsCard sessionId={existing.id} day={null} left={existing.left}
+          <GuestsCard sessionId={existing.id} day={null} left={existing.left} label={existing.title}
             canAdd={existing.status !== 'cancelled' && existing.status !== 'past' && existing.status !== 'private'}
             version={`${existing.taken}-${existing.waiting}`} />
         ) : null}

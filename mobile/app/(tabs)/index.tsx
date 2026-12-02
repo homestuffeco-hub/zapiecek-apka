@@ -11,6 +11,8 @@ import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
+import { useWallet } from '@/src/loyalty';
+import { WalletCard } from '@/src/loyalty-ui';
 
 const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
@@ -35,6 +37,7 @@ export default function StartScreen() {
   const { sauna, events } = useSauna();
   const { posts } = useContent();
   const { unread } = useInbox();
+  const wallet = useWallet();
   const next = nextEvent(events);
   const tonight = sauna?.evenings[0];
   const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end ? tonight : null;
@@ -91,6 +94,8 @@ export default function StartScreen() {
             <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
           </Card>
         )}
+
+        <WalletCard w={wallet} loggedIn={session.mode === 'demo' || !!session.me} />
 
         {tonightOpen ? (
           <Pressable accessibilityRole="button" onPress={() => router.push('/sauna')}>

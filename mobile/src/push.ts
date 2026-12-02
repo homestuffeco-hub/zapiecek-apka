@@ -25,7 +25,7 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
 export const ROUTES: { route: string; label: string }[] = [
   { route: '/', label: 'Start' }, { route: '/sauna', label: 'Sauna' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
-  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' },
+  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' }, { route: '/portfel', label: 'Mój portfel' },
 ];
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż, wieczór w saunie, wydarzenie' },

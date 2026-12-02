@@ -320,6 +320,51 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Wybierz Karnet 5 × wieczór w saunie').click(); await pg.waitForTimeout(400);
     await pg.getByText(/^Kupuję · /).click(); await pg.waitForTimeout(800);
     check(lastDialog().toLowerCase().includes('w podglądzie kupowanie karnetów jest wyłączone'), 'w podglądzie kupowanie karnetu jasno wyłączone');
+    // --- program lojalnościowy: rozliczenie wizyty, utarg, dukaty, karta wizyt, kampania ---
+    const EWA = '00000000-0000-4000-8000-0000000000e1';
+    psql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('${EWA}', 'ewa@example.com', now(), '{"full_name": "Ewa Klientka"}')`);
+    check(psql(`select dukat_balance('${EWA}')`) === '50', 'nowe konto klientki: 50 dukatów na powitanie');
+    psql(`set test.uid = '${EWA}'; set role authenticated; select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + 2, 2)`);
+    await go('/admin/sauna');
+    await pg.getByLabel(`Wieczór ${inDays(2)}`).click(); await pg.waitForTimeout(1500);
+    t = await body();
+    check(t.includes('ewa klientka · 2 osoby') && t.includes('do zapłaty: 158 zł'), 'lista gości: do zapłaty 2 × 79 zł');
+    const rows = ['jan telefon', 'ewa klientka'].sort((a, x) => t.indexOf(a) - t.indexOf(x));
+    await pg.getByText('Rozlicz', { exact: true }).nth(rows.indexOf('ewa klientka')).click(); await pg.waitForTimeout(1200);
+    check((await body()).includes('do zapłaty na miejscu: 158 zł'), 'rozliczenie: kwota do zapłaty podpowiedziana');
+    await pg.getByText('Karta', { exact: true }).click();
+    await pg.screenshot({ path: out + '/p-rozlicz.png', fullPage: true });
+    await pg.getByText(/^Rozlicz 158/).click(); await pg.waitForTimeout(1800);
+    check(lastDialog().includes('+158 dukatów') && lastDialog().includes('Karta wizyt: 1/7'), 'rozliczone: klientka dostała dukaty i pieczątkę');
+    check(psql(`select paid_amount || ' ' || paid_with || ' ' || dukat_balance(client_id) || ' ' || loyalty_card_count(client_id) from bookings where client_id = '${EWA}'`) === '158.00 card 208 1',
+      'w bazie: 158 zł kartą, 208 dukatów, 1 pieczątka');
+    check(psql(`select count(*) from push_messages where user_id = '${EWA}' and title like 'Dukaty dodane%'`) === '1', 'klientka dostała powiadomienie „Dukaty dodane”');
+    check((await body()).includes('✓ rozliczona: 158 zł · karta'), 'lista gości po powrocie: rozliczona');
+    await go('/admin/lojalnosc');
+    t = await body();
+    check(t.includes('utarg') && t.includes('158 zł') && t.includes('1 rozliczona wizyta') && t.includes('karta 158 zł'), 'utarg dziś: 158 zł kartą');
+    await pg.screenshot({ path: out + '/p-lojalnosc.png', fullPage: true });
+    await pg.getByLabel('Szukaj klienta').fill('ewa'); await pg.waitForTimeout(1500);
+    await pg.getByText('Ewa Klientka', { exact: true }).click(); await pg.waitForTimeout(1500);
+    t = await body();
+    check(t.includes('208 dukatów = 20,80 zł') && t.includes('karta wizyt 1/7'), 'portfel klientki w panelu');
+    await pg.getByRole('button', { name: '50', exact: true }).click();
+    await pg.getByLabel('Powód (klient go zobaczy)').fill('Przeprosiny za czekanie');
+    await pg.getByText('Dodaj', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql(`select dukat_balance('${EWA}')`) === '258' && (await body()).includes('przeprosiny za czekanie'), 'ręczne +50 dukatów z powodem (saldo 258)');
+    await pg.screenshot({ path: out + '/p-klient.png', fullPage: true });
+    await go('/admin/kampania');
+    await pg.getByText('Martwy sezon', { exact: true }).click(); await pg.waitForTimeout(300);
+    check((await body()).includes('×2 dukatów · karta 5 wizyt'), 'kampania z szablonu: podgląd dla klientów');
+    await pg.screenshot({ path: out + '/p-kampania.png', fullPage: true });
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(2200);
+    check(psql("select title || ' ' || multiplier || ' ' || stamps_visits || ' ' || active from loyalty_campaigns") === 'Lato w Zapiecku 2.0 5 true', 'kampania zapisana w bazie (×2, karta 5)');
+    check(lastDialog().startsWith('Kampania zapisana') && (await pg.getByLabel('Tytuł').inputValue()).includes('Lato w Zapiecku'), 'po kampanii: gotowe powiadomienie do klientów');
+    check(psql(`select loyalty_card_size((now() at time zone 'Europe/Warsaw')::date)`) === '5', 'w czasie kampanii karta ma 5 wizyt');
+    await go('/portfel');
+    t = await body();
+    check(t.includes('program dukaty') && t.includes('lato w zapiecku') && t.includes('co 5. wizyta'), 'portfel (bez logowania): zasady i trwająca kampania');
+    await pg.screenshot({ path: out + '/p-portfel.png', fullPage: true });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
   }
 
@@ -372,6 +417,23 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
     check(lastDialog().includes('Opłacone karnetem — na karnecie zostało 1 wejście'), 'demo: wieczór dla 2 osób opłacony karnetem');
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
+    // --- dukaty ---
+    await go('/');
+    check(await pg.locator('[aria-label^="Mój portfel: "]').count() === 1, 'demo: Start — karta „Mój portfel”');
+    await pg.screenshot({ path: out + '/d-start.png', fullPage: true });
+    await pg.locator('[aria-label^="Mój portfel: "]').click(); await pg.waitForTimeout(1200);
+    const dt = await body();
+    check(dt.includes('saldo') && dt.includes('karta wizyt') && dt.includes('poleć znajomym') && dt.includes('historia'), 'demo: portfel — saldo, karta wizyt, polecenia, historia');
+    await pg.screenshot({ path: out + '/d-portfel.png', fullPage: true });
+    await go('/plan');
+    await pg.getByText('Jutro', { exact: true }).click(); await pg.waitForTimeout(800); // przykładowe masaże są jutro
+    check((await body()).includes('do zapłaty'), 'demo: plan dnia — do zapłaty przy wizycie');
+    await pg.getByText('Rozlicz', { exact: true }).first().click(); await pg.waitForTimeout(1200);
+    await pg.getByText('Gotówka', { exact: true }).click();
+    await pg.getByText(/^Rozlicz \d/).click(); await pg.waitForTimeout(1200);
+    check(lastDialog().startsWith('Rozliczone ✓') && lastDialog().includes('dukat'), 'demo: rozliczenie wizyty — dukaty dla klienta');
+    check((await body()).includes('✓ rozliczona') && (await body()).includes('utarg'), 'demo: plan dnia po rozliczeniu (rozliczona, utarg)');
+    await pg.screenshot({ path: out + '/d-plan.png', fullPage: true });
   }
 
   if (mode === 'live') {

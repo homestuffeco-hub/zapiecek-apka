@@ -1,0 +1,99 @@
+// Rozliczenie wizyty (z Planu dnia albo listy gości): ile klient zapłacił na miejscu i jak. Dopiero wtedy klient dostaje
+// dukaty i pieczątkę na karcie wizyt, a kwota wchodzi do utargu. Pomyłka? „Cofnij rozliczenie”.
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { dukaty, METHOD_LABEL, METHODS, mult, settleBooking, unsettleBooking, zl, type PayMethod } from '@/src/loyalty';
+import { confirmAsk, notify } from '@/src/ui';
+
+type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; dukaty?: string; sa?: string; sm?: string; client?: string };
+
+export default function SettleScreen() {
+  return <OwnerGate title="Rozlicz wizytę"><Settle /></OwnerGate>;
+}
+
+const parseAmount = (t: string) => {
+  const n = Number(t.replace(/\s/g, '').replace(',', '.'));
+  return t.trim() === '' || !Number.isFinite(n) ? NaN : Math.round(n * 100) / 100;
+};
+
+function Settle() {
+  const p = useLocalSearchParams<Params>();
+  const due = p.due != null && p.due !== '' ? Number(p.due) : null;
+  const settled = p.sa != null && p.sa !== '';
+  const [amount, setAmount] = useState(due != null ? String(due).replace('.', ',') : '');
+  const [method, setMethod] = useState<PayMethod | null>(null);
+  const [busy, setBusy] = useState(false);
+  const hasClient = p.client === '1';
+  const value = parseAmount(amount);
+
+  const save = async () => {
+    if (!p.b) return;
+    if (!Number.isFinite(value) || value < 0) return notify('Wpisz kwotę', 'Ile klient zapłacił na miejscu? Wpisz 0, jeśli nic (np. całość z bonu albo karnetu).');
+    if (value > 0 && !method) return notify('Jak klient zapłacił?', 'Zaznacz: gotówka, karta, BLIK…');
+    setBusy(true);
+    try {
+      const r = await settleBooking(p.b, value, method);
+      const msg = !r.client ? `${zl(value)} w utargu. Gość nie ma konta w aplikacji — dukaty się nie naliczyły.`
+        : [r.points > 0 ? `Klient dostał +${dukaty(r.points)}${r.multiplier > 1 ? ` (kampania ${mult(r.multiplier)})` : ''}.` : 'Bez dukatów (0 zł na miejscu).',
+          r.rewards ? `🎉 Komplet pieczątek — klient dostał bon „wizyta gratis”!` : r.stamp && r.card ? `Karta wizyt: ${r.card.count}/${r.card.size}.` : null,
+          r.balance != null ? `Ma teraz ${dukaty(r.balance)}.` : null].filter(Boolean).join(' ');
+      notify('Rozliczone ✓', msg);
+      router.back();
+    } catch (e) {
+      notify('Nie udało się rozliczyć', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const undo = () => confirmAsk('Cofnąć rozliczenie?', 'Kwota zniknie z utargu, a klientowi cofniemy dukaty i pieczątkę za tę wizytę.', 'Cofnij', async () => {
+    if (!p.b) return;
+    try {
+      const warn = await unsettleBooking(p.b);
+      notify('Rozliczenie cofnięte', warn ?? 'Możesz rozliczyć wizytę jeszcze raz.');
+      router.back();
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    }
+  });
+
+  return (
+    <View style={as.screen}>
+      <Stack.Screen options={{ title: 'Rozlicz wizytę', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <Card style={{ gap: 6 }}>
+          <Text style={as.h2}>{p.name ?? 'Wizyta'}</Text>
+          {p.what ? <Text style={as.hint}>{p.what}</Text> : null}
+          {p.price ? <Text style={as.body}>Cena: {zl(Number(p.price))}</Text> : null}
+          {p.pass ? <Text style={as.body}>🎟️ Opłacone karnetem</Text> : null}
+          {p.voucher ? <Text style={as.body}>🎁 {p.voucher}</Text> : null}
+          {p.dukaty ? <Text style={as.body}>💰 {p.dukaty}</Text> : null}
+          <Text style={[as.body, { fontWeight: '800' }]}>{due == null ? 'Cena nieustalona — wpisz, ile klient zapłacił.' : `Do zapłaty na miejscu: ${zl(due)}`}</Text>
+        </Card>
+
+        {settled ? (
+          <Card>
+            <Text style={[as.h2, { color: A.ok }]}>Rozliczona ✓</Text>
+            <Text style={as.body}>{zl(Number(p.sa))}{p.sm ? ` · ${METHOD_LABEL[p.sm as PayMethod] ?? p.sm}` : ''}</Text>
+            <Btn label="Cofnij rozliczenie" kind="danger" onPress={undo} />
+          </Card>
+        ) : (
+          <Card>
+            <Field label="Klient zapłacił na miejscu (zł)" hint="Zapłacił inaczej? Wpisz, ile faktycznie (bez napiwku)." value={amount}
+              onChangeText={(t) => setAmount(t.replace(/[^0-9,.]/g, ''))} keyboardType="decimal-pad" placeholder="0" />
+            <Text style={as.label}>Jak zapłacił</Text>
+            <View style={as.wrap}>
+              {METHODS.map((m) => <Pill key={m} label={METHOD_LABEL[m]} selected={method === m} onPress={() => setMethod(m)} />)}
+            </View>
+            <Text style={as.hint}>{hasClient
+              ? 'Klient ma konto w aplikacji: po rozliczeniu dostanie dukaty i pieczątkę na karcie wizyt (i powiadomienie).'
+              : 'Gość bez konta w aplikacji — kwota wejdzie do utargu, dukaty się nie naliczą. Zaproś go do aplikacji: na start dostanie dukaty.'}</Text>
+            <Btn label={busy ? 'Zapisuję…' : `Rozlicz${Number.isFinite(value) ? ` ${zl(value)}` : ''}`} onPress={busy ? undefined : save} disabled={busy} />
+          </Card>
+        )}
+      </ScrollView>
+    </View>
+  );
+}

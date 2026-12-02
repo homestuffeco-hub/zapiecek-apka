@@ -1,5 +1,6 @@
 // „Zapłać bonem” — po rezerwacji i w „Moich wizytach”. Baza: pay_booking_with_voucher / unpay_booking_voucher (migracja 0020).
 import { ApiError, call, getMode } from './backend';
+import { offerDukatyAfterBooking } from './dukaty-pay';
 import { refreshBookings, type MyBooking } from './session';
 import { confirmAsk, notify } from './ui';
 import { bestVoucher, loadMyVouchers, money, plDate, type Voucher, type VoucherNeed } from './vouchers';
@@ -35,12 +36,13 @@ export function askPayWithVoucher(bookingId: string, v: Voucher, onDone?: () => 
     }, onDone);
 }
 
-// Po udanej rezerwacji: jeśli klient ma pasujący bon — zapytaj. Zwraca true, gdy zapytano.
+// Po udanej rezerwacji: jeśli klient ma pasujący bon — zapytaj; jeśli nie — zaproponuj dukaty. Zwraca true, gdy zapytano.
 export async function offerVoucherAfterBooking(bookingId: string | null, need: VoucherNeed, onDone?: () => void): Promise<boolean> {
   if (!bookingId || getMode() !== 'live') return false;
   await loadMyVouchers(true).catch(() => {});
   const v = bestVoucher(need);
-  if (!v) return false;
+  // bez pasującego bonu — może dukaty z portfela
+  if (!v) return offerDukatyAfterBooking(bookingId, onDone);
   askPayWithVoucher(bookingId, v, onDone);
   return true;
 }

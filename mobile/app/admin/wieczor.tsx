@@ -71,7 +71,7 @@ function AdminEvening() {
           </Card>
         ) : null}
 
-        <GuestsCard sessionId={ev.sessionId} day={ev.date} left={ev.left}
+        <GuestsCard sessionId={ev.sessionId} day={ev.date} left={ev.left} label={`Wieczór w saunie ${ev.date.slice(8, 10)}.${ev.date.slice(5, 7)}`}
           canAdd={running && ev.status !== 'closed' && ev.status !== 'private'} version={`${ev.taken}-${ev.waiting}-${ev.sessionId}`} />
       </ScrollView>
     </View>

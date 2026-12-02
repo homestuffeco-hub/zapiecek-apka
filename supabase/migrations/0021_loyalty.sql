@@ -1395,6 +1395,54 @@ begin
 end;
 $$;
 
+-- Powiadomienie z panelu może prowadzić do „Mojego portfela” (kampanie, program lojalnościowy).
+create or replace function admin_send_push(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_topic text := coalesce(p->>'topic', '');
+  v_title text := btrim(coalesce(p->>'title', ''));
+  v_body text := btrim(coalesce(p->>'body', ''));
+  v_route text := nullif(btrim(coalesce(p->>'route', '')), '');
+  v_route_id text := nullif(btrim(coalesce(p->>'routeId', '')), '');
+  v_aud text;
+  v_at timestamptz;
+  v_id uuid;
+  v_n int := 0;
+begin
+  perform assert_owner();
+  if v_topic not in ('events', 'promotions', 'articles', 'recaps', 'last_minute', 'nudges', 'info') then raise exception 'Wybierz temat wiadomości.'; end if;
+  if length(v_title) < 1 then raise exception 'Wpisz tytuł.'; end if;
+  if length(v_title) > 65 then raise exception 'Tytuł może mieć najwyżej 65 znaków (na telefonie i tak się nie zmieści więcej).'; end if;
+  if length(v_body) < 1 then raise exception 'Wpisz treść.'; end if;
+  if length(v_body) > 240 then raise exception 'Treść może mieć najwyżej 240 znaków.'; end if;
+  if v_route is not null and v_route not in ('/', '/masaz', '/sauna', '/wydarzenia', '/wiedza', '/zapytanie', '/artykul', '/konto', '/bony', '/karnety', '/portfel') then
+    raise exception 'Przycisk może prowadzić tylko do ekranów aplikacji.';
+  end if;
+  if v_route = '/artykul' and not exists (select 1 from education_articles where id = try_uuid(v_route_id) and published) then
+    raise exception 'Wybierz opublikowany artykuł.';
+  end if;
+  v_aud := push_validate_audience(p->>'audience');
+  begin
+    v_at := coalesce(nullif(btrim(coalesce(p->>'scheduledFor', '')), '')::timestamptz, push_clock());
+  exception when others then
+    raise exception 'Nieprawidłowa data wysyłki.';
+  end;
+  if v_at < push_clock() - interval '5 minutes' then raise exception 'Termin wysyłki jest w przeszłości.'; end if;
+  if v_at > push_clock() + interval '60 days' then raise exception 'Wysyłkę można zaplanować najwyżej 60 dni naprzód.'; end if;
+
+  insert into push_campaigns (location_id, topic, title, body, route, route_id, audience, scheduled_for, created_by)
+    values (current_location(), v_topic, v_title, v_body, coalesce(v_route, '/'), v_route_id, v_aud, v_at, auth.uid())
+    returning id into v_id;
+  if v_at <= push_clock() and push_in_window(case when v_topic = 'info' then 'info' else 'campaign' end) then
+    v_n := push_fanout(v_id);
+  end if;
+  return jsonb_build_object('id', v_id, 'scheduledFor', v_at, 'sentNow', v_n > 0 or exists (select 1 from push_campaigns where id = v_id and status = 'sent'),
+    'recipients', v_n,
+    'push', (select count(*) from push_messages where campaign_id = v_id and status = 'queued'),
+    'inbox', (select count(*) from push_messages where campaign_id = v_id and status = 'inbox'));
+end;
+$$;
+
 -- =========================================================
 -- UPRAWNIENIA
 -- =========================================================
