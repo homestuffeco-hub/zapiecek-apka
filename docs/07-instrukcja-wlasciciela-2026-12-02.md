@@ -29,6 +29,8 @@ Wszystko z jednego dnia w jednym miejscu:
 
 Strzałkami przechodzisz między dniami. **Zacznij od tego ekranu każdy dzień.**
 
+**Po każdej wizycie dotknij „Rozlicz”** (przy masażu w Planie dnia, przy gościu na liście wieczoru). Kwota jest podpowiedziana; zaznacz, jak klient zapłacił. Dopiero wtedy klient dostaje dukaty i pieczątkę, a kwota wchodzi do utargu (linijka „Utarg dnia” na górze planu).
+
 ### Panel właściciela (Konto → Panel właściciela)
 Na górze widać, co dzieje się dziś:
 - zajętość gabinetów,
@@ -127,6 +129,17 @@ Karnet to kilka wejść kupionych taniej, np. 5 masaży relaksacyjnych 60 min za
 - **Klient płaci karnetem sam**: przy rezerwacji włącza „Zapłać karnetem” i wejście odlicza się samo. Gdy klient odwoła wizytę, wejście wraca na karnet.
 - **Odbij wejście w recepcji**: dla klienta, który przyszedł bez rezerwacji w aplikacji. Otwórz karnet i wybierz **Odbij wejście**. Jeśli się pomylisz, wybierz **Cofnij**.
 - **Karnet na saunę**: dodaj go sam w Panel → Karnety → Oferta, gdy ustawisz już cenę wieczoru. Aplikacja podpowie przy tym ofertę typu „5 w cenie 4”.
+
+### Dukaty i karta wizyt (program lojalnościowy)
+
+Panel → **Program lojalnościowy**. Pełny opis: `docs/10-program-lojalnosciowy-2026-12-02.md`.
+
+- **Zasady:** klient dostaje 1 dukat za każdą złotówkę zapłaconą na miejscu. 100 dukatów to 10 zł rabatu. Dukaty są ważne 12 miesięcy. Na karcie wizyt (wspólnej dla masażu i sauny) 7 opłaconych wizyt daje 8. gratis. Wszystkie liczby zmienisz w **Zasadach programu**.
+- **Rozliczanie:** przycisk „Rozlicz” w Planie dnia i na listach gości. Pomyłka? Otwórz wizytę i wybierz **Cofnij rozliczenie**.
+- **Kampania na martwy sezon:** wybierz **+ Nowa kampania**, potem gotowy pomysł **Martwy sezon** i **Zapisz**. Aplikacja przygotuje powiadomienie do klientów — przeczytaj je i wyślij.
+- **Prezent dla klienta:** wybierz **Portfel klienta** i wpisz imię. Możesz dodać dukaty z powodem (klient zobaczy powód) albo pieczątkę za wizytę sprzed aplikacji.
+- **Powitanie, urodziny, polecenia:** włączasz je i ustawiasz kwoty w **Zasadach programu**.
+- **Utarg:** góra ekranu programu, z wyborem dziś, 7 dni albo ten miesiąc. Widać sposób płatności, rodzaj wizyty, sprzedane bony i karnety oraz wizyty po terminie, których nikt nie rozliczył.
 
 ---
 
