@@ -27,7 +27,7 @@ export function EntryDots({ left, total, color = C.accent, dim = C.line }: { lef
 // light: jasne tło panelu (kontrast ≥ 4,5:1)
 const PASS_COLOR_LIGHT: Record<PassState, string> = { pending: '#8A5A1E', active: '#2E6B4E', expired: '#B3261E', used: '#6B5A4C', cancelled: '#6B5A4C' };
 export function PassBadge({ state, light }: { state: PassState; light?: boolean }) {
-  return <Text style={{ color: (light ? PASS_COLOR_LIGHT : PASS_COLOR)[state], fontSize: 12, fontWeight: '800' }}>{PASS_STATE[state]}</Text>;
+  return <Text style={{ color: ((light ?? !C.dark) ? PASS_COLOR_LIGHT : PASS_COLOR)[state], fontSize: 12, fontWeight: '800' }}>{PASS_STATE[state]}</Text>;
 }
 
 // Karnet pasujący do rezerwacji (najwcześniej tracący ważność) — albo null.

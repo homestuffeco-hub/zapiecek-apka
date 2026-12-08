@@ -1,5 +1,6 @@
 // Kto korzysta z aplikacji i w jakim trybie. Start aplikacji: bootstrap() w app/_layout.tsx.
 import { useSyncExternalStore } from 'react';
+import { syncTheme } from './appearance';
 import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
@@ -94,6 +95,7 @@ export async function bootstrap() {
   // tryb znany od razu (ekrany nie pokazują „Dane przykładowe” w prawdziwej aplikacji, zanim przyjdą dane)
   set({ mode: getMode(), isOwner: ownerFor(getMode(), null) });
   if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); clearContent(); }
+  syncTheme().catch(() => {}); // kolory właściciela z bazy (src/appearance.ts)
   load = async () => {
     const { isOwner } = await refreshSession();
     try {

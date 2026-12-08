@@ -34,7 +34,7 @@ export function cardHint(w: Wallet) {
 
 export function CampaignBanner({ c }: { c: Campaign }) {
   return (
-    <View style={{ backgroundColor: '#3A2A1C', borderRadius: 12, padding: 10, gap: 2, borderWidth: 1, borderColor: C.accent }}>
+    <View style={{ backgroundColor: C.soft, borderRadius: 12, padding: 10, gap: 2, borderWidth: 1, borderColor: C.accent }}>
       <Text style={{ color: C.accent, fontWeight: '800', fontSize: 14 }}>🔥 {c.title}</Text>
       <Text style={st.muted}>{c.description ? `${c.description} · ` : ''}{campaignText(c)}</Text>
     </View>

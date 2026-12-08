@@ -171,7 +171,7 @@ export default function SaunaScreen() {
         ) : null}
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/zapytanie')}
-          style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A3D34', borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10 }}>
+          style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: C.dashed, borderRadius: 14, padding: 12, flexDirection: 'row', gap: 10 }}>
           <Text style={[st.muted, { flex: 1 }]}>Cały obiekt tylko dla Was? Wieczór dla grupy lub firmy</Text>
           <Text style={{ color: C.accent, fontWeight: '700' }}>Zapytaj</Text>
         </Pressable>

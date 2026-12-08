@@ -59,7 +59,7 @@ export default function StartScreen() {
               <Text style={{ fontSize: 20 }}>🔔</Text>
               {unread ? (
                 <View style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
-                  <Text style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
+                  <Text style={{ color: C.onDanger, fontSize: 11, fontWeight: '800' }}>{unread > 9 ? '9+' : unread}</Text>
                 </View>
               ) : null}
             </Pressable>
@@ -144,7 +144,7 @@ export default function StartScreen() {
         ) : null}
 
         <Pressable accessibilityRole="button" onPress={() => router.push('/wiedza')}
-          style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: '#4A3D34', borderRadius: 16, padding: 12, flexDirection: 'row', gap: 12 }}>
+          style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: C.dashed, borderRadius: 16, padding: 12, flexDirection: 'row', gap: 12 }}>
           <Text style={[st.muted, { flex: 1 }]}>Pierwszy raz w saunie? Przeczytaj 5 zasad dobrego saunowania</Text>
           <Text style={{ color: C.accent, fontWeight: '700' }}>Czytaj</Text>
         </Pressable>

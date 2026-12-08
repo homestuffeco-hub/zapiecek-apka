@@ -25,7 +25,7 @@ export function Chip({ label, selected, onPress, disabled }: {
     <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress}
       style={{ minHeight: 48, justifyContent: 'center' }}>
       <View style={[st.chip, selected && { backgroundColor: C.accent, borderColor: C.accent }]}>
-        <Text style={[st.chipText, selected && { color: C.onAccent }, disabled && { color: '#6E6259' }]}>{label}</Text>
+        <Text style={[st.chipText, selected && { color: C.onAccent }, disabled && { color: C.disabled }]}>{label}</Text>
       </View>
     </Pressable>
   );

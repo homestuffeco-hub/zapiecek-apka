@@ -5,6 +5,7 @@ import { Linking, Platform, Text, View } from 'react-native';
 import { money, plDate, shareText, STATE_LABEL, type Voucher, type VoucherState } from './vouchers';
 
 const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
+import { C } from './theme';
 const K = { bg: '#211A16', line: '#3A2F28', gold: '#D9A05B', text: '#F3EBE1', muted: '#C9B9A8' };
 
 export const STATE_COLOR: Record<VoucherState, string> = {
@@ -60,7 +61,7 @@ export function VoucherCard({ v }: { v: Voucher }) {
 }
 
 export function StateBadge({ state, light }: { state: VoucherState; light?: boolean }) {
-  return <Text style={{ color: (light ? STATE_COLOR_LIGHT : STATE_COLOR)[state], fontSize: 12, fontWeight: '800' }}>{STATE_LABEL[state]}</Text>;
+  return <Text style={{ color: ((light ?? !C.dark) ? STATE_COLOR_LIGHT : STATE_COLOR)[state], fontSize: 12, fontWeight: '800' }}>{STATE_LABEL[state]}</Text>;
 }
 
 // ---------- druk i PDF ----------

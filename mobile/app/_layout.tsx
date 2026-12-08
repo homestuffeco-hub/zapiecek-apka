@@ -1,10 +1,12 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
+import { C } from '@/src/theme';
 
 
 export {
@@ -46,9 +48,16 @@ export default function RootLayout() {
   return <RootLayoutNav />;
 }
 
+// Nagłówki ekranów i pasek stanu w kolorach wybranej palety (src/theme.ts; jasne palety — ciemne napisy).
+const navTheme = {
+  ...(C.dark ? DarkTheme : DefaultTheme), dark: C.dark,
+  colors: { ...(C.dark ? DarkTheme : DefaultTheme).colors, primary: C.accent, background: C.bg, card: C.bar, text: C.text, border: C.line, notification: C.danger },
+};
+
 function RootLayoutNav() {
   return (
-    <ThemeProvider value={DarkTheme}>
+    <ThemeProvider value={navTheme}>
+      <StatusBar style={C.dark ? 'light' : 'dark'} />
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
@@ -59,6 +68,7 @@ function RootLayoutNav() {
         <Stack.Screen name="wiadomosci" options={{ title: 'Wiadomości' }} />
         <Stack.Screen name="opinia" options={{ title: 'Oceń wizytę' }} />
         <Stack.Screen name="portfel" options={{ title: 'Mój portfel' }} />
+        <Stack.Screen name="wyglad" options={{ title: 'Wygląd' }} />
       </Stack>
     </ThemeProvider>
   );

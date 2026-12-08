@@ -23,7 +23,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.muted,
-        tabBarStyle: { backgroundColor: '#211B17', borderTopColor: C.line, height: 56 + insets.bottom },
+        tabBarStyle: { backgroundColor: C.bar, borderTopColor: C.line, height: 56 + insets.bottom },
         tabBarIconStyle: { display: 'none' },
         tabBarItemStyle: item,
         tabBarLabelStyle: { fontSize: small ? 10 : 11, fontWeight: '600', letterSpacing: small ? -0.2 : 0 },
@@ -43,8 +43,8 @@ export default function TabLayout() {
         // kolory napisów pasek bierze z aktywnej zakładki — dlatego Panel ma własną „pigułkę”, zawsze wyraźną
         tabBarLabel: ({ focused }) => (
           <View style={{ backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4,
-            borderWidth: 2, borderColor: focused ? '#fff' : C.accent }}>
-            <Text style={{ color: '#1C1714', fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
+            borderWidth: 2, borderColor: focused ? C.text : C.accent }}>
+            <Text style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
           </View>
         ),
         tabBarAccessibilityLabel: s.isOwner ? 'Panel właściciela' : 'Panel masażysty',

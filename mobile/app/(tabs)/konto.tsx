@@ -10,6 +10,8 @@ import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
 import { cancelDeadline, notOver, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
+import { useAppearance } from '@/src/appearance';
+import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, confirmAsk, notify, st } from '@/src/ui';
@@ -291,6 +293,7 @@ function BookingRow({ b }: { b: MyBooking }) {
 
 export default function AccountScreen() {
   const s = useSession();
+  const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
   const canSchedule = s.isOwner || !!s.me?.therapistId;
@@ -343,10 +346,10 @@ export default function AccountScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={s.isOwner ? 'Otwórz panel właściciela' : 'Otwórz panel masażysty'} onPress={() => router.push('/panel')}>
             <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[st.h2, { color: '#1C1714' }]}>{s.isOwner ? 'Panel właściciela' : 'Panel masażysty'}</Text>
-                <Text style={{ color: '#1C1714' }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : 'Mój plan dnia i mój grafik'}</Text>
+                <Text style={[st.h2, { color: C.onAccent }]}>{s.isOwner ? 'Panel właściciela' : 'Panel masażysty'}</Text>
+                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : 'Mój plan dnia i mój grafik'}</Text>
               </View>
-              <Text style={{ color: '#1C1714', fontWeight: '800', fontSize: 18 }}>›</Text>
+              <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: 18 }}>›</Text>
             </Card>
           </Pressable>
         ) : null}
@@ -414,6 +417,17 @@ export default function AccountScreen() {
           </Pressable>
         ) : null}
         {live && s.me ? <Button label="Moje wiadomości" variant="ghost" onPress={() => router.push('/wiadomosci')} /> : null}
+
+        <Pressable accessibilityRole="button" accessibilityLabel="Wygląd — kolory aplikacji" onPress={() => router.push('/wyglad')}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={st.label}>Wygląd</Text>
+              <Text style={st.body}>{ap.mine ? `Twoje kolory: ${choiceName(ap.mine)}` : 'Kolory jak w Zapiecku'}</Text>
+              <Text style={st.muted}>Wybierz kolory aplikacji na tym telefonie</Text>
+            </View>
+            <Text style={{ color: C.accent, fontWeight: '700' }}>🎨</Text>
+          </Card>
+        </Pressable>
 
         {live && s.me ? <PasswordChange /> : null}
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); }} /> : null}

@@ -369,6 +369,18 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(t.includes('program dukaty') && t.includes('lato w zapiecku') && t.includes('co 5. wizyta'), 'portfel (bez logowania): zasady i trwająca kampania');
     await pg.screenshot({ path: out + '/p-portfel.png', fullPage: true });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
+
+    // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
+    await go('/admin/wyglad');
+    await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
+    await pg.getByText('Zapisz: Lawenda', { exact: true }).click(); await pg.waitForTimeout(3500);
+    check(psql("select settings->'theme'->>'palette' from locations") === 'lawenda', 'wygląd: kolory dla wszystkich zapisane w bazie');
+    check(await pg.evaluate(() => JSON.parse(localStorage.getItem('zapiecek.theme.v1') || '{}').owner?.palette) === 'lawenda', 'wygląd: telefon właściciela zapamiętał paletę');
+    await go('/');
+    check(await pg.getByText('Witaj w Zapiecku', { exact: true }).evaluate((el) => getComputedStyle(el).color) === 'rgb(45, 40, 64)',
+      'wygląd: po przeładowaniu ekrany w kolorach „Lawendy”');
+    await pg.screenshot({ path: out + '/p-lawenda.png' });
+    psql(`update locations set settings = settings - 'theme'`);
   }
 
   if (mode === 'demo') {
@@ -437,6 +449,16 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(lastDialog().startsWith('Rozliczone ✓') && lastDialog().includes('dukat'), 'demo: rozliczenie wizyty — dukaty dla klienta');
     check((await body()).includes('✓ rozliczona') && (await body()).includes('utarg'), 'demo: plan dnia po rozliczeniu (rozliczona, utarg)');
     await pg.screenshot({ path: out + '/d-plan.png', fullPage: true });
+  }
+
+  if (mode === 'demo') {
+    // --- wygląd: własne kolory klienta na tym telefonie ---
+    await go('/wyglad');
+    await pg.getByLabel('Las — zieleń i mech').click(); await pg.waitForTimeout(3000);
+    check(await pg.evaluate(() => JSON.parse(localStorage.getItem('zapiecek.theme.v1') || '{}').mine?.palette) === 'las', 'demo: własne kolory zapisane na telefonie');
+    check((await body()).includes('✓ las'), 'demo: po przeładowaniu wybrana paleta „Las”');
+    await pg.getByText('Jak w Zapiecku', { exact: true }).click(); await pg.waitForTimeout(3000);
+    check(await pg.evaluate(() => JSON.parse(localStorage.getItem('zapiecek.theme.v1') || '{}').mine) === null, 'demo: powrót do kolorów Zapiecka');
   }
 
   if (mode === 'live') {

@@ -9,7 +9,7 @@ export function PostCard({ p, onCta }: {
 }) {
   const promo = p.kind === 'promo';
   return (
-    <Card style={promo ? { backgroundColor: '#4A3020', borderColor: '#4A3020' } : undefined}>
+    <Card style={promo ? { backgroundColor: C.promo, borderColor: C.promo } : undefined}>
       <Text style={[st.label, promo && { color: C.text }]}>{POST_KINDS[p.kind]}</Text>
       <Text style={st.h2}>{p.title || 'Tytuł wpisu'}</Text>
       {p.body ? <Text style={st.muted}>{p.body}</Text> : null}
