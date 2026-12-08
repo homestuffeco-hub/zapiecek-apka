@@ -244,6 +244,9 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(t.includes('osób z aplikacją') && t.includes('przypomnienie dzień przed wizytą'), 'panel: statystyki i automaty z bazy');
     await pg.getByLabel('Wolne miejsca dziś wieczorem').click(); await pg.waitForTimeout(1200);
     check(psql("select enabled from push_automations where key = 'last_minute'") === 'f', 'przełącznik automatu zapisany w bazie');
+    check(t.includes('dla ciebie i masażystów') && t.includes('rezerwacja wieczoru w saunie'), 'panel: powiadomienia dla obsługi (0022)');
+    await pg.getByLabel('Rezerwacja wieczoru w saunie').click(); await pg.waitForTimeout(1200);
+    check(psql("select enabled from push_automations where key = 'staff_sauna'") === 'f', 'przełącznik powiadomień obsługi zapisany w bazie');
     await pg.getByText('+ Nowa wiadomość', { exact: true }).click(); await pg.waitForTimeout(1500);
     await pg.getByText('Wolne miejsca dziś', { exact: true }).last().click(); await pg.waitForTimeout(800);
     check((await body()).includes('na telefon:'), 'nowa wiadomość: zasięg policzony przez bazę');

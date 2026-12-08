@@ -10,6 +10,9 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Panel masażysty.** Masażysta po zalogowaniu ma swoją zakładkę „Panel” z planem dnia i grafikiem.
 - **Konto:** na górze duży przycisk „Panel właściciela” / „Panel masażysty”. Osoba niezalogowana widzi
   „Logowanie dla obsługi” — właściciel i masażyści logują się tym samym formularzem co klienci.
+- **Powiadomienie o każdej nowej i odwołanej rezerwacji** — do masażysty (jego wizyty) i do właściciela
+  (masaże, wieczory w saunie, bilety na wydarzenia). Kto sam zrobił rezerwację, nie dostaje powiadomienia.
+  W nocy wiadomość czeka do 7:00. Właściciel wyłącza każdy rodzaj osobno: Panel → Powiadomienia → „Dla Ciebie i masażystów”.
 - Notatki klienta przepisane i rozpisane na etapy: `docs/11-feedback-klienta-2026-12-08.md`.
 
 ## 03.12.2026 — program lojalnościowy „Dukaty”

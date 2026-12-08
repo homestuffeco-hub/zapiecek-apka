@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
-import { AUTOMATIONS, pushAdmin, TOPIC_LABELS, type Campaign, type Overview } from '@/src/push';
+import { AUTOMATIONS, pushAdmin, STAFF_AUTOMATIONS, TOPIC_LABELS, type Campaign, type Overview } from '@/src/push';
 import { formatDateTime } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -57,6 +57,20 @@ function AdminPush() {
         ) : null}
 
         <Btn label="+ Nowa wiadomość" onPress={() => router.push('/admin/push-nowa')} />
+
+        <Card>
+          <Label hint="Informacja o każdej nowej i odwołanej rezerwacji, od razu na telefon (w nocy czeka do 7:00)">Dla Ciebie i masażystów</Label>
+          {STAFF_AUTOMATIONS.map((a) => {
+            const on = ov?.automations[a.key]?.enabled ?? true;
+            return (
+              <View key={a.key} style={{ borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
+                <Row right={<AdminSwitch value={on} label={a.label} onChange={(v) => setAuto(a.key, v)} />}>
+                  <Label hint={a.hint}>{a.label}</Label>
+                </Row>
+              </View>
+            );
+          })}
+        </Card>
 
         <Card>
           <Label hint="Działają same, z życzliwymi gotowymi tekstami">Automaty</Label>

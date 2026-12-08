@@ -11,7 +11,8 @@ export type Campaign = {
   recipients: number; pushed: number; delivered: number; inbox: number; failed: number; read: number;
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
-export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry';
+export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry'
+  | 'staff_massage' | 'staff_sauna' | 'staff_event';
 export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
@@ -35,6 +36,12 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
   { key: 'nudge', label: '„Dawno Cię nie było”', hint: 'Raz w tygodniu do osób, które dawno nie przyszły' },
   { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
   { key: 'pass_expiry', label: 'Karnet wkrótce wygasa', hint: '14 i 3 dni przed końcem, gdy zostały wejścia' },
+];
+// Powiadomienia dla obsługi (migracja 0022). Masażysta zawsze dostaje swoje wizyty — przełączniki dotyczą właściciela.
+export const STAFF_AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
+  { key: 'staff_massage', label: 'Nowa i odwołana wizyta — masaż', hint: 'Do Ciebie. Masażysta zawsze dostaje informację o swoich wizytach.' },
+  { key: 'staff_sauna', label: 'Rezerwacja wieczoru w saunie', hint: 'Nowe i odwołane rezerwacje, z liczbą osób' },
+  { key: 'staff_event', label: 'Bilety na wydarzenia', hint: 'Nowe i odwołane bilety' },
 ];
 
 // Gotowe, przyjacielskie szablony — właściciel tylko poprawia szczegóły.
@@ -152,5 +159,6 @@ const demoOverview: Overview = {
     reminder_24h: { enabled: true, params: {} }, reminder_2h: { enabled: true, params: {} }, waitlist: { enabled: true, params: {} },
     last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
     pass_expiry: { enabled: true, params: {} },
+    staff_massage: { enabled: true, params: {} }, staff_sauna: { enabled: true, params: {} }, staff_event: { enabled: true, params: {} },
   },
 };
