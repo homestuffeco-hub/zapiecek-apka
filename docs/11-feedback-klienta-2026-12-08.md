@@ -36,6 +36,17 @@ Znak ❓ = nie udało się odczytać na pewno albo nie wiadomo, co klient miał 
 - opisy masaży zostają — każdy masażysta może je dodać do swojego profilu
 - w wydarzeniach możliwość ograniczenia liczby osób w panelu administracyjnym
 
+## Odpowiedzi (08.12.2026)
+
+- **„Pokoje” = gabinety masażu.** Czyli „kalendarze nie mogą rezerwować dwóch pokoi na tę samą godzinę” = dwóch masażystów nie dostanie
+  tego samego gabinetu naraz — to już pilnuje baza.
+- **Witki:** „nie, wszystkie witki gratis, nieograniczona ilość” — do potwierdzenia, czy chodzi o komplet (6 osób), a cena 10 zł/szt. bez kompletu.
+- **Kolory:** właściciel wybiera paletę dla całej aplikacji (gotowe palety „z zewnątrz”); jeśli się da — każdy masażysta urządza
+  „swój mały kraj” (kolory swojego profilu).
+- **Panel administratora:** wyraźna zakładka do kliknięcia i zalogowania — teraz wejście jest na samym dole Konta i nie było go widać.
+- **Forum:** jednak robimy — każdy, kto ma aplikację, może zabrać głos. Zaproponować działy i tematy na start.
+- Bez odpowiedzi: Darek, która sauna za 240 zł, czy zostaje codzienny wieczór 17–23.
+
 ## Co z tego już jest w aplikacji (stan 08.12.2026)
 
 | Prośba | Stan |
