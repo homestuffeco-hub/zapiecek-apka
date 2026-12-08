@@ -47,6 +47,17 @@ Znak ❓ = nie udało się odczytać na pewno albo nie wiadomo, co klient miał 
 - **Forum:** jednak robimy — każdy, kto ma aplikację, może zabrać głos. Zaproponować działy i tematy na start.
 - Bez odpowiedzi: Darek, która sauna za 240 zł, czy zostaje codzienny wieczór 17–23.
 
+## Decyzje: „mały kraj” masażysty (08.12.2026)
+
+| Pytanie | Decyzja |
+|---|---|
+| Ceny masaży | **Każdy masażysta własna cena i czas.** Opisy masaży wspólne; masażysta w swoim panelu wybiera, które robi, i wpisuje swoją cenę. |
+| Zasady dukatów u masażysty | **Każdy masażysta sam** (włącza/wyłącza, ile dukatów za 1 zł, karta wizyt, nagroda, kampanie). Właściciel widzi wszystko. |
+| Rozliczanie wizyt i utarg | **Masażysta rozlicza swoje wizyty i widzi swój utarg; właściciel widzi utarg każdego.** |
+| Powitanie, urodziny, polecenia | **Tylko od Zapiecka** (portfel sauny). Masażyści dają dukaty tylko za swoje wizyty. |
+| Portfele dukatów | Osobne: Zapiecek (sauna, wydarzenia) i każdy masażysta. Nie łączą się. |
+| Wygląd profilu | Masażysta sam: zdjęcie, opis, kolor, zdjęcie w tle, opisy zabiegów; kolor oznacza go też w kalendarzu. |
+
 ## Co z tego już jest w aplikacji (stan 08.12.2026)
 
 | Prośba | Stan |
