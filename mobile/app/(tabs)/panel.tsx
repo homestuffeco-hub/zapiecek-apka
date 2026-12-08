@@ -1,7 +1,9 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
+import { useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useContent } from '@/src/content';
@@ -19,8 +21,47 @@ import { C } from '@/src/theme';
 const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
 const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
 
-export default function OwnerPanelScreen() {
-  return <OwnerGate title="Panel właściciela"><OwnerPanel /></OwnerGate>;
+// Zakładka „Panel” — widać ją tylko u właściciela i masażystów (app/(tabs)/_layout.tsx).
+// Wejście wprost z adresu /panel bez uprawnień pokazuje prośbę o zalogowanie.
+export default function StaffPanelScreen() {
+  const s = useSession();
+  if (s.isOwner) return <OwnerPanel />;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: A.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={[as.content, { gap: 12 }]}>
+        <Text style={as.h1}>{s.me?.therapistId ? 'Panel masażysty' : 'Panel'}</Text>
+        {!s.ready ? <Text style={as.hint}>Wczytuję…</Text>
+          : s.me?.therapistId ? <TherapistPanel name={s.me.fullName || s.me.email || ''} />
+          : (
+            <Card>
+              <Text style={as.h2}>Dla obsługi Zapiecka</Text>
+              <Text style={as.body}>{s.me ? 'To konto nie ma dostępu do panelu. Jeśli pracujesz w Zapiecku, poproś właściciela o dopisanie Twojego e-maila.' : 'Właściciel i masażyści logują się w zakładce Konto. Po zalogowaniu panel pojawi się tutaj.'}</Text>
+              <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />
+            </Card>
+          )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function TherapistPanel({ name }: { name: string }) {
+  const items = [
+    { label: 'Mój plan dnia', sub: 'moi klienci i dyżury, dzień po dniu', to: '/plan' },
+    { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
+  ] as const;
+  return (
+    <>
+      <Text style={as.hint}>Zalogowano: {name}</Text>
+      {items.map((x) => (
+        <Pressable key={x.to} accessibilityRole="button" accessibilityLabel={x.label} onPress={() => router.push(x.to)}>
+          <Card>
+            <Text style={as.h2}>{x.label}</Text>
+            <Text style={as.hint}>{x.sub}</Text>
+          </Card>
+        </Pressable>
+      ))}
+    </>
+  );
 }
 
 function OwnerPanel() {
@@ -71,9 +112,9 @@ function OwnerPanel() {
   const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.panelBg }}>
-      <Stack.Screen options={{ title: 'Panel właściciela' }} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.panelBg }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+        <Text style={[t, { fontSize: 26, fontWeight: '800' }]}>Panel właściciela</Text>
         <ModeBadge />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
@@ -188,6 +229,6 @@ function OwnerPanel() {
         <Text style={[t, { fontWeight: '800' }]}>Do zrobienia</Text>
         <TasksCard />
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }

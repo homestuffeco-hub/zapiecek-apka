@@ -55,7 +55,6 @@ function RootLayoutNav() {
         <Stack.Screen name="masaz" options={{ title: 'Masaż' }} />
         <Stack.Screen name="sauna" options={{ title: 'Strefa saun' }} />
         <Stack.Screen name="zapytanie" options={{ title: 'Wynajem dla grupy' }} />
-        <Stack.Screen name="panel" options={{ title: 'Panel właściciela' }} />
         <Stack.Screen name="powiadomienia" options={{ title: 'Powiadomienia' }} />
         <Stack.Screen name="wiadomosci" options={{ title: 'Wiadomości' }} />
         <Stack.Screen name="opinia" options={{ title: 'Oceń wizytę' }} />

@@ -313,6 +313,12 @@ export default function AccountScreen() {
             <Button label="Spróbuj ponownie" variant="ghost" onPress={() => retry()} />
           </Card>
         ) : null}
+        {live && s.ready && !s.me ? (
+          <Card style={{ borderColor: C.accent, borderWidth: 1 }}>
+            <Text style={st.label}>Logowanie dla obsługi</Text>
+            <Text style={st.body}>Właściciel i masażyści logują się tym samym formularzem poniżej. Po zalogowaniu na dole ekranu pojawi się zakładka „Panel”.</Text>
+          </Card>
+        ) : null}
         {live && s.ready && !s.me ? <AuthForm /> : null}
 
         {live && s.me ? (
@@ -331,6 +337,18 @@ export default function AccountScreen() {
               ? 'Panel i grafik działają na prawdziwej bazie przez Twoje połączenie z Supabase. Logowanie i rezerwacje klientów działają w aplikacji na telefonie.'
               : 'Bez połączenia z bazą — wszystko, co zmienisz, zostaje tylko na tym urządzeniu.'}</Text>
           </Card>
+        ) : null}
+
+        {canSchedule ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={s.isOwner ? 'Otwórz panel właściciela' : 'Otwórz panel masażysty'} onPress={() => router.push('/panel')}>
+            <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[st.h2, { color: '#1C1714' }]}>{s.isOwner ? 'Panel właściciela' : 'Panel masażysty'}</Text>
+                <Text style={{ color: '#1C1714' }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : 'Mój plan dnia i mój grafik'}</Text>
+              </View>
+              <Text style={{ color: '#1C1714', fontWeight: '800', fontSize: 18 }}>›</Text>
+            </Card>
+          </Pressable>
         ) : null}
 
         {live && s.me ? (
@@ -397,9 +415,6 @@ export default function AccountScreen() {
         ) : null}
         {live && s.me ? <Button label="Moje wiadomości" variant="ghost" onPress={() => router.push('/wiadomosci')} /> : null}
 
-        {canSchedule ? <Button label="Plan dnia" variant="ghost" onPress={() => router.push('/plan')} /> : null}
-        {canSchedule ? <Button label={s.isOwner ? 'Grafik masażystów' : 'Mój grafik'} variant="ghost" onPress={() => router.push('/grafik')} /> : null}
-        {s.isOwner ? <Button label="Panel właściciela" variant="ghost" onPress={() => router.push('/panel')} /> : null}
         {live && s.me ? <PasswordChange /> : null}
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); }} /> : null}
         {live && s.me ? (

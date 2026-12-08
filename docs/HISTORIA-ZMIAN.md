@@ -1,0 +1,43 @@
+# Historia zmian aplikacji Sauna Zapiecek
+
+Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
+Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
+
+## 08.12.2026 — pierwszy feedback klienta
+
+- **Zakładka „Panel” na dole ekranu.** Widzą ją tylko właściciel i masażyści po zalogowaniu — klienci nie.
+  Wyróżniona kolorem, żeby nie trzeba było jej szukać. Wcześniej wejście do panelu było na samym dole Konta.
+- **Panel masażysty.** Masażysta po zalogowaniu ma swoją zakładkę „Panel” z planem dnia i grafikiem.
+- **Konto:** na górze duży przycisk „Panel właściciela” / „Panel masażysty”. Osoba niezalogowana widzi
+  „Logowanie dla obsługi” — właściciel i masażyści logują się tym samym formularzem co klienci.
+- Notatki klienta przepisane i rozpisane na etapy: `docs/11-feedback-klienta-2026-12-08.md`.
+
+## 03.12.2026 — program lojalnościowy „Dukaty”
+
+- 1 zł = 1 dukat, 100 dukatów = 10 zł rabatu. Karta wizyt: 7 opłaconych, 8. gratis.
+- Przycisk „Rozlicz” po wizycie, utarg dnia, kampanie sezonowe, polecenia, urodziny, powitanie.
+- Nowa wersja na telefon (APK) z Dukatami.
+
+## 02.12.2026 — bezpieczeństwo, logowanie, płatność bonem, opinie
+
+- Audyt bezpieczeństwa bazy: aplikacja zapisuje dane wyłącznie przez sprawdzone funkcje.
+- Logowanie kodem z e-maila bez hasła, „Nie pamiętam hasła”, przygotowane logowanie Google i Facebook.
+- „Zapłać bonem” przy rezerwacji. Prośba o opinię po wizycie (gwiazdki + link do Google).
+
+## 01.12.2026 — przegląd i poprawki
+
+- Poprawki błędów znalezionych w przeglądzie (m.in. przejęcie konta masażysty, grafik na styku dyżurów).
+- Symulacja testów Google Play na 3 telefonach. Nowa wersja na telefon (APK).
+
+## 30.11.2026 — bony podarunkowe i karnety
+
+- Bony na kwotę i na usługę: sprzedaż w recepcji i w aplikacji, kod, PDF, WhatsApp, realizacja w częściach.
+- Karnety (np. 5 masaży taniej): płatność karnetem przy rezerwacji, „odbij wejście” w recepcji.
+- Pierwsza wersja na telefon z Androidem (APK).
+
+## 29.11.2026 — start aplikacji
+
+- Rezerwacja masażu (wolne godziny dla 2 gabinetów i masażystów), wieczór w saunie 17–23, wydarzenia z biletami.
+- Panel właściciela: oferta masaży, masażyści, kategorie, sauna, wydarzenia, plan dnia, lista zadań, zapytania o wynajem.
+- Aktualności, Wiedza (artykuły), powiadomienia push z automatami (przypomnienia, wolne miejsca, „dawno Cię nie było”).
+- Konta klientów, masażystów i właściciela; usuwanie konta.
