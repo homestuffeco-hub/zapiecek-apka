@@ -1,0 +1,73 @@
+# Pierwszy feedback klienta (08.12.2026)
+
+Źródło: 3 zdjęcia odręcznych notatek klienta. Ogólna ocena: „bardzo się podoba, ale…”.
+Status: **do omówienia punkt po punkcie** — nic jeszcze nie jest zdecydowane ani zrobione.
+Znak ❓ = nie udało się odczytać na pewno albo nie wiadomo, co klient miał na myśli.
+
+## Odczyt notatek
+
+### Kartka 1 (biała)
+1. Wydarzenia saunowe
+2. Sauna na wyłączność
+3. Masaż — Ania, Siergiej (Darka nie ma na kartce ❓) — zdjęcie masażysty
+4. Blog — wiedza
+- informacje o masażyście
+- możliwość wykupienia karnetów u każdego masażysty indywidualnie
+- jakie masaże, cena, czas → kalendarz
+- **dukaty od masażystów nie łączą się z dukatami sauny i innego masażysty**
+- ustawienie kolorów ❓ (kolory aplikacji czy kolory masażystów w kalendarzu?)
+
+### Kartka 2 (zeszyt)
+- każdy masażysta ma mieć oddzielny panel administracyjny
+- kalendarze nie mogą rezerwować klientów na dwa pokoje na tę samą godzinę ❓
+- kalendarze mają „rozmawiać ze sobą”
+- informację o rezerwacji wysłać do administratora i do masażysty
+- administrator ma pełny dostęp do kalendarzy
+- panel administracyjny osobny — do zarządzania sauną, masażami, kalendarzami i wszystkim, co się da ❓ (osobna aplikacja / strona na komputer?)
+- „Pokoje” ❓ → Sauna: wydarzenia, kalendarz, wynajem prywatny; Masaże: każdy profil sam się opisuje i kontroluje razem z kalendarzem, klient może wystawić opinię; Oferta: wszystkie masaże i sauny
+- Blog — artykuły; Forum (zakreślone, dopisek „to nie jest ważne” ❓)
+
+### Kartka 3 (zeszyt) — cennik sauny na wyłączność
+- rozpalenie (sauny ❓ której) 240 zł za 3 h do 4 osób, każda kolejna osoba 60 zł, 11. osoba gratis, max 15 osób
+- jacuzzi 300 zł niezależnie od liczby osób
+- mała sauna ❓ (mokra?) 250 zł do 6 osób max, +50 zł przygotowanie witek (2 szt.)
+- czas do dyspozycji przy komplecie 4 h + witki gratis 2 szt. ❓ (komplet = 6 osób?)
+- „każda 10 zł 1 sztuka” ❓ (każda dodatkowa witka 10 zł?)
+- opisy masaży zostają — każdy masażysta może je dodać do swojego profilu
+- w wydarzeniach możliwość ograniczenia liczby osób w panelu administracyjnym
+
+## Co z tego już jest w aplikacji (stan 08.12.2026)
+
+| Prośba | Stan |
+|---|---|
+| Limit osób na wydarzeniu | **Jest** — Panel → Wydarzenia → „Liczba miejsc”. |
+| Administrator widzi wszystkie kalendarze | **Jest** — Plan dnia właściciela, grafik wszystkich masażystów. |
+| Dwie wizyty w jednym gabinecie / masażysta w dwóch miejscach naraz | **Pilnuje baza** (`no_overlap_resource`, `no_overlap_provider` w `0001_init.sql`). |
+| Wolne godziny liczone razem dla wszystkich masażystów i 2 gabinetów | **Jest** (`freeSlots`). |
+| Blog / Wiedza z artykułami | **Jest** (Wiedza, artykuły edytowane w Panelu). |
+| Masażysta ma konto | **Częściowo** — widzi tylko swój grafik i swoje wizyty, nie edytuje profilu, cen ani masaży. |
+| Opis masażysty | **Częściowo** — krótki opis (do 200 znaków) wpisuje właściciel. Kolumna na zdjęcie jest w bazie, w aplikacji brak. |
+| Opinie | **Częściowo** — ocena po wizycie + link do Google; nie są pokazywane przy masażyście. |
+| Wynajem prywatny | **Częściowo** — formularz zapytania o cały obiekt, bez cennika pakietów. |
+| Karnety | **Są**, ale wspólne dla obiektu — nie przypisane do masażysty. |
+| Dukaty | **Są**, ale jeden wspólny portfel. Na żywej bazie jest 0 wpisów dukatów, więc zmiana modelu teraz nic nie psuje. |
+| Powiadomienie o nowej rezerwacji do właściciela i masażysty | **Brak** (właściciel dostaje tylko zamówienia bonów i karnetów). |
+| Kolory | Robocze ze szkiców, nie kolory marki. |
+
+## Najważniejszy wniosek
+
+Klient chce, żeby **każdy masażysta był w aplikacji jak osobna mała firma**: własny profil ze zdjęciem, własne masaże
+z ceną i czasem, własny kalendarz, własne karnety, własne dukaty i własny panel. Sauna (obiekt) to kolejna „firma”
+z wydarzeniami, wynajmem na wyłączność i swoimi dukatami. Administrator widzi i zarządza wszystkim.
+To przebudowa modelu podobna do wielodostępności (zadanie odkładane) — tylko w obrębie jednego obiektu.
+
+## Proponowane etapy (do potwierdzenia)
+
+0. Potwierdzić odczyt notatek (pytania ❓ wyżej).
+1. Szybkie: powiadomienie o nowej rezerwacji do właściciela i masażysty; pokazać, gdzie jest limit osób na wydarzeniu.
+2. Profil masażysty: zdjęcie, dłuższy opis, jego masaże z ceną i czasem, kalendarz, opinie.
+3. Panel masażysty: sam edytuje profil, swoje masaże i ceny, grafik, rozlicza swoje wizyty, widzi swój utarg.
+4. Karnety i dukaty osobno dla każdego masażysty i dla sauny.
+5. Sauna na wyłączność: pakiety z cennikiem i kalkulatorem ceny, rezerwacja z kalendarza.
+6. Nowy układ menu wg kartki 1: Wydarzenia saunowe, Sauna na wyłączność, Masaż, Blog — wiedza.
+7. Kolory (marka) i osobny panel administratora (forma do ustalenia).
