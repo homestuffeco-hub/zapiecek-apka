@@ -13,7 +13,13 @@ export default function KnowledgeScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Wiedza</Text>
+        <Text style={st.h1}>Blog</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ławka — rozmowy gości" onPress={() => router.push('/lawka')}
+          style={({ pressed }) => [st.card, { borderColor: C.accent }, pressed && { opacity: 0.85 }]}>
+          <Text style={st.h2}>💬 Ławka — rozmowy gości</Text>
+          <Text style={st.muted}>Zapytaj, podziel się wrażeniami, podrzuć pomysł Zapieckowi ›</Text>
+        </Pressable>
+        <Text style={st.section}>Wiedza</Text>
         <Text style={st.muted}>Jak saunować, przeciwwskazania, ceremonie i masaże</Text>
         {!articles.length ? <Text style={st.muted}>{loaded || s.ready ? 'Wkrótce pierwsze artykuły.' : 'Wczytuję…'}</Text> : null}
         {articles.map((a) => (

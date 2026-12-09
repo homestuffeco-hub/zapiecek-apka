@@ -1,0 +1,134 @@
+// Ławka (0029): jeden temat — treść, odpowiedzi, odpowiedź, „Zgłoś”, „Nie pokazuj mi tej osoby”, usunięcie swojego wpisu;
+// właściciel: ukryj / przywróć, przypnij, zamknij, zablokuj autora.
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ago, BADGE_LABEL, deleteMine, forumAdmin, loadForum, loadThread, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import { useSession } from '@/src/session';
+import { C } from '@/src/theme';
+import { AppSwitch, Button, Card, Chip, confirmAsk, notify, st } from '@/src/ui';
+
+const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe porady', 'Inne'];
+
+type Item = { kind: 'topic' | 'post'; id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
+  createdAt: string; hidden: boolean; hiddenReason: string | null };
+
+export default function ThreadScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const s = useSession();
+  const { home } = useForum();
+  const owner = !!home?.owner;
+  const [t, setT] = useState<ForumThread | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [asStaff, setAsStaff] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState<string | null>(null);
+  const load = useCallback(() => { if (id) loadThread(id).then((x) => { setT(x); setError(null); }).catch((e) => setError((e as Error).message)); }, [id]);
+  useEffect(() => { load(); if (!home) loadForum().catch(() => {}); }, [load, home]);
+
+  const needLogin = () => {
+    if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Czytać może każdy, pisać i zgłaszać — po zalogowaniu.'); router.push('/konto'); return true; }
+    return false;
+  };
+  const send = async () => {
+    if (!t || needLogin()) return;
+    if (text.trim().length < 2) return notify('Napisz coś w odpowiedzi');
+    setBusy(true);
+    try { await reply(t.id, text, owner && asStaff); setText(''); load(); }
+    catch (e) { notify('Nie udało się wysłać', (e as Error).message); } finally { setBusy(false); }
+  };
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    try { await fn(); if (ok) notify(ok); load(); } catch (e) { notify('Nie udało się', (e as Error).message); }
+  };
+  const sendReport = (it: Item, reason: string) => {
+    setReporting(null);
+    act(async () => {
+      const r = await report(it.kind, it.id, reason);
+      notify('Dziękujemy za zgłoszenie', r === 'hidden' ? 'Wpis jest już ukryty — Zapiecek zdecyduje, co dalej.' : 'Zapiecek sprawdzi ten wpis.');
+    });
+  };
+
+  const header = <Stack.Screen options={{ title: 'Ławka', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
+  if (!t) return <View style={[st.screen, st.content]}>{header}<Text style={st.muted}>{error ?? 'Wczytuję…'}</Text></View>;
+
+  const items: Item[] = [
+    { kind: 'topic', id: t.id, body: t.body, author: t.author, authorId: t.authorId, badge: t.badge, mine: t.mine, createdAt: t.createdAt, hidden: t.hidden, hiddenReason: t.hiddenReason },
+    ...t.posts_.map((p) => ({ kind: 'post' as const, ...p })),
+  ];
+
+  const Entry = ({ it, first }: { it: Item; first: boolean }) => (
+    <Card style={{ ...(it.badge === 'zapiecek' ? { borderColor: C.accent } : {}), ...(it.hidden ? { opacity: 0.6 } : {}) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <Text style={[st.body, { fontWeight: '800' }]}>{it.author}</Text>
+        {it.badge ? (
+          <Text style={{ backgroundColor: it.badge === 'zapiecek' ? C.accent : C.soft, color: it.badge === 'zapiecek' ? C.onAccent : C.text,
+            fontSize: 11, fontWeight: '800', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, overflow: 'hidden' }}>{BADGE_LABEL[it.badge]}</Text>
+        ) : null}
+        <Text style={[st.muted, { fontSize: 12 }]}>{ago(it.createdAt)}</Text>
+      </View>
+      {it.hidden ? <Text style={{ color: C.danger, fontSize: 12, fontWeight: '700' }}>Ukryte{it.hiddenReason ? ` — ${it.hiddenReason}` : ''}</Text> : null}
+      {first ? <Text style={st.h2}>{t.title}</Text> : null}
+      <Text style={st.body} selectable>{it.body}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+        {it.mine ? (
+          <Pressable accessibilityRole="button" onPress={() => confirmAsk(first ? 'Usunąć temat?' : 'Usunąć wpis?', 'Inni nie będą go już widzieć.', 'Usuń',
+            () => act(() => deleteMine(it.kind, it.id), 'Usunięto').then(() => { if (first) router.back(); }))}>
+            <Text style={[st.muted, { fontSize: 13 }]}>Usuń mój wpis</Text>
+          </Pressable>
+        ) : it.badge !== 'zapiecek' ? (
+          <>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
+              <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
+            </Pressable>
+            {it.authorId ? (
+              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Nie pokazywać wpisów: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Ławce → Zasady.', 'Nie pokazuj',
+                () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
+                <Text style={[st.muted, { fontSize: 13 }]}>Nie pokazuj mi tej osoby</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+      {reporting === it.id ? (
+        <View style={st.wrap}>{REASONS.map((r) => <Chip key={r} label={r} onPress={() => sendReport(it, r)} />)}</View>
+      ) : null}
+      {owner ? (
+        <View style={st.wrap}>
+          <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => act(() => forumAdmin.moderate(it.kind, it.id, it.hidden ? 'unhide' : 'hide'))} />
+          {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
+          {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
+          {it.authorId && !it.mine ? (
+            <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na Ławce, a ten wpis zostanie ukryty.', 'Zablokuj',
+              () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad Ławki'), 'Zablokowano na 7 dni'))} />
+          ) : null}
+        </View>
+      ) : null}
+    </Card>
+  );
+
+  return (
+    <View style={st.screen}>
+      {header}
+      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+        {t.pinned || t.locked ? <Text style={[st.muted, { fontWeight: '700' }]}>{[t.pinned ? '📌 przypięty' : null, t.locked ? '🔒 zamknięty — tylko do czytania' : null].filter(Boolean).join(' · ')}</Text> : null}
+        {items.map((it, i) => <Entry key={it.id} it={it} first={i === 0} />)}
+        {t.canReply || owner ? (
+          <Card>
+            <TextInput accessibilityLabel="Twoja odpowiedź" placeholder="Twoja odpowiedź…" placeholderTextColor={C.muted} value={text} onChangeText={setText}
+              multiline maxLength={4000} style={{ minHeight: 90, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text,
+                paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, textAlignVertical: 'top' }} />
+            {owner ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={[st.body, { flex: 1 }]}>Pisz jako „Sauna Zapiecek”</Text>
+                <AppSwitch value={asStaff} onChange={setAsStaff} label="Pisz jako Sauna Zapiecek" />
+              </View>
+            ) : null}
+            <Button label={busy ? 'Wysyłam…' : 'Odpowiedz'} onPress={busy ? undefined : send} style={text.trim().length < 2 ? { opacity: 0.5 } : undefined} />
+            <Text style={[st.muted, { fontSize: 12 }]}>Podpis: {owner && asStaff ? 'Sauna Zapiecek' : home?.me.nick ?? 'imię i pierwsza litera nazwiska'}. Bez telefonów i adresów.</Text>
+          </Card>
+        ) : <Text style={st.muted}>Ten temat jest zamknięty — można go tylko czytać.</Text>}
+      </ScrollView>
+    </View>
+  );
+}

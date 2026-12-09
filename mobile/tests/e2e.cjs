@@ -439,6 +439,24 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Zapisz cennik', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select settings->'rental'->'packages'->2->>'price' from locations") === '350', 'cennik: właściciel zmienia cenę jacuzzi');
 
+    // --- Ławka (0029): tematy na start, nowy temat i odpowiedź jako „Sauna Zapiecek”, moderacja ---
+    await go('/lawka');
+    t = await body();
+    check(t.includes('ławka') && t.includes('witamy na ławce') && t.includes('pierwszy raz w saunie?'), 'Ławka: tematy na start od Zapiecka');
+    await pg.getByText('+ Nowy temat', { exact: true }).click(); await pg.waitForTimeout(1200);
+    await pg.locator('text="Masaże" >> visible=true').first().click(); await pg.waitForTimeout(200); // „Masaże” jest też na ukrytym Panelu
+    await pg.getByLabel('Tytuł tematu').fill('Nowość: masaż gorącymi kamieniami');
+    await pg.getByLabel('Treść tematu').fill('Od stycznia w Zapiecku. Kto chce spróbować jako pierwszy?');
+    await pg.getByText('Opublikuj', { exact: true }).click(); await pg.waitForTimeout(2000);
+    check(psql("select count(*) from forum_topics where as_staff and section = 'masaze' and title like 'Nowość: masaż gorącymi%'") === '1', 'Ławka: właściciel publikuje temat jako „Sauna Zapiecek”');
+    await pg.getByLabel('Twoja odpowiedź').fill('Zapisy w zakładce Masaż.');
+    await pg.getByText('Odpowiedz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select count(*) from forum_posts p join forum_topics t on t.id = p.topic_id where t.title like 'Nowość: masaż gorącymi%' and p.as_staff") === '1'
+      && (await body()).includes('zapisy w zakładce masaż'), 'Ławka: odpowiedź zapisana i widoczna');
+    await go('/admin/lawka');
+    t = await body();
+    check(t.includes('brak zgłoszeń') && t.includes('zasady ławki') && (await pg.getByLabel('Nazwa działu').count()) === 8, 'Ławka: panel moderacji (zgłoszenia, zasady, 8 działów)');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
@@ -551,6 +569,14 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText(/^Wyślij prośbę o termin/).click(); await pg.waitForTimeout(1200);
     const tw = await body();
     check(tw.includes('moje prośby') && tw.includes('czeka na potwierdzenie'), 'demo: prośba wysłana — „Moje prośby”');
+    await go('/lawka');
+    check((await body()).includes('witamy na ławce'), 'demo: Ławka — tematy');
+    await pg.getByLabel('Temat: Jaki masaż na zmęczone plecy po pracy przy biurku?').click(); await pg.waitForTimeout(1200);
+    check((await body()).includes('masażysta'), 'demo: Ławka — odpowiedź masażystki z oznaczeniem');
+    await pg.getByLabel('Twoja odpowiedź').fill('Dzięki za radę!');
+    await pg.getByText('Odpowiedz', { exact: true }).click(); await pg.waitForTimeout(1200);
+    check((await body()).includes('dzięki za radę!'), 'demo: Ławka — odpowiedź dodana');
+    await go('/');
     const tabs = await pg.getByRole('tab').allInnerTexts();
     check(['Start', 'Wydarzenia', 'Wynajem', 'Masaż', 'Blog', 'Konto'].every((x, i) => (tabs[i] || '').trim() === x), `nowe menu wg kartki klienta (${tabs.join(' · ')})`);
 

@@ -109,6 +109,7 @@ function OwnerPanel() {
   ] as const;
   const tiles3 = [
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
+    { label: 'Ławka', sub: 'forum: zgłoszenia, działy, zasady', to: '/admin/lawka' },
     { label: 'Blog — wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
     { label: 'Wygląd', sub: 'kolory aplikacji', to: '/admin/wyglad' },
   ] as const;
