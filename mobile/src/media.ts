@@ -1,5 +1,8 @@
 // Zdjęcia w Supabase Storage, kosz „media” (migracja 0024): publiczny odczyt po adresie, zapis tylko do własnego
 // folderu (masażysta: providers/<jego id>/, właściciel: wszędzie). W bazie zapisujemy ścieżkę, adres składamy tutaj.
+// Zwykłe importy (nie „na żądanie”): web dzieli wtedy aplikację na kilka plików, a podgląd na claude.ai przyjmuje jeden.
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as Picker from 'expo-image-picker';
 import { ApiError, getMode, getSupabase } from './backend';
 import { SUPABASE_URL } from './config';
 
@@ -13,10 +16,8 @@ const SIZE: Record<Kind, number> = { photo: 600, cover: 1400 };
 // Zwraca ścieżkę pliku albo null, gdy ktoś zrezygnował.
 export async function pickAndUploadProviderImage(providerId: string, kind: Kind): Promise<string | null> {
   if (!canUpload()) throw new ApiError('Zdjęcia dodasz w aplikacji na telefonie (po zalogowaniu).', 'demo');
-  const Picker = await import('expo-image-picker');
   const res = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'photo' ? [1, 1] : [16, 9], quality: 1 });
   if (res.canceled || !res.assets?.[0]) return null;
-  const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
   const ctx = ImageManipulator.manipulate(res.assets[0].uri);
   if ((res.assets[0].width ?? 0) > SIZE[kind]) ctx.resize({ width: SIZE[kind] });
   const img = await (await ctx.renderAsync()).saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
