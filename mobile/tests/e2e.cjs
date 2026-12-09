@@ -416,6 +416,29 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/karnety');
     check((await body()).includes('karnet u: siergiej'), 'sklep: karnet masażysty z dopiskiem „u: Siergiej”');
 
+    // --- sauna na wyłączność (0028): cennik i kalkulator, prośba → panel → zablokowana tylko strefa saun ---
+    await go('/wynajem');
+    t = await body();
+    check(t.includes('sauna na wyłączność') && t.includes('duża sauna sucha') && t.includes('11. osoba gratis'), 'wynajem: cennik z kartki właściciela');
+    await pg.getByLabel('Duża sauna sucha', { exact: true }).click(); await pg.waitForTimeout(300);
+    await pg.getByText('+', { exact: true }).first().click(); await pg.waitForTimeout(300);
+    check((await body()).includes('razem: 300 zł'), 'kalkulator: 5 osób w dużej saunie = 300 zł');
+    const rd = psql("select to_char((now() at time zone 'Europe/Warsaw')::date + 9, 'YYYY-MM-DD')");
+    psql(`select submit_private_sauna('{"packages": ["wet"], "people": 6, "date": "${rd}", "time": "12:00", "name": "Grupa Testowa", "phone": "600100200"}')`);
+    await go('/admin/zapytania');
+    check((await body()).includes('sauna na wyłączność · 250 zł'), 'panel: prośba o saunę na wyłączność z ceną');
+    await pg.getByLabel('Zapytanie: Grupa Testowa').click(); await pg.waitForTimeout(1200);
+    check((await body()).includes('mała sauna mokra · 4 h'), 'panel: pozycje i czas z prośby (komplet = 4 h)');
+    await pg.getByText(/^Zablokuj: /).click(); await pg.waitForTimeout(1800);
+    check(psql("select status from venue_inquiries where contact_name = 'Grupa Testowa'") === 'accepted'
+      && psql("select count(*) || '/' || count(*) filter (where r.kind = 'zone') from resource_reservations rr join venue_inquiries q on q.booking_id = rr.booking_id join resources r on r.id = rr.resource_id where q.contact_name = 'Grupa Testowa' and rr.active") === '1/1'
+      && psql("select to_char(lower(wanted) at time zone 'Europe/Warsaw', 'HH24:MI') || '-' || to_char(upper(wanted) at time zone 'Europe/Warsaw', 'HH24:MI') from venue_inquiries where contact_name = 'Grupa Testowa'") === '12:00-16:00',
+      'przyjęcie: termin z prośby, zablokowana tylko strefa saun');
+    await go('/admin/wylacznosc');
+    await pg.getByLabel('Cena (zł)').nth(2).fill('350'); await pg.waitForTimeout(300);
+    await pg.getByText('Zapisz cennik', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select settings->'rental'->'packages'->2->>'price' from locations") === '350', 'cennik: właściciel zmienia cenę jacuzzi');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
@@ -517,6 +540,19 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Cena karnetu (zł)').fill('680');
     await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1200);
     check((await body()).includes('masaż relaksacyjny 60 min') && (await body()).includes('680 zł'), 'demo: masażysta dodaje swój karnet');
+
+    // --- sauna na wyłączność (demo): kalkulator, prośba, „Moje prośby”; nowe menu ---
+    await go('/wynajem');
+    await pg.getByLabel('Jacuzzi', { exact: true }).click(); await pg.waitForTimeout(300);
+    check((await body()).includes('razem: 300 zł'), 'demo: wynajem — kalkulator (jacuzzi 300 zł)');
+    await pg.getByText(/^\d\d:00$/).first().click(); await pg.waitForTimeout(200);
+    await pg.getByLabel('Imię i nazwisko').fill('Ala Demo');
+    await pg.getByLabel('Telefon').fill('600700800');
+    await pg.getByText(/^Wyślij prośbę o termin/).click(); await pg.waitForTimeout(1200);
+    const tw = await body();
+    check(tw.includes('moje prośby') && tw.includes('czeka na potwierdzenie'), 'demo: prośba wysłana — „Moje prośby”');
+    const tabs = await pg.getByRole('tab').allInnerTexts();
+    check(['Start', 'Wydarzenia', 'Wynajem', 'Masaż', 'Blog', 'Konto'].every((x, i) => (tabs[i] || '').trim() === x), `nowe menu wg kartki klienta (${tabs.join(' · ')})`);
 
     // --- wygląd: własne kolory klienta na tym telefonie ---
     await go('/wyglad');

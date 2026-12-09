@@ -40,6 +40,7 @@ function AdminInquiries() {
             onPress={() => router.push({ pathname: '/admin/zapytanie', params: { id: q.id } })}>
             <Card style={{ gap: 4, paddingVertical: 10 }}>
               <Text style={[as.hint, { color: statusColor(q), fontWeight: '700' }]}>{INQUIRY_STATUS[q.status]}</Text>
+              {q.kind === 'sauna' ? <Text style={[as.hint, { color: A.accent, fontWeight: '800' }]}>🔥 Sauna na wyłączność{q.quote != null ? ` · ${q.quote} zł` : ''}</Text> : null}
               <Text style={[as.body, { fontWeight: '700' }]}>{q.company ? `${q.company} · ${q.name}` : q.name}</Text>
               <Text style={as.hint}>
                 {[q.people ? `${q.people} os.` : null, q.status === 'accepted' && q.start && q.end ? `${formatDateTime(q.start)} (${timeRange(q.start, q.end)})` : q.when,

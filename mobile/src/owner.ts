@@ -30,6 +30,8 @@ export type Inquiry = {
   id: string; status: InquiryStatus; name: string; company: string | null; phone: string | null; email: string | null;
   people: number | null; when: string | null; message: string | null; ownerNote: string | null; price: number | null;
   start: Date | null; end: Date | null; bookingId: string | null; createdAt: string;
+  // 0028: sauna na wyłączność — wybrane pozycje cennika, cena z kalkulatora, witki
+  kind: 'venue' | 'sauna'; packages: { name: string; price: number; hours: number }[]; quote: number | null; whisks: number | null;
 };
 export type InquiryForm = { name: string; company: string; phone: string; email: string; people: string; when: string; message: string };
 
@@ -138,6 +140,9 @@ const parseInquiry = (r: Raw): Inquiry => ({
   id: String(r.id), status: (r.status as InquiryStatus) ?? 'new', name: String(r.name ?? ''), company: str(r.company), phone: str(r.phone),
   email: str(r.email), people: r.people == null ? null : Number(r.people), when: str(r.when), message: str(r.message), ownerNote: str(r.ownerNote),
   price: r.price == null ? null : Number(r.price), start: d(r.start), end: d(r.end), bookingId: str(r.bookingId), createdAt: String(r.createdAt ?? ''),
+  kind: r.kind === 'sauna' ? 'sauna' : 'venue',
+  packages: ((r.packages as Raw[]) ?? []).map((i) => ({ name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
+  quote: r.quote == null ? null : Number(r.quote), whisks: r.whisks == null ? null : Number(r.whisks),
 });
 
 export async function submitInquiry(f: InquiryForm) {
@@ -147,7 +152,7 @@ export async function submitInquiry(f: InquiryForm) {
     demoInquiries().unshift({ id: `q-${Date.now().toString(36)}`, status: 'new', name: f.name.trim(), company: f.company.trim() || null,
       phone: f.phone.trim() || null, email: f.email.trim().toLowerCase() || null, people: f.people.trim() ? Number(f.people) : null,
       when: f.when.trim() || null, message: f.message.trim() || null, ownerNote: null, price: null, start: null, end: null, bookingId: null,
-      createdAt: new Date().toISOString() });
+      createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null });
     return;
   }
   await call('submit_venue_inquiry', { p: f });
@@ -178,7 +183,7 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
     const q = demoInquiries().find((x) => x.id === id);
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
     if (+end <= +start) throw new ApiError('Koniec wynajmu musi być później niż początek.');
-    Object.assign(q, { status: 'accepted', start, end, price: price ?? q.price, bookingId: 'demo' });
+    Object.assign(q, { status: 'accepted', start, end, price: price ?? q.price ?? q.quote, bookingId: 'demo' });
   } else {
     await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price });
   }
@@ -205,11 +210,13 @@ function demoTasks(): Task[] {
   return demoTaskList;
 }
 let demoInquiryList: Inquiry[] | null = null;
+// Sauna na wyłączność w trybie przykładowym: prośba klienta trafia do listy zapytań właściciela.
+export function demoAddInquiry(q: Inquiry) { demoInquiries().unshift(q); if (state.inquiriesLoaded) set({ inquiries: [...demoInquiries()] }); }
 function demoInquiries(): Inquiry[] {
   if (!demoInquiryList) {
     demoInquiryList = [{ id: 'q1', status: 'new', name: 'Anna Nowak', company: 'Firma ACME', phone: '600 100 200', email: 'anna@example.com', people: 25,
       when: 'sobota w grudniu, wieczór', message: 'Wieczór firmowy: sauna, kolacja przy ognisku.', ownerNote: null, price: null, start: null, end: null,
-      bookingId: null, createdAt: new Date().toISOString() }];
+      bookingId: null, createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null }];
   }
   return demoInquiryList;
 }

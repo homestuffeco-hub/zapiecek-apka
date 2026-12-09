@@ -30,12 +30,22 @@ function AdminInquiry() {
   const [startMin, setStartMin] = useState(18 * 60);
   const [duration, setDuration] = useState(5 * 60);
   const [busy, setBusy] = useState(false);
-  const header = <Stack.Screen options={{ title: 'Zapytanie o wynajem', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  // sauna na wyłączność: termin z prośby klienta od razu w polach „Przyjmij i zablokuj”
+  useEffect(() => {
+    if (!q?.start || !q.end || q.status === 'accepted') return;
+    setDay(isoDate(q.start)); setStartMin(q.start.getHours() * 60 + q.start.getMinutes());
+    setDuration(Math.max(60, Math.round((+q.end - +q.start) / 60_000)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q?.id]);
+  const header = <Stack.Screen options={{ title: q?.kind === 'sauna' ? 'Sauna na wyłączność' : 'Zapytanie o wynajem', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!q) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{inquiriesLoaded ? 'Nie ma takiego zapytania.' : 'Wczytuję…'}</Text></View>;
 
   const noteText = note ?? q.ownerNote ?? '';
-  const priceText = price ?? (q.price == null ? '' : String(q.price));
-  const dirty = (note != null && note !== (q.ownerNote ?? '')) || (price != null && price !== (q.price == null ? '' : String(q.price)));
+  const basePrice = q.price ?? (q.kind === 'sauna' ? q.quote : null);
+  const priceText = price ?? (basePrice == null ? '' : String(basePrice));
+  const dirty = (note != null && note !== (q.ownerNote ?? '')) || (price != null && price !== (basePrice == null ? '' : String(basePrice)));
+  const sauna = q.kind === 'sauna';
+  const what = sauna ? 'Strefa saun będzie w tym czasie zajęta (gabinety masażu zostają wolne).' : 'Sauna i gabinety będą w tym czasie niedostępne dla klientów.';
   const accepted = q.status === 'accepted';
   const d0 = dayOf(day).date;
   const start = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), 0, startMin);
@@ -51,7 +61,7 @@ function AdminInquiry() {
   const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
   const accept = () => {
     if (parsedPrice != null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) return notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 2500.');
-    confirmAsk('Zablokować termin?', `${dayLabel(dayOf(day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\nSauna i gabinety będą w tym czasie niedostępne dla klientów.`,
+    confirmAsk('Zablokować termin?', `${dayLabel(dayOf(day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\n${what}${sauna && q.phone ? '\nKlient z kontem dostanie powiadomienie.' : ''}`,
       'Zablokuj', () => run(() => acceptInquiry(q.id, start, end, parsedPrice), ['Termin zablokowany', 'Wynajem jest w planie dnia. Wieczór w saunie w tym czasie klienci widzą jako wynajęty.']));
   };
   const cancel = () => confirmAsk('Odwołać wynajem?', 'Termin wróci do puli — klienci znowu będą mogli rezerwować saunę i masaże.', 'Odwołaj',
@@ -69,6 +79,13 @@ function AdminInquiry() {
           {q.phone ? <Btn kind="link" label={`Zadzwoń: ${q.phone}`} onPress={() => Linking.openURL(`tel:${q.phone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
           {q.email ? <Btn kind="link" label={`Napisz: ${q.email}`} onPress={() => Linking.openURL(`mailto:${q.email}?subject=${encodeURIComponent('Wynajem Sauny Zapiecek')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
           <Text style={as.hint}>{[q.people ? `${q.people} osób` : null, q.when ? `termin: ${q.when}` : null].filter(Boolean).join(' · ') || 'Bez liczby osób i terminu'}</Text>
+          {sauna && q.packages.length ? (
+            <View style={{ gap: 2 }}>
+              {q.packages.map((i) => <Text key={i.name} style={as.body}>• {i.name} · {i.hours} h · {formatPrice(i.price)}</Text>)}
+              {q.whisks ? <Text style={as.hint}>Witki: {q.whisks} szt.</Text> : null}
+              {q.quote != null ? <Text style={[as.body, { fontWeight: '800' }]}>Wg cennika: {formatPrice(q.quote)}</Text> : null}
+            </View>
+          ) : null}
           {q.message ? <Text style={as.body}>„{q.message}”</Text> : null}
           <Text style={as.hint}>Wysłane {formatDateTime(new Date(q.createdAt))}</Text>
         </Card>
@@ -101,14 +118,14 @@ function AdminInquiry() {
           <Card style={{ borderColor: A.ok }}>
             <Label>Zablokowany termin</Label>
             <Text style={[as.body, { fontWeight: '800' }]}>{dayLabel(dayOf(isoDate(q.start)))} · {timeRange(q.start, q.end)}</Text>
-            <Text style={as.hint}>{q.price != null ? `Cena: ${formatPrice(q.price)} · ` : ''}w tym czasie sauna i gabinety są niedostępne dla klientów</Text>
+            <Text style={as.hint}>{q.price != null ? `Cena: ${formatPrice(q.price)} · ` : ''}{sauna ? 'w tym czasie strefa saun jest zajęta' : 'w tym czasie sauna i gabinety są niedostępne dla klientów'}</Text>
             <Btn label="Odwołaj wynajem" kind="danger" onPress={cancel} disabled={busy} />
           </Card>
         ) : null}
 
         {!accepted && q.status !== 'rejected' ? (
           <Card>
-            <Label hint="Gdy klient potwierdzi — zablokuj cały obiekt na ten czas">Przyjmij i zablokuj termin</Label>
+            <Label hint={sauna ? 'Termin z prośby klienta — zmień, jeśli umówiliście inny' : 'Gdy klient potwierdzi — zablokuj cały obiekt na ten czas'}>Przyjmij i zablokuj termin</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
               {DAYS.map((iso) => {
                 const d = dayOf(iso);

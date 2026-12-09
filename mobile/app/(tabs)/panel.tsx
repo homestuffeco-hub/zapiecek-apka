@@ -98,17 +98,18 @@ function OwnerPanel() {
   const tiles0 = [
     { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
     { label: 'Powiadomienia', sub: 'wyślij wiadomość, automaty', to: '/admin/push' },
-    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${plural(newInquiries, 'nowe', 'nowe', 'nowych')}` : 'firmy, urodziny, grupy', to: '/admin/zapytania' },
+    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${plural(newInquiries, 'nowe', 'nowe', 'nowych')}` : 'sauna na wyłączność, cały obiekt', to: '/admin/zapytania' },
   ] as const;
   const tiles2 = [
     { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
+    { label: 'Sauna na wyłączność', sub: 'cennik wynajmu, kalkulator', to: '/admin/wylacznosc' },
     { label: 'Wydarzenia', sub: `${events.length} ${plural(events.length, 'nadchodzące', 'nadchodzące', 'nadchodzących')}`, to: '/admin/wydarzenia' },
     { label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
     { label: 'Program lojalnościowy', sub: 'dukaty, karta wizyt, kampanie, utarg', to: '/admin/lojalnosc' },
   ] as const;
   const tiles3 = [
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
-    { label: 'Wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
+    { label: 'Blog — wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
     { label: 'Wygląd', sub: 'kolory aplikacji', to: '/admin/wyglad' },
   ] as const;
   const vouchersWarn = !!vo?.pending;

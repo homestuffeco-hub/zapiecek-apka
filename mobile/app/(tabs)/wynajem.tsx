@@ -1,0 +1,202 @@
+// Sauna na wyłączność (0028): cennik z kartki właściciela, kalkulator ceny na żywo, prośba o termin, „Moje prośby”.
+// Termin potwierdza właściciel (Panel → Zapytania o wynajem) — wtedy baza blokuje strefę saun.
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useDays } from '@/src/clock';
+import { plural } from '@/src/plural';
+import { isoDate, timeRange } from '@/src/slots';
+import {
+  cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, RENTAL_STATUS, startOf, startTimes, submitRental, useRental,
+  type Quote,
+} from '@/src/rental';
+import { useSession } from '@/src/session';
+import { C } from '@/src/theme';
+import { Button, Card, Chip, confirmAsk, Counter, notify, SectionTitle, st, TextLink } from '@/src/ui';
+
+const zl = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} zł`;
+const plDay = (d: Date) => d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
+
+export default function PrivateSaunaScreen() {
+  const s = useSession();
+  const { settings, busy, mine } = useRental();
+  const DAYS = useDays(60);
+  const [keys, setKeys] = useState<string[]>([]);
+  const [people, setPeople] = useState(4);
+  const [whisks, setWhisks] = useState(0);
+  const [dayKey, setDayKey] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const loggedIn = !!s.me;
+
+  useFocusEffect(useCallback(() => {
+    loadRental().catch(() => {});
+    loadMyRentals(loggedIn).catch(() => {});
+  }, [loggedIn]));
+
+  const shown = settings?.packages ?? [];
+  const maxPeople = Math.min(...shown.filter((p) => keys.includes(p.key) && p.maxPeople != null).map((p) => p.maxPeople as number), 30);
+  let q: Quote | null = null;
+  let qError: string | null = null;
+  if (settings && keys.length) {
+    try { q = quote(settings, keys, people, whisks); } catch (e) { qError = (e as Error).message; }
+  }
+  const hours = q?.hours ?? Math.max(3, ...shown.filter((p) => keys.includes(p.key)).map((p) => p.hours));
+  const paidWhisks = shown.find((p) => keys.includes(p.key) && p.whisks === 'paid') ?? null;
+  const whisksFree = q?.items.some((i) => i.key === paidWhisks?.key && i.whisksFree) ?? false;
+  const earliest = Date.now() + (settings?.minHoursAhead ?? 24) * 3_600_000;
+  const timesFor = useCallback((date: string) => (settings ? startTimes(settings, hours).filter((t) => {
+    const a = startOf(date, t), b = new Date(+a + hours * 3_600_000);
+    return +a >= earliest && !overlaps(busy, a, b);
+  }) : []), [settings, hours, busy, earliest]);
+  const firstDay = useMemo(() => DAYS.find((d) => timesFor(isoDate(d.date)).length > 0) ?? DAYS[0], [DAYS, timesFor]);
+  const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? firstDay;
+  const times = timesFor(isoDate(day.date));
+  const chosen = time && times.includes(time) ? time : null;
+  const start = chosen ? startOf(isoDate(day.date), chosen) : null;
+  const end = start ? new Date(+start + hours * 3_600_000) : null;
+  const toggle = (k: string) => {
+    const next = keys.includes(k) ? keys.filter((x) => x !== k) : [...keys, k];
+    // np. mała sauna mieści 6 osób — liczba osób nie może zostać większa
+    const cap = Math.min(30, ...shown.filter((p) => next.includes(p.key) && p.maxPeople != null).map((p) => p.maxPeople as number));
+    if (people > cap) setPeople(cap);
+    setKeys(next); setTime(null);
+  };
+  const contactName = name || s.me?.fullName || '';
+
+  const send = async () => {
+    if (!q) return notify('Wybierz, co chcesz wynająć', qError ?? 'Zaznacz saunę albo jacuzzi.');
+    if (!chosen) return notify('Wybierz dzień i godzinę');
+    if (contactName.trim().length < 2) return notify('Wpisz imię i nazwisko');
+    if (!phone.trim()) return notify('Podaj numer telefonu', 'Zadzwonimy albo napiszemy, żeby potwierdzić termin.');
+    setSending(true);
+    try {
+      const r = await submitRental({ packages: keys, people, whisks: whisksFree ? 0 : whisks, date: isoDate(day.date), time: chosen, name: contactName,
+        phone, email: s.me?.email ?? '', message });
+      notify('Prośba wysłana 🔥', `${plDay(day.date)}, ${timeRange(start!, end!)} · ${zl(r.total)}\nPotwierdzimy termin telefonicznie albo w aplikacji — zobaczysz to w „Moich prośbach”.`);
+      setKeys([]); setTime(null); setMessage('');
+    } catch (e) {
+      notify('Nie udało się wysłać', (e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={st.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
+        <Text style={st.h1}>Sauna na wyłączność</Text>
+        {!settings ? <Text style={st.muted}>Wczytuję cennik…</Text> : !settings.enabled ? (
+          <Card><Text style={st.body}>Wynajem sauny na wyłączność jest teraz niedostępny w aplikacji — zadzwoń do nas, chętnie pomożemy.</Text></Card>
+        ) : (
+          <>
+            <Text style={st.muted}>{settings.intro}</Text>
+
+            <SectionTitle>1. Co wynajmujesz</SectionTitle>
+            {shown.map((p) => {
+              const on = keys.includes(p.key);
+              return (
+                <Pressable key={p.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={p.name}
+                  onPress={() => toggle(p.key)} style={({ pressed }) => [st.card, (on || pressed) && { borderColor: C.accent }, on && { borderWidth: 2 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: on ? C.accent : 'transparent' }} />
+                    <Text style={[st.h2, { flex: 1 }]}>{p.name}</Text>
+                    <Text style={{ color: C.accent, fontSize: 18, fontWeight: '800' }}>{zl(p.price)}</Text>
+                  </View>
+                  {p.description ? <Text style={st.muted}>{p.description}</Text> : null}
+                  <Text style={[st.muted, { color: C.text }]}>{packageSummary(p)}</Text>
+                </Pressable>
+              );
+            })}
+
+            <SectionTitle>2. Ile osób</SectionTitle>
+            <Card>
+              <Counter label="Osoby" value={people} min={1} max={maxPeople} onChange={(v) => { setPeople(v); setTime(null); }} />
+              {paidWhisks && !whisksFree ? (
+                <>
+                  <Counter label="Witki" value={whisks} min={0} max={30} onChange={setWhisks} />
+                  <Text style={st.muted}>{paidWhisks.name}: {paidWhisks.whiskSetCount} witki {zl(paidWhisks.whiskSetPrice)}, każda kolejna {zl(paidWhisks.whiskExtra)}
+                    {paidWhisks.fullPeople ? ` · w komplecie (${paidWhisks.fullPeople} os.) witki bez limitu gratis` : ''}.</Text>
+                </>
+              ) : paidWhisks && whisksFree ? <Text style={[st.muted, { color: C.accent }]}>Komplet! Witki bez limitu gratis.</Text> : null}
+            </Card>
+
+            <SectionTitle>3. Dzień i godzina</SectionTitle>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {DAYS.map((d) => {
+                const on = d.key === day.key;
+                const none = timesFor(isoDate(d.date)).length === 0;
+                return (
+                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}`} accessibilityState={{ selected: on, disabled: none }}
+                    disabled={none} onPress={() => { setDayKey(d.key); setTime(null); }}
+                    style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: none ? 0.35 : 1 }}>
+                    <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
+                    <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{none ? 'zajęte' : d.mon}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {times.length ? (
+              <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
+            ) : <Text style={st.muted}>Tego dnia nie ma już wolnych godzin — wybierz inny dzień.</Text>}
+            <Text style={st.muted}>Czas wynajmu: {hours} h. Codziennie 17–23 strefa saun jest otwarta dla wszystkich — wynajem w tych godzinach potwierdzimy, jeśli nie będzie zapisanych gości.</Text>
+
+            <SectionTitle>4. Cena</SectionTitle>
+            <Card style={q ? { borderColor: C.accent } : undefined}>
+              {q ? (
+                <>
+                  {q.items.map((i) => <Text key={i.key} style={st.body}>{itemLine(i, settings)}</Text>)}
+                  <Text style={{ color: C.accent, fontSize: 24, fontWeight: '800' }}>Razem: {zl(q.total)}</Text>
+                  <Text style={st.muted}>{people} {plural(people, 'osoba', 'osoby', 'osób')} · {q.hours} h{start && end ? ` · ${plDay(day.date)}, ${timeRange(start, end)}` : ''} · płatność na miejscu</Text>
+                </>
+              ) : <Text style={st.muted}>{qError ?? 'Zaznacz, co chcesz wynająć — cena policzy się sama.'}</Text>}
+            </Card>
+
+            <SectionTitle>5. Kontakt</SectionTitle>
+            {[
+              { label: 'Imię i nazwisko', value: contactName, set: setName, kb: 'default' as const },
+              { label: 'Telefon', value: phone, set: setPhone, kb: 'phone-pad' as const },
+              { label: 'Wiadomość (opcjonalnie)', value: message, set: setMessage, kb: 'default' as const, multi: true },
+            ].map((f) => (
+              <TextInput key={f.label} accessibilityLabel={f.label} placeholder={f.label} placeholderTextColor={C.muted} value={f.value} onChangeText={f.set}
+                keyboardType={f.kb} multiline={f.multi} maxLength={f.multi ? 1000 : 80}
+                style={{ minHeight: f.multi ? 80 : 48, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text,
+                  paddingHorizontal: 12, paddingVertical: f.multi ? 10 : 0, fontSize: 15, textAlignVertical: f.multi ? 'top' : 'center' }} />
+            ))}
+            <Button label={sending ? 'Wysyłam…' : q ? `Wyślij prośbę o termin · ${zl(q.total)}` : 'Wyślij prośbę o termin'} onPress={sending ? undefined : send}
+              style={!q || !chosen || sending ? { opacity: 0.5 } : undefined} />
+            <Text style={st.muted}>To jeszcze nie rezerwacja — termin blokujemy dopiero po potwierdzeniu. Płacisz na miejscu.</Text>
+          </>
+        )}
+
+        {mine.length ? (
+          <>
+            <SectionTitle>Moje prośby</SectionTitle>
+            {mine.map((r) => (
+              <Card key={r.id} style={r.status === 'accepted' ? { borderColor: C.accent } : undefined}>
+                <Text style={[st.body, { fontWeight: '800', color: r.status === 'accepted' ? C.accent : C.text }]}>{RENTAL_STATUS[r.status]}</Text>
+                <Text style={st.body}>{r.items.map((i) => i.name).join(' + ')}</Text>
+                <Text style={st.muted}>{r.start && r.end ? `${plDay(r.start)}, ${timeRange(r.start, r.end)}` : ''}{r.people ? ` · ${r.people} os.` : ''} · {zl(r.price ?? r.quote ?? 0)}</Text>
+                {r.status === 'new' || r.status === 'offer_sent' ? (
+                  <TextLink label="Wycofaj prośbę" onPress={() => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj',
+                    () => cancelMyRental(r.id).catch((e) => notify('Nie udało się', (e as Error).message)))} />
+                ) : null}
+              </Card>
+            ))}
+          </>
+        ) : null}
+
+        <Card>
+          <Text style={st.h2}>Cały Zapiecek dla firmy lub dużej grupy?</Text>
+          <Text style={st.muted}>Sauny, basen, domki i ognisko na cały wieczór — przygotujemy ofertę.</Text>
+          <TextLink label="Zapytaj o wynajem całego obiektu ›" onPress={() => router.push('/zapytanie')} />
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

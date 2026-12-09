@@ -6,13 +6,15 @@ import { Avatar } from '@/src/profile-ui';
 import { C } from '@/src/theme';
 import { st } from '@/src/ui';
 
+// Nowe menu wg kartki klienta (08.12.2026): ta zakładka to „Masaż” — rezerwacja, nasi masażyści, karnety i bony.
+// Wieczór w saunie jest w „Wydarzeniach saunowych”, wynajem w „Wynajmie” — tu zostają skróty.
 const options = [
-  { title: 'Masaż', desc: '2 gabinety · wybierz masaż, dzień i godzinę', to: '/masaz' },
-  { title: 'Wieczór w saunie', desc: '17:00–23:00 · sauny, basen, domki, ognisko', to: '/sauna' },
-  { title: 'Wydarzenie', desc: 'Noce saunowe i ceremonie', to: '/wydarzenia' },
-  { title: 'Wynajem dla grupy lub firmy', desc: 'Cały obiekt na wieczór — na zapytanie', to: '/zapytanie' },
-  { title: 'Karnety 🎟️', desc: 'Kilka wejść taniej — płacisz nimi przy rezerwacji', to: '/karnety' },
+  { title: 'Karnety 🎟️', desc: 'Kilka masaży taniej — także u wybranego masażysty', to: '/karnety' },
   { title: 'Bon podarunkowy 🎁', desc: 'Masaż, sauna albo kwota — wyślesz z telefonu', to: '/bony' },
+] as const;
+const more = [
+  { title: 'Wieczór w saunie', desc: 'Codziennie 17:00–23:00 · sauny, basen, domki, ognisko', to: '/sauna' },
+  { title: 'Sauna na wyłączność', desc: 'Tylko dla Twojej grupy — cennik i kalkulator', to: '/wynajem' },
 ] as const;
 
 export default function BookScreen() {
@@ -20,17 +22,16 @@ export default function BookScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Rezerwuj</Text>
-        {options.map((o) => (
-          <Pressable key={o.title} accessibilityRole="button" onPress={() => router.push(o.to)}
-            style={({ pressed }) => [st.card, pressed && { borderColor: C.accent }]}>
-            <Text style={st.h2}>{o.title}</Text>
-            <Text style={st.muted}>{o.desc}</Text>
-          </Pressable>
-        ))}
+        <Text style={st.h1}>Masaż</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/masaz')}
+          style={({ pressed }) => [st.card, { backgroundColor: C.accent, borderColor: C.accent }, pressed && { opacity: 0.85 }]}>
+          <Text style={[st.h2, { color: C.onAccent }]}>Zarezerwuj masaż ›</Text>
+          <Text style={{ color: C.onAccent }}>2 gabinety · wybierz masaż, osobę, dzień i godzinę</Text>
+        </Pressable>
         {team.length ? (
           <>
             <Text style={[st.h2, { marginTop: 8 }]}>Nasi masażyści</Text>
+            <Text style={st.muted}>Dotknij, żeby poznać osobę, jej masaże i ceny.</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
               {team.map((t) => (
                 <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`${t.name} — profil`} onPress={() => router.push({ pathname: '/masazysta', params: { id: t.id } })}
@@ -43,6 +44,21 @@ export default function BookScreen() {
             </ScrollView>
           </>
         ) : null}
+        {options.map((o) => (
+          <Pressable key={o.title} accessibilityRole="button" onPress={() => router.push(o.to)}
+            style={({ pressed }) => [st.card, pressed && { borderColor: C.accent }]}>
+            <Text style={st.h2}>{o.title}</Text>
+            <Text style={st.muted}>{o.desc}</Text>
+          </Pressable>
+        ))}
+        <Text style={[st.h2, { marginTop: 8 }]}>Także w Zapiecku</Text>
+        {more.map((o) => (
+          <Pressable key={o.title} accessibilityRole="button" onPress={() => router.push(o.to)}
+            style={({ pressed }) => [st.card, pressed && { borderColor: C.accent }]}>
+            <Text style={st.h2}>{o.title}</Text>
+            <Text style={st.muted}>{o.desc}</Text>
+          </Pressable>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );

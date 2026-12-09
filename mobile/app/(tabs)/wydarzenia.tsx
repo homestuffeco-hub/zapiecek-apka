@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
@@ -20,7 +20,7 @@ const leftText = (e: SaunaEvent) =>
     : `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.capacity} ${plural(e.capacity, 'biletu', 'biletów', 'biletów')}`;
 
 export default function EventsScreen() {
-  const { events, types, loaded } = useSauna();
+  const { events, types, loaded, sauna } = useSauna();
   const session = useSession();
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -73,11 +73,18 @@ export default function EventsScreen() {
     }
   };
 
+  const nextEvening = sauna?.evenings.find((e) => e.status === 'open' && e.start && e.end) ?? null;
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Wydarzenia</Text>
-        <Text style={st.muted}>Noce saunowe, ceremonie, warsztaty</Text>
+        <Text style={st.h1}>Wydarzenia saunowe</Text>
+        <Text style={st.muted}>Codzienny wieczór w saunie, noce saunowe, ceremonie, warsztaty</Text>
+        {/* nowe menu wg kartki klienta (08.12.2026): codzienny wieczór jest w „Wydarzeniach saunowych” */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Codzienny wieczór w saunie — zarezerwuj" onPress={() => router.push('/sauna')}
+          style={({ pressed }) => [st.card, { borderColor: C.accent }, pressed && { opacity: 0.85 }]}>
+          <Text style={st.h2}>🔥 Codzienny wieczór w saunie</Text>
+          <Text style={st.muted}>{nextEvening?.start && nextEvening.end ? `${timeRange(nextEvening.start, nextEvening.end)} · ` : ''}obie sauny, basen, domki, ognisko — zarezerwuj wejście ›</Text>
+        </Pressable>
         {usedTypes.length > 1 ? (
           <View style={st.wrap}>
             <Chip label="Wszystkie" selected={filter === 'all'} onPress={() => setFilter('all')} />
