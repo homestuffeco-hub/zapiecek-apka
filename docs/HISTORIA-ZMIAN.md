@@ -3,6 +3,25 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — sauna na wyłączność i nowe menu (według kartki klienta)
+
+- **Nowe menu na dole ekranu** w kolejności z kartki: **Start · Wydarzenia · Wynajem · Masaż · Blog · Konto**
+  (obsługa ma jeszcze „Panel”).
+  - „Wydarzenia” to teraz **Wydarzenia saunowe** — na górze codzienny wieczór w saunie 17–23, pod nim noce saunowe i ceremonie.
+  - „Masaż” (dawne „Rezerwuj”): duży przycisk „Zarezerwuj masaż”, nasi masażyści ze zdjęciami, karnety i bony.
+  - „Wiedza” nazywa się teraz „Blog”.
+- **Sauna na wyłączność** (zakładka „Wynajem”) z cennikiem z kartki właściciela:
+  - **duża sauna sucha:** 240 zł za 3 h do 4 osób, każda kolejna osoba +60 zł, 11. osoba gratis, najwyżej 15 osób, witki zawsze gratis;
+  - **mała sauna mokra:** 250 zł do 6 osób, witki 2 szt. za 50 zł i każda kolejna 10 zł; w komplecie (6 osób) 4 h i witki bez limitu gratis;
+  - **jacuzzi:** 300 zł bez względu na liczbę osób.
+- Klient zaznacza, co chce wynająć, liczbę osób i witek, wybiera dzień i godzinę — **cena liczy się sama** — i wysyła prośbę o termin.
+  Zajęte terminy są wyszarzone. W „Moich prośbach” widzi status: czeka / potwierdzone / wycofane.
+- Właściciel dostaje powiadomienie, w Panelu → Zapytania o wynajem widzi prośbę z pozycjami i ceną, a „Zablokuj termin”
+  ma już wpisany termin z prośby. **Blokuje się tylko strefa saun** — masaże w gabinetach można dalej rezerwować.
+  Klient dostaje powiadomienie „Sauna na wyłączność potwierdzona”. Wynajem widać w Planie dnia.
+- **Cennik zmieniasz sam:** Panel → Sauna na wyłączność — ceny, godziny, osoby, witki, komplet, ukrywanie, nowe pozycje
+  (np. domek, ognisko), godziny wynajmu (teraz 10–23) i wyprzedzenie (teraz 24 h). Czas jacuzzi ustawiłem na 3 h — popraw, jeśli jest inaczej.
+
 ## 09.12.2026 — karnety u masażysty („mały kraj”, krok 5 — ostatni)
 
 - **Każdy masażysta może sprzedawać swoje karnety:** Panel → „Moje karnety”. Wybiera masaż (tylko te, które robi),
