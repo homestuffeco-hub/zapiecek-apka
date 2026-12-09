@@ -2,6 +2,7 @@
 // Baza: migracja 0017 (reguły i uprawnienia sprawdza baza). Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { getCatalog } from './catalog';
 import type { Raw } from './sauna';
 import { plural } from './plural';
 import { isoDate } from './slots';
@@ -13,6 +14,8 @@ export type PassState = 'pending' | 'active' | 'expired' | 'used' | 'cancelled';
 export type PassOffer = {
   id: string; title: string; description: string; serviceId: string; variantId: string | null; kind: PassKind; service: string | null;
   minutes: number | null; entries: number; price: number; single: number | null; validMonths: number; visible: boolean;
+  // karnet u masażysty (0027) — do wykorzystania tylko u tej osoby; null = Zapiecek
+  therapistId: string | null; therapist: string | null; therapistColor: string | null;
 };
 export type PassUse = { id: number; entries: number; at: string; undone: boolean; bookingId: string | null; note: string | null; visit: string | null };
 export type Pass = {
@@ -22,11 +25,12 @@ export type Pass = {
   createdAt: string; cancelReason: string | null; source: 'app' | 'admin';
   holderName: string | null; holderPhone: string | null; holderEmail: string | null; account: boolean; note: string | null;
   uses: PassUse[]; transfer: { name: string; account: string; title: string; amount: number } | null;
+  therapistId: string | null; therapist: string | null;
 };
 export type PassOverview = { pending: number; active: number; entriesLeft: number; expiringSoon: number; soldMonth: number; soldMonthValue: number; usedMonth: number };
 export type PassOfferDraft = {
   id?: string | null; title: string; description: string; serviceId: string | null; variantId: string | null; entries: number; price: string;
-  validMonths: number; visible: boolean;
+  validMonths: number; visible: boolean; providerId?: string | null;
 };
 export type PassSale = { offerId: string | null; clientId: string | null; holderName: string; holderPhone: string; note: string; paid: boolean; paidWith: PaidWith };
 export type ClientHit = { id: string; name: string; email: string | null; phone: string | null };
@@ -52,11 +56,16 @@ export const willRemainText = (n: number) => `${plural(n, 'zostanie', 'zostaną'
 export const saving = (o: { entries: number; price: number; single: number | null }) =>
   o.single != null && o.single * o.entries > o.price ? Math.round(o.single * o.entries - o.price) : 0;
 
-// Czy karnet pasuje do rezerwacji (usługa, czas masażu, ważny w dniu wizyty, dość wejść).
-export function passFits(p: Pass, need: { serviceId: string; variantId?: string | null; entries: number; day: string }) {
+// Czy karnet pasuje do rezerwacji (usługa, czas masażu, ważny w dniu wizyty, dość wejść,
+// karnet u masażysty — tylko u tej osoby).
+export type PassNeed = { serviceId: string; variantId?: string | null; entries: number; day: string; therapistId?: string | null };
+export function passFits(p: Pass, need: PassNeed) {
   return p.state === 'active' && p.serviceId === need.serviceId && (!p.variantId || p.variantId === (need.variantId ?? null))
-    && p.left >= need.entries && (!p.validUntil || p.validUntil >= need.day);
+    && p.left >= need.entries && (!p.validUntil || p.validUntil >= need.day)
+    && (!p.therapistId || p.therapistId === (need.therapistId ?? null));
 }
+// „u: Ania” — dopisek przy karnecie masażysty.
+export const atTherapist = (p: { therapist: string | null }) => (p.therapist ? `u: ${p.therapist}` : null);
 
 // ---------- stan ----------
 type State = { offers: PassOffer[]; orderable: boolean; transfer: boolean; mine: Pass[]; mineLoaded: boolean;
@@ -77,6 +86,7 @@ export const parsePassOffer = (r: Raw): PassOffer => ({
   id: String(r.id), title: String(r.title ?? ''), description: String(r.description ?? ''), serviceId: String(r.serviceId ?? ''),
   variantId: str(r.variantId), kind: kindOf(r.kind), service: str(r.service), minutes: num(r.minutes), entries: Number(r.entries ?? 0),
   price: Number(r.price ?? 0), single: num(r.single), validMonths: Number(r.validMonths ?? 3), visible: r.visible !== false,
+  therapistId: str(r.therapistId), therapist: str(r.therapist), therapistColor: str(r.therapistColor),
 });
 export const parsePass = (r: Raw): Pass => {
   const t = r.transfer as Raw | undefined;
@@ -90,6 +100,7 @@ export const parsePass = (r: Raw): Pass => {
     uses: ((r.uses as Raw[]) ?? []).map((u) => ({ id: Number(u.id), entries: Number(u.entries ?? 1), at: String(u.at ?? ''), undone: !!u.undone,
       bookingId: str(u.bookingId), note: str(u.note), visit: str(u.visit) })),
     transfer: t ? { name: String(t.name ?? ''), account: String(t.account ?? ''), title: String(t.title ?? ''), amount: Number(t.amount ?? 0) } : null,
+    therapistId: str(r.therapistId), therapist: str(r.therapist),
   };
 };
 
@@ -286,6 +297,47 @@ export const passAdmin = {
   },
 };
 
+// ---------- masażysta (0027): swoje karnety ----------
+export type TherapistPasses = { offers: PassOffer[]; pending: Pass[]; active: Pass[] };
+export const DEMO_THERAPIST = 't-ania';
+export async function loadTherapistPasses(): Promise<TherapistPasses> {
+  if (isDemo()) {
+    const mineDemo = (p: { therapistId: string | null }) => p.therapistId === DEMO_THERAPIST;
+    const all = demoPasses().filter(mineDemo).map(withState);
+    return { offers: demoOffers().filter(mineDemo), pending: all.filter((p) => p.state === 'pending'), active: all.filter((p) => p.state === 'active') };
+  }
+  const r = await call<Raw>('therapist_passes');
+  return { offers: ((r?.offers as Raw[]) ?? []).map(parsePassOffer), pending: ((r?.pending as Raw[]) ?? []).map(parsePass),
+    active: ((r?.active as Raw[]) ?? []).map(parsePass) };
+}
+export async function saveTherapistPassOffer(d: PassOfferDraft): Promise<string> {
+  const id = isDemo() ? demoSaveOffer({ ...d, providerId: DEMO_THERAPIST }) : await call<string>('therapist_save_pass_offer', { p: d });
+  await loadPassShop().catch(() => {});
+  return id;
+}
+export async function therapistPassOfferAction(id: string, action: 'show' | 'hide' | 'delete'): Promise<string> {
+  let r: string;
+  if (isDemo()) {
+    const l = demoOffers(), i = l.findIndex((x) => x.id === id && x.therapistId === DEMO_THERAPIST);
+    if (i < 0) throw new ApiError('Nie ma takiego karnetu w Twojej ofercie.');
+    if (action === 'delete') { r = demoPasses().some((p) => p.offerId === id) ? 'archived' : 'deleted'; l.splice(i, 1); }
+    else { l[i].visible = action === 'show'; r = action; }
+  } else {
+    r = await call<string>('therapist_pass_offer_action', { p_id: id, p_action: action });
+  }
+  await loadPassShop().catch(() => {});
+  return r;
+}
+export async function therapistMarkPassPaid(id: string, paidWith: PaidWith): Promise<Pass> {
+  if (isDemo()) {
+    const p = demoPasses().find((x) => x.id === id && x.therapistId === DEMO_THERAPIST);
+    if (!p || p.status !== 'pending') throw new ApiError('Ten karnet nie czeka na płatność.');
+    Object.assign(p, { status: 'active', paidWith, paidAt: new Date().toISOString(), validUntil: addMonths(isoDate(new Date()), p.validMonths) });
+    return withState(p);
+  }
+  return parsePass(await call<Raw>('therapist_mark_pass_paid', { p_id: id, p_with: paidWith }));
+}
+
 // ---------- tryb przykładowy ----------
 type DemoPass = Omit<Pass, 'state' | 'left'> & { status: 'pending' | 'active' | 'used' | 'cancelled'; offerId: string | null };
 let demoSeq = 501;
@@ -301,21 +353,25 @@ function demoOffers(): PassOffer[] {
   if (!demoOfferList) {
     demoOfferList = [
       { id: 'po-sauna-5', title: 'Karnet 5 wieczorów w saunie', description: 'Pięć wieczorów w cenie czterech. Płacisz nim przy rezerwacji — także za osobę towarzyszącą.',
-        serviceId: 'demo-sauna', variantId: null, kind: 'sauna', service: 'Wieczór w saunie', minutes: null, entries: 5, price: 316, single: 79, validMonths: 3, visible: true },
+        serviceId: 'demo-sauna', variantId: null, kind: 'sauna', service: 'Wieczór w saunie', minutes: null, entries: 5, price: 316, single: 79, validMonths: 3, visible: true,
+        therapistId: null, therapist: null, therapistColor: null },
       ...seedPassOffers.map((o) => ({ id: o.key, title: o.title, description: o.description, serviceId: o.serviceKey, variantId: o.variantKey, kind: 'massage' as const,
-        service: 'Masaż relaksacyjny', minutes: 60, entries: o.entries, price: o.price, single: 170, validMonths: o.validMonths, visible: true })),
+        service: 'Masaż relaksacyjny', minutes: 60, entries: o.entries, price: o.price, single: 170, validMonths: o.validMonths, visible: true,
+        therapistId: null, therapist: null, therapistColor: null })),
     ];
   }
   return demoOfferList;
 }
 const fromOffer = (o: PassOffer): Partial<DemoPass> => ({ title: o.title, description: o.description, serviceId: o.serviceId, variantId: o.variantId,
-  kind: o.kind, service: o.service, minutes: o.minutes, entries: o.entries, price: o.price, validMonths: o.validMonths, offerId: o.id });
+  kind: o.kind, service: o.service, minutes: o.minutes, entries: o.entries, price: o.price, validMonths: o.validMonths, offerId: o.id,
+  therapistId: o.therapistId, therapist: o.therapist });
 function demoBase(o: Partial<DemoPass>): DemoPass {
   return {
     id: `p-${(demoSeq).toString(36)}-${Math.random().toString(36).slice(2, 6)}`, number: demoSeq++, title: 'Karnet', description: null, serviceId: 'demo-sauna',
     variantId: null, kind: 'sauna', service: null, minutes: null, entries: 5, price: 0, status: 'pending', validUntil: null, validMonths: 3,
     payChoice: null, paidWith: null, paidAt: null, createdAt: new Date().toISOString(), cancelReason: null, source: 'admin',
-    holderName: 'Ty (przykład)', holderPhone: null, holderEmail: null, account: true, note: null, uses: [], transfer: null, offerId: null, ...o,
+    holderName: 'Ty (przykład)', holderPhone: null, holderEmail: null, account: true, note: null, uses: [], transfer: null, offerId: null,
+    therapistId: null, therapist: null, ...o,
   };
 }
 let demoList: DemoPass[] | null = null;
@@ -351,9 +407,14 @@ function demoSaveOffer(d: PassOfferDraft): string {
   if (!d.price.trim() || !Number.isFinite(price) || price <= 0) throw new ApiError('Podaj cenę karnetu.');
   const l = demoOffers();
   const o = d.id ? l.find((x) => x.id === d.id) : null;
-  const patch = { title, description: d.description.trim(), serviceId: d.serviceId, variantId: d.variantId, entries: d.entries, price, validMonths: d.validMonths, visible: d.visible };
+  const t = d.providerId ? getCatalog().therapists.find((x) => x.id === d.providerId) ?? null : null;
+  if (d.providerId && d.serviceId === 'demo-sauna') throw new ApiError('Karnet u masażysty może być tylko na masaż.');
+  const patch = { title, description: d.description.trim(), serviceId: d.serviceId, variantId: d.variantId, entries: d.entries, price, validMonths: d.validMonths,
+    visible: d.visible, therapistId: t?.id ?? null, therapist: t?.name ?? null, therapistColor: t?.color ?? null };
   if (o) { Object.assign(o, patch); return o.id; }
-  const id = `po-${Date.now().toString(36)}`;
-  l.push({ id, kind: d.serviceId === 'demo-sauna' ? 'sauna' : 'massage', service: null, minutes: null, single: null, ...patch });
+  const id = `po-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const svc = getCatalog().services.find((x) => x.id === d.serviceId);
+  l.push({ id, kind: d.serviceId === 'demo-sauna' ? 'sauna' : 'massage', service: svc?.name ?? null,
+    minutes: svc?.variants.find((v) => v.id === d.variantId)?.minutes ?? null, single: null, ...patch });
   return id;
 }

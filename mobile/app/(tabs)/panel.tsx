@@ -52,6 +52,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Moje masaże i ceny', sub: 'co robisz, w jakim czasie i za ile', to: '/cennik' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
+    { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },
   ] as const;
   return (
     <>

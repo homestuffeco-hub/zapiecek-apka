@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PassRow } from '@/src/pass-ui';
-import { entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
+import { atTherapist, entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, Chip, notify, st } from '@/src/ui';
@@ -70,6 +70,7 @@ export default function PassesScreen() {
                   <Text style={[st.h2, { flex: 1 }]}>{o.title}</Text>
                   <Text style={{ color: C.accent, fontSize: 18, fontWeight: '800' }}>{money(o.price)}</Text>
                 </View>
+                {o.therapist ? <Text style={{ color: o.therapistColor ?? C.accent, fontWeight: '800' }}>Karnet {atTherapist(o)} — płacisz nim za masaże u tej osoby</Text> : null}
                 {o.description ? <Text style={st.muted}>{o.description}</Text> : null}
                 <Text style={st.muted}>{entriesText(o.entries)} · ważny {o.validMonths} mies.{save ? ` · oszczędzasz ${money(save)}` : ''}</Text>
               </Pressable>

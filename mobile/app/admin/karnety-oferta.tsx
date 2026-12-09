@@ -31,7 +31,7 @@ function PassOffers() {
             <Card key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={`Edytuj karnet ${o.title}`} onPress={() => edit(o.id)} style={{ flex: 1, gap: 2 }}>
                 <Text style={as.hint}>{o.kind === 'sauna' ? 'Sauna' : o.kind === 'event' ? 'Wydarzenia' : 'Masaż'} · {entriesText(o.entries)} · ważny {o.validMonths} mies.</Text>
-                <Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text>
+                <Text style={[as.body, { fontWeight: '700' }]}>{o.title}{o.therapist ? ` · u: ${o.therapist}` : ''}</Text>
                 <Text style={as.hint}>{money(o.price)}{save ? ` · klient oszczędza ${money(save)}` : ''}</Text>
               </Pressable>
               <View style={{ gap: 2 }}>

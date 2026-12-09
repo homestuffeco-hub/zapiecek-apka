@@ -8,7 +8,7 @@ import { cancelPolicy } from '@/src/mock';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
-import { leftText, loadMyPasses } from '@/src/passes';
+import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { bookEvening, useSauna } from '@/src/sauna';
 import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
@@ -44,6 +44,7 @@ export default function MassageScreen() {
   const [addSauna, setAddSauna] = useState(false);
   const [healthOk, setHealthOk] = useState(false);
   const [note, setNote] = useState('');
+  const passes = usePasses();
   const [payPass, setPayPass] = useState(true);
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
@@ -69,7 +70,12 @@ export default function MassageScreen() {
   const withSauna = addSauna && !!evening;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
-  const pass = useBestPass(service && variant ? { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date) } : null);
+  // karnet u masażysty (0027) liczy się tylko u tej osoby: wybrana godzina → jej masażysta, inaczej wybrana osoba
+  const passTherapist = slot?.therapistId ?? (who !== 'any' ? who : null);
+  const pass = useBestPass(service && variant ? { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date), therapistId: passTherapist } : null);
+  // klient ma karnet u konkretnej osoby, a wybrał „Dowolna osoba” → podpowiedź
+  const passElsewhere = !pass && service && variant ? passes.mine.find((p) => p.therapistId && p.therapistId !== passTherapist && able.some((t) => t.id === p.therapistId)
+    && passFits(p, { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date), therapistId: p.therapistId })) ?? null : null;
 
   if (!service || !variant) {
     return (
@@ -208,6 +214,10 @@ export default function MassageScreen() {
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
 
         <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} />
+        {passElsewhere ? (
+          <TextLink label={`Masz karnet ${atTherapist(passElsewhere)} — wybierz tę osobę, żeby nim zapłacić ›`}
+            onPress={() => { setWho(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
+        ) : null}
         {slot ? (
           <View style={[st.card, { gap: 4 }]}>
             <Text style={st.label}>Podsumowanie</Text>

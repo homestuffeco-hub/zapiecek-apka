@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
-import { cancelMyPassOrder, entriesText, loadMyPasses, usePasses } from '@/src/passes';
+import { atTherapist, cancelMyPassOrder, entriesText, loadMyPasses, usePasses } from '@/src/passes';
 import { plural } from '@/src/plural';
 import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
@@ -39,6 +39,7 @@ export default function MyPassScreen() {
             <Text style={st.muted}>nr {p.number}</Text>
           </View>
           <Text style={st.h1}>{p.title}</Text>
+          {p.therapist ? <Text style={[st.body, { color: C.accent, fontWeight: '700' }]}>Do wykorzystania {atTherapist(p)} — przy rezerwacji masażu wybierz tę osobę.</Text> : null}
           <EntryDots left={p.left} total={p.entries} />
           <Text style={st.body}>{plural(p.left, 'Zostało', 'Zostały', 'Zostało')} <Text style={{ fontWeight: '800' }}>{entriesText(p.left)}</Text> z {p.entries}</Text>
           <Text style={st.muted}>{p.validUntil ? `Ważny do ${plDate(p.validUntil)}` : `Ważny ${p.validMonths} mies. od opłacenia`}</Text>

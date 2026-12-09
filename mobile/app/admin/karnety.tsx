@@ -62,7 +62,7 @@ function AdminPasses() {
               <Text style={as.hint}>nr {p.number}</Text>
             </View>
             <Text style={[as.body, { fontWeight: '700' }]}>{p.holderName ?? 'bez imienia'}</Text>
-            <Text style={as.hint}>{p.title}</Text>
+            <Text style={as.hint}>{p.title}{p.therapist ? ` · u: ${p.therapist}` : ''}</Text>
             {p.state === 'active' ? <EntryDots left={p.left} total={p.entries} color={A.accent} dim={A.line} /> : null}
             <Text style={as.hint}>{p.state === 'pending' ? `${p.payChoice === 'transfer' ? 'przelew' : 'płatność na miejscu'} · ${money(p.price)}`
               : `${leftText(p.left)}${p.validUntil ? ` · ważny do ${plDate(p.validUntil)}` : ''}`}</Text>

@@ -59,7 +59,7 @@ function AdminPass() {
             <Text style={as.hint}>{p.source === 'app' ? 'kupiony w aplikacji' : 'sprzedany w Zapiecku'} · {money(p.price)}</Text>
           </View>
           <Text style={as.h1}>{p.holderName ?? 'bez imienia'}</Text>
-          <Text style={as.body}>{p.title}</Text>
+          <Text style={as.body}>{p.title}{p.therapist ? ` · u: ${p.therapist}` : ''}</Text>
           <EntryDots left={p.left} total={p.entries} color={A.accent} dim={A.line} />
           <Text style={as.body}>{plural(p.left, 'Zostało', 'Zostały', 'Zostało')} <Text style={{ fontWeight: '800' }}>{entriesText(p.left)}</Text> z {p.entries}{p.validUntil ? ` · ważny do ${plDate(p.validUntil)}` : ''}</Text>
           {p.holderPhone ? <Btn kind="link" label={`Zadzwoń: ${p.holderPhone}`} onPress={() => Linking.openURL(`tel:${p.holderPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}

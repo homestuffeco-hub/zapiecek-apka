@@ -68,3 +68,26 @@ assert.ok(st().adminOffers.some((o) => o.title === 'Karnet 10 wieczorów' && o.e
 await assert.rejects(p.passAdmin.saveOffer({ title: 'X', description: '', serviceId: 'demo-sauna', variantId: null, entries: 1, price: '10', validMonths: 3, visible: true }), /od 2 do 50/);
 ok('25 karnet na 1 wejście odrzucony');
 assert.deepEqual((await p.passAdmin.findClients('a')).length, 0); ok('26 szukanie klienta od 2 znaków');
+
+// 0027: karnet u masażysty — tylko u tej osoby; masażysta układa swoją ofertę i oznacza płatność
+const aniPass = { ...massagePass, therapistId: 't-ania', therapist: 'Ania' };
+const need60 = { serviceId: 's-relaks', variantId: 'v-relaks-60', entries: 1, day: today };
+assert.ok(p.passFits(aniPass, { ...need60, therapistId: 't-ania' }) && !p.passFits(aniPass, { ...need60, therapistId: 't-darek' })
+  && !p.passFits(aniPass, need60) && p.passFits(massagePass, { ...need60, therapistId: 't-darek' })); ok('27 karnet u Ani — tylko u Ani; karnet Zapiecka — u każdego');
+await assert.rejects(p.saveTherapistPassOffer({ title: 'Sauna', description: '', serviceId: 'demo-sauna', variantId: null, entries: 5, price: '300', validMonths: 3, visible: true }), /tylko na masaż/);
+ok('28 masażysta nie zrobi karnetu na saunę');
+const tid = await p.saveTherapistPassOffer({ title: 'Karnet 5 × relaks u Ani', description: '', serviceId: 's-relaks', variantId: null, entries: 5, price: '680', validMonths: 3, visible: true });
+let tp = await p.loadTherapistPasses();
+assert.ok(tp.offers.some((o) => o.id === tid && o.therapistId === 't-ania')); ok('29 masażysta dodaje swój karnet');
+await p.loadPassShop();
+assert.ok(st().offers.some((o) => o.id === tid && o.therapist)); ok('30 karnet masażysty w sklepie z dopiskiem „u: …”');
+await p.therapistPassOfferAction(tid, 'hide');
+await p.loadPassShop();
+assert.ok(!st().offers.some((o) => o.id === tid)); ok('31 ukryty karnet znika ze sklepu');
+await p.therapistPassOfferAction(tid, 'show');
+await p.orderPass(tid, 'onsite');
+tp = await p.loadTherapistPasses();
+assert.equal(tp.pending.length, 1);
+assert.equal((await p.therapistMarkPassPaid(tp.pending[0].id, 'cash')).state, 'active');
+tp = await p.loadTherapistPasses();
+assert.ok(tp.pending.length === 0 && tp.active.length === 1 && tp.active[0].therapistId === 't-ania'); ok('32 zamówienie u masażysty → opłacone → aktywne');

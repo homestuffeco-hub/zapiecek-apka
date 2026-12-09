@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
-import { useCatalog } from '@/src/catalog';
+import { priceFor, therapistDoes, useCatalog } from '@/src/catalog';
 import { entriesText, passAdmin, usePasses, type PassOfferDraft } from '@/src/passes';
 import { useSauna } from '@/src/sauna';
 import { confirmAsk, notify } from '@/src/ui';
@@ -21,28 +21,31 @@ function PassOffer() {
   const existing = adminOffers.find((o) => o.id === id) ?? null;
   const [d, setD] = useState<PassOfferDraft>(() => existing ? {
     id: existing.id, title: existing.title, description: existing.description, serviceId: existing.serviceId, variantId: existing.variantId,
-    entries: existing.entries, price: String(existing.price), validMonths: existing.validMonths, visible: existing.visible,
-  } : { id: null, title: '', description: '', serviceId: null, variantId: null, entries: 5, price: '', validMonths: 3, visible: true });
+    entries: existing.entries, price: String(existing.price), validMonths: existing.validMonths, visible: existing.visible, providerId: existing.therapistId,
+  } : { id: null, title: '', description: '', serviceId: null, variantId: null, entries: 5, price: '', validMonths: 3, visible: true, providerId: null });
   const [busy, setBusy] = useState(false);
   const massages = cat.services.filter((s) => !s.archived && s.visible !== false);
   const massage = massages.find((s) => s.id === d.serviceId) ?? null;
+  // karnet u masażysty (0027): tylko na masaż, który ta osoba robi
+  const who = massage ? cat.therapists.filter((t) => therapistDoes(t, massage.id)) : [];
+  const provider = who.find((t) => t.id === d.providerId) ?? null;
   const header = <Stack.Screen options={{ title: existing ? 'Edytuj karnet' : 'Nowy karnet', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (id !== 'new' && !existing) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>Wczytuję…</Text></View>;
 
   // Cena pojedynczego wejścia — do podpowiedzi „5 w cenie 4”.
   const single = sauna && d.serviceId === sauna.serviceId ? sauna.price
-    : massage ? (massage.variants.find((v) => v.id === d.variantId) ?? massage.variants[0])?.price ?? null
+    : massage ? (() => { const v = massage.variants.find((x) => x.id === d.variantId) ?? massage.variants[0]; return v ? (provider ? priceFor(provider, v) : v.price) : null; })() ?? null
       : null;
   const title = (base: string, n: number) => `Karnet ${n} × ${base}`.slice(0, 60);
-  const pickSauna = () => sauna && setD({ ...d, serviceId: sauna.serviceId, variantId: null, title: d.title || title('wieczór w saunie', d.entries) });
+  const pickSauna = () => sauna && setD({ ...d, serviceId: sauna.serviceId, variantId: null, providerId: null, title: d.title || title('wieczór w saunie', d.entries) });
   const pickMassage = (sid: string, vid: string | null) => {
     const s = massages.find((x) => x.id === sid);
     const v = s?.variants.find((x) => x.id === vid);
-    setD({ ...d, serviceId: sid, variantId: vid, title: d.title || (s ? title(`${s.name}${v ? ` ${v.minutes} min` : ''}`, d.entries) : '') });
+    setD({ ...d, serviceId: sid, variantId: vid, providerId: s && d.providerId && cat.therapists.some((t) => t.id === d.providerId && therapistDoes(t, s.id)) ? d.providerId : null, title: d.title || (s ? title(`${s.name}${v ? ` ${v.minutes} min` : ''}`, d.entries) : '') });
   };
   const pickType = (tid: string) => {
     const t = types.find((x) => x.id === tid);
-    setD({ ...d, serviceId: tid, variantId: null, title: d.title || (t ? title(t.name.toLowerCase(), d.entries) : '') });
+    setD({ ...d, serviceId: tid, variantId: null, providerId: null, title: d.title || (t ? title(t.name.toLowerCase(), d.entries) : '') });
   };
   const save = async () => {
     setBusy(true);
@@ -78,6 +81,15 @@ function PassOffer() {
               {massage.variants.map((v) => <Pill key={v.id} label={`${v.minutes} min`} selected={d.variantId === v.id} onPress={() => pickMassage(massage.id, v.id)} />)}
               <Pill label="Każdy czas" selected={d.variantId == null} onPress={() => setD({ ...d, variantId: null })} />
             </View>
+          ) : null}
+          {massage && who.length ? (
+            <>
+              <Text style={as.hint}>U kogo (karnet masażysty działa tylko u tej osoby, dukaty z zakupu trafiają do jej portfela):</Text>
+              <View style={as.wrap}>
+                <Pill label="Zapiecek — u każdego" selected={!d.providerId} onPress={() => setD({ ...d, providerId: null })} />
+                {who.map((t) => <Pill key={t.id} label={t.name} selected={d.providerId === t.id} onPress={() => setD({ ...d, providerId: t.id })} />)}
+              </View>
+            </>
           ) : null}
           {types.length ? (
             <>

@@ -1,7 +1,7 @@
 // Karnet na ekranie: kropki wejść, przełącznik „Zapłać karnetem” przy rezerwacji.
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { entriesText, leftText, passFits, PASS_STATE, usePasses, type Pass, type PassState } from './passes';
+import { atTherapist, entriesText, leftText, passFits, PASS_STATE, usePasses, type Pass, type PassState } from './passes';
 import { C } from './theme';
 import { AppSwitch, Card, st } from './ui';
 import { plDate } from './vouchers';
@@ -31,10 +31,11 @@ export function PassBadge({ state, light }: { state: PassState; light?: boolean 
 }
 
 // Karnet pasujący do rezerwacji (najwcześniej tracący ważność) — albo null.
-export function useBestPass(need: { serviceId: string | null | undefined; variantId?: string | null; entries: number; day: string | null } | null): Pass | null {
+// Karnet u masażysty pasuje tylko do wizyty u tej osoby (therapistId).
+export function useBestPass(need: { serviceId: string | null | undefined; variantId?: string | null; entries: number; day: string | null; therapistId?: string | null } | null): Pass | null {
   const { mine } = usePasses();
   if (!need?.serviceId || !need.day) return null;
-  const fit = mine.filter((p) => passFits(p, { serviceId: need.serviceId!, variantId: need.variantId, entries: need.entries, day: need.day! }));
+  const fit = mine.filter((p) => passFits(p, { serviceId: need.serviceId!, variantId: need.variantId, entries: need.entries, day: need.day!, therapistId: need.therapistId }));
   fit.sort((a, b) => (a.validUntil ?? '9999').localeCompare(b.validUntil ?? '9999'));
   return fit[0] ?? null;
 }
@@ -48,7 +49,7 @@ export function PassToggle({ pass, on, onChange, entries }: { pass: Pass | null;
         <Text style={{ fontSize: 22 }}>🎟️</Text>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[st.body, { fontWeight: '700' }]}>Zapłać karnetem</Text>
-          <Text style={st.muted}>{pass.title} · {leftText(pass.left)}{pass.validUntil ? ` · ważny do ${plDate(pass.validUntil)}` : ''}</Text>
+          <Text style={st.muted}>{pass.title}{pass.therapist ? ` (${atTherapist(pass)})` : ''} · {leftText(pass.left)}{pass.validUntil ? ` · ważny do ${plDate(pass.validUntil)}` : ''}</Text>
           {on ? <Text style={[st.muted, { color: C.accent }]}>Zejdzie {entriesText(entries)}. Odwołasz rezerwację — wejścia wrócą.</Text> : null}
         </View>
         <AppSwitch value={on} onChange={onChange} label="Zapłać karnetem" />
@@ -67,6 +68,7 @@ export function PassRow({ p }: { p: Pass }) {
         <Text style={st.muted}>nr {p.number}</Text>
       </View>
       <Text style={st.h2}>{p.title}</Text>
+      {p.therapist ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>Do wykorzystania {atTherapist(p)}</Text> : null}
       {p.state === 'active' || p.state === 'expired' || p.state === 'used' ? <EntryDots left={p.left} total={p.entries} /> : null}
       <Text style={st.muted}>
         {p.state === 'pending' ? (p.payChoice === 'transfer' ? 'Czekamy na przelew' : 'Zapłać przy wizycie w Zapiecku')

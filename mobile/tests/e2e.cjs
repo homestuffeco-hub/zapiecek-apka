@@ -406,6 +406,16 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/portfel');
     check((await body()).includes('dukaty u masażystów'), 'portfel: sekcja „Dukaty u masażystów”');
 
+    // --- karnety u masażysty (0027): właściciel dodaje karnet u Siergieja, klient widzi „u: Siergiej” ---
+    await go('/admin/karnet-rodzaj?id=new');
+    await pg.getByText('Masaż relaksacyjny', { exact: true }).first().click(); await pg.waitForTimeout(300);
+    await pg.getByText('Siergiej', { exact: true }).first().click(); await pg.waitForTimeout(300);
+    await pg.getByLabel('Cena karnetu (zł)').fill('600');
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select count(*) from pass_offers where provider_id = md5('zapiecek:t-siergiej')::uuid") === '1', 'karnet u masażysty: zapisany w bazie z osobą');
+    await go('/karnety');
+    check((await body()).includes('karnet u: siergiej'), 'sklep: karnet masażysty z dopiskiem „u: Siergiej”');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
@@ -500,6 +510,13 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check((await body()).includes('mój utarg') && (await body()).includes('rabat z twoich dukatów'), 'demo: ekran „Mój utarg”');
     await go('/moje-dukaty');
     check((await body()).includes('w obiegu') && (await body()).includes('program włączony'), 'demo: ekran „Moje dukaty”');
+    await go('/moje-karnety');
+    check((await body()).includes('moja oferta') && (await body()).includes('aktywne karnety klientów'), 'demo: ekran „Moje karnety”');
+    await pg.getByText('+ Nowy karnet', { exact: true }).click(); await pg.waitForTimeout(300);
+    await pg.getByText('Masaż relaksacyjny', { exact: true }).first().click(); await pg.waitForTimeout(300);
+    await pg.getByLabel('Cena karnetu (zł)').fill('680');
+    await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1200);
+    check((await body()).includes('masaż relaksacyjny 60 min') && (await body()).includes('680 zł'), 'demo: masażysta dodaje swój karnet');
 
     // --- wygląd: własne kolory klienta na tym telefonie ---
     await go('/wyglad');
