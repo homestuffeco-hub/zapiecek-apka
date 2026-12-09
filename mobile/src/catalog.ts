@@ -42,6 +42,7 @@ export type Therapist = {
   about?: string; // dłuższy opis „o mnie” (migracja 0024)
   photo?: string | null; // ścieżka w koszu „media” (adres: src/media.ts → mediaUrl)
   cover?: string | null; // zdjęcie w tle profilu
+  prices?: Record<string, { price: number | null; offered: boolean }>; // cennik masażysty (0025): tylko różnice od cennika Zapiecka
 };
 export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
 
@@ -92,7 +93,8 @@ export async function reloadCatalog(includeHidden: boolean) {
     version: seedCatalog.version,
     categories: c.categories ?? [],
     services: (c.services ?? []).map((s) => ({ ...s, variants: s.variants ?? [] })),
-    therapists: (c.therapists ?? []).map((t) => ({ ...t, serviceIds: t.serviceIds ?? [], hours: t.hours ?? undefined })),
+    therapists: (c.therapists ?? []).map((t) => ({ ...t, serviceIds: t.serviceIds ?? [], hours: t.hours ?? undefined,
+      prices: Object.fromEntries(Object.entries(t.prices ?? {}).map(([k, v]) => [k, { offered: v.offered !== false, price: v.price == null ? null : Number(v.price) }])) })),
     rooms: c.rooms ?? [],
   });
 }
@@ -102,13 +104,30 @@ const refresh = () => reloadCatalog(lastIncludeHidden);
 
 // ---------- reguły ----------
 export const isBookable = (s: Service) => !s.archived && s.visible !== false && s.variants.length > 0;
-export const minPrice = (s: Service) => {
-  const p = s.variants.map((v) => v.price).filter((x): x is number => x != null);
+// Najniższa cena masażu; z listą masażystów — z ich cennikami (0025), tylko u tych, którzy go robią.
+export const minPrice = (s: Service, ts?: Therapist[]) => {
+  const who = ts?.filter((t) => therapistDoes(t, s.id));
+  const p = (who?.length
+    ? s.variants.flatMap((v) => who.filter((t) => offersVariant(t, v)).map((t) => priceFor(t, v)))
+    : s.variants.map((v) => v.price)).filter((x): x is number => x != null);
   return p.length ? Math.min(...p) : null;
 };
 export const formatPrice = (p: number | null) => (p == null ? 'cena do ustalenia' : `${Number(p).toLocaleString('pl-PL')} zł`);
 export const variantLabel = (v: Variant) => (v.label ? `${v.label} · ${v.minutes} min` : `${v.minutes} min`);
 export const therapistDoes = (t: Therapist, serviceId: string) => t.active && (t.allServices || t.serviceIds.includes(serviceId));
+// Cennik masażysty (0025): brak wpisu = robi ten czas za cenę Zapiecka.
+export const offersVariant = (t: Therapist, v: Variant) => t.prices?.[v.id]?.offered !== false;
+export const priceFor = (t: Therapist | null | undefined, v: Variant): number | null => {
+  const o = t?.prices?.[v.id];
+  return o && o.offered && o.price != null ? Number(o.price) : v.price;
+};
+// „150 zł” albo „150–190 zł”, gdy ceny różnią się między masażystami (wybór „Dowolna osoba”)
+export function priceText(ts: Therapist[], v: Variant) {
+  const ps = ts.filter((t) => offersVariant(t, v)).map((t) => priceFor(t, v)).filter((p): p is number => p != null);
+  if (!ps.length) return formatPrice(v.price);
+  const lo = Math.min(...ps), hi = Math.max(...ps);
+  return lo === hi ? formatPrice(lo) : `${lo.toLocaleString('pl-PL')}–${formatPrice(hi)}`;
+}
 
 // Walidacja przed zapisem — natychmiastowa podpowiedź (baza sprawdza to samo jeszcze raz).
 export function validateService(s: Service): string[] {
@@ -267,6 +286,22 @@ export const catalog = {
   },
   resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms }); },
 };
+
+// Cennik masażysty (0025): robię / nie robię masażu i — dla każdego czasu — robię / nie robię + własna cena (null = cena Zapiecka).
+export async function setTherapistService(therapistId: string | undefined, serviceId: string, on: boolean) {
+  if (live()) { await call('therapist_set_service', { p: { ...(therapistId ? { id: therapistId } : {}), serviceId, on } }); return refresh(); }
+  return catalog.setTherapistDoes(therapistId ?? state.therapists[0].id, serviceId, on);
+}
+export async function setTherapistPrice(therapistId: string | undefined, variantId: string, offered: boolean, price: number | null) {
+  if (live()) { await call('therapist_set_price', { p: { ...(therapistId ? { id: therapistId } : {}), variantId, offered, price } }); return refresh(); }
+  if (price != null && (!(price >= 0) || price > 5000)) throw new ApiError('Cena od 0 do 5000 zł.', 'demo');
+  commit({ ...state, therapists: state.therapists.map((t) => {
+    if (t.id !== (therapistId ?? state.therapists[0].id)) return t;
+    const prices = { ...(t.prices ?? {}) };
+    if (offered && price == null) delete prices[variantId]; else prices[variantId] = { offered, price: offered ? price : null };
+    return { ...t, prices };
+  }) });
+}
 
 // Profil masażysty („mały kraj”, migracja 0024): masażysta zapisuje swój, właściciel — każdy (z id).
 // Tylko podane pola; photoPath / coverPath = null usuwa zdjęcie.

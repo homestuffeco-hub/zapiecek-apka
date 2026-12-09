@@ -382,6 +382,19 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     t = await body();
     check(t.includes('masaż sportowy i głęboki') && t.includes('zarezerwuj u: siergiej'), 'profil: klient widzi opis i przycisk rezerwacji u masażysty');
 
+    // --- cennik masażysty (0025): właściciel ustawia cenę i wyłącza 90 min ---
+    await go('/cennik?id=' + psql("select md5('zapiecek:t-siergiej')::uuid"));
+    await pg.getByLabel('Moja cena: 60 min').first().fill('150');
+    await pg.getByLabel('Moja cena: 60 min').first().press('Enter'); await pg.waitForTimeout(1800);
+    check(psql("select price from provider_variant_prices where provider_id = md5('zapiecek:t-siergiej')::uuid and variant_id = md5('zapiecek:v-relaks-60')::uuid") === '150.00',
+      'cennik: własna cena masażysty zapisana w bazie');
+    await pg.getByLabel('90 min — robię').first().click(); await pg.waitForTimeout(1800);
+    check(psql("select offered from provider_variant_prices where provider_id = md5('zapiecek:t-siergiej')::uuid and variant_id = md5('zapiecek:v-relaks-90')::uuid") === 'f',
+      'cennik: masażysta nie robi 90 min');
+    await go('/masazysta?id=' + psql("select md5('zapiecek:t-siergiej')::uuid"));
+    t = await body();
+    check(t.includes('60 min · 150 zł') && !t.includes('90 min · 240 zł'), 'profil: klient widzi cenę masażysty, bez 90 min');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);

@@ -49,6 +49,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Mój plan dnia', sub: 'moi klienci i dyżury, dzień po dniu', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor — tak widzą Cię klienci', to: '/profil' },
+    { label: 'Moje masaże i ceny', sub: 'co robisz, w jakim czasie i za ile', to: '/cennik' },
   ] as const;
   return (
     <>

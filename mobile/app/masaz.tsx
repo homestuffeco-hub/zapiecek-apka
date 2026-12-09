@@ -2,7 +2,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { bookMassage, useAvailability } from '@/src/availability';
-import { formatPrice, isBookable, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { cancelPolicy } from '@/src/mock';
 import { setMyBookingNote } from '@/src/owner';
@@ -48,7 +48,9 @@ export default function MassageScreen() {
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
-  const able = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
+  // kto robi ten masaż w wybranym czasie (masażysta może nie robić np. 90 min — cennik 0025)
+  const able = service ? staff.filter((t) => therapistDoes(t, service.id) && (!variant || offersVariant(t, variant))) : [];
+  const pricedBy = who === 'any' ? able : able.filter((t) => t.id === who);
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
   const slotsOn = (d: DayItem) =>
@@ -129,7 +131,7 @@ export default function MassageScreen() {
           <Chip label="Wszystkie" selected={catId === 'all'} onPress={() => setCatId('all')} />
           {categories.map((c) => <Chip key={c.id} label={c.name} selected={catId === c.id} onPress={() => setCatId(c.id)} />)}
         </ScrollView>
-        {shown.map((s) => <ServiceCard key={s.id} s={s} selected={s.id === service.id} onPress={() => pickService(s)} />)}
+        {shown.map((s) => <ServiceCard key={s.id} s={s} therapists={staff} selected={s.id === service.id} onPress={() => pickService(s)} />)}
 
         <View style={[st.card, { gap: 6 }]}>
           <Text style={st.h2}>{service.name}</Text>
@@ -137,11 +139,11 @@ export default function MassageScreen() {
           {service.variants.length > 1 ? (
             <View style={st.wrap}>
               {service.variants.map((v) => (
-                <Chip key={v.id} label={`${variantLabel(v)} · ${formatPrice(v.price)}`} selected={v.id === variant.id}
+                <Chip key={v.id} label={`${variantLabel(v)} · ${priceText(service ? staff.filter((t) => therapistDoes(t, service.id) && (who === 'any' || t.id === who)) : [], v)}`} selected={v.id === variant.id}
                   onPress={() => { setVariantId(v.id); setTime(null); }} />
               ))}
             </View>
-          ) : <Text style={st.body}>{variantLabel(variant)} · {formatPrice(variant.price)}</Text>}
+          ) : <Text style={st.body}>{variantLabel(variant)} · {priceText(pricedBy, variant)}</Text>}
         </View>
 
         <SectionTitle>2. Kto masuje</SectionTitle>
@@ -211,7 +213,7 @@ export default function MassageScreen() {
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(variant.price)}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceFor(therapist, variant))}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
           </View>
         ) : null}
 

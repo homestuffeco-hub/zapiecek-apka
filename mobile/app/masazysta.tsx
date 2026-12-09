@@ -2,7 +2,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatPrice, isBookable, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
+import { formatPrice, isBookable, offersVariant, priceFor, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { ProfileHero, therapistAccent } from '@/src/profile-ui';
 import { C, isHex, onColor } from '@/src/theme';
 import { Card, st } from '@/src/ui';
@@ -21,7 +21,7 @@ export default function TherapistProfileScreen() {
   }
   const color = isHex(t.color) ? t.color : C.accent;
   const accent = therapistAccent(t);
-  const services = cat.services.filter((s) => isBookable(s) && therapistDoes(t, s.id));
+  const services = cat.services.filter((s) => isBookable(s) && therapistDoes(t, s.id) && s.variants.some((v) => offersVariant(t, v)));
   const book = (serviceId?: string) => router.push({ pathname: '/masaz', params: { t: t.id, ...(serviceId ? { s: serviceId } : {}) } });
   return (
     <SafeAreaView style={st.screen} edges={['bottom']}>
@@ -44,7 +44,7 @@ export default function TherapistProfileScreen() {
             <Card style={{ gap: 4 }}>
               <Text style={st.h2}>{s.name}</Text>
               {s.short ? <Text style={st.muted}>{s.short}</Text> : null}
-              <Text style={[st.body, { color: accent, fontWeight: '700' }]}>{s.variants.map((v) => `${variantLabel(v)} · ${formatPrice(v.price)}`).join('   ')}</Text>
+              <Text style={[st.body, { color: accent, fontWeight: '700' }]}>{s.variants.filter((v) => offersVariant(t, v)).map((v) => `${variantLabel(v)} · ${formatPrice(priceFor(t, v))}`).join('   ')}</Text>
             </Card>
           </Pressable>
         )) : <Text style={st.muted}>Lista masaży pojawi się wkrótce.</Text>}

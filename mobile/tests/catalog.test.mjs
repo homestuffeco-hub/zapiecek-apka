@@ -2,7 +2,7 @@
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/catalog.test.mjs
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 import assert from 'node:assert/strict';
-import { catalog, getCatalog, isBookable, therapistDoes, validateService } from '../src/catalog.ts';
+import { catalog, getCatalog, isBookable, offersVariant, priceFor, priceText, setTherapistPrice, therapistDoes, validateService } from '../src/catalog.ts';
 const ok = (n) => console.log('OK', n);
 const svc = (id) => getCatalog().services.find((s) => s.id === id);
 const th = (id) => getCatalog().therapists.find((t) => t.id === id);
@@ -27,3 +27,12 @@ await catalog.removeCategory('c-twarz'); assert.equal(svc('s-kobido').categoryId
 await catalog.saveTherapist({ ...th('t-nowy-4'), name: 'Kasia', active: true }); assert.equal(getCatalog().therapists.filter((t) => t.active).length, 4); ok('15 nowy masażysta: wpisz imię, włącz — gotowe');
 assert.equal(await catalog.linkTherapistAccount('t-darek', ' darek@example.com '), 'linked'); assert.equal(th('t-darek').accountEmail, 'darek@example.com'); ok('16 powiązanie konta masażysty (bez spacji)');
 assert.equal(await catalog.linkTherapistAccount('t-darek', ''), 'unlinked'); assert.equal(th('t-darek').accountEmail, null); ok('17 odłączenie konta');
+// cennik masażysty (0025)
+const v60 = svc('s-relaks').variants[0], v90 = svc('s-relaks').variants[1];
+await setTherapistPrice('t-ania', v60.id, true, 150); await setTherapistPrice('t-ania', v90.id, false, null);
+assert.equal(priceFor(th('t-ania'), v60), 150); assert.equal(priceFor(th('t-siergiej'), v60), 170); assert.equal(offersVariant(th('t-ania'), v90), false);
+ok('18 cennik masażysty: własna cena 60 min, bez 90 min, inni bez zmian');
+assert.equal(priceText([th('t-ania'), th('t-siergiej')], v60), '150–170 zł'); assert.equal(priceText([th('t-ania')], v60), '150 zł');
+assert.equal(priceText([th('t-ania'), th('t-siergiej')], v90), '240 zł'); ok('19 „Dowolna osoba”: zakres cen; 90 min tylko u tych, którzy robią');
+await setTherapistPrice('t-ania', v60.id, true, null); assert.equal(priceFor(th('t-ania'), v60), 170); assert.ok(!th('t-ania').prices[v60.id]);
+await assert.rejects(setTherapistPrice('t-ania', v60.id, true, -1), /od 0 do 5000/); ok('20 pusta cena = cena Zapiecka; ujemna odrzucona');

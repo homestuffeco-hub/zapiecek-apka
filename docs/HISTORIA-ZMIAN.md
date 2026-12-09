@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 09.12.2026 — własne ceny masażystów („mały kraj”, krok 2)
+
+- **Każdy masażysta ma swój cennik:** Panel → „Moje masaże i ceny”. Zaznacza, które masaże robi, w jakim czasie
+  (np. tylko 60 min, bez 90 min) i wpisuje swoją cenę. Puste pole = cena Zapiecka. Opisy masaży zostają wspólne.
+- Klient widzi cenę konkretnej osoby: na profilu masażysty, przy wyborze czasu („150 zł” albo „150–170 zł”,
+  gdy wybrał „Dowolna osoba”) i w podsumowaniu. Na liście masaży „od …” liczy się z cen wszystkich masażystów.
+- Cena zapisuje się w chwili rezerwacji — późniejsza zmiana cennika nie rusza już umówionych wizyt.
+  Bon, dukaty i rozliczenie same liczą się od ceny masażysty.
+- Właściciel może poprawić cennik każdej osoby: Panel → Masażyści → (osoba) → „Masaże i ceny tej osoby”.
+
 ## 09.12.2026 — profil masażysty („mały kraj”, krok 1)
 
 - **Każdy masażysta ma swój profil:** zdjęcie, zdjęcie w tle, imię, krótki opis, „O mnie” i własny kolor
