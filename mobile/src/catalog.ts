@@ -39,6 +39,9 @@ export type Therapist = {
   color: string;
   hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe
   accountEmail?: string | null; // konto do logowania (widzi tylko właściciel i sam masażysta)
+  about?: string; // dłuższy opis „o mnie” (migracja 0024)
+  photo?: string | null; // ścieżka w koszu „media” (adres: src/media.ts → mediaUrl)
+  cover?: string | null; // zdjęcie w tle profilu
 };
 export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
 
@@ -264,3 +267,20 @@ export const catalog = {
   },
   resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms }); },
 };
+
+// Profil masażysty („mały kraj”, migracja 0024): masażysta zapisuje swój, właściciel — każdy (z id).
+// Tylko podane pola; photoPath / coverPath = null usuwa zdjęcie.
+export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null };
+export async function saveTherapistProfile(p: ProfilePatch) {
+  if (live()) { await call('therapist_save_profile', { p }); return refresh(); }
+  const id = p.id ?? state.therapists[0]?.id;
+  commit({ ...state, therapists: state.therapists.map((t) => (t.id !== id ? t : {
+    ...t,
+    ...(p.name !== undefined ? { name: p.name.trim() } : {}),
+    ...(p.bio !== undefined ? { bio: p.bio.trim() } : {}),
+    ...(p.about !== undefined ? { about: p.about.trim() } : {}),
+    ...(p.color !== undefined ? { color: p.color.toUpperCase() } : {}),
+    ...(p.photoPath !== undefined ? { photo: p.photoPath } : {}),
+    ...(p.coverPath !== undefined ? { cover: p.coverPath } : {}),
+  })) });
+}

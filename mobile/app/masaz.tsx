@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { bookMassage, useAvailability } from '@/src/availability';
@@ -31,10 +31,13 @@ export default function MassageScreen() {
   const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
   const staff = cat.therapists.filter((t) => t.active);
 
+  // z profilu masażysty: /masaz?t=<masażysta>&s=<masaż>
+  const params = useLocalSearchParams<{ t?: string; s?: string }>();
+  const startService = services.find((x) => x.id === params.s) ?? services[0];
   const [catId, setCatId] = useState<string>('all');
-  const [serviceId, setServiceId] = useState(services[0]?.id);
-  const [variantId, setVariantId] = useState<string | undefined>(services[0]?.variants[0]?.id);
-  const [who, setWho] = useState<string>('any');
+  const [serviceId, setServiceId] = useState(startService?.id);
+  const [variantId, setVariantId] = useState<string | undefined>(startService?.variants[0]?.id);
+  const [who, setWho] = useState<string>(params.t && staff.some((x) => x.id === params.t) ? params.t : 'any');
   // null = sam wybierz pierwszy dzień z wolnymi godzinami (wcześniej zawsze „jutro”, nawet gdy jutro nikt nie pracuje)
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
@@ -146,6 +149,7 @@ export default function MassageScreen() {
           <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />
           {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
         </View>
+        {who !== 'any' ? <TextLink label={`Poznaj: ${staff.find((x) => x.id === who)?.name ?? ''} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: who } })} /> : null}
 
         <SectionTitle>3. Dzień</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

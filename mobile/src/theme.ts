@@ -50,6 +50,8 @@ export function readable(color: string, backs: string[], dark: boolean, min = 4.
   return dark ? '#FFFFFF' : '#000000';
 }
 const bestOn = (bg: string, a: string, b: string) => (contrast(a, bg) >= contrast(b, bg) ? a : b);
+// Napis na dowolnym kolorze (np. kolor masażysty na przycisku): biały albo prawie czarny — co czytelniejsze.
+export const onColor = (bg: string) => (isHex(bg) ? bestOn(bg, '#FFFFFF', '#1C1714') : '#FFFFFF');
 
 // Paleta z własnym kolorem przewodnim (właściciel albo klient): baza ciemna jak „Drewno” albo jasna jak „Len”.
 export function customPalette(accent: string, dark: boolean): Palette {

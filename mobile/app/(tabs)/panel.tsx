@@ -48,6 +48,7 @@ function TherapistPanel({ name }: { name: string }) {
   const items = [
     { label: 'Mój plan dnia', sub: 'moi klienci i dyżury, dzień po dniu', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
+    { label: 'Mój profil', sub: 'zdjęcie, opis, kolor — tak widzą Cię klienci', to: '/profil' },
   ] as const;
   return (
     <>

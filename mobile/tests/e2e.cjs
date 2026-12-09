@@ -370,6 +370,18 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/p-portfel.png', fullPage: true });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
 
+    // --- profil masażysty (0024): właściciel poprawia opis, klient widzi profil ---
+    await go('/profil?id=' + psql("select md5('zapiecek:t-siergiej')::uuid"));
+    await pg.getByLabel('O mnie', { exact: true }).fill('Masaż sportowy i głęboki. Pomagam po treningu.');
+    await pg.getByLabel('Kolor #3F8C8C').click();
+    await pg.getByText('Zapisz profil', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select about || ' ' || color from providers where id = md5('zapiecek:t-siergiej')::uuid") === 'Masaż sportowy i głęboki. Pomagam po treningu. #3F8C8C',
+      'profil: opis i kolor masażysty zapisane w bazie');
+    check((await body()).includes('wysyłanie plików nie działa'), 'profil: w podglądzie jasna informacja, że zdjęcia dodaje się w aplikacji');
+    await pg.getByText('Zobacz, jak widzą mnie klienci', { exact: true }).click(); await pg.waitForTimeout(1800);
+    t = await body();
+    check(t.includes('masaż sportowy i głęboki') && t.includes('zarezerwuj u: siergiej'), 'profil: klient widzi opis i przycisk rezerwacji u masażysty');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
@@ -452,6 +464,13 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
   }
 
   if (mode === 'demo') {
+    // --- profil masażysty: Rezerwuj → Nasi masażyści → profil → rezerwacja u niej ---
+    await go('/rezerwuj');
+    check((await body()).includes('nasi masażyści'), 'demo: Rezerwuj — „Nasi masażyści”');
+    await pg.getByLabel('Ania — profil').click(); await pg.waitForTimeout(1500);
+    await pg.getByText(/^Zarezerwuj u: Ania/).click(); await pg.waitForTimeout(1500);
+    check((await body()).includes('poznaj: ania'), 'demo: z profilu do rezerwacji z wybraną masażystką');
+
     // --- wygląd: własne kolory klienta na tym telefonie ---
     await go('/wyglad');
     await pg.getByLabel('Las — zieleń i mech').click(); await pg.waitForTimeout(3000);

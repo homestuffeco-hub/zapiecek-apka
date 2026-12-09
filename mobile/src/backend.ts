@@ -28,6 +28,8 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 export const onBackendChange = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getMode = () => mode;
+// klient Supabase (tylko tryb live) — do wysyłania zdjęć w Storage (src/media.ts)
+export const getSupabase = () => client;
 
 // ---------- start ----------
 export function initBackend(): Promise<Mode> {

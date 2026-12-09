@@ -1,0 +1,115 @@
+// „Mój profil” — masażysta sam opisuje siebie (migracja 0024): imię, krótki opis, „o mnie”, kolor, zdjęcia.
+// Właściciel otwiera ten sam ekran z ?id= i może poprawić każdy profil.
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, ModeBadge } from '@/src/admin-ui';
+import { saveTherapistProfile, useCatalog } from '@/src/catalog';
+import { canUpload, mediaUrl, pickAndUploadProviderImage, removeMedia } from '@/src/media';
+import { Avatar } from '@/src/profile-ui';
+import { useSession } from '@/src/session';
+import { SWATCHES } from '@/src/theme-ui';
+import { notify } from '@/src/ui';
+
+const COLORS = ['#9A5F24', ...SWATCHES];
+
+export default function ProfileEditScreen() {
+  const s = useSession();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const cat = useCatalog();
+  const targetId = s.isOwner && id ? id : s.me?.therapistId ?? (s.isOwner ? id : undefined);
+  const t = cat.therapists.find((x) => x.id === targetId);
+  const [form, setForm] = useState({ name: '', bio: '', about: '', color: '#9A5F24' });
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { if (t) setForm({ name: t.name, bio: t.bio ?? '', about: t.about ?? '', color: t.color }); }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const header = <Stack.Screen options={{ title: s.isOwner && id ? `Profil: ${t?.name ?? ''}` : 'Mój profil', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!t) {
+    return (
+      <View style={[as.screen, as.content]}>{header}
+        <Card><Text style={as.body}>{s.ready ? 'To konto nie jest kontem masażysty. Właściciel łączy konto w Panel → Masażyści → „Konto do logowania”.' : 'Wczytuję…'}</Text></Card>
+      </View>
+    );
+  }
+
+  const changed = form.name !== t.name || form.bio !== (t.bio ?? '') || form.about !== (t.about ?? '') || form.color.toUpperCase() !== t.color.toUpperCase();
+  const save = async () => {
+    setBusy('save');
+    try {
+      await saveTherapistProfile({ id: t.id, name: form.name, bio: form.bio, about: form.about, color: form.color });
+      notify('Zapisano', 'Klienci widzą już nowy profil.');
+    } catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(null); }
+  };
+  const image = async (kind: 'photo' | 'cover') => {
+    setBusy(kind);
+    try {
+      const path = await pickAndUploadProviderImage(t.id, kind);
+      if (!path) return;
+      const old = kind === 'photo' ? t.photo : t.cover;
+      await saveTherapistProfile(kind === 'photo' ? { id: t.id, photoPath: path } : { id: t.id, coverPath: path });
+      removeMedia(old);
+    } catch (e) { notify('Zdjęcie', (e as Error).message); } finally { setBusy(null); }
+  };
+  const dropImage = async (kind: 'photo' | 'cover') => {
+    const old = kind === 'photo' ? t.photo : t.cover;
+    try {
+      await saveTherapistProfile(kind === 'photo' ? { id: t.id, photoPath: null } : { id: t.id, coverPath: null });
+      removeMedia(old);
+    } catch (e) { notify('Nie udało się', (e as Error).message); }
+  };
+  const cover = mediaUrl(t.cover);
+
+  return (
+    <View style={as.screen}>
+      {header}
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <Text style={as.h1}>{s.isOwner && id ? `Profil: ${t.name}` : 'Mój profil'}</Text>
+        <Text style={as.hint}>Tak przedstawiasz się klientom. Opisz siebie i swoje masaże — klient wybiera człowieka, nie tylko godzinę.</Text>
+
+        <Card>
+          <View style={{ height: 110, borderRadius: 14, overflow: 'hidden', backgroundColor: form.color }}>
+            {cover ? <Image source={{ uri: cover }} resizeMode="cover" style={{ width: '100%', height: '100%' }} /> : null}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Avatar t={{ ...t, color: form.color, name: form.name }} size={72} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <Btn label={busy === 'photo' ? 'Wysyłam…' : t.photo ? 'Zmień zdjęcie' : 'Dodaj zdjęcie'} kind="secondary" disabled={!!busy} onPress={() => image('photo')} />
+              <Btn label={busy === 'cover' ? 'Wysyłam…' : t.cover ? 'Zmień zdjęcie w tle' : 'Dodaj zdjęcie w tle'} kind="secondary" disabled={!!busy} onPress={() => image('cover')} />
+            </View>
+          </View>
+          {t.photo || t.cover ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {t.photo ? <Btn label="Usuń zdjęcie" kind="secondary" style={{ flex: 1 }} onPress={() => dropImage('photo')} /> : null}
+              {t.cover ? <Btn label="Usuń tło" kind="secondary" style={{ flex: 1 }} onPress={() => dropImage('cover')} /> : null}
+            </View>
+          ) : null}
+          {!canUpload() ? <Text style={as.hint}>Zdjęcia dodasz w aplikacji na telefonie, po zalogowaniu (tu, w podglądzie, wysyłanie plików nie działa).</Text> : null}
+        </Card>
+
+        <Card>
+          <Field label="Imię" value={form.name} max={40} onChangeText={(v) => setForm({ ...form, name: v })} />
+          <Field label="Krótko o mnie" hint="Jedno zdanie pod imieniem" value={form.bio} max={200}
+            onChangeText={(v) => setForm({ ...form, bio: v })} />
+          <Field label="O mnie" hint="Kim jesteś i jak pracujesz" value={form.about} max={2000} multiline
+            onChangeText={(v) => setForm({ ...form, about: v })} />
+        </Card>
+
+        <Card>
+          <Text style={as.h2}>Mój kolor</Text>
+          <Text style={as.hint}>Twój wyróżnik: tło profilu, przycisk „Zarezerwuj” i oznaczenie w kalendarzu.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {COLORS.map((c) => (
+              <Pressable key={c} accessibilityRole="radio" accessibilityState={{ selected: form.color.toUpperCase() === c }} accessibilityLabel={`Kolor ${c}`}
+                onPress={() => setForm({ ...form, color: c })}
+                style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c, borderWidth: form.color.toUpperCase() === c ? 4 : 0, borderColor: A.text }} />
+            ))}
+          </View>
+        </Card>
+
+        <Btn label={busy === 'save' ? 'Zapisuję…' : changed ? 'Zapisz profil' : 'Zapisane'} disabled={!changed || !!busy} onPress={save} />
+        <Btn label="Zobacz, jak widzą mnie klienci" kind="secondary" onPress={() => router.push({ pathname: '/masazysta', params: { id: t.id } })} />
+      </ScrollView>
+    </View>
+  );
+}

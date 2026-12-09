@@ -133,6 +133,13 @@ function AdminTherapistEdit() {
 
         {!isNew ? (
           <Card>
+            <Label hint="Zdjęcie, zdjęcie w tle, opis „o mnie” i kolor. Masażysta z kontem zmienia to sam w swoim panelu.">Profil dla klientów</Label>
+            <Btn label="Otwórz profil" kind="secondary" onPress={() => router.push({ pathname: '/profil', params: { id: t.id } })} />
+          </Card>
+        ) : null}
+
+        {!isNew ? (
+          <Card>
             <Label hint="Masażysta zakłada konto w aplikacji (Konto → Załóż konto), a Ty wpisujesz tu jego e-mail. Wtedy po zalogowaniu widzi i zmienia tylko swój grafik.">
               Konto do logowania
             </Label>

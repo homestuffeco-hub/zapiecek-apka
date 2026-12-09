@@ -47,6 +47,14 @@
         {
           "color": "#D9A05B"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Zapiecek potrzebuje dostępu do zdjęć, żeby dodać zdjęcie do Twojego profilu.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

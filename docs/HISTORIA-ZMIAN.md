@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 09.12.2026 — profil masażysty („mały kraj”, krok 1)
+
+- **Każdy masażysta ma swój profil:** zdjęcie, zdjęcie w tle, imię, krótki opis, „O mnie” i własny kolor
+  (tło profilu i przycisk „Zarezerwuj u…”). Pod spodem jego masaże z cenami — dotknięcie otwiera rezerwację u niego.
+- **Masażysta uzupełnia profil sam:** zakładka Panel → „Mój profil”. Właściciel może poprawić każdy profil:
+  Panel → Masażyści → (osoba) → „Otwórz profil”.
+- Klienci znajdą profile w zakładce Rezerwuj → „Nasi masażyści” i na ekranie masażu („Poznaj: … — profil”).
+- Zdjęcia trafiają do bezpiecznego schowka: każdy masażysta może wgrać zdjęcia tylko do swojego profilu.
+  W podglądzie na claude.ai zdjęć nie da się wysłać — działa to w aplikacji na telefonie.
+
 ## 08.12.2026 — pierwszy feedback klienta
 
 - **Zakładka „Panel” na dole ekranu.** Widzą ją tylko właściciel i masażyści po zalogowaniu — klienci nie.
