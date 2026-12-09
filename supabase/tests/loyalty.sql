@@ -5,6 +5,8 @@ create function public.t_entries() returns setof dukat_entries language sql secu
 create function public.t_booking(p uuid) returns bookings language sql security definer as 'select * from bookings where id = p';
 create function public.t_vouchers() returns setof vouchers language sql security definer as 'select * from vouchers';
 create function public.t_bal(p uuid) returns int language sql security definer as 'select dukat_balance(p)';
+-- 0026: osobne portfele — saldo u masażysty
+create function public.t_balp(p uuid, pr uuid) returns int language sql security definer as 'select dukat_balance(p, pr)';
 create function public.t_mult(p timestamptz) returns numeric language sql security definer as 'select loyalty_multiplier(p)';
 grant execute on function push_tick() to tester;
 
@@ -26,7 +28,7 @@ select upper(referral_code) as ccode from profiles where id = '00000000-0000-000
 select (now() at time zone 'Europe/Warsaw')::date as today, (now() at time zone 'Europe/Warsaw')::date + 2 as d2,
        (now() at time zone 'Europe/Warsaw')::date + 3 as d3,
        md5('zapiecek:s-relaks')::uuid as relaks, md5('zapiecek:v-relaks-60')::uuid as v60,
-       md5('zapiecek:po-relaks-5')::uuid as po_relaks,
+       md5('zapiecek:po-relaks-5')::uuid as po_relaks, md5('zapiecek:t-ania')::uuid as tania,
        (date_trunc('week', now() at time zone 'Europe/Warsaw') + interval '7 days 10 hours') at time zone 'Europe/Warsaw' as mon10,
        (date_trunc('week', now() at time zone 'Europe/Warsaw') + interval '7 days 13 hours') at time zone 'Europe/Warsaw' as mon13,
        (date_trunc('week', now() at time zone 'Europe/Warsaw') + interval '7 days 15 hours') at time zone 'Europe/Warsaw' as mon15,
@@ -66,20 +68,26 @@ set test.uid = :'A';
 select book_appointment(:'relaks'::uuid, md5('zapiecek:g1')::uuid, md5('zapiecek:t-ania')::uuid, :'mon13'::timestamptz, '{}', null, :'v60'::uuid) as bm \gset
 select pg_temp.check((select (b->>'due')::numeric = 170 and b->>'settled' = 'false' from jsonb_array_elements(app_my_bookings()) b where b->>'id' = :'bm'),
   'Moje wizyty: do zapłaty 170 zł');
-select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L)', :'bm'), 'co najmniej 100 dukatów', 'za mało dukatów (50) — wymiana od 100');
+select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L)', :'bm'), 'co najmniej 100 dukatów u: Ania', 'masaż u Ani: dukaty powitalne Zapiecka się nie liczą (osobne portfele, 0026)');
 set test.uid = :'OWNER';
 select pg_temp.expect_error(format('select admin_adjust_dukaty(%L, 100, %L)', :'A', ''), 'Wpisz powód', 'korekta bez powodu odrzucona');
 select (admin_adjust_dukaty(:'A', 950, 'Przeprosiny za spóźnienie')->>'balance')::int as bal \gset
 select pg_temp.check(:bal = 1000 and exists (select 1 from t_msgs() where user_id = :'A' and title like 'Prezent od Zapiecka%' and body like '%Przeprosiny%'),
   'właściciel dodaje 950 dukatów z powodem → 1000, klient dostaje powiadomienie');
+-- portfel u Ani (0026): właściciel dopisuje 50 + 950
+select admin_adjust_dukaty(:'A', 50, 'Pierwszy prezent', :'tania') is not null as x \gset
+select admin_adjust_dukaty(:'A', 950, 'Przeprosiny za spóźnienie', :'tania') is not null as x \gset
+select pg_temp.check(t_balp(:'A', :'tania') = 1000 and t_bal(:'A') = 1000
+  and exists (select 1 from t_msgs() where user_id = :'A' and title like 'Prezent 🎁 — dukaty u: Ania%'), 'portfel u Ani: 1000 dukatów, portfel Zapiecka osobno');
 set test.uid = :'A';
 select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L, 99)', :'bm'), 'Najmniej 100', 'mniej niż 100 dukatów naraz odrzucone');
 select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L, 900)', :'bm'), 'najwyżej 850 dukatów', 'najwyżej połowa ceny (85 zł = 850 dukatów)');
 select pay_booking_with_dukaty(:'bm', 300) as r \gset
 select pg_temp.check((:'r'::jsonb->>'value')::numeric = 30 and (:'r'::jsonb->>'toPay')::numeric = 140 and (:'r'::jsonb->>'balance')::int = 700,
   '300 dukatów = 30 zł rabatu, do zapłaty 140 zł, zostaje 700');
-select pg_temp.check((select (t_entries).remaining from (select t_entries()) x where (t_entries).kind = 'welcome' and (t_entries).client_id = :'A') = 0,
-  'najpierw wydawane najstarsze dukaty (powitalne)');
+select pg_temp.check((select (t_entries).remaining from (select t_entries()) x where (t_entries).note = 'Pierwszy prezent' and (t_entries).client_id = :'A') = 0
+  and (select (t_entries).remaining from (select t_entries()) x where (t_entries).kind = 'welcome' and (t_entries).client_id = :'A') = 50,
+  'najpierw wydawane najstarsze dukaty w portfelu Ani; powitalne Zapiecka nietknięte');
 select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L, 100)', :'bm'), 'już częściowo opłacona dukatami', 'drugi raz dukatami nie');
 set test.uid = :'B';
 select pg_temp.expect_error(format('select pay_booking_with_dukaty(%L, 100)', :'bm'), 'Nie ma takiej rezerwacji', 'cudzej wizyty nie opłacisz');
@@ -95,7 +103,7 @@ select pg_temp.check((:'rv'::jsonb->>'paid')::numeric = 100 and (:'rv'::jsonb->>
   'bon 100 zł po rabacie 30 zł: do zapłaty na miejscu 40 zł');
 -- rezygnacja z dukatów: wracają
 select unpay_booking_dukaty(:'bm') is null as x \gset
-select pg_temp.check(t_bal(:'A') = 1000 and (select (b->>'due')::numeric from jsonb_array_elements(app_my_bookings()) b where b->>'id' = :'bm') = 70,
+select pg_temp.check(t_balp(:'A', :'tania') = 1000 and (select (b->>'due')::numeric from jsonb_array_elements(app_my_bookings()) b where b->>'id' = :'bm') = 70,
   'rezygnacja z dukatów: wracają wszystkie 300, do zapłaty 70 zł');
 select pay_booking_with_dukaty(:'bm') as r2 \gset
 select pg_temp.check((:'r2'::jsonb->>'points')::int = 700 and (:'r2'::jsonb->>'toPay')::numeric = 0,
@@ -105,13 +113,13 @@ select pay_booking_with_dukaty(:'bm', 300) is not null as x \gset
 -- odwołanie oddaje dukaty
 select book_sauna_evening(:'d2', 2) as bsa \gset
 select pay_booking_with_dukaty(:'bsa', 200) is not null as x \gset
-select pg_temp.check(t_bal(:'A') = 500, 'sauna 2 × 60 zł: 200 dukatów = 20 zł');
+select pg_temp.check(t_bal(:'A') = 800 and t_balp(:'A', :'tania') = 700, 'sauna 2 × 60 zł: 200 dukatów z portfela Zapiecka = 20 zł');
 select cancel_booking(:'bsa') is null as x \gset
-select pg_temp.check(t_bal(:'A') = 700, 'odwołana rezerwacja: dukaty wracają');
+select pg_temp.check(t_bal(:'A') = 1000, 'odwołana rezerwacja: dukaty wracają');
 
 -- ===== Rozliczenie wizyty =====
 set test.uid = :'A';
-select pg_temp.expect_error(format('select admin_settle_booking(%L, 40, %L)', :'bm', 'cash'), 'Tylko właściciel', 'klient nie rozlicza');
+select pg_temp.expect_error(format('select admin_settle_booking(%L, 40, %L)', :'bm', 'cash'), 'Nie ma takiej rezerwacji', 'klient nie rozlicza');
 set test.uid = :'OWNER';
 select pg_temp.expect_error(format('select admin_settle_booking(%L, 40)', :'bm'), 'jak klient zapłacił', 'kwota bez sposobu płatności odrzucona');
 select pg_temp.expect_error(format('select admin_settle_booking(%L, -5, %L)', :'bm', 'cash'), 'Wpisz kwotę', 'ujemna kwota odrzucona');
@@ -130,10 +138,11 @@ select pg_temp.expect_error(format('select unpay_booking_dukaty(%L)', :'bm'), 'N
 select pg_temp.check((select b->>'settled' = 'true' from jsonb_array_elements(app_my_bookings()) b where b->>'id' = :'bm'), 'Moje wizyty: rozliczona');
 set test.uid = :'OWNER';
 select admin_unsettle_booking(:'bm') as u \gset
-select pg_temp.check(t_bal(:'A') = 700 and (select payment = 'unpaid' and settled_at is null from t_booking(:'bm'))
-  and (admin_client_wallet(:'A')->'card'->>'count')::int = 0, 'cofnięcie rozliczenia: dukaty i pieczątka cofnięte');
+select pg_temp.check(t_balp(:'A', :'tania') = 700 and (select payment = 'unpaid' and settled_at is null from t_booking(:'bm'))
+  and (select (t->'card'->>'count')::int from jsonb_array_elements(admin_client_wallet(:'A')->'therapists') t where t->>'id' = :'tania') = 0,
+  'cofnięcie rozliczenia: dukaty i pieczątka u Ani cofnięte');
 select admin_settle_booking(:'bm', 40, 'card') is not null as x \gset
-select pg_temp.check(t_bal(:'A') = 740, 'ponowne rozliczenie (kartą): +40');
+select pg_temp.check(t_balp(:'A', :'tania') = 740 and t_bal(:'A') = 1000, 'ponowne rozliczenie (kartą): +40 w portfelu u Ani');
 
 -- ===== Kampanie =====
 select pg_temp.expect_error($q$select admin_save_campaign('{"title": "Nic", "startsOn": "2026-01-01", "endsOn": "2026-01-31"}')$q$,
@@ -153,13 +162,13 @@ select admin_settle_booking(:'bsb', 120, 'blik') as sb \gset
 select pg_temp.check((:'sb'::jsonb->>'points')::int = 240 and (:'sb'::jsonb->>'multiplier')::numeric = 2,
   'kampania ×2: 120 zł = 240 dukatów');
 select pg_temp.check(t_bal(:'B') = 50 + 240 + 100, 'Bartek: powitanie 50 + wizyta 240 + prezent za polecenie 100');
-select pg_temp.check(t_bal(:'A') = 740 + 100 and exists (select 1 from t_msgs() where user_id = :'A' and title like 'Twoje polecenie zadziałało%'),
+select pg_temp.check(t_bal(:'A') = 1000 + 100 and exists (select 1 from t_msgs() where user_id = :'A' and title like 'Twoje polecenie zadziałało%'),
   'Ala: +100 za polecenie i powiadomienie');
 set test.uid = :'B';
 select book_sauna_evening(:'d3', 1) as bsb2 \gset
 set test.uid = :'OWNER';
 select admin_settle_booking(:'bsb2', 60, 'cash') is not null as x \gset
-select pg_temp.check(t_bal(:'B') = 390 + 120 and t_bal(:'A') = 840, 'polecenie nagradzane tylko raz (pierwsza wizyta)');
+select pg_temp.check(t_bal(:'B') = 390 + 120 and t_bal(:'A') = 1100, 'polecenie nagradzane tylko raz (pierwsza wizyta)');
 -- kampania tylko w wybrane dni i godziny
 select admin_save_campaign(jsonb_build_object('id', :'camp', 'title', 'Lato w Zapiecku', 'startsOn', :'today'::date - 1, 'endsOn', :'today'::date + 60,
   'multiplier', 2, 'weekdays', jsonb_build_array(1), 'hourFrom', 10, 'hourTo', 12)) is not null as x \gset
@@ -168,10 +177,11 @@ select admin_delete_campaign(:'camp') is null as x \gset
 select pg_temp.check(jsonb_array_length(admin_loyalty()->'campaigns') = 0, 'kampania usunięta');
 
 -- ===== Karta wizyt i nagroda =====
--- Ala ma 1 pieczątkę; właściciel dopisuje 2 (np. wizyty sprzed aplikacji) → 3
+-- Ala: pieczątka za masaż jest na karcie u Ani (0026); na karcie Zapiecka właściciel dopisuje 3 (np. wizyty sprzed aplikacji)
 select admin_adjust_stamps(:'A', 1, 'Wizyta sprzed aplikacji') is not null as x \gset
+select admin_adjust_stamps(:'A', 1) is not null as x \gset
 select (admin_adjust_stamps(:'A', 1)->'card'->>'count')::int as cnt \gset
-select pg_temp.check(:cnt = 3, 'ręczne pieczątki: 3/7');
+select pg_temp.check(:cnt = 3, 'ręczne pieczątki: 3/7 (karta Zapiecka; masaż liczy się na karcie u Ani)');
 select pg_temp.check((select (x->'card'->>'count')::int from admin_adjust_stamps(:'A', -1) x) = 2, 'zdjęcie pieczątki: 2/7');
 select admin_adjust_stamps(:'A', 1) is not null as x \gset
 -- martwy sezon: karta 3 wizyt → Ala ma komplet od razu
@@ -201,7 +211,8 @@ select admin_settle_booking(:'bc', 0) as s3 \gset
 select pg_temp.check((:'s3'::jsonb->>'points')::int = 0 and (:'s3'::jsonb->>'stamp')::boolean, 'wizyta z bonu podarunkowego: pieczątka, 0 dukatów');
 -- odwołanie rozliczonej wizyty cofa nagrody
 select cancel_booking(:'bc') is null as x \gset
-select pg_temp.check((admin_client_wallet(:'C')->'card'->>'count')::int = 0, 'odwołana rozliczona wizyta: pieczątka cofnięta');
+select pg_temp.check(coalesce((select (t->'card'->>'count')::int from jsonb_array_elements(admin_client_wallet(:'C')->'therapists') t where t->>'id' = :'tania'), 0) = 0,
+  'odwołana rozliczona wizyta: pieczątka u Ani cofnięta');
 select admin_delete_campaign(:'dead') is null as x \gset
 
 -- ===== Zakupy w aplikacji =====
