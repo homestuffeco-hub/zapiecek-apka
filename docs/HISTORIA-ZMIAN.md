@@ -3,6 +3,20 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 09.12.2026 — karnety u masażysty („mały kraj”, krok 5 — ostatni)
+
+- **Każdy masażysta może sprzedawać swoje karnety:** Panel → „Moje karnety”. Wybiera masaż (tylko te, które robi),
+  czas albo „każdy czas”, liczbę masaży, cenę (podpowiedź „5 w cenie 4” liczona z jego cennika) i ważność.
+  Może karnet ukryć, pokazać albo usunąć (sprzedane karnety zostają ważne).
+- **Zamówienia przychodzą do masażysty:** dostaje powiadomienie, a po zapłacie oznacza karnet jako opłacony
+  (gotówka / karta / BLIK / przelew) — klient od razu dostaje „Karnet gotowy”. Widzi też aktywne karnety swoich klientów.
+- **Karnet u masażysty działa tylko u tej osoby.** W sklepie klient widzi dopisek „Karnet u: Ania”. Przy rezerwacji
+  „Zapłać karnetem” pojawia się tylko przy wizycie u tej osoby, a gdy klient wybrał „Dowolna osoba”, aplikacja podpowiada:
+  „Masz karnet u: Ania — wybierz tę osobę”. Bazy nie da się oszukać — karnet Ani nie zapłaci za masaż u kogoś innego.
+- Dukaty za zakup takiego karnetu trafiają do portfela u tego masażysty.
+- Właściciel dalej widzi i obsługuje wszystkie karnety (Panel → Karnety), a dodając karnet w ofercie może wybrać „U kogo”.
+- Karnety Zapiecka (sauna, wydarzenia, masaż u każdego) działają jak dotąd.
+
 ## 09.12.2026 — masażysta rozlicza swoje wizyty, osobne dukaty („mały kraj”, kroki 3–4)
 
 - **Masażysta sam rozlicza swoje masaże:** w swoim Planie dnia dotyka „Rozlicz” (kwota i sposób płatności).
