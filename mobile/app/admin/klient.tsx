@@ -50,6 +50,7 @@ function ClientWalletView() {
               <Text style={as.hint}>{[w.email, w.phone, w.birthDate ? `urodziny ${plDate(w.birthDate).slice(0, 5)}` : null].filter(Boolean).join(' · ')}</Text>
               {w.phone ? <Btn kind="link" label={`Zadzwoń: ${w.phone}`} onPress={() => Linking.openURL(`tel:${w.phone!.replace(/[^+0-9]/g, '')}`)} /> : null}
               <Text style={{ fontSize: 26, fontWeight: '800', color: A.text }}>{dukaty(w.balance)} = {zl(w.value)}</Text>
+              <Text style={as.hint}>Portfel Zapiecka{w.therapists.length ? ` · u masażystów: ${w.therapists.map((t) => `${t.name} ${dukaty(t.balance)}, karta ${t.card.count}/${t.card.size}`).join(' · ')}` : ''}</Text>
               <Text style={as.body}>{w.visits} rozliczonych wizyt · zapłacił na miejscu {zl(w.spent)}</Text>
               <Text style={as.hint}>{[w.referredBy ? `polecił(a): ${w.referredBy}` : null, w.friends ? `poleconych osób: ${w.friends}` : null].filter(Boolean).join(' · ') || 'Bez poleceń'}</Text>
             </Card>

@@ -19,6 +19,7 @@ export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
   seats: number | null; price: number | null; // wieczór i wydarzenie: cena za osobę × seats
   therapist: string | null; room: string | null; start: string | null; end: string | null;
+  therapistId?: string | null; // 0026: masaż → portfel dukatów tego masażysty
   pass?: { number: number; title: string; entries: number } | null; // opłacone karnetem (app_my_bookings → booking_pass)
   voucher?: { number: number; title: string; kind: 'amount' | 'service'; amount: number | null } | null; // opłacone bonem (0020)
   serviceId?: string | null; variantId?: string | null;

@@ -3,6 +3,19 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 09.12.2026 — masażysta rozlicza swoje wizyty, osobne dukaty („mały kraj”, kroki 3–4)
+
+- **Masażysta sam rozlicza swoje masaże:** w swoim Planie dnia dotyka „Rozlicz” (kwota i sposób płatności).
+  Widzi też **swój utarg**: Panel → „Mój utarg” (dziś, 7 dni, miesiąc). Właściciel widzi utarg całości
+  i osobno każdego masażysty (Panel → Program lojalnościowy → Utarg).
+- **Osobne portfele dukatów:** Zapiecek (sauna, wydarzenia, bony, karnety, powitanie, urodziny, polecenia)
+  i każdy masażysta osobno. Dukaty za masaż u Ani są „u Ani” i płaci się nimi tylko za masaże u Ani.
+- **Masażysta sam ustala zasady swojego programu:** Panel → „Moje dukaty” (włączony/wyłączony, ile dukatów za 1 zł,
+  ile warte, do jakiej części ceny, ważność, karta wizyt i nagroda). Na start zasady są takie jak w Zapiecku,
+  więc dla klientów nic się nie zmienia, dopóki masażysta czegoś nie zmieni.
+- Nagroda z karty wizyt masażysty to bon ważny tylko u niego.
+- Klient widzi w „Moim portfelu” swoje dukaty i karty wizyt u każdego masażysty.
+
 ## 09.12.2026 — własne ceny masażystów („mały kraj”, krok 2)
 
 - **Każdy masażysta ma swój cennik:** Panel → „Moje masaże i ceny”. Zaznacza, które masaże robi, w jakim czasie

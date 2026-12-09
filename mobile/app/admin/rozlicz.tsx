@@ -3,14 +3,23 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, ModeBadge, Pill } from '@/src/admin-ui';
+import { useSession } from '@/src/session';
 import { dukaty, METHOD_LABEL, METHODS, mult, settleBooking, unsettleBooking, zl, type PayMethod } from '@/src/loyalty';
 import { confirmAsk, notify } from '@/src/ui';
 
 type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; dukaty?: string; sa?: string; sm?: string; client?: string };
 
+// Właściciel — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
 export default function SettleScreen() {
-  return <OwnerGate title="Rozlicz wizytę"><Settle /></OwnerGate>;
+  const s = useSession();
+  if (s.isOwner || s.me?.therapistId) return <Settle />;
+  return (
+    <View style={[as.screen, as.content]}>
+      <Stack.Screen options={{ title: 'Rozlicz wizytę', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel i masażyści.' : 'Wczytuję…'}</Text></Card>
+    </View>
+  );
 }
 
 const parseAmount = (t: string) => {
@@ -36,7 +45,7 @@ function Settle() {
     try {
       const r = await settleBooking(p.b, value, method);
       const msg = !r.client ? `${zl(value)} w utargu. Gość nie ma konta w aplikacji — dukaty się nie naliczyły.`
-        : [r.points > 0 ? `Klient dostał +${dukaty(r.points)}${r.multiplier > 1 ? ` (kampania ${mult(r.multiplier)})` : ''}.` : 'Bez dukatów (0 zł na miejscu).',
+        : [r.points > 0 ? `Klient dostał +${dukaty(r.points)}${r.wallet ? ` u: ${r.wallet}` : ''}${r.multiplier > 1 ? ` (kampania ${mult(r.multiplier)})` : ''}.` : 'Bez dukatów (0 zł na miejscu albo program wyłączony).',
           r.rewards ? `🎉 Komplet pieczątek — klient dostał bon „wizyta gratis”!` : r.stamp && r.card ? `Karta wizyt: ${r.card.count}/${r.card.size}.` : null,
           r.balance != null ? `Ma teraz ${dukaty(r.balance)}.` : null].filter(Boolean).join(' ');
       notify('Rozliczone ✓', msg);
@@ -87,7 +96,9 @@ function Settle() {
             <View style={as.wrap}>
               {METHODS.map((m) => <Pill key={m} label={METHOD_LABEL[m]} selected={method === m} onPress={() => setMethod(m)} />)}
             </View>
-            <Text style={as.hint}>{hasClient
+            <Text style={as.hint}>{p.client === '?'
+              ? 'Klient z kontem w aplikacji dostanie po rozliczeniu dukaty i pieczątkę na karcie wizyt u Ciebie (i powiadomienie).'
+              : hasClient
               ? 'Klient ma konto w aplikacji: po rozliczeniu dostanie dukaty i pieczątkę na karcie wizyt (i powiadomienie).'
               : 'Gość bez konta w aplikacji — kwota wejdzie do utargu, dukaty się nie naliczą. Zaproś go do aplikacji: na start dostanie dukaty.'}</Text>
             <Btn label={busy ? 'Zapisuję…' : `Rozlicz${Number.isFinite(value) ? ` ${zl(value)}` : ''}`} onPress={busy ? undefined : save} disabled={busy} />

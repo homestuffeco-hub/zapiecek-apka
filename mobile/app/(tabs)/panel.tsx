@@ -50,6 +50,8 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor — tak widzą Cię klienci', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'co robisz, w jakim czasie i za ile', to: '/cennik' },
+    { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
+    { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
   ] as const;
   return (
     <>

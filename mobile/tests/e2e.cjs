@@ -395,6 +395,17 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     t = await body();
     check(t.includes('60 min · 150 zł') && !t.includes('90 min · 240 zł'), 'profil: klient widzi cenę masażysty, bez 90 min');
 
+    // --- osobne dukaty (0026): właściciel zmienia program masażysty, widzi go w Programie lojalnościowym ---
+    await go('/moje-dukaty?id=' + psql("select md5('zapiecek:t-siergiej')::uuid"));
+    await pg.getByLabel('Program włączony').click(); await pg.waitForTimeout(300);
+    await pg.getByText('Zapisz zasady', { exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql("select loyalty->>'enabled' from providers where id = md5('zapiecek:t-siergiej')::uuid") === 'false', 'dukaty masażysty: wyłączony program zapisany w bazie');
+    await go('/admin/lojalnosc');
+    t = await body();
+    check(t.includes('programy masażystów') && t.includes('siergiej · wyłączony'), 'program lojalnościowy: lista programów masażystów');
+    await go('/portfel');
+    check((await body()).includes('dukaty u masażystów'), 'portfel: sekcja „Dukaty u masażystów”');
+
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
     await pg.getByLabel('Lawenda — jasno, relaks').click(); await pg.waitForTimeout(300);
@@ -483,6 +494,12 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByLabel('Ania — profil').click(); await pg.waitForTimeout(1500);
     await pg.getByText(/^Zarezerwuj u: Ania/).click(); await pg.waitForTimeout(1500);
     check((await body()).includes('poznaj: ania'), 'demo: z profilu do rezerwacji z wybraną masażystką');
+
+    // --- masażysta (demo): utarg i program dukatów ---
+    await go('/utarg');
+    check((await body()).includes('mój utarg') && (await body()).includes('rabat z twoich dukatów'), 'demo: ekran „Mój utarg”');
+    await go('/moje-dukaty');
+    check((await body()).includes('w obiegu') && (await body()).includes('program włączony'), 'demo: ekran „Moje dukaty”');
 
     // --- wygląd: własne kolory klienta na tym telefonie ---
     await go('/wyglad');

@@ -112,7 +112,8 @@ export async function loadAgenda(day: string): Promise<Agenda> {
       minutes: m.minutes == null ? null : Number(m.minutes), price: m.price == null ? null : Number(m.price),
       therapistId: String(m.therapistId), therapist: String(m.therapist ?? ''), color: String(m.color ?? '#8A7B6E'), room: String(m.room ?? ''),
       status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note),
-      pass: !!m.pass, settle: r?.owner && 'due' in m ? parseSettlement(m) : null,
+      // 0026: masażysta też rozlicza swoje masaże (baza zwraca „due” przy jego wizytach)
+      pass: !!m.pass, settle: 'due' in m ? { ...parseSettlement(m), clientHidden: !r?.owner } : null,
     })),
     shifts: arr('shifts').map((s) => ({ therapistId: String(s.therapistId), therapist: String(s.therapist ?? ''), start: new Date(String(s.start)), end: new Date(String(s.end)) })),
     sauna: r?.sauna ? parseEvening(r.sauna as Raw) : null,

@@ -22,33 +22,49 @@ export type Campaign = {
 };
 export type WalletEntry = {
   id: number; kind: string; points: number; at: string; note: string | null; multiplier: number | null; expiresOn: string | null; undone: boolean; remaining?: number;
+  wallet?: string | null; // 0026: u którego masażysty (null = Zapiecek)
+};
+// Portfel u masażysty (0026): osobne dukaty i karta wizyt, jego zasady.
+export type TherapistWallet = {
+  id: string; name: string; color: string | null; photo: string | null; rules: LoyaltyRules; balance: number; value: number;
+  card: { count: number; size: number };
 };
 export type Referral = { code: string; referred: boolean; canClaim: boolean; friends: number; rewarded: number };
 export type Wallet = {
   loggedIn: boolean; rules: LoyaltyRules; campaigns: Campaign[]; balance: number; value: number;
   expiring: { points: number; date: string } | null; card: { count: number; size: number; rewards: number };
   history: WalletEntry[]; referral: Referral | null; birthDate: string | null;
+  therapists: TherapistWallet[];
 };
 export type LoyaltyStats = {
   outstanding: number; outstandingValue: number; members: number; earnedMonth: number; redeemedMonth: number; expiredMonth: number;
   rewardsMonth: number; openCards: number;
 };
-export type AdminLoyalty = { settings: LoyaltySettings; cardSizeToday: number; multiplierNow: number; stats: LoyaltyStats; campaigns: Campaign[] };
+export type TherapistProgram = { id: string; name: string; color: string | null; enabled: boolean; earnPerZloty: number; valuePer100: number; cardSize: number; outstanding: number };
+export type AdminLoyalty = { settings: LoyaltySettings; cardSizeToday: number; multiplierNow: number; stats: LoyaltyStats; campaigns: Campaign[]; therapists: TherapistProgram[] };
+// Program dukatów masażysty (0026) — to, co ustawia sam masażysta.
+export type TherapistSettings = Pick<LoyaltySettings, 'enabled' | 'earnPerZloty' | 'valuePer100' | 'minRedeem' | 'maxRedeemPercent' | 'validMonths'
+  | 'stampsEnabled' | 'stampsVisits' | 'rewardTitle' | 'rewardValue' | 'rewardValidMonths'>;
+export type TherapistLoyalty = { therapistId: string; name: string; settings: TherapistSettings; cardSizeToday: number; stats: Omit<LoyaltyStats, 'expiredMonth'> };
 export type ClientWallet = {
   id: string; name: string; email: string | null; phone: string | null; birthDate: string | null; balance: number; value: number;
   card: { count: number; size: number }; referredBy: string | null; friends: number; visits: number; spent: number; history: WalletEntry[];
+  therapists: { id: string; name: string; balance: number; card: { count: number; size: number } }[];
 };
 export type SettleResult = {
   points: number; multiplier: number; stamp: boolean; rewards: number; card: { count: number; size: number } | null; balance: number | null; client: boolean;
+  wallet?: string | null; // u którego masażysty trafiły dukaty
 };
 export type Revenue = {
   from: string; to: string; total: number; count: number; byMethod: Record<PayMethod, number>; byKind: Record<VisitKind | 'inne', number>;
   vouchersSold: number; passesSold: number; dukatyRedeemed: number; unsettled: number;
+  therapists?: { id: string; name: string; color: string | null; total: number; count: number }[] | null; // 0026: utarg każdego masażysty
 };
 // Wizyta do rozliczenia (plan dnia, lista gości) — to, co baza dopisuje w 0021.
 export type Settlement = {
   clientId: string | null; due: number | null; voucher: { number: number; kind: string; amount: number | null } | null;
   dukaty: { points: number; value: number } | null; settled: { amount: number; method: PayMethod | null; at: string } | null;
+  clientHidden?: boolean; // masażysta nie widzi, czy gość ma konto (0026)
 };
 
 export const METHOD_LABEL: Record<PayMethod, string> = { cash: 'Gotówka', card: 'Karta', blik: 'BLIK', transfer: 'Przelew', other: 'Inaczej' };
@@ -161,8 +177,21 @@ export const parseCampaign = (c: Raw): Campaign => ({
 const parseEntry = (e: Raw): WalletEntry => ({
   id: num(e.id), kind: String(e.kind ?? ''), points: num(e.points), at: String(e.at ?? ''), note: str(e.note),
   multiplier: e.multiplier == null ? null : Number(e.multiplier), expiresOn: str(e.expiresOn), undone: !!e.undone,
-  remaining: e.remaining == null ? undefined : Number(e.remaining),
+  remaining: e.remaining == null ? undefined : Number(e.remaining), wallet: str(e.wallet),
 });
+const parseTherapistWallet = (t: Raw): TherapistWallet => {
+  const c = (t.card as Raw) ?? {};
+  const rules = parseRules(t.rules as Raw);
+  return { id: String(t.id), name: String(t.name ?? ''), color: str(t.color), photo: str(t.photo), rules, balance: num(t.balance), value: num(t.value),
+    card: { count: num(c.count), size: num(c.size, rules.cardSize) } };
+};
+// Portfel, z którego płaci się za wizytę: masaż → portfel masażysty, reszta → Zapiecek (jak w bazie, 0026).
+export function walletFor(w: Wallet | null, therapistId?: string | null): { rules: LoyaltyRules; balance: number; value: number; name: string | null } | null {
+  if (!w) return null;
+  if (!therapistId) return { rules: w.rules, balance: w.balance, value: w.value, name: null };
+  const t = w.therapists.find((x) => x.id === therapistId);
+  return t ? { rules: t.rules, balance: t.balance, value: t.value, name: t.name } : null;
+}
 export function parseWallet(r: Raw | null | undefined): Wallet {
   const w = r ?? {};
   const card = (w.card as Raw) ?? {};
@@ -177,6 +206,7 @@ export function parseWallet(r: Raw | null | undefined): Wallet {
     history: ((w.history as Raw[]) ?? []).map(parseEntry),
     referral: ref ? { code: String(ref.code ?? ''), referred: !!ref.referred, canClaim: !!ref.canClaim, friends: num(ref.friends), rewarded: num(ref.rewarded) } : null,
     birthDate: str(w.birthDate),
+    therapists: ((w.therapists as Raw[]) ?? []).map(parseTherapistWallet),
   };
 }
 export function parseSettlement(m: Raw): Settlement {
@@ -199,7 +229,7 @@ export function settleParams(a: { bookingId: string; name: string; what: string;
     pass: a.pass ? '1' : '',
     voucher: s.voucher ? `Bon nr ${s.voucher.number}${s.voucher.amount != null ? `: −${zl(s.voucher.amount)}` : ' (na usługę)'}` : '',
     dukaty: s.dukaty ? `${dukaty(s.dukaty.points)}: −${zl(s.dukaty.value)}` : '',
-    sa: s.settled ? String(s.settled.amount) : '', sm: s.settled?.method ?? '', client: s.clientId ? '1' : '',
+    sa: s.settled ? String(s.settled.amount) : '', sm: s.settled?.method ?? '', client: s.clientHidden ? '?' : s.clientId ? '1' : '',
   };
 }
 // Jedna linijka w planie dnia / na liście gości.
@@ -284,6 +314,7 @@ export async function settleBooking(bookingId: string, amount: number, method: P
   return {
     points: num(r?.points), multiplier: num(r?.multiplier, 1), stamp: !!r?.stamp, rewards: num(r?.rewards),
     card: c ? { count: num(c.count), size: num(c.size) } : null, balance: r?.balance == null ? null : Number(r.balance), client: !!r?.client,
+    wallet: str(r?.wallet),
   };
 }
 
@@ -312,6 +343,8 @@ export async function loadRevenue(from: string, to: string): Promise<Revenue> {
     byMethod: { cash: num(m.cash), card: num(m.card), blik: num(m.blik), transfer: num(m.transfer), other: num(m.other) },
     byKind: { masaz: num(k.masaz), sauna: num(k.sauna), wydarzenie: num(k.wydarzenie), inne: num(k.inne) },
     vouchersSold: num(r?.vouchersSold), passesSold: num(r?.passesSold), dukatyRedeemed: num(r?.dukatyRedeemed), unsettled: num(r?.unsettled),
+    therapists: Array.isArray(r?.therapists) ? (r!.therapists as Raw[]).map((t) => ({ id: String(t.id), name: String(t.name ?? ''), color: str(t.color),
+      total: num(t.total), count: num(t.count) })) : null,
   };
 }
 
@@ -320,7 +353,9 @@ export async function loadAdminLoyalty(): Promise<AdminLoyalty> {
     return { settings: { ...demo.settings }, cardSizeToday: demo.cardSize(), multiplierNow: demo.multiplierNow(),
       stats: { outstanding: 18_450, outstandingValue: dukatValue(18_450, demo.settings.valuePer100), members: 64, earnedMonth: 6_120, redeemedMonth: 2_300,
         expiredMonth: 0, rewardsMonth: 3, openCards: 41 },
-      campaigns: demo.campaigns.map((c) => ({ ...c, status: campaignStatus(c) })) };
+      campaigns: demo.campaigns.map((c) => ({ ...c, status: campaignStatus(c) })),
+      therapists: [{ id: 't-ania', name: 'Ania', color: '#B5712E', enabled: demo.ania.enabled, earnPerZloty: demo.ania.earnPerZloty, valuePer100: demo.ania.valuePer100,
+        cardSize: demo.ania.stampsVisits, outstanding: 2_340 }] };
   }
   const r = await call<Raw>('admin_loyalty');
   const s = (r?.stats as Raw) ?? {};
@@ -329,6 +364,44 @@ export async function loadAdminLoyalty(): Promise<AdminLoyalty> {
     stats: { outstanding: num(s.outstanding), outstandingValue: num(s.outstandingValue), members: num(s.members), earnedMonth: num(s.earnedMonth),
       redeemedMonth: num(s.redeemedMonth), expiredMonth: num(s.expiredMonth), rewardsMonth: num(s.rewardsMonth), openCards: num(s.openCards) },
     campaigns: ((r?.campaigns as Raw[]) ?? []).map(parseCampaign),
+    therapists: ((r?.therapists as Raw[]) ?? []).map((t) => ({ id: String(t.id), name: String(t.name ?? ''), color: str(t.color), enabled: t.enabled !== false,
+      earnPerZloty: num(t.earnPerZloty, 1), valuePer100: num(t.valuePer100, 10), cardSize: num(t.cardSize, 7), outstanding: num(t.outstanding) })),
+  };
+}
+
+// ---------- masażysta (0026): jego program dukatów i utarg ----------
+const parseTherapistLoyalty = (r: Raw | null | undefined): TherapistLoyalty => {
+  const st = parseSettings(r?.settings as Raw);
+  const x = (r?.stats as Raw) ?? {};
+  return {
+    therapistId: String(r?.therapistId ?? ''), name: String(r?.name ?? ''), cardSizeToday: num(r?.cardSizeToday, st.stampsVisits),
+    settings: { enabled: st.enabled, earnPerZloty: st.earnPerZloty, valuePer100: st.valuePer100, minRedeem: st.minRedeem, maxRedeemPercent: st.maxRedeemPercent,
+      validMonths: st.validMonths, stampsEnabled: st.stampsEnabled, stampsVisits: st.stampsVisits, rewardTitle: st.rewardTitle, rewardValue: st.rewardValue,
+      rewardValidMonths: st.rewardValidMonths },
+    stats: { outstanding: num(x.outstanding), outstandingValue: num(x.outstandingValue), members: num(x.members), earnedMonth: num(x.earnedMonth),
+      redeemedMonth: num(x.redeemedMonth), rewardsMonth: num(x.rewardsMonth), openCards: num(x.openCards) },
+  };
+};
+export async function loadTherapistLoyalty(id?: string): Promise<TherapistLoyalty> {
+  if (isDemo()) return { therapistId: id ?? 't-ania', name: 'Ania', settings: { ...demo.ania }, cardSizeToday: demo.ania.stampsVisits,
+    stats: { outstanding: 2_340, outstandingValue: dukatValue(2_340, demo.ania.valuePer100), members: 18, earnedMonth: 1_870, redeemedMonth: 400, rewardsMonth: 1, openCards: 12 } };
+  return parseTherapistLoyalty(await call<Raw>('therapist_loyalty', { p_id: id ?? null }));
+}
+export async function saveTherapistLoyalty(s: TherapistSettings, id?: string): Promise<TherapistLoyalty> {
+  if (!s.rewardTitle.trim()) throw new ApiError('Wpisz nazwę nagrody (np. „Masaż gratis”).');
+  if (isDemo()) { demo.ania = { ...s, rewardTitle: s.rewardTitle.trim() }; return loadTherapistLoyalty(id); }
+  return parseTherapistLoyalty(await call<Raw>('therapist_save_loyalty', { p: { ...s, ...(id ? { id } : {}) } }));
+}
+export async function loadTherapistRevenue(from: string, to: string): Promise<Revenue> {
+  if (isDemo()) return { from, to, total: 1_190, count: 7, byMethod: { cash: 510, card: 680, blik: 0, transfer: 0, other: 0 },
+    byKind: { masaz: 1_190, sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 0, passesSold: 0, dukatyRedeemed: 40, unsettled: 1, therapists: null };
+  const r = await call<Raw>('therapist_revenue', { p_from: from, p_to: to });
+  const m = (r?.byMethod as Raw) ?? {};
+  return {
+    from, to, total: num(r?.total), count: num(r?.count),
+    byMethod: { cash: num(m.cash), card: num(m.card), blik: num(m.blik), transfer: num(m.transfer), other: num(m.other) },
+    byKind: { masaz: num(r?.total), sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 0, passesSold: 0,
+    dukatyRedeemed: num(r?.dukatyRedeemed), unsettled: num(r?.unsettled), therapists: null,
   };
 }
 
@@ -383,7 +456,8 @@ export async function loadClientWallet(id: string): Promise<ClientWallet> {
   if (isDemo()) {
     const w = demoWallet();
     return { id, name: 'Ala Nowak (przykład)', email: 'ala@example.com', phone: '600 700 800', birthDate: w.birthDate, balance: w.balance, value: w.value,
-      card: { count: w.card.count, size: w.card.size }, referredBy: null, friends: 1, visits: 6, spent: 1_020, history: w.history };
+      card: { count: w.card.count, size: w.card.size }, referredBy: null, friends: 1, visits: 6, spent: 1_020, history: w.history,
+      therapists: w.therapists.map((t) => ({ id: t.id, name: t.name, balance: t.balance, card: t.card })) };
   }
   const r = await call<Raw>('admin_client_wallet', { p_client: id });
   return parseClientWallet(r);
@@ -394,6 +468,8 @@ const parseClientWallet = (r: Raw | null | undefined): ClientWallet => {
     id: String(r?.id ?? ''), name: String(r?.name ?? 'Klient'), email: str(r?.email), phone: str(r?.phone), birthDate: str(r?.birthDate),
     balance: num(r?.balance), value: num(r?.value), card: { count: num(c.count), size: num(c.size, 7) }, referredBy: str(r?.referredBy),
     friends: num(r?.friends), visits: num(r?.visits), spent: num(r?.spent), history: ((r?.history as Raw[]) ?? []).map(parseEntry),
+    therapists: ((r?.therapists as Raw[]) ?? []).map((t) => { const c = (t.card as Raw) ?? {};
+      return { id: String(t.id), name: String(t.name ?? ''), balance: num(t.balance), card: { count: num(c.count), size: num(c.size, 7) } }; }),
   };
 };
 
@@ -413,6 +489,8 @@ export async function adjustStamps(clientId: string, delta: 1 | -1, note?: strin
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 const demo = {
   settings: { ...DEFAULT_SETTINGS },
+  ania: { enabled: true, earnPerZloty: 1, valuePer100: 10, minRedeem: 100, maxRedeemPercent: 50, validMonths: 12, stampsEnabled: true, stampsVisits: 7,
+    rewardTitle: 'Wizyta gratis', rewardValue: 100, rewardValidMonths: 3 } as TherapistSettings,
   entries: [
     { id: 1, kind: 'welcome', points: 50, at: daysAgo(40), note: 'Prezent na powitanie', multiplier: null, expiresOn: addDays(isoToday(), 325), undone: false },
     { id: 2, kind: 'visit', points: 170, at: daysAgo(30), note: 'Masaż relaksacyjny', multiplier: null, expiresOn: addDays(isoToday(), 335), undone: false },
@@ -448,5 +526,8 @@ function demoWallet(): Wallet {
     balance: bal, value: dukatValue(bal, s.valuePer100), expiring: null, card: { count: Math.min(demo.stamps, demo.cardSize()), size: demo.cardSize(), rewards: 0 },
     history: demo.entries.slice(0, 60), referral: { code: 'ZAP4K7Q2', referred: demo.referred, canClaim: !demo.referred, friends: 1, rewarded: 1 },
     birthDate: demo.birthDate,
+    therapists: [{ id: 't-ania', name: 'Ania', color: '#B5712E', photo: null,
+      rules: { ...s, ...demo.ania, stampKinds: ['masaz'], welcomeEnabled: false, birthdayEnabled: false, referralEnabled: false, cardSize: demo.ania.stampsVisits, multiplierNow: 1 },
+      balance: 170, value: dukatValue(170, demo.ania.valuePer100), card: { count: 1, size: demo.ania.stampsVisits } }],
   };
 }

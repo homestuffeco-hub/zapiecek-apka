@@ -77,4 +77,13 @@ ok(L.demoSettlement('demo-x', 120).settled === null, 'demo: cofnięcie rozliczen
 const st = await L.saveLoyaltySettings({ ...L.DEFAULT_SETTINGS, stampsVisits: 5 });
 eq(st.stampsVisits, 5, 'demo: zapis zasad');
 await assert.rejects(L.saveLoyaltySettings({ ...L.DEFAULT_SETTINGS, stampKinds: [] }), /zaznacz, co się liczy/); n++;
+// 0026: osobne portfele — masaż płaci się dukatami masażysty, reszta portfelem Zapiecka
+const wl = await L.loadWallet();
+eq(L.walletFor(wl, null).balance, wl.balance, 'portfel Zapiecka dla sauny');
+eq(L.walletFor(wl, 't-ania').balance, 170, 'masaż u Ani: portfel u Ani');
+eq(L.walletFor(wl, 't-ania').name, 'Ania', 'nazwa portfela masażysty');
+eq(L.walletFor(wl, 't-nieznany'), null, 'masażysta bez programu: brak portfela (nie płaci się dukatami Zapiecka)');
+const tl = await L.saveTherapistLoyalty({ ...(await L.loadTherapistLoyalty()).settings, earnPerZloty: 2, stampsVisits: 4 });
+eq(tl.settings.earnPerZloty, 2, 'masażysta zmienia swoje zasady (demo)');
+eq((await L.loadTherapistRevenue('2026-12-01', '2026-12-09')).therapists, null, 'utarg masażysty bez podziału na innych');
 console.log('OK', n, 'program lojalnościowy');

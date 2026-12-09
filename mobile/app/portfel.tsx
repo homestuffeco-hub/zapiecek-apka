@@ -5,6 +5,7 @@ import { ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { claimReferral, dukaty, ENTRY_LABEL, KIND_LABEL, loadWallet, mult, plDate, referralShareText, setBirthDate, useWallet, zl, type WalletEntry } from '@/src/loyalty';
 import { CampaignBanner, cardHint, StampDots } from '@/src/loyalty-ui';
 import { plural } from '@/src/plural';
+import { Avatar } from '@/src/profile-ui';
 import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
@@ -17,7 +18,7 @@ function EntryRow({ e }: { e: WalletEntry }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[st.body, e.undone && { textDecorationLine: 'line-through', color: C.muted }]}>{ENTRY_LABEL[e.kind] ?? e.kind}{e.note && e.note !== ENTRY_LABEL[e.kind] ? ` · ${e.note}` : ''}</Text>
+        <Text style={[st.body, e.undone && { textDecorationLine: 'line-through', color: C.muted }]}>{ENTRY_LABEL[e.kind] ?? e.kind}{e.note && e.note !== ENTRY_LABEL[e.kind] ? ` · ${e.note}` : ''}{e.wallet ? ` · u: ${e.wallet}` : ''}</Text>
         <Text style={st.muted}>{formatDateTime(new Date(e.at))}{e.multiplier && e.multiplier > 1 ? ` · kampania ${mult(e.multiplier)}` : ''}
           {plus && e.expiresOn && !e.undone ? ` · ważne do ${plDate(e.expiresOn)}` : ''}{e.undone ? ' · cofnięte' : ''}</Text>
       </View>
@@ -101,6 +102,27 @@ export default function WalletScreen() {
             {loggedIn ? <StampDots count={w.card.count} size={w.card.size} /> : <StampDots count={0} size={r.cardSize} />}
             {loggedIn ? <Text style={st.muted}>{cardHint(w)}</Text> : null}
             <Text style={st.muted}>Pieczątka za każdą opłaconą wizytę ({kinds}). Nagroda: bon do {zl(r.rewardValue)} w Moich bonach.{w.card.rewards ? ` Zdobyte nagrody: ${w.card.rewards}.` : ''}</Text>
+          </Card>
+        ) : null}
+
+        {w.therapists.length ? (
+          <Card>
+            <Text style={st.label}>Dukaty u masażystów</Text>
+            <Text style={st.muted}>Każdy masażysta ma swój program: dukaty i pieczątki za jego masaże zbierasz u niego i płacisz nimi tylko u niego.</Text>
+            {w.therapists.map((t) => (
+              <View key={t.id} style={{ flexDirection: 'row', gap: 10, alignItems: 'center', borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
+                <Avatar t={{ name: t.name, color: t.color ?? C.accent, photo: t.photo }} size={44} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={st.body}>{t.name}{loggedIn ? `: ${dukaty(t.balance)} = ${zl(t.value)}` : ''}</Text>
+                  {t.rules.enabled ? (
+                    <>
+                      {loggedIn && t.rules.stampsEnabled ? <StampDots count={t.card.count} size={t.card.size} /> : null}
+                      <Text style={st.muted}>{String(t.rules.earnPerZloty).replace('.', ',')} {plural(Math.ceil(t.rules.earnPerZloty), 'dukat', 'dukaty', 'dukatów')} za 1 zł · 100 dukatów = {zl(t.rules.valuePer100)}{t.rules.stampsEnabled ? ` · co ${t.rules.cardSize}. wizyta: ${t.rules.rewardTitle.toLowerCase()}` : ''}</Text>
+                    </>
+                  ) : <Text style={st.muted}>Program wstrzymany — zebrane dukaty są bezpieczne.</Text>}
+                </View>
+              </View>
+            ))}
           </Card>
         ) : null}
 

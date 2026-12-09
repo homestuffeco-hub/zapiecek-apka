@@ -44,6 +44,7 @@ function RevenueCard() {
           <Text style={as.hint}>{rev.count} {plural(rev.count, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')} (kwoty zapłacone na miejscu)</Text>
           <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
           <Text style={as.hint}>Masaże {zl(rev.byKind.masaz)} · sauna {zl(rev.byKind.sauna)} · wydarzenia {zl(rev.byKind.wydarzenie)}</Text>
+          {rev.therapists?.length ? <Text style={as.hint}>Masażyści: {rev.therapists.map((t) => `${t.name} ${zl(t.total)} (${t.count})`).join(' · ')}</Text> : null}
           <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} · rabat z dukatów {zl(rev.dukatyRedeemed)}</Text>
           {rev.unsettled ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>
@@ -171,12 +172,26 @@ function LoyaltyAdmin() {
 
         {data && st ? (
           <Card>
-            <Text style={as.h2}>Dukaty w obiegu</Text>
+            <Text style={as.h2}>Dukaty w obiegu — Zapiecek</Text>
             <Text style={{ fontSize: 22, fontWeight: '800', color: A.text }}>{dukaty(st.outstanding)} = {zl(st.outstandingValue)}</Text>
             <Text style={as.hint}>Tyle rabatu klienci mogą jeszcze wykorzystać (najstarsze dukaty przepadają po {data.settings.validMonths} mies.).</Text>
             <Text style={as.body}>W tym miesiącu: {st.earnedMonth ? '+' : ''}{st.earnedMonth} zdobyte · {st.redeemedMonth ? '−' : ''}{st.redeemedMonth} wydane · {st.expiredMonth} przepadło</Text>
             <Text style={as.hint}>{st.members} {plural(st.members, 'osoba', 'osoby', 'osób')} w programie · {st.openCards} z pieczątkami · nagrody w miesiącu: {st.rewardsMonth}</Text>
             <Text style={as.hint}>Teraz: karta {data.cardSizeToday} wizyt{data.multiplierNow > 1 ? ` · dukaty ×${String(data.multiplierNow).replace('.', ',')}` : ''}</Text>
+          </Card>
+        ) : null}
+
+        {data?.therapists.length ? (
+          <Card>
+            <Text style={as.h2}>Programy masażystów</Text>
+            <Text style={as.hint}>Każdy masażysta ma osobny portfel dukatów i sam ustala zasady (Panel → „Moje dukaty”). Dukaty u masażysty płacą tylko za jego masaże.</Text>
+            {data.therapists.map((t) => (
+              <Pressable key={t.id} accessibilityRole="button" accessibilityLabel={`Program: ${t.name}`} onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })}
+                style={{ borderTopWidth: 1, borderColor: A.line, paddingTop: 8, minHeight: 48, gap: 2 }}>
+                <Text style={[as.body, { fontWeight: '700' }]}>{t.name} <Text style={{ color: t.enabled ? A.ok : A.muted, fontSize: 12 }}>· {t.enabled ? 'włączony' : 'wyłączony'}</Text></Text>
+                <Text style={as.hint}>{t.enabled ? `${String(t.earnPerZloty).replace('.', ',')} dukata za 1 zł · 100 dukatów = ${zl(t.valuePer100)} · karta ${t.cardSize} wizyt · w obiegu ${dukaty(t.outstanding)}` : 'klienci nie zbierają dukatów za masaże tej osoby'}</Text>
+              </Pressable>
+            ))}
           </Card>
         ) : null}
 
