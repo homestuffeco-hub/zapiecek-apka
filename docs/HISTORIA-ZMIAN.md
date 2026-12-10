@@ -3,6 +3,22 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — jedno logowanie dla wszystkich
+
+- **Jeden ekran logowania** dla klientów, masażystów i Ciebie. Są 4 drogi: **Facebook, Google, WhatsApp albo e-mail z hasłem**.
+  Klient sam wybiera, wchodzi od razu i nie dostaje żadnych maili potwierdzających.
+- **E-mail z hasłem:** imię, adres i hasło na jednym ekranie — i od razu jesteś w środku. „Nie pamiętam hasła” wysyła kod na e-mail,
+  kiedy włączysz wysyłkę maili (instrukcja `docs/12-logowanie-ustawienia-wlasciciela.md`, krok 4).
+- **WhatsApp:** numer telefonu, kod w wiadomości WhatsApp i od razu w środku. Za pierwszym razem aplikacja raz pyta o imię.
+- **Ochrona przed drugim kontem:** aplikacja pamięta, którą drogą ktoś logował się na tym telefonie.
+  - Przed wejściem inną drogą pyta: „Ostatnio logowałeś się tu przez Facebooka — inną drogą powstanie drugie, osobne konto. Czy tego chcesz?”.
+  - Jeśli i tak powstało nowe, puste konto, proponuje powrót do poprzedniego.
+- **Twoje konto admina:** saunazapiecek@gmail.com. Panel dostajesz od razu po pierwszym zalogowaniu przez Google na ten adres.
+  To zabezpieczenie: ktoś obcy, kto wpisze Twój adres z własnym hasłem, nie dostanie panelu.
+- **Masażyści** logują się tak samo jak klienci. W Panel → Masażyści → Konto do logowania wpisujesz ich e-mail albo numer telefonu (WhatsApp).
+- Drogi, których jeszcze nie włączyłeś, aplikacja ukrywa. Instrukcja włączenia krok po kroku: `docs/12-logowanie-ustawienia-wlasciciela.md`
+  (najważniejszy jest krok 1 — jeden przełącznik w Supabase).
+
 ## 10.12.2026 — nowa wersja na telefon (Android)
 
 - Plik do zainstalowania: https://expo.dev/artifacts/eas/A1zXUoOvcza_Sy1PBsXympeVrSPkaLw7cckyZXujU1c.apk (link ważny do 24.12.2026).

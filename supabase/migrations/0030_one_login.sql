@@ -32,7 +32,8 @@ begin
     where k in ('marketing_push', 'marketing_sms', 'marketing_email')
       and jsonb_typeof(new.raw_user_meta_data->'consents'->k) = 'boolean';
   end if;
-  perform owner_promote(new.id);
+  -- sprawdzenie zaproszenia właściciela nigdy nie blokuje założenia konta
+  begin perform owner_promote(new.id); exception when others then null; end;
   return new;
 end;
 $$;
@@ -56,7 +57,7 @@ $$;
 create or replace function handle_auth_identity() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  perform owner_promote(new.user_id);
+  begin perform owner_promote(new.user_id); exception when others then null; end; -- nigdy nie blokuje logowania
   return null;
 end;
 $$;
@@ -74,7 +75,7 @@ end $$;
 create or replace function handle_auth_signin() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  perform owner_promote(new.id);
+  begin perform owner_promote(new.id); exception when others then null; end; -- nigdy nie blokuje logowania
   return null;
 end;
 $$;
