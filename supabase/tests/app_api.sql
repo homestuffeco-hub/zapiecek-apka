@@ -15,9 +15,9 @@ exception when others then
   return 'FAIL ' || name || ' (' || sqlerrm || ')';
 end $$;
 
--- ===== Konta: pierwsze potwierdzone = właściciel =====
+-- ===== Konta: właściciel z zaproszenia (od 0030: pierwsze logowanie przez Google/Facebook) =====
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com');
-select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'client', 'nowe konto ma profil klienta');
+select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'admin', 'zaproszony właściciel przez Google — od razu właściciel');
 update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000a001';
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'admin', 'potwierdzone konto z zaproszenia zostaje właścicielem');
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000d001', 'darek@example.com', now());

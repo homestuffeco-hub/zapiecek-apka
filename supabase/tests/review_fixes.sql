@@ -14,13 +14,15 @@ end $$;
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000f1', 'obcy@example.com', now());
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-0000000000f1') = 'client',
   'obca osoba, która pierwsza potwierdzi konto, NIE zostaje właścicielem');
+-- od 0030 konto e-mail z hasłem nie jest potwierdzane mailem — zaproszony adres liczy się tylko przez Google/Facebook
+insert into auth.users (id, email, email_confirmed_at, raw_app_meta_data) values ('00000000-0000-0000-0000-0000000000f2', 'wlasciciel@example.com', now(), '{"provider": "email"}');
+select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-0000000000f2') = 'client',
+  'zaproszony adres, ale konto e-mail z hasłem — NIE właściciel (0030)');
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000f2';
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000a001', 'Wlasciciel@Example.com');
-select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'client',
-  'zaproszony, ale e-mail jeszcze niepotwierdzony — jeszcze nie właściciel');
-update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000a001';
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a001') = 'admin',
-  'po potwierdzeniu e-maila z zaproszenia — właściciel (wielkość liter bez znaczenia)');
-insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a002', 'wspolnik@example.com', now());
+  'zaproszony adres przez Google — właściciel (wielkość liter bez znaczenia)');
+insert into auth.users (id, email, email_confirmed_at, raw_app_meta_data) values ('00000000-0000-0000-0000-00000000a002', 'wspolnik@example.com', now(), '{"provider": "google"}');
 select pg_temp.check(admin_invite_owner(' Wspolnik@example.com ') = 'promoted', 'dopisany wspólnik z kontem — „promoted”');
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000a002') = 'admin', 'dopisany wspólnik z kontem — od razu właściciel');
 select pg_temp.check(admin_invite_owner('nowy@example.com') = 'invited', 'zaproszenie dla konta, którego jeszcze nie ma');
