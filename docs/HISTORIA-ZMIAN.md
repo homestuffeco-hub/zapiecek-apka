@@ -8,8 +8,10 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Plik do instalacji (Android, ważny do 24.12.2026): https://expo.dev/artifacts/eas/aKYT92DxKHV0h7_rnp3qOQt-7DHNr2Y0FyVnd-L6x-A.apk
 - Nowy ekran logowania: **„Kontynuuj z Google”** (na razie dla 3 testerów) i **e-mail z hasłem** (od razu w środku, bez maila).
   Facebook i WhatsApp pojawią się same, gdy je włączymy.
-- **Sprawdzone na prawdziwym telefonie:** zalogowałeś się przez Google (konto homestuffeco@gmail.com) i od razu masz uprawnienia
-  właściciela. To pierwsze prawdziwe konto w aplikacji.
+- **Sprawdzone na prawdziwym telefonie:** budujący aplikację zalogował się przez Google (homestuffeco@gmail.com) i od razu ma
+  uprawnienia admina. To pierwsze prawdziwe konto w aplikacji.
+- **Kto jest kim:** aplikację buduje homestuffeco@gmail.com (do niego wszystkie sprawy: co nie działa, co zmienić).
+  Właścicielem Sauny Zapiecek jest **Paweł** — loguje się przez Google na **saunazapiecek@gmail.com** i od razu ma panel właściciela.
 
 ## 10.12.2026 — logowanie przez Google włączone + strona www Sauny Zapiecek
 
