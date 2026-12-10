@@ -126,16 +126,16 @@ end;
 $$;
 
 create or replace function calendar_hex(p uuid) returns text
-language sql immutable as $$ select replace(p::text, '-', '') $$;
+language sql immutable set search_path = public as $$ select replace(p::text, '-', '') $$;
 
 -- Identyfikator wydarzenia w Google: tylko znaki 0-9 a-v (base32hex), 5–1024 znaków.
 create or replace function calendar_event_id(p_kind text, p_ref uuid) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select 'k' || case p_kind when 'booking' then 'b' when 'session' then 'c' else 'd' end || calendar_hex(p_ref);
 $$;
 
 create or replace function calendar_time(p timestamptz) returns jsonb
-language sql stable as $$
+language sql stable set search_path = public as $$
   select jsonb_build_object('dateTime', to_char(p at time zone 'Europe/Warsaw', 'YYYY-MM-DD"T"HH24:MI:SS'),
                             'timeZone', 'Europe/Warsaw');
 $$;
@@ -156,7 +156,7 @@ $$;
 
 -- Krótki podpis klienta: „Jan K.”
 create or replace function calendar_short_name(p_name text) returns text
-language sql immutable as $$
+language sql immutable set search_path = public as $$
   select case
     when coalesce(btrim(p_name), '') = '' then 'Gość'
     when position(' ' in btrim(p_name)) = 0 then btrim(p_name)
