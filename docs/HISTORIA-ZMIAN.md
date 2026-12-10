@@ -12,6 +12,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
   wpisywania ani po krótkim wyjściu z aplikacji (np. po kod z WhatsAppa). Na dole Konta widać datę ostatniej aktualizacji.
 - Nowy plik do instalacji będzie potrzebny tylko przy dużych zmianach (np. nowe uprawnienia telefonu) — wtedy kolejny numer.
 - **Strona www działa:** https://sauna-zapiecek.expo.app (strona główna, polityka prywatności, usuwanie danych).
+- **Logowanie przez Google opublikowane** — działa dla wszystkich klientów, nie tylko dla testerów.
 
 ## 10.12.2026 — nowa wersja aplikacji na telefon (jedno logowanie)
 

@@ -34,6 +34,9 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 
 ## 2. Google (ok. 10 minut) — od razu Twoje konto admina
 
+> **10.12.2026 wieczorem — GOOGLE GOTOWY I OPUBLIKOWANY** („W wersji produkcyjnej”): adresy strony wpisane w Elementy marki,
+> domena `sauna-zapiecek.expo.app` dodana. Przez Google loguje się każdy klient. Poniżej historia, jak do tego doszliśmy.
+>
 > **Stan 10.12.2026 — zrobione:** projekt „Sauna Zapiecek” w Google Cloud, klient OAuth „Supabase”, Google włączony w Supabase
 > (sprawdzone z bazy: `external.google = true`), adresy powrotu w Supabase ustawione. Aplikacja w Google jest w trybie
 > **„Testowanie”** — logować się przez Google mogą tylko **użytkownicy testowi** (dodane 3 Twoje konta, limit 100).
