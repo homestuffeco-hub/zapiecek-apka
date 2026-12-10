@@ -1,0 +1,16 @@
+# Public website (home page, privacy policy, data deletion) from /site
+# on Expo Hosting: https://sauna-zapiecek.expo.app
+# Runs only on demand (no "on:" trigger) — Claude starts it via the Expo connector.
+name: Website
+
+jobs:
+  deploy_site:
+    name: Deploy website
+    steps:
+      - uses: eas/checkout
+      - name: Install app dependencies (eas-cli reads app.json plugins)
+        run: npm ci --no-audit --no-fund
+        working_directory: ./mobile
+      - name: Deploy /site to Expo Hosting (production)
+        run: npx -y eas-cli@latest deploy --prod --export-dir ../site --dev-domain sauna-zapiecek --non-interactive
+        working_directory: ./mobile
