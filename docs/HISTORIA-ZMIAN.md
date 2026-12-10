@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — wersja 1.1 gotowa do pobrania + robot kalendarza działa
+
+- **Wersja 1.1 do zainstalowania:** https://sauna-zapiecek.expo.app/pobierz/ — instaluje się na miejsce starej
+  (jedna ikona), nowa ikona z sercem, na dole ekranu Konto „Wersja 1.1.0”. Od tej wersji poprawki przychodzą same.
+- **Ekrany kalendarza Google** (Panel → Kalendarz Google, Panel → Mój kalendarz Google) wysłane automatyczną aktualizacją.
+- **Robot kalendarza Google działa:** Google przyjął jego klucz. Teraz Paweł i masażyści udostępniają mu swoje
+  kalendarze (instrukcja `docs/13-kalendarz-google.md`, kroki 2–3).
+
 ## 10.12.2026 — kalendarz Google w obie strony (gotowy po stronie serwera)
 
 - **Wizyty same trafiają do Kalendarza Google** — Pawła (masaże, wieczory w saunie z liczbą gości, wydarzenia, wynajmy — każdy rodzaj do wyłączenia)
