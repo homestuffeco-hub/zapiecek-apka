@@ -23,9 +23,8 @@ Adres Twojego projektu Supabase: **https://supabase.com/dashboard/project/giqiqi
 Od 10.12.2026 konto e-mailem zakłada sama baza (migracja `0031_password_signup.sql`): klient wpisuje imię, e-mail i hasło
 i od razu jest w środku — bez maila i bez przełącznika „Confirm email” w Supabase.
 
-> Projekt aplikacji (`sauna-zapiecek`, organizacja „Paweł”) jest na **innym koncie Supabase** niż to, na które logujesz się w przeglądarce
-> (tam jest stary, nieużywany projekt „saunazapiecek”). Kroki 2–5 wymagają wejścia na konto z organizacją „Paweł” — kiedy będziemy je robić,
-> najpierw razem ustalimy, jak się na nie zalogować.
+> Projekt aplikacji (`sauna-zapiecek`, organizacja „Paweł”) jest na koncie Supabase **homestuffeco@gmail.com** (ustalone 10.12.2026).
+> Stary projekt „saunazapiecek” jest na innym koncie — tam nic nie zmieniamy.
 
 **Adres URL powrotu do aplikacji (dla Google i Facebooka)** — przy kroku 2 wpisz w Supabase w **Authentication → URL Configuration**:
 - **Site URL:** `saunazapiecek://auth-callback`
