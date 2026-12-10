@@ -5,6 +5,11 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
 ## 10.12.2026 — wersja 1.1: automatyczne aktualizacje i numery wersji
 
+- **Robocze logo i ikona aplikacji:** piec („zapiecek”) z ogniem i parą, w kolorach aplikacji — zamiast ikony Expo.
+  Także ekran startowy i strona www. Gdy będzie prawdziwe logo, podmienimy (pliki w `brand/logo-robocze/`).
+- **Stały link do pobrania:** https://sauna-zapiecek.expo.app/pobierz/ — zawsze najnowsza wersja, z instrukcją instalacji.
+  Można go dać do posta, na kod QR i na recepcję.
+- **„Jest nowa wersja”:** gdy do instalacji będzie nowy plik, aplikacja sama to powie i otworzy stronę pobierania.
 - **Numery wersji:** każda nowa wersja do instalacji ma kolejny numer (1.1, 1.2…). Widać go na dole ekranu **Konto**.
   Nowa wersja instaluje się na miejsce starej — zawsze jest jedna ikona.
 - **Automatyczne aktualizacje:** po zainstalowaniu wersji 1.1 większość poprawek przychodzi sama, bez nowego pliku.

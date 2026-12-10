@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Roboczy znak Sauny Zapiecek: piec (zapiecek) z ogniem i trzema smugami pary. Kolory marki z aplikacji. -->
+  <defs>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EBBB76"/>
+      <stop offset="1" stop-color="#C9893F"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FBE7BE"/>
+      <stop offset="0.55" stop-color="#F0A957"/>
+      <stop offset="1" stop-color="#D9772F"/>
+    </linearGradient>
+  </defs>
+  <g id="mark">
+    <g fill="none" stroke="#F3EBE1" stroke-width="30" stroke-linecap="round">
+      <path d="M422 418 c -34 -26 -34 -54 0 -80 c 34 -26 34 -54 0 -80"/>
+      <path d="M512 432 c -38 -30 -38 -62 0 -92 c 38 -30 38 -62 0 -92"/>
+      <path d="M602 418 c -34 -26 -34 -54 0 -80 c 34 -26 34 -54 0 -80"/>
+    </g>
+    <path fill="url(#amber)" fill-rule="evenodd"
+      d="M342 780 L342 632 A170 170 0 0 1 682 632 L682 780 Z M424 780 L424 660 A88 88 0 0 1 600 660 L600 780 Z"/>
+    <path fill="url(#flame)" d="M512 612 C548 660 572 692 566 728 C560 760 538 778 512 778 C486 778 464 760 458 728 C452 692 476 660 512 612 Z"/>
+    <path fill="#FFF4DC" opacity="0.9" d="M512 682 C528 704 538 720 535 738 C532 754 523 762 512 762 C501 762 492 754 489 738 C486 720 496 704 512 682 Z"/>
+    <rect x="312" y="794" width="400" height="28" rx="14" fill="#C9893F"/>
+  </g>
+</svg>

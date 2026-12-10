@@ -10,8 +10,11 @@
 // Nigdy nie przeładowujemy po krótkim wyjściu z aplikacji (np. po kod z WhatsAppa, logowanie Google),
 // żeby nie zgubić tego, co klient właśnie wpisuje.
 // Na stronie (podgląd, testy) i w trybie deweloperskim nic się nie dzieje.
-import { AppState, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
+import { Alert, AppState, Linking, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
+import { versionAdvice, type AppVersionInfo } from './version';
 
 const AWAY_MS = 10 * 60_000;   // tyle w tle = powrót traktujemy jak nowe uruchomienie
 const FRESH_MS = 8_000;        // nowa wersja pobrana w tym czasie od startu/powrotu → przeładuj od razu
@@ -49,10 +52,58 @@ async function updateNowIfFresh(): Promise<void> {
   if (ready && Date.now() - started < FRESH_MS) reload();
 }
 
+// ── Nowy plik do instalacji ────────────────────────────────────────────────────────────────
+// Zmiany natywne (nowy moduł, uprawnienia) wymagają nowego APK — tego nie da się przysłać „samo”.
+// Strona www publikuje app-version.json (tools/site-download.mjs): najnowsza wersja, minimalna i link.
+// Starsza niż minimalna → komunikat przy każdym uruchomieniu; starsza niż najnowsza → najwyżej co 3 dni.
+const VERSION_URL = 'https://sauna-zapiecek.expo.app/app-version.json';
+const ASKED_KEY = 'zapiecek.versionAsked.v1';
+const ASK_EVERY_MS = 3 * 24 * 3600_000;
+
+/** Wersja zainstalowanego pliku (runtimeVersion = wersja aplikacji w app.json przy budowaniu). */
+export function installedVersion(): string | undefined {
+  return Updates.runtimeVersion ?? Constants.expoConfig?.version ?? undefined;
+}
+
+async function checkInstallVersion(): Promise<void> {
+  if (Platform.OS !== 'android') return; // iPhone — w przyszłości ze sklepu
+  let info: AppVersionInfo | null = null;
+  try {
+    const r = await fetch(`${VERSION_URL}?t=${Date.now()}`);
+    if (r.ok) info = (await r.json()) as AppVersionInfo;
+  } catch {
+    return;
+  }
+  const advice = versionAdvice(installedVersion(), info);
+  if (advice === 'ok' || !info) return;
+  const target = info;
+  if (advice === 'suggest') {
+    try {
+      const raw = await AsyncStorage.getItem(ASKED_KEY);
+      const last = raw ? (JSON.parse(raw) as { v?: string; at?: number }) : null;
+      if (last?.v === target.latest && Date.now() - (last.at ?? 0) < ASK_EVERY_MS) return;
+      await AsyncStorage.setItem(ASKED_KEY, JSON.stringify({ v: target.latest, at: Date.now() }));
+    } catch {
+      // bez pamięci — zapytamy, najwyżej raz na uruchomienie
+    }
+  }
+  const open = () => { Linking.openURL(target.page ?? target.url).catch(() => {}); };
+  if (advice === 'required') {
+    Alert.alert('Potrzebna nowa wersja aplikacji',
+      `Ta wersja jest już nieaktualna. Pobierz wersję ${target.latest} — zainstaluje się w miejsce obecnej, a Twoje konto zostaje.`,
+      [{ text: 'Pobierz', onPress: open }], { cancelable: false });
+  } else {
+    Alert.alert('Nowa wersja aplikacji',
+      `Jest nowa wersja ${target.latest}. Zainstaluje się w miejsce obecnej, a Twoje konto zostaje.`,
+      [{ text: 'Później', style: 'cancel' }, { text: 'Pobierz', onPress: open }]);
+  }
+}
+
 /** Włącza automatyczne aktualizacje; zwraca funkcję sprzątającą (dla useEffect). */
 export function startAutoUpdates(): () => void {
   if (!enabled()) return () => {};
   updateNowIfFresh();
+  const versionTimer = setTimeout(() => { checkInstallVersion(); }, 4000);
   const sub = AppState.addEventListener('change', (state) => {
     if (state === 'background') { backgroundAt = Date.now(); return; }
     if (state !== 'active' || !backgroundAt) return;
@@ -62,7 +113,7 @@ export function startAutoUpdates(): () => void {
     if (ready) reload();
     else updateNowIfFresh();
   });
-  return () => sub.remove();
+  return () => { clearTimeout(versionTimer); sub.remove(); };
 }
 
 /** Krótki opis wersji do ekranu Konto (pomaga przy zgłaszaniu problemów). */
