@@ -108,5 +108,8 @@ export function applyTheme(choice: ThemeChoice | null | undefined) {
   Object.assign(C, tokens(p), { palette: p.id });
 }
 
+// Kolory MARKI (nie palety): logo jest jasne, więc zawsze stoi na ciemnym brązie Zapiecka — w każdej palecie tak samo.
+export const BRAND = { dark: '#1C1714' };
+
 export const R = { sm: 10, md: 14, lg: 18 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 };

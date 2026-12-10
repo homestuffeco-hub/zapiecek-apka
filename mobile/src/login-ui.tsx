@@ -12,6 +12,7 @@ import { retry } from './session';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, type ConsentKey } from './settings';
 import { C } from './theme';
 import { AppSwitch, Button, Card, notify, st } from './ui';
+import { BrandBanner } from './brand-ui';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
 const ORDER: LoginMethod[] = ['facebook', 'google', 'whatsapp', 'email'];
@@ -54,6 +55,7 @@ export function LoginScreen() {
 
   return (
     <Card>
+      <BrandBanner compact />
       <Text style={st.h2}>Zaloguj się albo załóż konto</Text>
       <Text style={st.muted}>Klienci, masażyści i właściciel logują się tak samo. Wybierz jedną drogę i używaj zawsze tej samej.</Text>
       {memory ? (

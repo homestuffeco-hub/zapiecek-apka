@@ -13,6 +13,7 @@ import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
 import { useWallet } from '@/src/loyalty';
 import { WalletCard } from '@/src/loyalty-ui';
+import { BrandBanner } from '@/src/brand-ui';
 
 const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
@@ -48,6 +49,7 @@ export default function StartScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
+        <BrandBanner />
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View style={{ gap: 2, flex: 1 }}>
             <Text style={st.muted}>Dzień dobry</Text>

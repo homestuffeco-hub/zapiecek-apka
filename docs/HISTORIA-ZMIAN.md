@@ -5,6 +5,8 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
 ## 10.12.2026 — Panel czytelny przy dużej czcionce w telefonie
 
+- **Logo w aplikacji:** robocze logo (piec z sercem, „SAUNA Zapiecek · Para z Serca”) na górze ekranu Start
+  i nad logowaniem — zawsze na ciemnym brązie Zapiecka, w każdej palecie kolorów.
 - **Kafelki Panelu same dobierają liczbę kolumn** do szerokości ekranu i wielkości czcionki ustawionej w telefonie:
   przy dużej czcionce są jeden pod drugim zamiast łamać słowa w pół („Sau na”, „Wyd arze nia”).
 - **Pasek zakładek na dole ma stałą wielkość napisów** (jak paski systemowe) — „Wydarzenia” i „Panel” już się nie rozjeżdżają.
