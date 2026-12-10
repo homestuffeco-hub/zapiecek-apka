@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — Panel czytelny przy dużej czcionce w telefonie
+
+- **Kafelki Panelu same dobierają liczbę kolumn** do szerokości ekranu i wielkości czcionki ustawionej w telefonie:
+  przy dużej czcionce są jeden pod drugim zamiast łamać słowa w pół („Sau na”, „Wyd arze nia”).
+- **Pasek zakładek na dole ma stałą wielkość napisów** (jak paski systemowe) — „Wydarzenia” i „Panel” już się nie rozjeżdżają.
+- Przychodzi automatyczną aktualizacją (bez nowego pliku do instalacji).
+
 ## 10.12.2026 — wersja 1.1 gotowa do pobrania + robot kalendarza działa
 
 - **Wersja 1.1 do zainstalowania:** https://sauna-zapiecek.expo.app/pobierz/ — instaluje się na miejsce starej

@@ -30,6 +30,9 @@ export default function TabLayout() {
         tabBarIconStyle: { display: 'none' },
         tabBarItemStyle: item,
         tabBarLabelStyle: { fontSize: small ? 10 : 11, fontWeight: '600', letterSpacing: small ? -0.2 : 0 },
+        // Pasek nie rośnie z czcionką telefonu (jak systemowe paski w Androidzie i iPhonie): przy powiększonej czcionce
+        // 7 napisów nie mieściło się — „Wydarzen…”, „Pan el” (zrzut budującego 10.12.2026). Treść ekranów dalej rośnie.
+        tabBarAllowFontScaling: false,
         tabBarIcon: () => null,
       }}>
       {/* kolejność wg kartki klienta (08.12.2026): Wydarzenia saunowe, Sauna na wyłączność, Masaż, Blog — wiedza */}
@@ -48,7 +51,7 @@ export default function TabLayout() {
         tabBarLabel: ({ focused }) => (
           <View style={{ backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: small ? 6 : 10, paddingVertical: 4,
             borderWidth: 2, borderColor: focused ? C.text : C.accent }}>
-            <Text style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
+            <Text allowFontScaling={false} numberOfLines={1} style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
           </View>
         ),
         tabBarAccessibilityLabel: s.isOwner ? 'Panel właściciela' : 'Panel masażysty',

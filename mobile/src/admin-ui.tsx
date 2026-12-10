@@ -1,6 +1,7 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
 import { router, Stack } from 'expo-router';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
+import { Children, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from './session';
 import { notify } from './ui';
@@ -12,6 +13,28 @@ export const A = {
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return <View style={[as.card, style]}>{children}</View>;
+}
+
+/** Kafelki w siatce, która sama dobiera liczbę kolumn do szerokości ekranu i wielkości czcionki w telefonie.
+ *  `min` — najmniejsza szerokość kafelka przy zwykłej czcionce; przy powiększonej rośnie razem z nią,
+ *  więc słowa („Powiadomienia”, „lojalnościowy”) nie łamią się w pół — zamiast tego jest mniej kolumn. */
+export function TileGrid({ children, min = 150, max = 4 }: { children: React.ReactNode; min?: number; max?: number }) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const gap = 8;
+  const need = min * Math.max(1, fontScale || 1);
+  const cols = width ? Math.max(1, Math.min(max, Math.floor((width + gap) / (need + gap)))) : 2;
+  const items = Children.toArray(children);
+  // ostatni, niepełny rząd rozciąga się na całą szerokość (bez pustej dziury po prawej)
+  const rest = items.length % cols;
+  const size = (n: number) => Math.floor((width - gap * (n - 1)) / n);
+  return (
+    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+      {items.map((child, i) => (
+        <View key={i} style={width ? { width: size(rest && i >= items.length - rest ? rest : cols) } : { flexBasis: '45%', flexGrow: 1 }}>{child}</View>
+      ))}
+    </View>
+  );
 }
 
 export function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {

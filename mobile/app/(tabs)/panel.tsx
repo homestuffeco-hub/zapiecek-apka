@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
+import { A, as, Btn, Card, ModeBadge, TileGrid } from '@/src/admin-ui';
 import { useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
@@ -125,16 +125,16 @@ function OwnerPanel() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <Text style={[t, { fontSize: 26, fontWeight: '800' }]}>Panel właściciela</Text>
         <ModeBadge />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TileGrid min={96} max={3}>
           {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
             <View key={l} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12 }}>
               <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
               <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
             </View>
           ))}
-        </View>
+        </TileGrid>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TileGrid>
           {tiles0.map((x) => (
             <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
               style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
@@ -142,9 +142,9 @@ function OwnerPanel() {
               <Text style={{ color: x.label.startsWith('Zapytania') && newInquiries ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: x.label.startsWith('Zapytania') && newInquiries ? '700' : '400' }}>{x.sub}</Text>
             </Pressable>
           ))}
-        </View>
+        </TileGrid>
 
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TileGrid>
           <Pressable accessibilityRole="button" accessibilityLabel="Bony podarunkowe" onPress={() => router.push('/admin/bony')}
             style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || vouchersWarn ? (vouchersWarn ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
             <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Bony 🎁</Text>
@@ -157,36 +157,18 @@ function OwnerPanel() {
               {po?.pending ? `${po.pending} do opłacenia` : po ? `${po.active} aktywnych · odbij wejście` : 'sprzedaj, odbij wejście'}
             </Text>
           </Pressable>
-        </View>
+        </TileGrid>
 
         <Text style={[t, { fontWeight: '800' }]}>Zarządzaj ofertą</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {tiles.map((x) => (
-            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
-              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
-              <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{x.sub}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {tiles2.map((x) => (
+        <TileGrid>
+          {[...tiles, ...tiles2, ...tiles3].map((x) => (
             <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
               style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
               <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
               <Text style={{ color: x.label === 'Sauna' && sauna?.price == null ? '#B3261E' : '#6B5A4C', fontSize: 12 }}>{x.sub}</Text>
             </Pressable>
           ))}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {tiles3.map((x) => (
-            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
-              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
-              <Text style={{ color: false ? '#B3261E' : '#6B5A4C', fontSize: 12 }}>{x.sub}</Text>
-            </Pressable>
-          ))}
-        </View>
+        </TileGrid>
         {upcomingEvent ? (
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: upcomingEvent.id } })}
             style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
