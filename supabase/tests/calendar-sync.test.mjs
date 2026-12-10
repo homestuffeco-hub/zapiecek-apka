@@ -2,7 +2,7 @@
 // Testy funkcji serwerowej calendar-sync (logika z sync.ts) z udawanym Google.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
-import { handle, busyFrom, explain } from '../functions/calendar-sync/sync.ts';
+import { handle, busyFrom, explain, readServiceAccount } from '../functions/calendar-sync/sync.ts';
 
 let ok = 0;
 const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
@@ -48,6 +48,27 @@ await t('brak klucza Google → not-configured', async () => {
   const res = await handle(req({ ops: [] }), { checkSecret, saKey: null }, fakeGoogle([]).f);
   assert.equal(res.status, 500);
   assert.equal((await res.json()).error, 'not-configured');
+});
+await t('nieczytelny klucz → opis problemu bez treści klucza', async () => {
+  const res = await handle(req({ ops: [] }), { checkSecret, saKey: 'tajne-cos-nie-json' }, fakeGoogle([]).f);
+  assert.equal(res.status, 500);
+  const b = await res.json();
+  assert.equal(b.code, 'bad-key');
+  assert.ok(!JSON.stringify(b).includes('tajne'));
+  assert.match(readServiceAccount('{"a":1}').problem, /client_email/);
+  assert.equal(readServiceAccount('  ').problem, 'missing');
+});
+await t('klucz wklejony „po swojemu” też działa (jedna linia, cudzysłowy, base64, \\n)', async () => {
+  const file = JSON.stringify({ type: 'service_account', client_email: 'r@x.iam.gserviceaccount.com', private_key: privateKey }, null, 2);
+  const variants = [file, file.replace(/\n/g, ''), `'${file}'`, JSON.stringify(file), Buffer.from(file).toString('base64'),
+    JSON.stringify({ client_email: 'r@x.iam.gserviceaccount.com', private_key: privateKey.replace(/\n/g, '\\n') })];
+  for (const v of variants) {
+    const r = readServiceAccount(v);
+    assert.equal(r.sa?.client_email, 'r@x.iam.gserviceaccount.com', v.slice(0, 20));
+    const g = fakeGoogle([]);
+    const res = await handle(req({ ops: [] }), { checkSecret, saKey: v }, g.f);
+    assert.equal(res.status, 200);
+  }
 });
 await t('logowanie robota: poprawnie podpisany JWT (RS256) z zakresem kalendarza', async () => {
   const g = fakeGoogle([{ status: 200, body: { id: 'kbabc123' } }]);

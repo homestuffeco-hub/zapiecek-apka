@@ -30,11 +30,41 @@ function b64url(data: ArrayBuffer | Uint8Array | string): string {
 }
 
 function pemToDer(pem: string): ArrayBuffer {
-  const body = pem.replace(/-----BEGIN [^-]+-----/, '').replace(/-----END [^-]+-----/, '').replace(/\s+/g, '');
+  const body = pem.replace(/\\n/g, '\n').replace(/-----BEGIN [^-]+-----/, '').replace(/-----END [^-]+-----/, '').replace(/\s+/g, '');
   const raw = atob(body);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out.buffer;
+}
+
+/** Odczyt sekretu GOOGLE_SA_KEY. Wybacza typowe skutki wklejania: cudzysłowy dookoła, zgubione lub dodane
+ *  końce linii, JSON zapisany jako tekst, base64 całego pliku. Gdy się nie da — opis problemu BEZ treści klucza. */
+export function readServiceAccount(raw: string | null | undefined): { sa?: ServiceAccount; problem?: string } {
+  if (raw == null || raw.trim() === '') return { problem: 'missing' };
+  let s = raw.trim().replace(/^\uFEFF/, '');
+  if (s.length > 1 && (s[0] === "'" || s[0] === '`') && s[s.length - 1] === s[0]) s = s.slice(1, -1).trim();
+  const candidates = [s, s.replace(/[\r\n]+/g, ' ')];
+  if (!s.startsWith('{') && !s.startsWith('"')) {
+    try { candidates.push(atob(s.replace(/\s+/g, ''))); } catch { /* nie base64 */ }
+  }
+  let sawObject = false;
+  for (const c of candidates) {
+    try {
+      let v = JSON.parse(c);
+      if (typeof v === 'string') v = JSON.parse(v);
+      if (v && typeof v === 'object') {
+        sawObject = true;
+        if (typeof v.client_email === 'string' && typeof v.private_key === 'string' && v.private_key.includes('PRIVATE KEY')) {
+          return { sa: { client_email: v.client_email, private_key: v.private_key, token_uri: v.token_uri } };
+        }
+      }
+    } catch { /* następny wariant */ }
+  }
+  return {
+    problem: sawObject
+      ? 'Klucz Google (GOOGLE_SA_KEY) nie ma pól client_email i private_key — to nie jest klucz konta usługi.'
+      : `Klucz Google (GOOGLE_SA_KEY) jest nieczytelny (${s.length} znaków, zaczyna się od „${s.slice(0, 1)}”) — wklej całą zawartość pliku JSON jeszcze raz.`,
+  };
 }
 
 /** Podpisany JWT konta usługi (RS256). Eksportowane dla testów. */
@@ -154,13 +184,11 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<
   if (req.method !== 'POST') return json(405, { error: 'method' });
   const given = req.headers.get('x-sync-secret') ?? '';
   if (given.length < 32 || !(await env.checkSecret(given).catch(() => false))) return json(401, { error: 'unauthorized' });
-  let sa: ServiceAccount;
-  try {
-    sa = JSON.parse(env.saKey ?? '');
-    if (!sa.client_email || !sa.private_key) throw new Error('bad key');
-  } catch {
-    return json(500, { error: 'not-configured' });
+  const key = readServiceAccount(env.saKey);
+  if (!key.sa) {
+    return key.problem === 'missing' ? json(500, { error: 'not-configured' }) : json(500, { error: key.problem, code: 'bad-key' });
   }
+  const sa = key.sa;
   let body: { ops?: Op[]; pulls?: Pull[] };
   try { body = await req.json(); } catch { return json(400, { error: 'bad-json' }); }
   const ops = (body.ops ?? []).slice(0, 60);
