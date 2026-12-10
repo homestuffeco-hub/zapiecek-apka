@@ -20,7 +20,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "pl.saunazapiecek.app"
+      "package": "pl.saunazapiecek.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",

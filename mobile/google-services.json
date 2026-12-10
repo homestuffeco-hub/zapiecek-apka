@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "117865119256",
+    "project_id": "sauna-zapiecek-e5b24",
+    "storage_bucket": "sauna-zapiecek-e5b24.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:117865119256:android:8952a76b5c92f66659cd6d",
+        "android_client_info": {
+          "package_name": "pl.saunazapiecek.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBovu6hOG047BrJvn39XhuAT0S6eqkpBYw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

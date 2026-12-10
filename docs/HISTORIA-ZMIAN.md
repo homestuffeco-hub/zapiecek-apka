@@ -5,6 +5,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
 ## 10.12.2026 — wersja 1.1: automatyczne aktualizacje i numery wersji
 
+- **Powiadomienia na telefonie:** podłączony Firebase (usługa Google do powiadomień) — działają od wersji 1.1, także bez Google Play.
 - **Robocze logo i ikona aplikacji:** piec („zapiecek”), w nim żar w kształcie serca, nad nim para — „Para z Serca”.
   Pełne logo z napisem **SAUNA Zapiecek** i mottem **Para z Serca** jest na ekranie startowym aplikacji i na stronie www;
   na małej ikonie telefonu sam znak (Android podpisuje ją nazwą „Sauna Zapiecek”). Gotowe pliki: `brand/logo-robocze/`
