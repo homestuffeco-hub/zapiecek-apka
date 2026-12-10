@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — nowa wersja na telefon (Android)
+
+- Plik do zainstalowania: https://expo.dev/artifacts/eas/A1zXUoOvcza_Sy1PBsXympeVrSPkaLw7cckyZXujU1c.apk (link ważny do 24.12.2026).
+- W tej wersji wszystko z feedbacku klienta z 08.12: zakładka „Panel” dla obsługi, kolory aplikacji, profil masażysty ze zdjęciem,
+  jego masaże i ceny, rozliczanie i utarg masażysty, osobne dukaty u każdego masażysty, karnety u masażysty, sauna na wyłączność
+  z cennikiem, nowe menu i forum „Ławka”.
+
 ## 10.12.2026 — forum „Ławka”
 
 - **Ławka** to miejsce, gdzie goście Zapiecka rozmawiają ze sobą. Wejście: zakładka **Blog → „Ławka — rozmowy gości”**
