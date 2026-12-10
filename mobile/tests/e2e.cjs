@@ -522,6 +522,20 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
     check(lastDialog().includes('Opłacone karnetem — na karnecie zostało 1 wejście'), 'demo: wieczór dla 2 osób opłacony karnetem');
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
+    // --- kalendarz Google (0032) ---
+    await go('/admin/kalendarz');
+    const kal = await body();
+    check(kal.includes('kalendarz google') && kal.includes('adres robota') && kal.includes('zapiecek-kalendarz@sauna-zapiecek.iam.gserviceaccount.com')
+      && kal.includes('kalendarze masażystów') && kal.includes('z jego kalendarza blokujemy 2'), 'demo: Kalendarz Google — adres robota, kalendarze masażystów');
+    await pg.getByLabel('Adres kalendarza').first().fill('nie-mail');
+    await pg.getByText('Zapisz', { exact: true }).first().click(); await pg.waitForTimeout(600);
+    check(lastDialog().includes('Podaj adres kalendarza'), 'demo: zły adres kalendarza odrzucony');
+    await pg.getByLabel('Adres kalendarza').first().fill('pawel@gmail.com');
+    await pg.getByText('Zapisz', { exact: true }).first().click(); await pg.waitForTimeout(600);
+    check(lastDialog().startsWith('Zapisano') && (await body()).includes('łączę'), 'demo: kalendarz właściciela zapisany, stan „Łączę…”');
+    await pg.screenshot({ path: out + '/d-kalendarz.png', fullPage: true });
+    await go('/moj-kalendarz');
+    check((await body()).includes('mój kalendarz google') && (await body()).includes('nie podłączony'), 'demo: masażysta — Mój kalendarz Google');
     // --- dukaty ---
     await go('/');
     check(await pg.locator('[aria-label^="Mój portfel: "]').count() === 1, 'demo: Start — karta „Mój portfel”');

@@ -53,6 +53,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
     { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },
+    { label: 'Mój kalendarz Google', sub: 'wizyty w Twoim kalendarzu, zajęte godziny blokują rezerwacje', to: '/moj-kalendarz' },
   ] as const;
   return (
     <>
@@ -198,6 +199,11 @@ function OwnerPanel() {
           style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
           <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Grafik masażystów</Text>
           <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Otwieraj i zamykaj dyżury dochodzących</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Kalendarz Google" onPress={() => router.push('/admin/kalendarz')}
+          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
+          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Kalendarz Google</Text>
+          <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Wizyty w Twoim kalendarzu i u masażystów; ich zajęte godziny blokują rezerwacje</Text>
         </Pressable>
 
         <Text style={[t, { fontWeight: '800' }]}>Gabinety</Text>

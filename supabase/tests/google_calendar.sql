@@ -75,11 +75,11 @@ select pg_temp.check(t_jobs() >= 1, 'podłączenie kalendarza dodaje istniejące
 \c - postgres
 \ir _helpers.sql
 select pg_temp.check(calendar_tick() = 'no-secret', 'bez wspólnego sekretu nic nie wysyłamy');
-insert into vault.decrypted_secrets values ('calendar_sync_secret', 's3kret');
+insert into vault.decrypted_secrets values ('calendar_sync_secret', 's3kret-0123456789abcdef0123456789abcdef');
 select calendar_tick() as r1 \gset
 select pg_temp.check(:'r1' like 'sent 1 ops%', 'co minutę: wysłana paczka z 1 operacją (' || :'r1' || ')');
 select t_last_call() as call1 \gset
-select pg_temp.check((select headers->>'x-sync-secret' = 's3kret' and url like '%/functions/v1/calendar-sync' from net.calls order by id desc limit 1),
+select pg_temp.check((select headers->>'x-sync-secret' = 's3kret-0123456789abcdef0123456789abcdef' and url like '%/functions/v1/calendar-sync' from net.calls order by id desc limit 1),
   'paczka idzie do funkcji calendar-sync z sekretem');
 select pg_temp.check((select o->>'op' = 'upsert' and o->>'calendarId' = 'pawel.saunowy@gmail.com'
     and o->>'eventId' = 'kb' || replace(:'b1', '-', '')
@@ -240,6 +240,8 @@ select pg_temp.check((select attempts = 1 and run_after > now() from calendar_jo
 set role anon;
 select pg_temp.expect_error($q$select calendar_tick()$q$, 'permission denied', 'anon nie uruchomi wysyłki');
 select pg_temp.expect_error($q$select calendar_claim(5)$q$, 'permission denied', 'anon nie pobierze paczki zmian');
+select pg_temp.check(calendar_check_secret('s3kret-0123456789abcdef0123456789abcdef'), 'funkcja serwerowa: prawdziwy sekret rozpoznany');
+select pg_temp.check(not calendar_check_secret('zly-sekret-0123456789abcdef0123456789abcd') and not calendar_check_secret(''), 'zły albo pusty sekret odrzucony');
 set role authenticated;
 set test.uid = :'A';
 select pg_temp.expect_error($q$select calendar_set_busy(gen_random_uuid(), now(), now() + interval '1 day', '[]')$q$, 'permission denied',

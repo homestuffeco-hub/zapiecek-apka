@@ -7,7 +7,9 @@
 // i odpowiada: { serviceEmail, results: [...ops + ok, code, error], pulls: [{targetId, from, to, ok, code, error, busy}] }.
 // Odpowiedź odbiera baza (calendar_process_responses) — funkcja sama nie ma dostępu do bazy.
 
-export type Env = { saKey?: string | null; secret?: string | null };
+/** saKey — klucz JSON konta usługi Google; checkSecret — pyta bazę, czy nagłówek x-sync-secret jest prawdziwy
+ *  (sekret zna tylko baza — Vault 'calendar_sync_secret'; funkcja go nie przechowuje). */
+export type Env = { saKey?: string | null; checkSecret: (secret: string) => Promise<boolean> };
 type Fetch = typeof fetch;
 
 type ServiceAccount = { client_email: string; private_key: string; token_uri?: string };
@@ -33,13 +35,6 @@ function pemToDer(pem: string): ArrayBuffer {
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out.buffer;
-}
-
-function sameSecret(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 /** Podpisany JWT konta usługi (RS256). Eksportowane dla testów. */
@@ -157,7 +152,8 @@ async function mapLimit<T, R>(list: T[], limit: number, fn: (x: T) => Promise<R>
 
 export async function handle(req: Request, env: Env, f: Fetch = fetch): Promise<Response> {
   if (req.method !== 'POST') return json(405, { error: 'method' });
-  if (!env.secret || !sameSecret(req.headers.get('x-sync-secret') ?? '', env.secret)) return json(401, { error: 'unauthorized' });
+  const given = req.headers.get('x-sync-secret') ?? '';
+  if (given.length < 32 || !(await env.checkSecret(given).catch(() => false))) return json(401, { error: 'unauthorized' });
   let sa: ServiceAccount;
   try {
     sa = JSON.parse(env.saKey ?? '');

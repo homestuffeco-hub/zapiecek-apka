@@ -10,8 +10,10 @@ const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' },
 });
-const env = { saKey: JSON.stringify({ client_email: 'robot@sauna-zapiecek.iam.gserviceaccount.com', private_key: privateKey }), secret: 's3kret' };
-const req = (body, secret = 's3kret') => new Request('http://x/calendar-sync', {
+const SECRET = 's3kret-'.padEnd(40, 'x');
+const checkSecret = async (s) => s === SECRET;
+const env = { saKey: JSON.stringify({ client_email: 'robot@sauna-zapiecek.iam.gserviceaccount.com', private_key: privateKey }), checkSecret };
+const req = (body, secret = SECRET) => new Request('http://x/calendar-sync', {
   method: 'POST', headers: { 'x-sync-secret': secret, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
@@ -33,11 +35,17 @@ const ev = { summary: '💆 Masaż — Ala N.', start: { dateTime: '2026-12-14T1
 const up = { op: 'upsert', calendarId: 'pawel@gmail.com', eventId: 'kbabc123', event: ev, hash: 'h1', kind: 'booking', ref: 'r1' };
 
 await t('zły sekret → 401', async () => {
-  const res = await handle(req({ ops: [] }, 'zly'), env, fakeGoogle([]).f);
+  const res = await handle(req({ ops: [] }, 'zly'.padEnd(40, 'z')), env, fakeGoogle([]).f);
   assert.equal(res.status, 401);
 });
+await t('za krótki sekret odrzucony bez pytania bazy', async () => {
+  let asked = false;
+  const res = await handle(req({ ops: [] }, 'krotki'), { ...env, checkSecret: async () => { asked = true; return true; } }, fakeGoogle([]).f);
+  assert.equal(res.status, 401);
+  assert.equal(asked, false);
+});
 await t('brak klucza Google → not-configured', async () => {
-  const res = await handle(req({ ops: [] }), { secret: 's3kret', saKey: null }, fakeGoogle([]).f);
+  const res = await handle(req({ ops: [] }), { checkSecret, saKey: null }, fakeGoogle([]).f);
   assert.equal(res.status, 500);
   assert.equal((await res.json()).error, 'not-configured');
 });

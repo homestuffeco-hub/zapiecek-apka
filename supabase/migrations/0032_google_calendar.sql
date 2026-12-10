@@ -104,6 +104,15 @@ exception when others then
 end;
 $$;
 
+-- Funkcja serwerowa pyta, czy nagłówek od bazy jest prawdziwy (sam sekret zna tylko baza).
+create or replace function calendar_check_secret(p_secret text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v text := calendar_secret();
+begin
+  return v is not null and length(coalesce(p_secret, '')) >= 32 and p_secret = v;
+end;
+$$;
+
 create or replace function calendar_normalize_id(p text) returns text
 language plpgsql immutable set search_path = public as $$
 declare v text := lower(btrim(coalesce(p, '')));
@@ -761,6 +770,9 @@ revoke execute on function calendar_settings(), calendar_function_url(), calenda
   calendar_apply_response(calendar_requests, int, jsonb), calendar_process_responses(), calendar_tick(),
   calendar_target_json(calendar_targets), calendar_set_provider(uuid, text)
   from public, anon, authenticated;
+
+revoke execute on function calendar_check_secret(text) from public, authenticated;
+grant execute on function calendar_check_secret(text) to anon;
 
 revoke execute on function admin_calendar(), admin_save_calendar(jsonb), admin_set_therapist_calendar(uuid, text),
   admin_calendar_resync(), therapist_calendar(), therapist_save_calendar(text) from public, anon;
