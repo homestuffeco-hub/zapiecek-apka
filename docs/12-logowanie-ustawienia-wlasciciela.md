@@ -33,6 +33,18 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 ---
 
 ## 2. Google (ok. 10 minut) — od razu Twoje konto admina
+
+> **Stan 10.12.2026 — zrobione:** projekt „Sauna Zapiecek” w Google Cloud, klient OAuth „Supabase”, Google włączony w Supabase
+> (sprawdzone z bazy: `external.google = true`), adresy powrotu w Supabase ustawione. Aplikacja w Google jest w trybie
+> **„Testowanie”** — logować się przez Google mogą tylko **użytkownicy testowi** (dodane 3 Twoje konta, limit 100).
+> **Do zrobienia na koniec:** Google pozwala opublikować aplikację dopiero ze stroną główną i polityką prywatności.
+> Strona jest gotowa: w **Elementy marki** wpisz
+> „Strona główna aplikacji”: `https://sauna-zapiecek.expo.app`,
+> „Link do polityki prywatności”: `https://sauna-zapiecek.expo.app/polityka-prywatnosci/`,
+> w „Autoryzowane domeny” dodaj `sauna-zapiecek.expo.app` → **Zapisz**, potem **Odbiorcy → Opublikuj aplikację → Potwierdź**.
+> **Logo nie wgrywaj** — po wgraniu logo Google wymaga weryfikacji (kilka dni). Dopóki marka nie jest zweryfikowana,
+> klient przy logowaniu widzi adres `giqiqimtvrnkifsvnvrv.supabase.co` zamiast nazwy — logowanie działa normalnie.
+
 1. Wejdź na **https://console.cloud.google.com**. Zaloguj się na saunazapiecek@gmail.com i utwórz projekt **Sauna Zapiecek**.
 2. Otwórz **Google Auth Platform**, czyli „ekran zgody OAuth”:
    - nazwa aplikacji: **Sauna Zapiecek**;
@@ -64,8 +76,8 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
    - **Permissions:** dodaj **email** (public_profile jest domyślnie);
    - **Settings → Valid OAuth Redirect URIs:** `https://giqiqimtvrnkifsvnvrv.supabase.co/auth/v1/callback`
 4. Otwórz **App settings → Basic** i uzupełnij:
-   - **Privacy Policy URL** — adres polityki prywatności. Nie masz strony? Napisz mi, przygotuję tekst i gotowy adres;
-   - **User data deletion** — wpisz: „Konto → Usuń konto w aplikacji Sauna Zapiecek”;
+   - **Privacy Policy URL:** `https://sauna-zapiecek.expo.app/polityka-prywatnosci/`;
+   - **User data deletion → Data deletion instructions URL:** `https://sauna-zapiecek.expo.app/usuwanie-danych/`;
    - **Category:** Lifestyle.
 5. Skopiuj **App ID** i **App Secret**.
 6. Przełącz aplikację na **Live** (przełącznik na górze strony). Uprawnienia `email` i `public_profile` działają od razu, bez przeglądu przez Facebooka.

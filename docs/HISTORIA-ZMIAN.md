@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — logowanie przez Google włączone + strona www Sauny Zapiecek
+
+- **Google włączony** (razem przy komputerze): projekt „Sauna Zapiecek” w Google Cloud, klient logowania, klucze wklejone w Supabase.
+  Sprawdzone z bazy — Supabase widzi Google jako włączony.
+- Na razie Google jest w trybie **testowym**: logować się mogą 3 Twoje konta (testerzy). Wystarczy do testów, dopóki aplikacji nie ma w sklepach.
+- **Strona Sauny Zapiecek:** https://sauna-zapiecek.expo.app — strona główna (sauny, masaże, wydarzenia, wynajem, kontakt),
+  **polityka prywatności** i **jak usunąć konto i dane**. Wymagają ich Google i Facebook (a później Google Play i App Store).
+  Strona stoi na darmowym hostingu Expo, ja ją aktualizuję. Kontakt na stronie: saunazapiecek@gmail.com (Twoja decyzja).
+- Zostało jedno kliknięcie w Google: wpisać adresy strony w „Elementy marki” i „Opublikuj aplikację”
+  (instrukcja: `docs/12-logowanie-ustawienia-wlasciciela.md`, krok 2). Wtedy przez Google wejdą wszyscy klienci.
+
 ## 10.12.2026 — konto e-mailem działa bez Twojego klikania
 
 - Zakładanie konta e-mailem z hasłem robi teraz sama baza: klient wpisuje imię, e-mail i hasło i **od razu jest zalogowany**.
