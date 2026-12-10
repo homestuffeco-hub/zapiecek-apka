@@ -27,7 +27,7 @@ export default function ProfileEditScreen() {
   if (!t) {
     return (
       <View style={[as.screen, as.content]}>{header}
-        <Card><Text style={as.body}>{s.ready ? 'To konto nie jest kontem masażysty. Właściciel łączy konto w Panel → Masażyści → „Konto do logowania”.' : 'Wczytuję…'}</Text></Card>
+        <Card><Text style={as.body}>{s.ready ? 'To konto nie jest kontem masażysty. Właściciel wpisuje e-mail albo telefon Twojego konta w Panel → Masażyści → „Konto do logowania”.' : 'Wczytuję…'}</Text></Card>
       </View>
     );
   }

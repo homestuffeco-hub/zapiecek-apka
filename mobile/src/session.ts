@@ -1,5 +1,6 @@
 // Kto korzysta z aplikacji i w jakim trybie. Start aplikacji: bootstrap() w app/_layout.tsx.
 import { useSyncExternalStore } from 'react';
+import { afterLogin } from './login-memory';
 import { syncTheme } from './appearance';
 import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
@@ -75,6 +76,8 @@ export async function refreshSession() {
   setCatalogScope(isOwner);
   // konto pokazujemy od razu; ustawienia, skrzynka, bony i karnety dochodzą równolegle (wcześniej po kolei, 4 × czekanie)
   set({ mode, me, isOwner, bookings, error });
+  // pamięć logowania na tym telefonie + ostrzeżenie „to nowe konto” (src/login-memory.ts)
+  if (mode === 'live') afterLogin(me).catch(() => {});
   await Promise.all([
     loadMySettings(!!me).catch(() => {}),
     reloadInbox(!!me).catch(() => {}),

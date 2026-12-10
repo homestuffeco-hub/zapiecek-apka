@@ -99,9 +99,12 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(psql("select display_name || ' ' || active from providers where id = md5('zapiecek:t-nowy-4')::uuid") === 'Kasia true', 'masażystka Kasia zapisana i włączona');
 
     await pg.getByLabel('Edytuj Darek').click(); await pg.waitForTimeout(1200);
-    await pg.getByLabel('E-mail konta', { exact: true }).fill('darek@example.com');
+    await pg.getByLabel('E-mail albo telefon (WhatsApp)', { exact: true }).fill('darek@example.com');
     await pg.getByText('Powiąż konto', { exact: true }).click(); await pg.waitForTimeout(1500);
     check(lastDialog().includes('Nie ma konta z adresem darek@example.com'), 'powiązanie z nieistniejącym kontem — jasny komunikat z bazy');
+    await pg.getByLabel('E-mail albo telefon (WhatsApp)', { exact: true }).fill('511 222 333');
+    await pg.getByText('Powiąż konto', { exact: true }).click(); await pg.waitForTimeout(1500);
+    check(lastDialog().includes('przez WhatsApp'), 'masażysta po numerze telefonu (WhatsApp) — jasny komunikat, gdy konta jeszcze nie ma');
 
     await go('/grafik');
     await pg.getByText('Siergiej (dochodzi)', { exact: true }).click(); await pg.waitForTimeout(300);
@@ -596,9 +599,12 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(t.includes('brak połączenia') && t.includes('spróbuj ponownie'), 'live bez sieci: komunikat i „Spróbuj ponownie”');
     check(!t.includes('masaż relaksacyjny'), 'live bez sieci: brak przykładowych masaży udających prawdziwe');
     await go('/konto');
-    check((await body()).includes('zaloguj się') && (await body()).includes('nie masz konta? załóż je'), 'live: formularz logowania');
+    const tl = await body();
+    check(['kontynuuj z facebookiem', 'kontynuuj z google', 'kontynuuj z whatsappem', 'kontynuuj e-mailem'].every((x) => tl.includes(x))
+      && tl.includes('klienci, masażyści i właściciel logują się tak samo'), 'live: 4 drogi logowania, te same dla wszystkich');
     check(!(await body()).includes('panel właściciela'), 'live niezalogowany: brak panelu');
-    await pg.getByText('Nie masz konta? Załóż je', { exact: true }).click(); await pg.waitForTimeout(400);
+    await pg.getByLabel(/^Kontynuuj e-mailem/).click(); await pg.waitForTimeout(400);
+    await pg.getByText('Nowe konto', { exact: true }).click(); await pg.waitForTimeout(400);
     check(await pg.getByLabel('Rejestracja: Promocje SMS').isChecked() && await pg.getByLabel('Rejestracja: Newsletter e-mail').isChecked(),
       'rejestracja: przełączniki promocji domyślnie włączone');
     await pg.screenshot({ path: out + '/l-rejestracja.png' });

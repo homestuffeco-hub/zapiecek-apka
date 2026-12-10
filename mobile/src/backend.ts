@@ -14,7 +14,11 @@ import { PREVIEW_CONNECTOR, SUPABASE_KEY, SUPABASE_PROJECT_REF, SUPABASE_URL } f
 
 export type Mode = 'live' | 'preview' | 'demo';
 export type Role = 'client' | 'staff' | 'external_therapist' | 'sauna_master' | 'admin';
-export type Me = { id: string; email: string | null; fullName: string | null; role: Role; therapistId: string | null };
+export type Me = {
+  id: string; email: string | null; fullName: string | null; role: Role; therapistId: string | null;
+  // 0030: telefon (konto z WhatsAppa), data założenia konta, sposoby logowania (email, google, facebook, phone)
+  phone?: string | null; createdAt?: string | null; methods?: string[];
+};
 
 type McpLike = {
   callTool: (server: string, tool: string, input?: unknown, options?: unknown) => Promise<{ payload?: unknown; content?: { type: string; text?: string }[] }>;
@@ -174,7 +178,7 @@ export async function signIn(email: string, password: string) {
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
   const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
   if (error) {
-    if (/Email not confirmed/i.test(error.message)) throw new ApiError('Najpierw potwierdź adres e-mail — kliknij link w wiadomości od nas.');
+    if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Facebook, Google albo WhatsApp.');
     if (/Invalid login credentials/i.test(error.message)) throw new ApiError('Zły e-mail albo hasło.');
     throw new ApiError(cleanMessage(error.message));
   }
@@ -190,7 +194,7 @@ export async function signUp(email: string, password: string, fullName: string, 
   });
   if (error) {
     if (/already registered/i.test(error.message)) throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.');
-    throw new ApiError(cleanMessage(error.message));
+    throw authError(error);
   }
   emit();
   return { needsConfirmation: !data.session };
@@ -199,10 +203,12 @@ export async function signUp(email: string, password: string, fullName: string, 
 // ---------- logowanie bez hasła: Google, Facebook, kod z e-maila; „Nie pamiętam hasła” ----------
 export type OAuthProvider = 'google' | 'facebook';
 const PROVIDER_NAME: Record<OAuthProvider, string> = { google: 'Google', facebook: 'Facebooka' };
+// Sposoby logowania na ekranie (te same dla klientów, masażystów i właściciela).
+export type LoginMethod = 'facebook' | 'google' | 'whatsapp' | 'email';
 
 // Które logowania są włączone w Supabase Auth (publiczne ustawienia projektu). null = nie wiadomo (brak sieci).
-let providersCache: Promise<Partial<Record<OAuthProvider | 'email', boolean>>> | null = null;
-export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email', boolean>>> {
+let providersCache: Promise<Partial<Record<OAuthProvider | 'email' | 'phone', boolean>>> | null = null;
+export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email' | 'phone', boolean>>> {
   if (providersCache) return providersCache;
   providersCache = (async () => {
     await initBackend();
@@ -211,7 +217,7 @@ export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email',
       const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
       if (!r.ok) throw new Error(String(r.status));
       const j = (await r.json()) as { external?: Record<string, boolean> };
-      return { google: !!j.external?.google, facebook: !!j.external?.facebook, email: j.external?.email !== false };
+      return { google: !!j.external?.google, facebook: !!j.external?.facebook, email: j.external?.email !== false, phone: !!j.external?.phone };
     } catch {
       providersCache = null; // spróbuj ponownie następnym razem
       return {};
@@ -236,6 +242,11 @@ function authError(e: { message?: string } | null | undefined, provider?: OAuthP
     return new ApiError('Twoje konto na Facebooku nie ma adresu e-mail. Zaloguj się przez Google albo e-mailem.');
   if (/Signups not allowed/i.test(msg)) return new ApiError('Nie ma konta z tym adresem. Załóż konto.');
   if (/should be different/i.test(msg)) return new ApiError('Nowe hasło musi być inne niż dotychczasowe.');
+  if (/sending (confirmation|recovery|magic link)? ?e?mail|Error sending|smtp/i.test(msg))
+    return new ApiError('Wysyłanie maili jeszcze nie działa. Wejdź przez Facebook, Google albo WhatsApp.');
+  if (/phone provider|Unsupported phone|sms provider/i.test(msg)) return new ApiError('Logowanie przez WhatsApp jeszcze nie jest włączone.');
+  if (/invalid phone|phone number/i.test(msg)) return new ApiError('Sprawdź numer telefonu.');
+  if (/Password should be at least/i.test(msg)) return new ApiError('Hasło musi mieć co najmniej 8 znaków.');
   return new ApiError(cleanMessage(msg || 'Nie udało się zalogować.'));
 }
 
@@ -293,29 +304,47 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
   return completeAuthFromUrl(res.url);
 }
 
-// Logowanie kodem z e-maila (bez hasła). Konto zakłada się samo przy pierwszym logowaniu.
-export async function sendEmailCode(email: string, opts?: { fullName?: string; consents?: Record<string, boolean> }) {
-  await initBackend();
-  if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
-  const e = email.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new ApiError('Sprawdź adres e-mail.');
-  const { error } = await client.auth.signInWithOtp({
-    email: e,
-    options: { shouldCreateUser: true, emailRedirectTo: authRedirectUrl(),
-      data: opts ? { full_name: opts.fullName?.trim() || undefined, consents: opts.consents ?? undefined } : undefined },
-  });
-  if (error) throw authError(error);
-}
-
 export const cleanCode = (code: string) => code.replace(/\D/g, '');
 
-export async function verifyEmailCode(email: string, code: string, type: 'email' | 'signup' = 'email') {
+// Numer telefonu do WhatsAppa: „600 100 200” → „+48600100200”, „0048…” → „+48…”. null = zły numer.
+export function normalizePhone(raw: string): string | null {
+  let d = raw.replace(/[^\d+]/g, '');
+  if (d.startsWith('00')) d = '+' + d.slice(2);
+  if (!d.startsWith('+')) {
+    const digits = d.replace(/\D/g, '');
+    if (digits.length === 9) return '+48' + digits;
+    if (digits.length >= 10 && digits.length <= 15) return '+' + digits;
+    return null;
+  }
+  return /^\+\d{9,15}$/.test(d) ? d : null;
+}
+
+// Logowanie przez WhatsApp: kod przychodzi w wiadomości WhatsApp na podany numer. Konto zakłada się samo.
+export async function sendWhatsAppCode(phone: string) {
   await initBackend();
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
-  const token = cleanCode(code);
-  if (token.length < 6) throw new ApiError('Wpisz kod z e-maila (6 cyfr).');
-  const { error } = await client.auth.verifyOtp({ email: email.trim(), token, type });
+  const p = normalizePhone(phone);
+  if (!p) throw new ApiError('Sprawdź numer telefonu, np. 600 100 200.');
+  const { error } = await client.auth.signInWithOtp({ phone: p, options: { channel: 'whatsapp', shouldCreateUser: true } });
   if (error) throw authError(error);
+  return p;
+}
+
+export async function verifyWhatsAppCode(phone: string, code: string) {
+  await initBackend();
+  if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
+  const p = normalizePhone(phone);
+  if (!p) throw new ApiError('Sprawdź numer telefonu.');
+  const token = cleanCode(code);
+  if (token.length < 6) throw new ApiError('Wpisz kod z WhatsAppa (6 cyfr).');
+  const { error } = await client.auth.verifyOtp({ phone: p, token, type: 'sms' });
+  if (error) throw authError(error);
+  emit();
+}
+
+// Imię (konto z WhatsAppa nie dostaje imienia z Google/Facebooka).
+export async function setMyName(name: string) {
+  await call('set_my_name', { p_name: name });
   emit();
 }
 

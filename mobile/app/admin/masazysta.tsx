@@ -142,11 +142,11 @@ function AdminTherapistEdit() {
 
         {!isNew ? (
           <Card>
-            <Label hint="Masażysta zakłada konto w aplikacji (Konto → Załóż konto), a Ty wpisujesz tu jego e-mail. Wtedy po zalogowaniu widzi i zmienia tylko swój grafik.">
+            <Label hint="Masażysta loguje się w aplikacji tak jak klienci (Facebook, Google, WhatsApp albo e-mail). Wpisz tu e-mail jego konta albo numer telefonu, jeśli wchodzi przez WhatsApp. Wtedy po zalogowaniu ma swój Panel.">
               Konto do logowania
             </Label>
-            <Field label="E-mail konta" value={account} onChangeText={setAccount} placeholder="np. darek@gmail.com"
-              autoCapitalize="none" keyboardType="email-address" />
+            <Field label="E-mail albo telefon (WhatsApp)" value={account} onChangeText={setAccount} placeholder="np. darek@gmail.com albo 600 100 200"
+              autoCapitalize="none" />
             <Text style={as.hint}>{t.accountEmail ? `Powiązane z: ${t.accountEmail}` : 'Nie powiązano jeszcze żadnego konta.'}</Text>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Btn label={linking ? 'Zapisuję…' : 'Powiąż konto'} disabled={linking || !account.trim()} onPress={() => link(account)} style={{ flex: 2 }} />
