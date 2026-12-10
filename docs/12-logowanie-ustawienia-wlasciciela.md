@@ -1,0 +1,126 @@
+# Logowanie w aplikacji — ustawienia do zrobienia raz (10.12.2026)
+
+W aplikacji jest jeden ekran logowania. Ty, masażyści i klienci wchodzicie tak samo, jedną z 4 dróg:
+**Facebook · Google · WhatsApp · e-mail z hasłem**. Klient nie dostaje żadnych maili potwierdzających i wszystko robi sam.
+
+Każdą drogę trzeba **raz** włączyć na Twoich kontach, bo Facebook, Google i WhatsApp wpuszczają obce aplikacje tylko wtedy, gdy zgodzi się na to właściciel firmy. Dopóki droga nie jest włączona, aplikacja po prostu jej nie pokazuje.
+
+Kolejność od najważniejszej:
+
+| Krok | Co daje | Czas | Koszt |
+|---|---|---|---|
+| 1. Supabase: wyłącz potwierdzanie e-maila | e-mail z hasłem działa od razu | 1 min | 0 zł |
+| 2. Google | „Kontynuuj z Google” + **Twoje konto admina** | ok. 10 min | 0 zł |
+| 3. Facebook | „Kontynuuj z Facebookiem” | ok. 15 min | 0 zł |
+| 4. Maile do „Nie pamiętam hasła” | klient sam ustawia nowe hasło | ok. 15 min | 0 zł (+ domena, jeśli nie masz) |
+| 5. WhatsApp | „Kontynuuj z WhatsAppem” | kilka dni (zatwierdzenie przez Meta) | płatne za każdy kod |
+
+Adres Twojego projektu Supabase: **https://supabase.com/dashboard/project/giqiqimtvrnkifsvnvrv** (wszystkie ustawienia Supabase są pod **Authentication**).
+
+---
+
+## 1. Supabase: wyłącz potwierdzanie e-maila (1 minuta, najważniejsze)
+Bez tego nowy klient nie założy konta e-mailem.
+
+1. Wejdź w **Authentication → Sign In / Providers → Email**.
+2. Wyłącz **Confirm email** i zapisz (**Save**).
+3. Wejdź w **Authentication → URL Configuration**.
+4. W polu **Site URL** wpisz: `saunazapiecek://auth-callback`
+5. W **Redirect URLs** dodaj dwa adresy:
+   - `saunazapiecek://auth-callback`
+   - `saunazapiecek://**`
+
+---
+
+## 2. Google (ok. 10 minut) — od razu Twoje konto admina
+1. Wejdź na **https://console.cloud.google.com**. Zaloguj się na saunazapiecek@gmail.com i utwórz projekt **Sauna Zapiecek**.
+2. Otwórz **Google Auth Platform**, czyli „ekran zgody OAuth”:
+   - nazwa aplikacji: **Sauna Zapiecek**;
+   - adres e-mail pomocy: Twój Gmail;
+   - odbiorcy: **External** (zewnętrzni);
+   - dane kontaktowe: Twój Gmail.
+3. **Data Access (zakresy):** zostaw tylko `email`, `profile`, `openid`. Przy tych zakresach Google nie wymaga weryfikacji.
+4. **Audience:** dotknij **Publish app**, żeby status zmienił się na „In production”.
+5. Otwórz **Clients → Create client**, wybierz typ **Web application** i nazwij go „Supabase”.
+6. W **Authorized redirect URIs** dodaj: `https://giqiqimtvrnkifsvnvrv.supabase.co/auth/v1/callback`
+7. Skopiuj **Client ID** i **Client secret**.
+8. W Supabase wejdź w **Authentication → Sign In / Providers → Google**:
+   - włącz Google;
+   - wklej Client ID i Client secret;
+   - zapisz (**Save**).
+
+**Twoje konto admina:** zaloguj się w aplikacji przez **„Kontynuuj z Google”** na **saunazapiecek@gmail.com**. Panel właściciela pojawi się od razu, bo ten adres jest już na liście właścicieli.
+
+> Ważne: konto admina musi zacząć się od Google. Jeśli ktoś wcześniej założy konto e-mailem z hasłem na Twój adres, nie dostanie uprawnień właściciela — to celowe zabezpieczenie. Gdybyś Ty pierwszy wszedł e-mailem, napisz mi, a nadam uprawnienia ręcznie.
+
+---
+
+## 3. Facebook (ok. 15 minut)
+1. Wejdź na **https://developers.facebook.com** i zaloguj się swoim Facebookiem.
+2. Wybierz **My Apps → Create App**:
+   - przypadek użycia: **„Authenticate and request data from users with Facebook Login”**;
+   - nazwa aplikacji: **Sauna Zapiecek**.
+3. Otwórz **Use cases → Facebook Login → Customize**:
+   - **Permissions:** dodaj **email** (public_profile jest domyślnie);
+   - **Settings → Valid OAuth Redirect URIs:** `https://giqiqimtvrnkifsvnvrv.supabase.co/auth/v1/callback`
+4. Otwórz **App settings → Basic** i uzupełnij:
+   - **Privacy Policy URL** — adres polityki prywatności. Nie masz strony? Napisz mi, przygotuję tekst i gotowy adres;
+   - **User data deletion** — wpisz: „Konto → Usuń konto w aplikacji Sauna Zapiecek”;
+   - **Category:** Lifestyle.
+5. Skopiuj **App ID** i **App Secret**.
+6. Przełącz aplikację na **Live** (przełącznik na górze strony). Uprawnienia `email` i `public_profile` działają od razu, bez przeglądu przez Facebooka.
+7. W Supabase wejdź w **Authentication → Sign In / Providers → Facebook**:
+   - włącz Facebooka;
+   - wklej App ID (pole „Client ID”) i App Secret;
+   - zapisz (**Save**).
+
+> Konto Facebook założone tylko na numer telefonu nie ma e-maila. Taki klient wejdzie przez WhatsApp albo e-mailem.
+
+---
+
+## 4. Maile do „Nie pamiętam hasła” (ok. 15 minut)
+Wbudowana skrzynka Supabase wysyła maile tylko do zespołu projektu, a nie do klientów. Dlatego potrzebna jest darmowa usługa wysyłki.
+
+**Masz własną domenę** (np. saunazapiecek.pl)? Wybierz **Resend** — darmowe 3000 maili miesięcznie.
+1. Załóż konto na **https://resend.com** (możesz użyć swojego Gmaila).
+2. Otwórz **Domains → Add Domain** i wpisz swoją domenę.
+3. Resend pokaże 3 wpisy. Dopisz je u firmy, gdzie masz domenę (zakładka DNS), i wróć do Resend, żeby dotknąć **Verify**.
+4. Otwórz **API Keys → Create API Key** z uprawnieniem „Sending access” i skopiuj klucz.
+5. W Supabase wejdź w **Authentication → Emails → SMTP Settings**, włącz **Enable custom SMTP** i wpisz:
+   - Host: `smtp.resend.com`
+   - Port: `465`
+   - Username: `resend`
+   - Password: klucz z kroku 4
+   - Sender email: np. `powiadomienia@twojadomena.pl`
+   - Sender name: `Sauna Zapiecek`
+6. W Supabase wejdź w **Authentication → Emails → Templates → Reset Password**:
+   - temat: `Sauna Zapiecek — nowe hasło`;
+   - treść:
+     ```html
+     <h2>Ustaw nowe hasło</h2>
+     <p>Twój kod: <strong style="font-size:24px;letter-spacing:4px">{{ .Token }}</strong></p>
+     <p>Wpisz go w aplikacji (Konto → Kontynuuj e-mailem → Nie pamiętam hasła). Jeśli to nie Ty — zignoruj tę wiadomość.</p>
+     ```
+
+**Nie masz domeny?** Możesz wysyłać z Gmaila przez **Brevo** (https://brevo.com, darmowe 300 maili dziennie, nadawca saunazapiecek@gmail.com). Część maili może wtedy trafiać do spamu. Napisz mi, którą drogę wybierasz — podam dokładne wartości.
+
+---
+
+## 5. WhatsApp (najdłuższe — zostawmy na koniec)
+Logowanie kodem w WhatsAppie wymaga konta **Twilio** (firma, która wysyła te wiadomości) i numeru nadawcy WhatsApp zatwierdzonego przez Meta.
+- Zatwierdzenie trwa od kilku dni.
+- **Każdy wysłany kod kosztuje** — grosze, ale płaci się za każde logowanie.
+
+Kiedy zechcesz, przeprowadzę Cię przez to krok po kroku. Do tego czasu przycisk WhatsApp jest w aplikacji ukryty.
+
+---
+
+## Masażyści
+Masażysta loguje się w aplikacji jak klient, dowolną z 4 dróg. Potem w **Panel → Masażyści → (osoba) → Konto do logowania** wpisujesz e-mail jego konta albo numer telefonu, jeśli wchodzi przez WhatsApp. Od razu ma swój Panel.
+
+## Co jest w aplikacji (dla porządku)
+- Klient zakłada konto jedną z 4 dróg i od razu jest w środku. Konto z WhatsAppa raz pyta o imię.
+- Aplikacja pamięta, którą drogą ktoś logował się na tym telefonie:
+  - przed wejściem inną drogą ostrzega: „Ostatnio logowałeś się tu przez Facebooka — inną drogą powstanie drugie, osobne konto”;
+  - jeśli i tak powstało nowe, puste konto, proponuje powrót do poprzedniego.
+- Wszystkie te same drogi działają dla Ciebie, masażystów i klientów. Panel pojawia się po zalogowaniu tym, którzy mają do niego prawo.
