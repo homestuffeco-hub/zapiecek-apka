@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — nowa wersja aplikacji na telefon (jedno logowanie)
+
+- Plik do instalacji (Android, ważny do 24.12.2026): https://expo.dev/artifacts/eas/aKYT92DxKHV0h7_rnp3qOQt-7DHNr2Y0FyVnd-L6x-A.apk
+- Nowy ekran logowania: **„Kontynuuj z Google”** (na razie dla 3 testerów) i **e-mail z hasłem** (od razu w środku, bez maila).
+  Facebook i WhatsApp pojawią się same, gdy je włączymy.
+
 ## 10.12.2026 — logowanie przez Google włączone + strona www Sauny Zapiecek
 
 - **Google włączony** (razem przy komputerze): projekt „Sauna Zapiecek” w Google Cloud, klient logowania, klucze wklejone w Supabase.
