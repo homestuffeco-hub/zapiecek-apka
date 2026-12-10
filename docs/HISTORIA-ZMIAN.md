@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — kalendarz Google w obie strony (gotowy po stronie serwera)
+
+- **Wizyty same trafiają do Kalendarza Google** — Pawła (masaże, wieczory w saunie z liczbą gości, wydarzenia, wynajmy — każdy rodzaj do wyłączenia)
+  i każdego masażysty (jego masaże), w ciągu 1–2 minut. Odwołanie albo zmiana w aplikacji poprawia kalendarz.
+- **Zajęte godziny z kalendarza masażysty blokują rezerwacje** u niego w aplikacji (lekarz, urlop) — aplikacja bierze tylko godziny, bez treści.
+- **Bez danych o zdrowiu w Google:** w kalendarzu jest usługa, imię klienta i telefon; uwagi zostają w aplikacji.
+- Działa przez „robota” Google, któremu Paweł i masażyści udostępniają kalendarz — bez weryfikacji przez Google.
+- W aplikacji: **Panel → Kalendarz Google** (Paweł) i **Panel → Mój kalendarz Google** (masażysta) — przyjdą automatyczną aktualizacją.
+- **Zostało:** jednorazowe utworzenie robota w Google Cloud (instrukcja `docs/13-kalendarz-google.md`, krok 1) i udostępnienie kalendarzy.
+
 ## 10.12.2026 — wersja 1.1: automatyczne aktualizacje i numery wersji
 
 - **Powiadomienia na telefonie:** podłączony Firebase (usługa Google do powiadomień) — działają od wersji 1.1, także bez Google Play.
