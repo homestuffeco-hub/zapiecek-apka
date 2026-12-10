@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — konto e-mailem działa bez Twojego klikania
+
+- Zakładanie konta e-mailem z hasłem robi teraz sama baza: klient wpisuje imię, e-mail i hasło i **od razu jest zalogowany**.
+  Nie ma żadnego maila ani przełącznika w Supabase, a Ty nic nie musisz ustawiać.
+- Sprawdzone na prawdziwym serwerze: konto testowe założone, zalogowane, a złe hasło odrzucone. Konto testowe potem usunięte.
+- Ochrona: najwyżej 5 nowych kont na godzinę z jednego internetu i 60 łącznie. Jeden adres e-mail = jedno konto.
+- Wyjaśnione: Twoja przeglądarka loguje się na stare konto Supabase (stary projekt „saunazapiecek”), a aplikacja działa na drugim
+  (organizacja „Paweł”). Na razie nie trzeba go szukać. Przyda się dopiero do włączenia Google, Facebooka i maili do „Nie pamiętam hasła”.
+
 ## 10.12.2026 — jedno logowanie dla wszystkich
 
 - **Jeden ekran logowania** dla klientów, masażystów i Ciebie. Są 4 drogi: **Facebook, Google, WhatsApp albo e-mail z hasłem**.

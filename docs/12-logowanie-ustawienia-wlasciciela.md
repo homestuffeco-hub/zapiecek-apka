@@ -5,11 +5,11 @@ W aplikacji jest jeden ekran logowania. Ty, masażyści i klienci wchodzicie tak
 
 Każdą drogę trzeba **raz** włączyć na Twoich kontach, bo Facebook, Google i WhatsApp wpuszczają obce aplikacje tylko wtedy, gdy zgodzi się na to właściciel firmy. Dopóki droga nie jest włączona, aplikacja po prostu jej nie pokazuje.
 
-Kolejność od najważniejszej:
+Kolejność:
 
 | Krok | Co daje | Czas | Koszt |
 |---|---|---|---|
-| 1. Supabase: wyłącz potwierdzanie e-maila | e-mail z hasłem działa od razu | 1 min | 0 zł |
+| ~~1. Supabase: wyłącz potwierdzanie e-maila~~ | **już niepotrzebne** — konto e-mailem zakłada baza (10.12.2026) | — | — |
 | 2. Google | „Kontynuuj z Google” + **Twoje konto admina** | ok. 10 min | 0 zł |
 | 3. Facebook | „Kontynuuj z Facebookiem” | ok. 15 min | 0 zł |
 | 4. Maile do „Nie pamiętam hasła” | klient sam ustawia nowe hasło | ok. 15 min | 0 zł (+ domena, jeśli nie masz) |
@@ -19,16 +19,17 @@ Adres Twojego projektu Supabase: **https://supabase.com/dashboard/project/giqiqi
 
 ---
 
-## 1. Supabase: wyłącz potwierdzanie e-maila (1 minuta, najważniejsze)
-Bez tego nowy klient nie założy konta e-mailem.
+## 1. E-mail z hasłem — nic do robienia
+Od 10.12.2026 konto e-mailem zakłada sama baza (migracja `0031_password_signup.sql`): klient wpisuje imię, e-mail i hasło
+i od razu jest w środku — bez maila i bez przełącznika „Confirm email” w Supabase.
 
-1. Wejdź w **Authentication → Sign In / Providers → Email**.
-2. Wyłącz **Confirm email** i zapisz (**Save**).
-3. Wejdź w **Authentication → URL Configuration**.
-4. W polu **Site URL** wpisz: `saunazapiecek://auth-callback`
-5. W **Redirect URLs** dodaj dwa adresy:
-   - `saunazapiecek://auth-callback`
-   - `saunazapiecek://**`
+> Projekt aplikacji (`sauna-zapiecek`, organizacja „Paweł”) jest na **innym koncie Supabase** niż to, na które logujesz się w przeglądarce
+> (tam jest stary, nieużywany projekt „saunazapiecek”). Kroki 2–5 wymagają wejścia na konto z organizacją „Paweł” — kiedy będziemy je robić,
+> najpierw razem ustalimy, jak się na nie zalogować.
+
+**Adres URL powrotu do aplikacji (dla Google i Facebooka)** — przy kroku 2 wpisz w Supabase w **Authentication → URL Configuration**:
+- **Site URL:** `saunazapiecek://auth-callback`
+- **Redirect URLs:** `saunazapiecek://auth-callback` oraz `saunazapiecek://**`
 
 ---
 

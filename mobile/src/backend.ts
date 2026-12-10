@@ -185,19 +185,30 @@ export async function signIn(email: string, password: string) {
   emit();
 }
 
+// Nowe konto e-mailem z hasłem — od razu aktywne, bez maila (0031: konto zakłada baza, register_with_password),
+// potem zwykłe logowanie hasłem. Gdyby baza nie umiała (nieoczekiwany błąd), próbujemy zwykłej rejestracji Supabase.
 export async function signUp(email: string, password: string, fullName: string, consents?: Record<string, boolean>, referralCode?: string) {
   await initBackend();
   if (!client) throw new ApiError('Zakładanie konta działa w aplikacji, nie w podglądzie.');
   if (password.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
-  const { data, error } = await client.auth.signUp({
-    email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {}, ...(referralCode?.trim() ? { ref: referralCode.trim() } : {}) } },
-  });
-  if (error) {
-    if (/already registered/i.test(error.message)) throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.');
-    throw authError(error);
+  try {
+    await call('register_with_password', { p: { email: email.trim(), password, name: fullName.trim(), consents: consents ?? {},
+      ref: referralCode?.trim() || null } });
+  } catch (e) {
+    const err = e as ApiError;
+    if (err.code === 'P0001') throw err; // nasze komunikaty (zajęty adres, za krótkie hasło, limit)
+    const { data, error } = await client.auth.signUp({
+      email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {}, ...(referralCode?.trim() ? { ref: referralCode.trim() } : {}) } },
+    });
+    if (error) {
+      if (/already registered/i.test(error.message)) throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.');
+      throw authError(error);
+    }
+    emit();
+    return { needsConfirmation: !data.session };
   }
-  emit();
-  return { needsConfirmation: !data.session };
+  await signIn(email, password);
+  return { needsConfirmation: false };
 }
 
 // ---------- logowanie bez hasła: Google, Facebook, kod z e-maila; „Nie pamiętam hasła” ----------
