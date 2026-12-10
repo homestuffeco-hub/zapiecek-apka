@@ -3,6 +3,25 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — forum „Ławka”
+
+- **Ławka** to miejsce, gdzie goście Zapiecka rozmawiają ze sobą. Wejście: zakładka **Blog → „Ławka — rozmowy gości”**
+  albo skrót „Ławka 💬” na ekranie Start.
+- **8 działów:** Pierwszy raz w saunie, Ceremonie i zapachy, Masaże, Saunowanie a zdrowie, Wydarzenia, Domowe SPA,
+  Pomysły dla Zapiecka, Luźne rozmowy. W każdym jest już **temat na start od „Sauna Zapiecek”**, a powitanie „Przedstaw się 👋” jest przypięte.
+- Czytać może każdy. Pisać mogą osoby zalogowane, podpisane imieniem i pierwszą literą nazwiska („Anna K.”) —
+  nigdy e-mailem ani telefonem. Masażyści mają przy podpisie oznaczenie „masażysta”, Ty piszesz jako „Sauna Zapiecek”.
+- Kiedy ktoś odpowie w Twoim temacie albo w rozmowie, w której pisałeś, dostajesz powiadomienie.
+- **Porządek pilnuje się sam:**
+  - wulgaryzmy są blokowane, a linki może wstawiać tylko Zapiecek;
+  - można napisać najwyżej 3 nowe tematy na dobę i 20 odpowiedzi na godzinę;
+  - każdy może dotknąć „Zgłoś” — gdy wpis zgłoszą 3 różne osoby, znika sam i czeka na Twoją decyzję;
+  - każdy może też wybrać „Nie pokazuj mi tej osoby”.
+- **Twoja moderacja:** Panel → Ławka. Tam widzisz zgłoszenia i decydujesz: ukryj / zostaw / zablokuj autora na 7 dni.
+  Możesz też odblokować osobę, zmienić zasady i działy oraz dopisać własne słowa zakazane.
+  W samym temacie możesz go przypiąć, zamknąć albo ukryć dowolny wpis.
+- Usunięcie konta usuwa też wpisy tej osoby na Ławce.
+
 ## 10.12.2026 — sauna na wyłączność i nowe menu (według kartki klienta)
 
 - **Nowe menu na dole ekranu** w kolejności z kartki: **Start · Wydarzenia · Wynajem · Masaż · Blog · Konto**

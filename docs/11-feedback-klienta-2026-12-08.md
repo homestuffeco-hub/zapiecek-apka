@@ -1,7 +1,7 @@
 # Pierwszy feedback klienta (08.12.2026)
 
 Źródło: 3 zdjęcia odręcznych notatek klienta. Ogólna ocena: „bardzo się podoba, ale…”.
-Status: **do omówienia punkt po punkcie** — nic jeszcze nie jest zdecydowane ani zrobione.
+Status (10.12.2026): **wszystkie punkty zrobione** — szczegóły w `docs/HISTORIA-ZMIAN.md`.
 Znak ❓ = nie udało się odczytać na pewno albo nie wiadomo, co klient miał na myśli.
 
 ## Odczyt notatek
@@ -45,7 +45,28 @@ Znak ❓ = nie udało się odczytać na pewno albo nie wiadomo, co klient miał 
   „swój mały kraj” (kolory swojego profilu).
 - **Panel administratora:** wyraźna zakładka do kliknięcia i zalogowania — teraz wejście jest na samym dole Konta i nie było go widać.
 - **Forum:** jednak robimy — każdy, kto ma aplikację, może zabrać głos. Zaproponować działy i tematy na start.
-- Bez odpowiedzi: Darek, która sauna za 240 zł, czy zostaje codzienny wieczór 17–23.
+- **Trzeci masażysta:** to nie Darek — imię poprawi właściciel albo sam masażysta w swoim profilu.
+- **Cennik sauny na wyłączność (potwierdzony):** duża sauna sucha 240 zł / 3 h / do 4 osób, każda kolejna +60 zł, 11. osoba gratis,
+  najwyżej 15, witki zawsze gratis; mała sauna mokra 250 zł do 6 osób, bez kompletu 2 witki 50 zł i każda kolejna 10 zł,
+  w komplecie (6 osób) 4 h i witki bez limitu gratis; jacuzzi 300 zł bez względu na liczbę osób.
+- **Codzienny wieczór w saunie 17–23 zostaje** — godziny ustawia właściciel w Panelu.
+- **Kolory są bardzo ważne** („kobiety wybierają inne”) — palety dla całej aplikacji i dla każdego telefonu osobno.
+- **Rób krok po kroku i zapisuj w historii** — `docs/HISTORIA-ZMIAN.md`.
+
+## Co zrobione (08–10.12.2026)
+
+| Punkt | Gdzie w aplikacji | Migracja |
+|---|---|---|
+| Wyraźne wejście do panelu | zakładka „Panel” (obsługa), Konto → „Logowanie dla obsługi” | — |
+| Powiadomienie o rezerwacji do właściciela i masażysty | automatycznie | 0022 |
+| Palety kolorów | Panel → Wygląd (dla wszystkich), Konto → Wygląd (mój telefon) | 0023 |
+| Profil masażysty (zdjęcie, opis, kolor) | Panel → Mój profil, Masaż → Nasi masażyści | 0024 |
+| Własne masaże i ceny masażysty | Panel → Moje masaże i ceny | 0025 |
+| Rozliczanie i utarg masażysty, osobne dukaty | Panel → Mój utarg / Moje dukaty, Rozlicz w planie dnia | 0026 |
+| Karnety u każdego masażysty | Panel → Moje karnety | 0027 |
+| Sauna na wyłączność z cennikiem | zakładka „Wynajem”, Panel → Sauna na wyłączność | 0028 |
+| Nowe menu wg kartki | Start · Wydarzenia · Wynajem · Masaż · Blog · Konto | — |
+| Forum „Ławka” | Blog → Ławka, Panel → Ławka | 0029 |
 
 ## Decyzje: „mały kraj” masażysty (08.12.2026)
 
