@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(0,-14)"><defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs>
     <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#EBBB76"/>
       <stop offset="1" stop-color="#C9893F"/>
@@ -17,8 +17,8 @@
     </g>
     <path fill="url(#amber)" fill-rule="evenodd"
       d="M342 780 L342 632 A170 170 0 0 1 682 632 L682 780 Z M424 780 L424 660 A88 88 0 0 1 600 660 L600 780 Z"/>
-    <path fill="url(#flame)" d="M512 612 C548 660 572 692 566 728 C560 760 538 778 512 778 C486 778 464 760 458 728 C452 692 476 660 512 612 Z"/>
-    <path fill="#FFF4DC" opacity="0.9" d="M512 682 C528 704 538 720 535 738 C532 754 523 762 512 762 C501 762 492 754 489 738 C486 720 496 704 512 682 Z"/>
+    <path fill="url(#flame)" d="M512 772 C468 742 446 718 446 690 C446 668 462 653 483 653 C497 653 507 661 512 673 C517 661 527 653 541 653 C562 653 578 668 578 690 C578 718 556 742 512 772 Z"/>
+    <path fill="#FFF4DC" opacity="0.85" d="M512 744 C492 730 483 719 483 706 C483 696 490 690 499 690 C505 690 510 694 512 699 C514 694 519 690 525 690 C534 690 541 696 541 706 C541 719 532 730 512 744 Z"/>
     <rect x="312" y="794" width="400" height="28" rx="14" fill="#C9893F"/>
   </g>
-</g></svg>
+</svg>

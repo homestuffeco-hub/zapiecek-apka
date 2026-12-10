@@ -25,7 +25,8 @@ header.top .wrap { display: flex; align-items: center; justify-content: space-be
 .brand span { color: var(--accent); }
 nav.small a { color: var(--muted); text-decoration: none; font-size: 15px; margin-left: 14px; }
 nav.small a:hover { color: var(--text); }
-.hero { padding: 56px 0 40px; }
+.hero { padding: 28px 0 40px; }
+.hero-logo { display: block; width: min(320px, 80%); height: auto; margin: 0 auto 8px; }
 .hero h1 { font-size: clamp(32px, 7vw, 48px); line-height: 1.1; margin: 0 0 12px; }
 .hero p.lead { color: var(--muted); font-size: 19px; margin: 0 0 24px; }
 .where { color: var(--accent); font-weight: 600; margin: 0 0 8px; letter-spacing: .03em; text-transform: uppercase; font-size: 14px; }

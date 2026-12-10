@@ -5,7 +5,10 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
 ## 10.12.2026 — wersja 1.1: automatyczne aktualizacje i numery wersji
 
-- **Robocze logo i ikona aplikacji:** piec („zapiecek”) z ogniem i parą, w kolorach aplikacji — zamiast ikony Expo.
+- **Robocze logo i ikona aplikacji:** piec („zapiecek”), w nim żar w kształcie serca, nad nim para — „Para z Serca”.
+  Pełne logo z napisem **SAUNA Zapiecek** i mottem **Para z Serca** jest na ekranie startowym aplikacji i na stronie www;
+  na małej ikonie telefonu sam znak (Android podpisuje ją nazwą „Sauna Zapiecek”). Gotowe pliki: `brand/logo-robocze/`
+  (`logo-pelne-ciemne.png` — np. na profil Facebooka/Instagrama).
   Także ekran startowy i strona www. Gdy będzie prawdziwe logo, podmienimy (pliki w `brand/logo-robocze/`).
 - **Stały link do pobrania:** https://sauna-zapiecek.expo.app/pobierz/ — zawsze najnowsza wersja, z instrukcją instalacji.
   Można go dać do posta, na kod QR i na recepcję.
