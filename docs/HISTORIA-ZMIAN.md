@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 10.12.2026 — wersja 1.1: automatyczne aktualizacje i numery wersji
+
+- **Numery wersji:** każda nowa wersja do instalacji ma kolejny numer (1.1, 1.2…). Widać go na dole ekranu **Konto**.
+  Nowa wersja instaluje się na miejsce starej — zawsze jest jedna ikona.
+- **Automatyczne aktualizacje:** po zainstalowaniu wersji 1.1 większość poprawek przychodzi sama, bez nowego pliku.
+  Aplikacja sprawdza nowości przy otwarciu i po dłuższej przerwie (10 min). Nigdy nie przeładowuje się w trakcie
+  wpisywania ani po krótkim wyjściu z aplikacji (np. po kod z WhatsAppa). Na dole Konta widać datę ostatniej aktualizacji.
+- Nowy plik do instalacji będzie potrzebny tylko przy dużych zmianach (np. nowe uprawnienia telefonu) — wtedy kolejny numer.
+- **Strona www działa:** https://sauna-zapiecek.expo.app (strona główna, polityka prywatności, usuwanie danych).
+
 ## 10.12.2026 — nowa wersja aplikacji na telefon (jedno logowanie)
 
 - Plik do instalacji (Android, ważny do 24.12.2026): https://expo.dev/artifacts/eas/aKYT92DxKHV0h7_rnp3qOQt-7DHNr2Y0FyVnd-L6x-A.apk
