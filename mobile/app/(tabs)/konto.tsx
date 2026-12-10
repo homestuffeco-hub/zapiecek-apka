@@ -1,9 +1,11 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
 import { changePassword, deleteMyAccount, signOut } from '@/src/backend';
+import { versionLabel } from '@/src/app-updates';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
@@ -272,6 +274,7 @@ export default function AccountScreen() {
                 }
               })} />
         ) : null}
+        <Text style={[st.muted, { textAlign: 'center', marginTop: 8, fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
       </ScrollView>
     </SafeAreaView>
   );

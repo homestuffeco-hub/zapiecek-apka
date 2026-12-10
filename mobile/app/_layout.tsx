@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
+import { startAutoUpdates } from '@/src/app-updates';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
 import { C } from '@/src/theme';
@@ -30,6 +31,8 @@ export default function RootLayout() {
   useEffect(() => { bootstrap(); }, []);
   // Dotknięcie powiadomienia otwiera właściwy ekran (tylko aplikacja na telefonie).
   useEffect(() => listenForNotificationTaps(), []);
+  // Nowe wersje aplikacji przychodzą same (src/app-updates.ts; tylko aplikacja na telefonie).
+  useEffect(() => startAutoUpdates(), []);
 
   useEffect(() => {
     if (error) throw error;
