@@ -45,3 +45,7 @@ Gałąź robocza: `ccr-d0b507ca-i280vq`, otwarty szkic PR #6 (nie zakładaj nowe
 - Decyzja budującego: logowanie = Facebook, Google, e-mail. WhatsApp na później.
 - Zostało: wymiana klucza Firebase, kopia off-site na Drive (cotygodniowa przez odwołanie do pliku albo OAuth),
   kalendarz z Pawłem, porównanie płatności BLIK, konto Google Play, zdjęcia/filmy, domena i e-maile, iPhone, wielodostępność.
+- 11.12 po południu: na telefonie „Aplikacja nieaktywna” (nieopublikowana aplikacja Meta; Chrome prawdopodobnie jako jeden
+  z profili/stron budującego). Test w Graph API Explorer (aplikacja Sauna Zapiecek, token użytkownika, `me?fields=id,name,email`)
+  → OK, e-mail Facebooka = homestuffeco@gmail.com (to samo co Google → logowanie Facebookiem połączy się z tym samym kontem admina).
+  **Następny krok:** po ≤ 24 h Meta → Opublikuj (przycisk powinien być aktywny) → próba w aplikacji.
