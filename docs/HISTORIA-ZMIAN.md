@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 — logowanie przez Facebook, „Wyloguj” na górze Konta
+
+- **„Kontynuuj z Facebookiem” włączone** — aplikacja Meta „Sauna Zapiecek” (App ID 1411466367521075) założona przez budującego,
+  e-mail i profil publiczny, adres powrotu Supabase, polityka i usuwanie danych, ikona; Facebook włączony w Supabase
+  (sprawdzone z bazy). Publikacja w Meta odblokuje się po pierwszym próbnym logowaniu.
+- **Konto:** przycisk „Wyloguj” także na górze, przy imieniu (wcześniej tylko na samym dole i łatwo go było przeoczyć).
+
 ## 11.12.2026 — automatyczna kopia bazy co noc
 
 - **Co noc o 3:23 baza sama robi kopię wszystkich danych** (klienci, rezerwacje, bony, karnety, dukaty, forum…)

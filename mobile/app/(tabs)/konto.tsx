@@ -130,6 +130,7 @@ export default function AccountScreen() {
   const settings = useMySettings();
   const live = s.mode === 'live';
   const canSchedule = s.isOwner || !!s.me?.therapistId;
+  const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
   const { mine } = useVouchers();
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
   const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
@@ -161,6 +162,7 @@ export default function AccountScreen() {
             <Text style={st.h2}>{s.me.fullName || s.me.email || s.me.phone}</Text>
             {s.me.fullName && (s.me.email || s.me.phone) ? <Text style={st.muted}>{s.me.email ?? s.me.phone}</Text> : null}
             {s.me.role === 'admin' ? <Text style={st.muted}>Masz dostęp do panelu właściciela.</Text> : null}
+            <Button label="Wyloguj" variant="ghost" onPress={logOut} />
           </Card>
         ) : null}
 
@@ -261,7 +263,7 @@ export default function AccountScreen() {
         </Pressable>
 
         {live && s.me ? <PasswordChange /> : null}
-        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); }} /> : null}
+        {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={logOut} /> : null}
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',
