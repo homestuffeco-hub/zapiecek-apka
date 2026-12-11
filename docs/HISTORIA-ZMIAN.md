@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 — automatyczna kopia bazy co noc
+
+- **Co noc o 3:23 baza sama robi kopię wszystkich danych** (klienci, rezerwacje, bony, karnety, dukaty, forum…)
+  i odkłada ją do prywatnego schowka w Supabase. Trzymamy ostatnie 35 kopii. Każda jest sprawdzana sumą kontrolną.
+- Pierwsza kopia zrobiona i sprawdzona 11.12.2026 (12 KB po spakowaniu).
+- Następny krok: ta sama kopia także na Google Drive (raz trzeba dać zgodę przy komputerze).
+- Szczegóły i jak przywrócić: `docs/15-kopia-bazy.md`.
+
 ## 11.12.2026 — aktualizacja na telefonach, pierwsze prawdziwe powiadomienie
 
 - **Aktualizacja automatyczna poszła** (logo na Start i przy logowaniu, równy pasek, Panel przy dużej czcionce,

@@ -27,6 +27,7 @@ Budujący pracuje głównie z telefonu (czasem przy komputerze). Nie każ mu iś
 - Sekrety nigdy w plikach na Drive.
 
 ### Kopia zapasowa
+- **Baza — automatycznie od 11.12.2026 (migracje `0033_backup_export`, `0034_backup_nightly`, Edge Function `backup`; opis `docs/15-kopia-bazy.md`):** pg_cron `zapiecek-backup` 02:23 UTC → `backup_tick()` → `backup_export()` (wszystkie tabele public bez dzienników, `auth.users` bez haseł, tożsamości, lista migracji) → POST do funkcji `backup` (nagłówek `x-sync-secret` = sekret Vault `calendar_sync_secret`) → gzip → prywatny kosz Storage `backups` (35 ostatnich); `backup_check()` porównuje SHA-256 → `backup_runs.status`. Funkcje tylko dla właściciela bazy (connector). NIGDY nie przepisuj kopii przez model (próba 11.12: 1 cyfra różnicy) — tylko serwer. Do zrobienia: off-site na Drive budującego przez OAuth `drive.file` (konto usługi nie ma miejsca na Drive). Connector Google Drive = konto homestuffeco; folder „Sauna Zapiecek — kopie bazy” (`1yCUlNsimi9G1qRJnbQCQSH0PqMo5QZBq`).
 - Kod: historia na GitHubie (każda zmiana = commit) — to jest kopia zapasowa kodu. Drive: tylko dokumenty dla właściciela.
 - Baza Supabase: automatyczne backupy w projekcie + eksport przed ryzykowną migracją do `kopie/`.
 
