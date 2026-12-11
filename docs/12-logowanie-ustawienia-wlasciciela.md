@@ -70,24 +70,39 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 
 ---
 
-## 3. Facebook (ok. 15 minut)
-1. Wejdź na **https://developers.facebook.com** i zaloguj się swoim Facebookiem.
-2. Wybierz **My Apps → Create App**:
-   - przypadek użycia: **„Authenticate and request data from users with Facebook Login”**;
-   - nazwa aplikacji: **Sauna Zapiecek**.
-3. Otwórz **Use cases → Facebook Login → Customize**:
-   - **Permissions:** dodaj **email** (public_profile jest domyślnie);
-   - **Settings → Valid OAuth Redirect URIs:** `https://giqiqimtvrnkifsvnvrv.supabase.co/auth/v1/callback`
-4. Otwórz **App settings → Basic** i uzupełnij:
-   - **Privacy Policy URL:** `https://sauna-zapiecek.expo.app/polityka-prywatnosci/`;
-   - **User data deletion → Data deletion instructions URL:** `https://sauna-zapiecek.expo.app/usuwanie-danych/`;
-   - **Category:** Lifestyle.
-5. Skopiuj **App ID** i **App Secret**.
-6. Przełącz aplikację na **Live** (przełącznik na górze strony). Uprawnienia `email` i `public_profile` działają od razu, bez przeglądu przez Facebooka.
-7. W Supabase wejdź w **Authentication → Sign In / Providers → Facebook**:
-   - włącz Facebooka;
-   - wklej App ID (pole „Client ID”) i App Secret;
-   - zapisz (**Save**).
+## 3. Facebook (ok. 15 minut, przy komputerze) — zaktualizowane 11.12.2026
+Aplikacja jest gotowa: przycisk „Kontynuuj z Facebookiem” pojawi się sam, gdy Facebook zostanie włączony w Supabase
+(bez nowego APK i bez aktualizacji). Nazwy w panelu Meta podane po polsku / angielsku.
+
+**A. Facebook — developers.facebook.com** (zaloguj się swoim Facebookiem; pierwszy raz: „Zacznij / Get Started”,
+potwierdzenie telefonu lub e-maila — to darmowe konto twórcy).
+1. **Moje aplikacje → Utwórz aplikację** (My Apps → Create App):
+   - nazwa: **Sauna Zapiecek**, e-mail kontaktowy: saunazapiecek@gmail.com;
+   - przypadek użycia: **„Uwierzytelniaj i żądaj danych od użytkowników za pomocą Logowania przez Facebooka”**
+     (Authenticate and request data from users with Facebook Login);
+   - portfolio firmowe: **„Nie chcę teraz łączyć”** (I don't want to connect a business portfolio yet) → **Utwórz**.
+2. **Przypadki użycia → Logowanie przez Facebooka → Dostosuj** (Use cases → Facebook Login → Customize):
+   - **Uprawnienia:** przy **email** dotknij **Dodaj** (public_profile jest już dodane);
+   - **Ustawienia → Prawidłowe identyfikatory URI przekierowania OAuth** (Valid OAuth Redirect URIs):
+     `https://giqiqimtvrnkifsvnvrv.supabase.co/auth/v1/callback` → **Zapisz zmiany**.
+3. **Ustawienia aplikacji → Podstawowe** (App settings → Basic):
+   - **URL polityki prywatności:** `https://sauna-zapiecek.expo.app/polityka-prywatnosci/`;
+   - **URL instrukcji usuwania danych** (User data deletion → Data deletion instructions URL):
+     `https://sauna-zapiecek.expo.app/usuwanie-danych/`;
+   - **Kategoria:** Styl życia (Lifestyle);
+   - ikona aplikacji (jeśli wymaga): plik `mobile/assets/images/icon.png` — Claude prześle go do pobrania;
+   - **Zapisz zmiany**.
+4. **Opublikuj** (Publish — w menu po lewej albo przełącznik „Tryb: Programowanie → Na żywo” u góry).
+   `email` i `public_profile` nie wymagają przeglądu przez Meta. Bez publikacji zalogują się tylko osoby z rolą w aplikacji.
+5. W **Ustawienia aplikacji → Podstawowe** skopiuj **Identyfikator aplikacji** (App ID) i **Klucz tajny aplikacji**
+   (App Secret → „Pokaż”, Facebook zapyta o hasło). **Klucza tajnego nie wysyłaj do czatu** — tylko wklej w Supabase.
+
+**B. Supabase** (konto homestuffeco@gmail.com, najlepiej w oknie incognito):
+**https://supabase.com/dashboard/project/giqiqimtvrnkifsvnvrv/auth/providers** → **Facebook** → włącz →
+**Client ID** = App ID, **Client Secret** = App Secret → **Save**.
+
+**C. Sprawdzenie:** Claude sprawdza z bazy, że Facebook jest włączony. Potem w telefonie: zamknij i otwórz aplikację →
+Konto → „Kontynuuj z Facebookiem”.
 
 > Konto Facebook założone tylko na numer telefonu nie ma e-maila. Taki klient wejdzie przez WhatsApp albo e-mailem.
 
