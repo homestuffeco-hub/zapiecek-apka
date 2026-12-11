@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 wieczorem — na jutrzejsze testy: tylko Google i e-mail
+
+- Na czas testów (12.12) ekran logowania pokazuje tylko **Google** i **e-mail**. Facebook czeka na publikację przez Meta,
+  a telefon na bramkę SMS u Pawła. Oba przyciski można włączyć z powrotem jednym poleceniem w bazie, bez nowej wersji aplikacji.
+- Plan na jutro (audyt, opis techniczny, wiadomość dla testerów): `docs/17-przekazanie-2026-12-12.md`.
+
 ## 11.12.2026 — logowanie numerem telefonu (przygotowane)
 
 - Klient będzie mógł wejść **numerem telefonu**: dostaje SMS z kodem, wysłany z telefonu Pawła (abonament no limit,

@@ -228,7 +228,15 @@ export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email' 
       const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } });
       if (!r.ok) throw new Error(String(r.status));
       const j = (await r.json()) as { external?: Record<string, boolean> };
-      return { google: !!j.external?.google, facebook: !!j.external?.facebook, email: j.external?.email !== false, phone: !!j.external?.phone };
+      const on: Partial<Record<OAuthProvider | 'email' | 'phone', boolean>> =
+        { google: !!j.external?.google, facebook: !!j.external?.facebook, email: j.external?.email !== false, phone: !!j.external?.phone };
+      // Drogi czasowo ukryte przez Zapiecek (locations.settings->'login'->'hidden', migracja 0036) — bez nowej wersji aplikacji.
+      try {
+        const { data } = await client!.rpc('app_login_options');
+        const hidden = (data as { hidden?: unknown } | null)?.hidden;
+        if (Array.isArray(hidden)) for (const m of hidden as unknown[]) if (m === 'google' || m === 'facebook' || m === 'phone') on[m] = false;
+      } catch { /* brak funkcji / sieci — pokazujemy to, co włączone w Supabase */ }
+      return on;
     } catch {
       providersCache = null; // spróbuj ponownie następnym razem
       return {};
