@@ -33,3 +33,15 @@ Gałąź robocza: `ccr-d0b507ca-i280vq`, otwarty szkic PR #6 (nie zakładaj nowe
 - Najpierw odpowiadaj na pytania, potem działaj. Przy komputerze — instrukcje powoli, krok po kroku.
 - Pasek zakładek: budujący proponował dwa wiersze — zamiast tego napisy mieszczą się w jednym (zmniejszają się, gdy trzeba).
   Jeśli po aktualizacji nadal mu się nie podoba, wróć do pomysłu dwóch wierszy.
+
+## Stan na koniec 11.12.2026 (przed południem)
+- Zrobione: OTA ff477b4 i 2559e88 (Wyloguj na górze Konta) — SUCCESS; próbny push doszedł do Expo i FCM („ok”);
+  nocna kopia bazy (0033/0034 + funkcja `backup`, `docs/15-kopia-bazy.md`); wierna kopia na Drive budującego;
+  logowanie Facebook: aplikacja Meta „Sauna Zapiecek” (App ID 1411466367521075, konto Facebook budującego),
+  email + public_profile, redirect Supabase, polityka/usuwanie danych, ikona; Facebook włączony w Supabase (`external.facebook = true`).
+- Facebook NIE jest jeszcze opublikowany w Meta (przycisk szary, API Calls = 0) — po pierwszym próbnym logowaniu
+  budującego: Meta → Opublikuj. Do tego czasu przez Facebook wejdą tylko osoby z rolą w aplikacji Meta.
+  Potem: dodać Pawła jako drugiego administratora (App roles → Roles). W bazie jeszcze brak tożsamości `facebook`.
+- Decyzja budującego: logowanie = Facebook, Google, e-mail. WhatsApp na później.
+- Zostało: wymiana klucza Firebase, kopia off-site na Drive (cotygodniowa przez odwołanie do pliku albo OAuth),
+  kalendarz z Pawłem, porównanie płatności BLIK, konto Google Play, zdjęcia/filmy, domena i e-maile, iPhone, wielodostępność.
