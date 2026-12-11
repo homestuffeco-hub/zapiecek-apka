@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 — aktualizacja na telefonach, pierwsze prawdziwe powiadomienie
+
+- **Aktualizacja automatyczna poszła** (logo na Start i przy logowaniu, równy pasek, Panel przy dużej czcionce,
+  ekrany Kalendarza Google) — telefony z wersją 1.1 pobiorą ją same przy uruchomieniu.
+- **Powiadomienia działają do końca:** wysłane próbne powiadomienie na telefon budującego — Expo i Google (Firebase)
+  potwierdziły przyjęcie („ok”). Wiadomość jest też w skrzynce w aplikacji.
+- Strona pobierania i plik wersji sprawdzone (odpowiadają, wersja 1.1.0).
+
 ## 11.12.2026 — równy pasek zakładek, poprawka publikowania aktualizacji
 
 - **Pasek na dole:** napisy w jednej linii — gdy się nie mieszczą, same się lekko zmniejszają (zamiast „Wydarzen…”),
