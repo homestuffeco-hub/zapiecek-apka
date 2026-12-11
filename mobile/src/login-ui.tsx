@@ -1,11 +1,11 @@
 // Jedno logowanie dla wszystkich (0030): klienci, masażyści i właściciel wchodzą tak samo —
-// Facebook, Google, WhatsApp (kod w wiadomości WhatsApp) albo e-mail z hasłem. Bez maili potwierdzających.
+// Facebook, Google, numer telefonu (kod SMS-em) albo e-mail z hasłem. Bez maili potwierdzających.
 // Uprawnienia (Panel) przypisuje baza po zalogowaniu.
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
-  authProviders, cleanCode, getMode, resetPasswordWithCode, sendPasswordReset, sendWhatsAppCode, setMyName, signIn, signInWithProvider,
-  signUp, verifyWhatsAppCode, type LoginMethod,
+  authProviders, cleanCode, getMode, resetPasswordWithCode, sendPasswordReset, sendPhoneCode, setMyName, signIn, signInWithProvider,
+  signUp, verifyPhoneCode, type LoginMethod,
 } from './backend';
 import { confirmMethod, METHOD_LABEL, readMemory, setPendingMethod, type LoginMemory } from './login-memory';
 import { retry } from './session';
@@ -15,19 +15,20 @@ import { AppSwitch, Button, Card, notify, st } from './ui';
 import { BrandBanner } from './brand-ui';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
-const ORDER: LoginMethod[] = ['facebook', 'google', 'whatsapp', 'email'];
+// Telefon na końcu (decyzja 11.12.2026): każdy SMS idzie z telefonu Zapiecka — niech ludzie wybierają najpierw inne drogi.
+const ORDER: LoginMethod[] = ['facebook', 'google', 'email', 'phone'];
 // Kolory marek (stałe — tak wyglądają przyciski logowania w każdej aplikacji).
 const BRAND: Record<LoginMethod, { bg: string; fg: string; border?: string; icon: string; label: string }> = {
   facebook: { bg: '#1877F2', fg: '#FFFFFF', icon: 'f', label: 'Kontynuuj z Facebookiem' },
   google: { bg: '#FFFFFF', fg: '#1F1F1F', border: '#DADCE0', icon: 'G', label: 'Kontynuuj z Google' },
-  whatsapp: { bg: '#075E54', fg: '#FFFFFF', icon: '✆', label: 'Kontynuuj z WhatsAppem' },
+  phone: { bg: 'transparent', fg: C.text, border: C.line, icon: '✆', label: 'Kontynuuj numerem telefonu' },
   email: { bg: 'transparent', fg: C.text, border: C.line, icon: '@', label: 'Kontynuuj e-mailem' },
 };
 
 export function LoginScreen() {
   const [enabled, setEnabled] = useState<Partial<Record<string, boolean>> | null>(null);
   const [memory, setMemory] = useState<LoginMemory | null>(null);
-  const [open, setOpen] = useState<null | 'whatsapp' | 'email'>(null);
+  const [open, setOpen] = useState<null | 'phone' | 'email'>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     authProviders().then(setEnabled).catch(() => setEnabled({}));
@@ -36,11 +37,11 @@ export function LoginScreen() {
   // Bez odpowiedzi z Supabase (brak sieci) pokazujemy wszystkie drogi — i tak nic nie zadziała, dopóki nie wróci internet.
   const known = !!enabled && Object.keys(enabled).length > 0;
   const shown = ORDER.filter((m) => !known || getMode() !== 'live'
-    || (m === 'email' ? enabled!.email !== false : m === 'whatsapp' ? !!enabled!.phone : !!enabled![m]));
+    || (m === 'email' ? enabled!.email !== false : m === 'phone' ? !!enabled!.phone : !!enabled![m]));
 
   const choose = async (m: LoginMethod) => {
     if (!(await confirmMethod(m))) return;
-    if (m === 'whatsapp' || m === 'email') { setOpen(open === m ? null : m); return; }
+    if (m === 'phone' || m === 'email') { setOpen(open === m ? null : m); return; }
     setOpen(null);
     setBusy(true);
     try {
@@ -74,18 +75,18 @@ export function LoginScreen() {
               <Text style={[styles.icon, { color: b.fg }]}>{b.icon}</Text>
               <Text style={[styles.text, { color: b.fg }]}>{b.label}</Text>
             </Pressable>
-            {open === m && m === 'whatsapp' ? <WhatsAppForm /> : null}
+            {open === m && m === 'phone' ? <PhoneForm /> : null}
             {open === m && m === 'email' ? <EmailForm /> : null}
           </View>
         );
       })}
-      <Text style={st.muted}>Nie masz Facebooka, Google ani WhatsAppa? Wybierz e-mail i ustaw własne hasło.</Text>
+      <Text style={st.muted}>Nie masz Facebooka ani Google? Wejdź e-mailem z hasłem, a jeśli i to nie — numerem telefonu (kod SMS-em).</Text>
     </Card>
   );
 }
 
-// WhatsApp: numer → kod w wiadomości WhatsApp → w środku. Konto zakłada się samo.
-function WhatsAppForm() {
+// Telefon: numer → kod SMS-em → w środku. Konto zakłada się samo.
+function PhoneForm() {
   const [phone, setPhone] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -98,20 +99,20 @@ function WhatsAppForm() {
     <View style={styles.panel}>
       {!sentTo ? (
         <>
-          <Text style={st.muted}>Wpisz swój numer — wyślemy kod w wiadomości WhatsApp.</Text>
+          <Text style={st.muted}>Wpisz swój numer — wyślemy SMS z kodem.</Text>
           <TextInput value={phone} onChangeText={setPhone} placeholder="Numer telefonu, np. 600 100 200" placeholderTextColor={C.muted}
-            keyboardType="phone-pad" autoComplete="tel" style={input} accessibilityLabel="Numer telefonu (WhatsApp)" />
-          <Button label={busy ? 'Wysyłam…' : 'Wyślij kod na WhatsApp'} onPress={busy ? undefined : () =>
-            run(async () => { setSentTo(await sendWhatsAppCode(phone)); }, 'Nie udało się wysłać kodu')} />
+            keyboardType="phone-pad" autoComplete="tel" style={input} accessibilityLabel="Numer telefonu" />
+          <Button label={busy ? 'Wysyłam…' : 'Wyślij kod SMS-em'} onPress={busy ? undefined : () =>
+            run(async () => { setSentTo(await sendPhoneCode(phone)); }, 'Nie udało się wysłać kodu')} />
         </>
       ) : (
         <>
-          <Text style={st.muted}>Wpisz kod z wiadomości WhatsApp wysłanej na {sentTo}.</Text>
-          <TextInput value={code} onChangeText={(t) => setCode(cleanCode(t).slice(0, 8))} placeholder="Kod z WhatsAppa" placeholderTextColor={C.muted}
+          <Text style={st.muted}>Wpisz kod z SMS-a wysłanego na {sentTo}. SMS przychodzi zwykle w ciągu kilkunastu sekund.</Text>
+          <TextInput value={code} onChangeText={(t) => setCode(cleanCode(t).slice(0, 8))} placeholder="Kod z SMS-a" placeholderTextColor={C.muted}
             keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
-            style={[input, { fontSize: 22, letterSpacing: 6, textAlign: 'center' }]} accessibilityLabel="Kod z WhatsAppa" />
+            style={[input, { fontSize: 22, letterSpacing: 6, textAlign: 'center' }]} accessibilityLabel="Kod z SMS-a" />
           <Button label={busy ? 'Chwileczkę…' : 'Zaloguj'} onPress={busy ? undefined : () =>
-            run(async () => { setPendingMethod('whatsapp'); await verifyWhatsAppCode(sentTo, code); }, 'Nie udało się zalogować')} />
+            run(async () => { setPendingMethod('phone'); await verifyPhoneCode(sentTo, code); }, 'Nie udało się zalogować')} />
           <Button variant="ghost" label="Zmień numer / wyślij jeszcze raz" onPress={() => { setSentTo(null); setCode(''); }} />
         </>
       )}
@@ -211,7 +212,7 @@ function EmailForm() {
   );
 }
 
-// Konto bez imienia (np. z WhatsAppa): jedno pole, żeby masażysta i Zapiecek wiedzieli, jak się zwracać.
+// Konto bez imienia (np. założone numerem telefonu): jedno pole, żeby masażysta i Zapiecek wiedzieli, jak się zwracać.
 export function NamePrompt() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);

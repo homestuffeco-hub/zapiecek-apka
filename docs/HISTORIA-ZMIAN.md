@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 — logowanie numerem telefonu (przygotowane)
+
+- Klient będzie mógł wejść **numerem telefonu**: dostaje SMS z kodem, wysłany z telefonu Pawła (abonament no limit,
+  bez opłat za SMS-y). Przycisk jest na samym dole ekranu logowania i bez koloru — najpierw Facebook, Google i e-mail.
+- Zabezpieczenia: tylko polskie numery, limity kodów na numer i na godzinę.
+- Część w aplikacji i na serwerze gotowa i sprawdzona; zostało zainstalowanie aplikacji-bramki na telefonie Pawła
+  i włączenie w Supabase — instrukcja `docs/16-logowanie-sms.md`. Do tego czasu przycisk się nie pokazuje.
+
 ## 11.12.2026 — logowanie przez Facebook, „Wyloguj” na górze Konta
 
 - **„Kontynuuj z Facebookiem” włączone** — aplikacja Meta „Sauna Zapiecek” (App ID 1411466367521075) założona przez budującego,

@@ -178,7 +178,7 @@ export async function signIn(email: string, password: string) {
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
   const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
   if (error) {
-    if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Facebook, Google albo WhatsApp.');
+    if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Facebook, Google albo numerem telefonu.');
     if (/Invalid login credentials/i.test(error.message)) throw new ApiError('Zły e-mail albo hasło.');
     throw new ApiError(cleanMessage(error.message));
   }
@@ -215,7 +215,7 @@ export async function signUp(email: string, password: string, fullName: string, 
 export type OAuthProvider = 'google' | 'facebook';
 const PROVIDER_NAME: Record<OAuthProvider, string> = { google: 'Google', facebook: 'Facebooka' };
 // Sposoby logowania na ekranie (te same dla klientów, masażystów i właściciela).
-export type LoginMethod = 'facebook' | 'google' | 'whatsapp' | 'email';
+export type LoginMethod = 'facebook' | 'google' | 'phone' | 'email';
 
 // Które logowania są włączone w Supabase Auth (publiczne ustawienia projektu). null = nie wiadomo (brak sieci).
 let providersCache: Promise<Partial<Record<OAuthProvider | 'email' | 'phone', boolean>>> | null = null;
@@ -254,8 +254,8 @@ function authError(e: { message?: string } | null | undefined, provider?: OAuthP
   if (/Signups not allowed/i.test(msg)) return new ApiError('Nie ma konta z tym adresem. Załóż konto.');
   if (/should be different/i.test(msg)) return new ApiError('Nowe hasło musi być inne niż dotychczasowe.');
   if (/sending (confirmation|recovery|magic link)? ?e?mail|Error sending|smtp/i.test(msg))
-    return new ApiError('Wysyłanie maili jeszcze nie działa. Wejdź przez Facebook, Google albo WhatsApp.');
-  if (/phone provider|Unsupported phone|sms provider/i.test(msg)) return new ApiError('Logowanie przez WhatsApp jeszcze nie jest włączone.');
+    return new ApiError('Wysyłanie maili jeszcze nie działa. Wejdź przez Facebook, Google albo numerem telefonu.');
+  if (/phone provider|Unsupported phone|sms provider/i.test(msg)) return new ApiError('Logowanie numerem telefonu jeszcze nie jest włączone.');
   if (/invalid phone|phone number/i.test(msg)) return new ApiError('Sprawdź numer telefonu.');
   if (/Password should be at least/i.test(msg)) return new ApiError('Hasło musi mieć co najmniej 8 znaków.');
   return new ApiError(cleanMessage(msg || 'Nie udało się zalogować.'));
@@ -317,7 +317,7 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
 
 export const cleanCode = (code: string) => code.replace(/\D/g, '');
 
-// Numer telefonu do WhatsAppa: „600 100 200” → „+48600100200”, „0048…” → „+48…”. null = zły numer.
+// Numer telefonu: „600 100 200” → „+48600100200”, „0048…” → „+48…”. null = zły numer.
 export function normalizePhone(raw: string): string | null {
   let d = raw.replace(/[^\d+]/g, '');
   if (d.startsWith('00')) d = '+' + d.slice(2);
@@ -330,30 +330,30 @@ export function normalizePhone(raw: string): string | null {
   return /^\+\d{9,15}$/.test(d) ? d : null;
 }
 
-// Logowanie przez WhatsApp: kod przychodzi w wiadomości WhatsApp na podany numer. Konto zakłada się samo.
-export async function sendWhatsAppCode(phone: string) {
+// Logowanie numerem telefonu: kod przychodzi SMS-em (wysyła go telefon Zapiecka przez bramkę SMS). Konto zakłada się samo.
+export async function sendPhoneCode(phone: string) {
   await initBackend();
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
   const p = normalizePhone(phone);
   if (!p) throw new ApiError('Sprawdź numer telefonu, np. 600 100 200.');
-  const { error } = await client.auth.signInWithOtp({ phone: p, options: { channel: 'whatsapp', shouldCreateUser: true } });
+  const { error } = await client.auth.signInWithOtp({ phone: p, options: { channel: 'sms', shouldCreateUser: true } });
   if (error) throw authError(error);
   return p;
 }
 
-export async function verifyWhatsAppCode(phone: string, code: string) {
+export async function verifyPhoneCode(phone: string, code: string) {
   await initBackend();
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
   const p = normalizePhone(phone);
   if (!p) throw new ApiError('Sprawdź numer telefonu.');
   const token = cleanCode(code);
-  if (token.length < 6) throw new ApiError('Wpisz kod z WhatsAppa (6 cyfr).');
+  if (token.length < 6) throw new ApiError('Wpisz kod z SMS-a (6 cyfr).');
   const { error } = await client.auth.verifyOtp({ phone: p, token, type: 'sms' });
   if (error) throw authError(error);
   emit();
 }
 
-// Imię (konto z WhatsAppa nie dostaje imienia z Google/Facebooka).
+// Imię (konto z numerem telefonu nie dostaje imienia z Google/Facebooka).
 export async function setMyName(name: string) {
   await call('set_my_name', { p_name: name });
   emit();

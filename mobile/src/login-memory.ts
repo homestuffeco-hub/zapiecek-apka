@@ -1,5 +1,5 @@
 // Pamięć logowania na tym telefonie: którą drogą i na jakie konto ktoś się ostatnio logował.
-// Każda droga (Facebook, Google, WhatsApp, e-mail) może być innym kontem — gdy klient wybiera inną drogę niż ostatnio,
+// Każda droga (Facebook, Google, telefon, e-mail) może być innym kontem — gdy klient wybiera inną drogę niż ostatnio,
 // ostrzegamy PRZED logowaniem, a jeśli i tak powstało nowe, puste konto — PO logowaniu proponujemy powrót do poprzedniego.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
@@ -9,15 +9,16 @@ import { confirmAsk, notify } from './ui';
 export type LoginMemory = { userId: string; method: LoginMethod; name: string | null; hint: string | null };
 const KEY = 'zapiecek.login.v1';
 
-export const METHOD_LABEL: Record<LoginMethod, string> = { facebook: 'Facebook', google: 'Google', whatsapp: 'WhatsApp', email: 'e-mail' };
-// „przez Facebooka”, „przez Google”, „przez WhatsAppa”, „e-mailem”
-export const viaText = (m: LoginMethod) => ({ facebook: 'przez Facebooka', google: 'przez Google', whatsapp: 'przez WhatsAppa', email: 'e-mailem' })[m];
+export const METHOD_LABEL: Record<LoginMethod, string> = { facebook: 'Facebook', google: 'Google', phone: 'telefon', email: 'e-mail' };
+// „przez Facebooka”, „przez Google”, „numerem telefonu”, „e-mailem”
+export const viaText = (m: LoginMethod) => ({ facebook: 'przez Facebooka', google: 'przez Google', phone: 'numerem telefonu', email: 'e-mailem' })[m];
 
 export async function readMemory(): Promise<LoginMemory | null> {
   try {
     const raw = Platform.OS === 'web' ? globalThis.localStorage?.getItem(KEY) ?? null : await AsyncStorage.getItem(KEY);
     if (!raw) return null;
     const v = JSON.parse(raw);
+    if (v && v.method === 'whatsapp') v.method = 'phone'; // zapis sprzed 11.12.2026
     return v && typeof v.userId === 'string' && v.method in METHOD_LABEL ? v as LoginMemory : null;
   } catch { return null; }
 }
@@ -38,7 +39,7 @@ const methodFrom = (me: Me): LoginMethod => {
   const m = me.methods ?? [];
   if (m.includes('facebook')) return 'facebook';
   if (m.includes('google')) return 'google';
-  if (m.includes('phone')) return 'whatsapp';
+  if (m.includes('phone')) return 'phone';
   return 'email';
 };
 
