@@ -29,12 +29,13 @@
    Hasła z logowania e-mailem nie są w kopii — trzeba je ustawić na nowo.
 
 ## Kopia poza Supabase (Google Drive) — co tydzień (od 11.12.2026)
-Zaplanowane zadanie Claude `trig_01RYHTTtoN9YEVV1UT8WeZLb` („Kopia bazy Sauna Zapiecek na Google Drive (co tydzień)”):
-niedziela 04:41 czasu polskiego, nowa sesja → `execute_sql` z `backup_export()` + SHA-256 w bazie → wynik zapisany przez
-środowisko na dysk → plik → Drive przez odwołanie `sha256:<suma>:<ścieżka>` (bez przepisywania przez model) → pobranie
-i porównanie SHA-256 → 12 ostatnich plików w folderze „Sauna Zapiecek — kopie bazy”. **Zadanie potrzebuje connectorów
-Supabase i Google Drive** — dodaje je budujący na https://claude.ai/code/routines/trig_01RYHTTtoN9YEVV1UT8WeZLb
-(organizacja nie pozwala dodać ich przy tworzeniu).
+Zaplanowane zadanie `trig_01UZBysYY8wasMh1t4swtBca` („… co tydzień, w tej rozmowie”): niedziela 04:41 czasu polskiego,
+**odpala się w rozmowie budującego** (`session_01Q6kFHCuQYh5xvv5nVg2hJ6`), bo tam są connectory Supabase i Google Drive.
+Kroki: `execute_sql` z `backup_export()` + SHA-256 liczone w bazie → wynik zapisany przez środowisko na dysk → plik →
+Drive przez odwołanie `sha256:<suma>:<ścieżka>` (bez przepisywania przez model) → pobranie i porównanie SHA-256 →
+12 ostatnich plików w folderze „Sauna Zapiecek — kopie bazy” (Drive homestuffeco) + `backup_check()`.
+Pierwsza próba jako osobna sesja w tle (`trig_01RYHTTtoN9YEVV1UT8WeZLb`) padła — sesje w tle nie dostają connectorów
+(organizacja nie pozwala ich dopiąć); to zadanie jest **wyłączone** (usunięcie wymaga zgody budującego).
 
 ### Dawny plan (zostaje jako alternatywa)
 Teraz kopie leżą w tym samym projekcie Supabase (chronią przed błędem, złą migracją, usuniętymi danymi —
