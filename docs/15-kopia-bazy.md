@@ -37,5 +37,7 @@ weryfikacji Google). Potrzebne raz, przy komputerze: identyfikator i sekret klie
 Robot kalendarza (konto usługi) tego nie zrobi — konta usługi nie mają miejsca na zwykłym Drive.
 
 Ręczna kopia 11.12.2026: Drive budującego (homestuffeco), folder „Sauna Zapiecek — kopie bazy”,
-`zapiecek-baza-2026-12-11.json` — ta różni się od oryginału jedną cyfrą w dacie utworzenia tożsamości konta
-(bez znaczenia dla danych, ale dlatego dalsze kopie robi serwer).
+`zapiecek-baza-2026-12-11.json` — wysłana przez odwołanie do pliku (`base64Content: sha256:<suma>:<ścieżka>`),
+więc bez przepisywania; SHA-256 po pobraniu = oryginał. (Pierwsza próba, przepisana przez model, miała 1 cyfrę
+różnicy — usunięta do Kosza.) Ta sama metoda może posłużyć do cotygodniowej kopii na Drive z zaplanowanego zadania
+(wynik `execute_sql` zapisany na dysku → plik → wysyłka przez odwołanie) — alternatywa dla OAuth bez klikania.
