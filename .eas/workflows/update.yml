@@ -7,10 +7,13 @@ name: App update
 jobs:
   publish_update:
     name: Publish update (preview)
+    # Najnowszy obraz (Node 22+). Domyślny „auto” nie widzi projektu w ./mobile i brał Node 18 —
+    # Expo SDK 58 wymaga Node >= 22.13 (aktualizacja 10.12.2026 padła: „configs.toReversed is not a function”).
+    image: latest
     steps:
       - uses: eas/checkout
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: node -v && npm ci --no-audit --no-fund
         working_directory: ./mobile
       - name: Publish update to the preview channel
         run: npx -y eas-cli@latest update --channel preview --environment preview --message "$(git log -1 --pretty=%s)" --non-interactive

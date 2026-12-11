@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 11.12.2026 — równy pasek zakładek, poprawka publikowania aktualizacji
+
+- **Pasek na dole:** napisy w jednej linii — gdy się nie mieszczą, same się lekko zmniejszają (zamiast „Wydarzen…”),
+  „Panel” już się nie łamie, a „Start” i „Blog” stoją równo z resztą (wcześniej kilka punktów niżej).
+- **Panel:** liczniki u góry („dyżurów dochodzących”) przechodzą do drugiego rzędu zamiast łamać słowo.
+- **Aktualizacje automatyczne:** wieczorna publikacja 10.12 nie poszła — serwer Expo użył za starego Node.js.
+  Ustawiony najnowszy obraz serwera; aktualizacja wysłana ponownie.
+
 ## 10.12.2026 — Panel czytelny przy dużej czcionce w telefonie
 
 - **Logo w aplikacji:** robocze logo (piec z sercem, „SAUNA Zapiecek · Para z Serca”) na górze ekranu Start

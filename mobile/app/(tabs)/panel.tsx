@@ -125,7 +125,7 @@ function OwnerPanel() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
         <Text style={[t, { fontSize: 26, fontWeight: '800' }]}>Panel właściciela</Text>
         <ModeBadge />
-        <TileGrid min={96} max={3}>
+        <TileGrid min={110} max={3}>
           {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
             <View key={l} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12 }}>
               <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>

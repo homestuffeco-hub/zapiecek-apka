@@ -6,6 +6,9 @@ name: Website
 jobs:
   deploy_site:
     name: Deploy website
+    # Najnowszy obraz (Node 22+). Domyślny „auto” nie widzi projektu w ./mobile i brał Node 18 —
+    # Expo SDK 58 wymaga Node >= 22.13 (aktualizacja 10.12.2026 padła: „configs.toReversed is not a function”).
+    image: latest
     steps:
       - uses: eas/checkout
       - name: Install app dependencies (eas-cli reads app.json plugins)
