@@ -3,14 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 12.12.2026 — pierwsze poprawki od Pawła (napisane, jeszcze nie sprawdzone i nie włączone)
+## 12.12.2026 — pierwsze poprawki od Pawła (sprawdzone testami, jeszcze nie włączone)
 
 - Ekran główny: właściciel ustawia kolejność paneli, ukrywa je i dodaje własne (Panel → Ekran główny).
 - Anulowanie bonu i karnetu: przycisk potwierdzenia nazywa się „Zatwierdź anulowanie”.
 - Wydarzenie zajmuje wieczór: nie ma wtedy wejść na saunę ani próśb o wynajem.
 - Przycisk „Sauna”: opis i zdjęcia pisane przez właściciela (Panel → Opis sauny) oraz rezerwacje.
 - Cena na każdy wieczór osobno i powielanie cen na następny tydzień.
-- Do zrobienia przed włączeniem: testy, wgranie migracji `0037` i `0038`, aktualizacja aplikacji.
+- Sprawdzone: typy, testy aplikacji i funkcji, próbna wersja web. Migracji w bazie nie dało się przetestować na komputerze.
+- Do zrobienia przed włączeniem: wgranie migracji `0037` i `0038`, aktualizacja aplikacji.
 
 ## 12.12.2026 — sprawdzenie przed testami: można dawać
 
