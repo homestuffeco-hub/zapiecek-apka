@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 12.12.2026 — pierwsze poprawki od Pawła (sprawdzone testami, jeszcze nie włączone)
+## 12.12.2026 — pierwsze poprawki od Pawła (włączone)
 
 - Ekran główny: właściciel ustawia kolejność paneli, ukrywa je i dodaje własne (Panel → Ekran główny).
 - Anulowanie bonu i karnetu: przycisk potwierdzenia nazywa się „Zatwierdź anulowanie”.
@@ -12,7 +12,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Cena na każdy wieczór osobno i powielanie cen na następny tydzień.
 - Sprawdzone: typy, testy aplikacji i funkcji, próbna wersja web. Migracji w bazie nie dało się przetestować na komputerze.
 - Wynajem na wyłączność tylko w dniu, w którym właściciel zamknie wieczór, w godzinach tego dnia.
-- Baza (migracje 0037-0039) włączona 12.12. Aktualizacja na telefony: czeka na logowanie do Expo.
+- Baza (migracje 0037-0039) włączona 12.12. Aktualizacja na telefony wysłana 12.12 ok. 15:45 z komputera budującego (kanał preview, 1.1.0).
 
 ## 12.12.2026 — sprawdzenie przed testami: można dawać
 
