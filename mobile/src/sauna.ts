@@ -122,6 +122,10 @@ export const eveningStatusLabel = (e: Evening) =>
 export const eventStatusLabel = (e: SaunaEvent) =>
   ({ open: 'zapisy otwarte', full: 'brak miejsc', started: 'trwa', past: 'odbyło się', cancelled: 'odwołane', private: 'wynajęte' })[e.status];
 
+// Wydarzenie w godzinach wieczoru zajmuje saunę (0038 — baza też nie przyjmie wtedy rezerwacji).
+export const eventDuring = (events: SaunaEvent[], e: Evening) =>
+  !!e.start && !!e.end && events.some((x) => !x.cancelled && x.start < e.end! && x.end > e.start!);
+
 // ---------- rezerwacje klienta ----------
 export async function bookEvening(day: string, seats: number, passId: string | null = null): Promise<string> {
   const mode = getMode();
@@ -220,6 +224,30 @@ export const saunaAdmin = {
     await reloadSauna();
   },
 
+  // Cena za osobę tylko na ten jeden wieczór (null = bez własnej ceny).
+  async setPrice(day: string, value: number | null) {
+    if (getMode() === 'demo') demoSession(day).price = value;
+    else await call('admin_set_evening_price', { p_date: day, p_price: value });
+    await reloadSauna();
+  },
+
+  // Ceny z 7 dni od podanego wieczoru na te same dni tydzień później. Zwraca liczbę ustawionych wieczorów.
+  async copyWeek(from: string): Promise<number> {
+    let n = 0;
+    if (getMode() === 'demo') {
+      const start = dateOf(from);
+      const iso = (add: number) => isoDate(new Date(start.getFullYear(), start.getMonth(), start.getDate() + add));
+      for (let i = 0; i < 7; i++) {
+        const value = demo.evenings.get(iso(i))?.price;
+        if (value != null) { demoSession(iso(i + 7)).price = value; n += 1; }
+      }
+    } else {
+      n = await call<number>('admin_copy_week_prices', { p_from: from });
+    }
+    await reloadSauna();
+    return n;
+  },
+
   async guests(sessionId: string | null, day: string | null): Promise<GuestList> {
     if (getMode() === 'demo') {
       const t = sessionId ? demoTarget(sessionId) : day ? demo.evenings.get(day) : null;
@@ -308,7 +336,7 @@ export const saunaAdmin = {
 
 // ---------- tryb przykładowy (bez połączenia z bazą) ----------
 type DemoTarget = { taken: number; mine: number; waiting: number; meWaiting: boolean; guests: Guest[] };
-type DemoEvening = DemoTarget & { open?: boolean; capacity?: number; override?: boolean };
+type DemoEvening = DemoTarget & { open?: boolean; capacity?: number; override?: boolean; price?: number | null };
 type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type'> & { guests: Guest[] };
 const demo = {
   price: null as number | null,
@@ -362,7 +390,7 @@ function demoEvening(day: string, now = new Date()): Evening {
     : taken >= capacity ? 'full' : 'open';
   return {
     date: day, sessionId: s ? `demo-${day}` : null, start, end, capacity, taken, left: Math.max(capacity - taken, 0),
-    price: demo.price, status, override: !!s?.override, mine: s?.mine ?? 0, waiting: s?.waiting ?? 0, meWaiting: !!s?.meWaiting,
+    price: s?.price ?? demo.price, status, override: !!s?.override, mine: s?.mine ?? 0, waiting: s?.waiting ?? 0, meWaiting: !!s?.meWaiting,
   };
 }
 function demoSauna(): Sauna {

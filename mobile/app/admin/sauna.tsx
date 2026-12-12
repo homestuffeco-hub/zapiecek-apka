@@ -143,7 +143,7 @@ function AdminSauna() {
                 onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: e.date } })}>
                 <Text style={[as.body, { fontWeight: '700' }]}>{dayLabel(d)}{e.start && e.end && e.status !== 'closed' ? ` · ${timeRange(e.start, e.end)}` : ''}</Text>
                 <Text style={[as.hint, { color }]}>
-                  {label}{e.status !== 'closed' ? ` · ${e.taken}/${e.capacity} os.` : ''}{e.waiting ? ` · czeka ${e.waiting}` : ''}{e.override ? ' · ustawione ręcznie' : ''}
+                  {label}{e.status !== 'closed' ? ` · ${e.taken}/${e.capacity} os. · ${e.price == null ? 'bez ceny' : `${e.price} zł`}` : ''}{e.waiting ? ` · czeka ${e.waiting}` : ''}{e.override ? ' · ustawione ręcznie' : ''}
                 </Text>
               </Pressable>
               {switchable ? (

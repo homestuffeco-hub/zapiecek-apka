@@ -1,11 +1,11 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, AdminSwitch, as, Btn, Card, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
+import { A, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
 import { GuestsCard } from '@/src/guests';
 import { reloadSauna, saunaAdmin, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, timeRange } from '@/src/slots';
-import { notify } from '@/src/ui';
+import { confirmAsk, notify } from '@/src/ui';
 
 // Jeden wieczór w saunie: otwarty / zamknięty, limit osób, lista gości, dopisanie gościa z telefonu.
 export default function AdminEveningScreen() {
@@ -19,6 +19,7 @@ function AdminEvening() {
   useEffect(() => { if (sauna && !ev) reloadSauna(62).catch(() => {}); }, [sauna, ev]);
   const [cap, setCap] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [priceText, setPriceText] = useState<string | null>(null);
   const header = <Stack.Screen options={{ title: 'Wieczór w saunie', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!ev || !date) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>Wczytuję…</Text></View>;
 
@@ -41,6 +42,30 @@ function AdminEvening() {
     }
   };
 
+  const priceValue = priceText ?? (ev.price == null ? '' : String(ev.price));
+  const savePrice = async () => {
+    const value = priceValue.trim() ? Number(priceValue.replace(',', '.')) : null;
+    if (value != null && (!Number.isFinite(value) || value < 0)) return notify('Sprawdź cenę', 'Wpisz kwotę w złotych, np. 79.');
+    setSaving(true);
+    try {
+      await saunaAdmin.setPrice(ev.date, value);
+      setPriceText(null);
+      notify('Zapisano', value == null ? 'Ten wieczór nie ma własnej ceny.' : `Cena na ten wieczór: ${value} zł.`);
+    } catch (e) {
+      notify('Nie udało się zapisać ceny', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const copyWeek = () => confirmAsk('Powielić ceny?', `Ceny z 7 dni od ${dayLabel(d)} trafią na te same dni tydzień później. Potem możesz je poprawić.`, 'Powiel', async () => {
+    try {
+      const n = await saunaAdmin.copyWeek(ev.date);
+      notify('Gotowe', `Ustawione wieczory: ${n}.`);
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    }
+  });
+
   return (
     <View style={as.screen}>
       {header}
@@ -61,6 +86,14 @@ function AdminEvening() {
           </View>
           {ev.status !== 'closed' && ev.taken > 0 ? <Text style={as.hint}>Wieczoru z zapisanymi gośćmi nie zamkniesz — najpierw odwołaj ich rezerwacje poniżej.</Text> : null}
         </Card>
+
+        {ev.status !== 'closed' && running ? (
+          <Card>
+            <Field label="Cena za osobę (zł)" hint="Tylko ten wieczór" value={priceValue} onChangeText={setPriceText} keyboardType="decimal-pad" placeholder="np. 79" />
+            {priceText != null ? <Btn label={saving ? 'Zapisuję…' : 'Zapisz cenę'} onPress={savePrice} disabled={saving} /> : null}
+            <Btn label="Powiel ceny na następny tydzień" kind="secondary" onPress={copyWeek} />
+          </Card>
+        ) : null}
 
         {ev.status !== 'closed' && running ? (
           <Card>

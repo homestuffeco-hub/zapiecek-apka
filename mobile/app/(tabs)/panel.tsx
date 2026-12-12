@@ -112,6 +112,8 @@ function OwnerPanel() {
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
     { label: 'Ławka', sub: 'forum: zgłoszenia, działy, zasady', to: '/admin/lawka' },
     { label: 'Blog — wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
+    { label: 'Ekran główny', sub: 'kolejność i własne panele', to: '/admin/panele' },
+    { label: 'Opis sauny', sub: 'tekst i zdjęcia', to: '/admin/o-saunie' },
     { label: 'Wygląd', sub: 'kolory aplikacji', to: '/admin/wyglad' },
   ] as const;
   const vouchersWarn = !!vo?.pending;

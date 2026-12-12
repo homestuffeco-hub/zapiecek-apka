@@ -14,7 +14,11 @@ const SIZE: Record<Kind, number> = { photo: 600, cover: 1400 };
 
 // Wybór zdjęcia z galerii (z kadrowaniem), zmniejszenie do rozsądnego rozmiaru i wysyłka.
 // Zwraca ścieżkę pliku albo null, gdy ktoś zrezygnował.
-export async function pickAndUploadProviderImage(providerId: string, kind: Kind): Promise<string | null> {
+export const pickAndUploadProviderImage = (providerId: string, kind: Kind) => pickAndUpload(`providers/${providerId}`, kind);
+// Zdjęcia właściciela na ekrany aplikacji (kosz „media”, folder site/ — zapis tylko dla właściciela).
+export const pickAndUploadSiteImage = (folder: string) => pickAndUpload(`site/${folder}`, 'cover');
+
+async function pickAndUpload(dir: string, kind: Kind): Promise<string | null> {
   if (!canUpload()) throw new ApiError('Zdjęcia dodasz w aplikacji na telefonie (po zalogowaniu).', 'demo');
   const res = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'photo' ? [1, 1] : [16, 9], quality: 1 });
   if (res.canceled || !res.assets?.[0]) return null;
@@ -22,7 +26,7 @@ export async function pickAndUploadProviderImage(providerId: string, kind: Kind)
   if ((res.assets[0].width ?? 0) > SIZE[kind]) ctx.resize({ width: SIZE[kind] });
   const img = await (await ctx.renderAsync()).saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
   const body = await (await fetch(img.uri)).arrayBuffer();
-  const path = `providers/${providerId}/${kind}-${Date.now()}.jpg`;
+  const path = `${dir}/${kind}-${Date.now()}.jpg`;
   const { error } = await getSupabase()!.storage.from('media').upload(path, body, { contentType: 'image/jpeg', upsert: false });
   if (error) throw new ApiError('Nie udało się wysłać zdjęcia. Spróbuj jeszcze raz.', 'storage');
   return path;

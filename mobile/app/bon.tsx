@@ -45,7 +45,7 @@ export default function MyVoucherScreen() {
             ) : (
               <Text style={st.body}>Zapłać przy wizycie w Zapiecku — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
             )}
-            <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Anuluj',
+            <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Zatwierdź anulowanie',
               () => run(async () => { await cancelMyOrder(v.id); notify('Zamówienie anulowane'); router.back(); }))} />
           </Card>
         ) : null}

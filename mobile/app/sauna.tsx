@@ -6,25 +6,27 @@ import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText, loadMyPasses } from '@/src/passes';
-import { bookEvening, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
+import { bookEvening, eventDuring, includedList, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, CheckRow, Counter, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
-const chipText = (e: Evening) =>
-  e.status === 'open' ? `${e.left} ${plural(e.left, 'wolne', 'wolne', 'wolnych')}`
+const chipText = (e: Evening & { event?: boolean }) =>
+  e.event ? 'wydarzenie' : e.status === 'open' ? `${e.left} ${plural(e.left, 'wolne', 'wolne', 'wolnych')}`
     : ({ full: 'pełne', closed: 'nieczynne', private: 'wynajęte', past: 'zamknięte' } as const)[e.status];
 
 // Wieczór w saunie = jedno wejście na cały wieczór z dostępem do wszystkiego.
 // Wolne miejsca liczy baza (app_sauna_evenings); rezerwacja: book_sauna_evening — limit pilnuje baza.
 export default function SaunaScreen() {
-  const { sauna, loaded } = useSauna();
+  const { sauna, events, loaded } = useSauna();
   // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const session = useSession();
-  const evenings = sauna?.evenings ?? [];
+  // wieczór z wydarzeniem jest zajęty (chip „wydarzenie”, bez rezerwacji)
+  const evenings = (sauna?.evenings ?? []).map((e) =>
+    (e.status === 'open' || e.status === 'full') && eventDuring(events, e) ? { ...e, status: 'private' as const, event: true } : { ...e, event: false });
   const [picked, setPicked] = useState<string | null>(null);
   const [people, setPeople] = useState(2);
   const [healthOk, setHealthOk] = useState(false);
@@ -141,7 +143,7 @@ export default function SaunaScreen() {
             </View>
           ) : null}
           {ev.status === 'closed' ? <Text style={st.muted}>Tego dnia sauna jest nieczynna. Wybierz inny wieczór.</Text> : null}
-          {ev.status === 'private' ? <Text style={st.muted}>Tego dnia obiekt jest wynajęty na wydarzenie prywatne.</Text> : null}
+          {ev.status === 'private' ? <Text style={st.muted}>{ev.event ? 'Tego wieczoru jest wydarzenie — zapisy w zakładce Wydarzenia.' : 'Tego dnia obiekt jest wynajęty na wydarzenie prywatne.'}</Text> : null}
           {ev.status === 'past' ? <Text style={st.muted}>Zapisy przez aplikację kończą się 2 godziny przed zamknięciem. Zadzwoń — może coś się znajdzie.</Text> : null}
           {ev.mine > 0 ? <Text style={{ color: C.accent, fontWeight: '700' }}>Masz rezerwację: {osob(ev.mine)} — szczegóły w zakładce Konto.</Text> : null}
           {ev.waiting > 0 && ev.status === 'full' ? <Text style={st.muted}>Na liście oczekujących: {osob(ev.waiting)}{ev.meWaiting ? ' (w tym Ty)' : ''}</Text> : null}

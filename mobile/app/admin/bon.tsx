@@ -162,7 +162,7 @@ function AdminVoucher() {
           <Btn kind="danger" label={v.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj bon (zwrot pieniędzy)'}
             onPress={() => confirmAsk(v.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować bon?',
               v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Kod przestanie działać. Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.',
-              'Anuluj', () => run(() => voucherAdmin.cancel(v.id, v.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
+              'Zatwierdź anulowanie', () => run(() => voucherAdmin.cancel(v.id, v.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
         ) : null}
         {v.cancelReason && v.state === 'cancelled' ? <Text style={as.hint}>Powód: {v.cancelReason}</Text> : null}
       </ScrollView>

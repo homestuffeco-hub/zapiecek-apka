@@ -139,7 +139,7 @@ function AdminPass() {
           <Btn kind="danger" label={p.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj karnet (zwrot pieniędzy)'}
             onPress={() => confirmAsk(p.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować karnet?',
               p.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Karnetem nie da się już płacić. Zrób to tylko przy zwrocie pieniędzy albo pomyłce.',
-              'Anuluj', () => run(() => passAdmin.cancel(p.id, p.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
+              'Zatwierdź anulowanie', () => run(() => passAdmin.cancel(p.id, p.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
         ) : null}
         {p.state === 'cancelled' && p.cancelReason ? <Text style={as.hint}>Powód: {p.cancelReason}</Text> : null}
       </ScrollView>
