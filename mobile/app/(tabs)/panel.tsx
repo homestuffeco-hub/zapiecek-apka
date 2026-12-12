@@ -16,6 +16,7 @@ import { useDays } from '@/src/clock';
 import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { passAdmin, usePasses } from '@/src/passes';
 import { C } from '@/src/theme';
+import { pushAdmin, type AppUsers } from '@/src/push';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
 const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
@@ -77,6 +78,8 @@ function OwnerPanel() {
   const { posts, articles } = useContent();
   const { overview: vo } = useVouchers();
   const { overview: po } = usePasses();
+  const [users, setUsers] = useState<AppUsers | null>(null);
+  useEffect(() => { pushAdmin.appUsers().then(setUsers).catch(() => {}); }, []);
   useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
@@ -135,6 +138,8 @@ function OwnerPanel() {
             </View>
           ))}
         </TileGrid>
+
+        <AppUsersCard u={users} />
 
         <TileGrid>
           {tiles0.map((x) => (
@@ -228,5 +233,37 @@ function OwnerPanel() {
         <TasksCard />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// Ile osób ma aplikację: konta, telefony, aktywni, jak się zarejestrowali. Dotknięcie → Powiadomienia.
+function AppUsersCard({ u }: { u: AppUsers | null }) {
+  const t = { color: C.panelText };
+  const n = (x: number | undefined) => (u ? String(x ?? 0) : '–');
+  const m = u?.methods;
+  const ways = m ? [
+    [m.google, 'Google'], [m.email, 'e-mail'], [m.facebook, 'Facebook'], [m.phone, 'telefon'], [m.other, 'inaczej'],
+  ].filter(([c, l]) => Number(c) > 0 || l === 'Google' || l === 'e-mail').map(([c, l]) => `${l} ${c}`).join(' · ') : '';
+  const stats: [string, string][] = [
+    [n(u?.clients), u?.clientsNew7 ? `kont klientów · +${u.clientsNew7} w tym tyg.` : 'kont klientów'],
+    [n(u?.phones), 'telefonów z aplikacją'],
+    [n(u?.active7), 'aktywnych (7 dni)'],
+    [n(u?.active30), 'aktywnych (30 dni)'],
+  ];
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Użytkownicy aplikacji" onPress={() => router.push('/admin/push')}
+      style={{ backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 8 }}>
+      <Text style={[t, { fontSize: 16, fontWeight: '800' }]}>Użytkownicy aplikacji</Text>
+      <TileGrid min={110} max={4}>
+        {stats.map(([v, l]) => (
+          <View key={l} style={{ flex: 1, backgroundColor: C.panelBg, borderRadius: 12, padding: 10 }}>
+            <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{v}</Text>
+            <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
+          </View>
+        ))}
+      </TileGrid>
+      {ways ? <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Rejestracja: {ways}</Text> : null}
+      <Text style={{ color: '#6B5A4C', fontSize: 11 }}>Aktywni = otworzyli aplikację albo zalogowali się w tym czasie. Pobrań ze strony nie da się policzyć.</Text>
+    </Pressable>
   );
 }

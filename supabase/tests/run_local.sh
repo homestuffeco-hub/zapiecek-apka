@@ -124,6 +124,10 @@ fresh zapiecek_t22 1
 out=$(psql -d zapiecek_t22 -f tests/theme.sql 2>&1)
 echo "theme.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t40 1
+out=$(psql -d zapiecek_t40 -f tests/app_users.sql 2>&1)
+echo "app_users.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t23 1
 out=$(psql -d zapiecek_t23 -f tests/therapist_profile.sql 2>&1)
 echo "therapist_profile.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"

@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 12.12.2026 — licznik użytkowników w Panelu właściciela
+
+- Na górze Panelu nowa karta „Użytkownicy aplikacji”: konta klientów (i ilu nowych w tym tygodniu), telefony z aplikacją, aktywni w 7 i 30 dni, ile osób zarejestrowało się przez Google, a ile przez e-mail.
+- „Aktywni” = otworzyli aplikację albo zalogowali się w tym czasie. Pobrań APK ze strony nie da się policzyć (to zobaczysz w Google Play po publikacji).
+- Liczby widzi tylko właściciel. Zmiana w bazie: migracja `0040_app_users` (wgrana 12.12.2026).
+
 ## 12.12.2026 — pierwsze poprawki od Pawła (włączone)
 
 - Ekran główny: właściciel ustawia kolejność paneli, ukrywa je i dodaje własne (Panel → Ekran główny).
