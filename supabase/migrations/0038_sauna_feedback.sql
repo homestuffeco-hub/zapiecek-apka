@@ -23,8 +23,7 @@ begin
 end;
 $$;
 revoke all on function block_evening_on_event() from public, anon, authenticated;
-drop trigger if exists booking_items_event_block on booking_items;
-create trigger booking_items_event_block before insert on booking_items
+create or replace trigger booking_items_event_block before insert on booking_items
   for each row when (new.session_id is not null) execute function block_evening_on_event();
 
 create or replace function block_rental_on_event() returns trigger
@@ -37,8 +36,7 @@ begin
 end;
 $$;
 revoke all on function block_rental_on_event() from public, anon, authenticated;
-drop trigger if exists venue_inquiries_event_block on venue_inquiries;
-create trigger venue_inquiries_event_block before insert on venue_inquiries
+create or replace trigger venue_inquiries_event_block before insert on venue_inquiries
   for each row when (new.kind = 'sauna' and new.wanted is not null) execute function block_rental_on_event();
 
 -- ============ #4 ============

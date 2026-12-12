@@ -1,7 +1,7 @@
 -- 0039_rental_only_on_closed_evenings.sql — client feedback 12.12.2026 #6, confirmed by the owner 14:40.
 -- An open sauna evening blocks a private-rental request even with no bookings. The owner frees a day by
 -- closing that evening; the request then has to fit inside the hours set for that day.
--- NOT APPLIED to the live database yet (needs 0038 and the builder's approval).
+-- Applied to the live database 12.12.2026.
 
 create or replace function block_rental_on_open_evening() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -28,6 +28,5 @@ begin
 end;
 $$;
 revoke all on function block_rental_on_open_evening() from public, anon, authenticated;
-drop trigger if exists venue_inquiries_evening_block on venue_inquiries;
-create trigger venue_inquiries_evening_block before insert on venue_inquiries
+create or replace trigger venue_inquiries_evening_block before insert on venue_inquiries
   for each row when (new.kind = 'sauna' and new.wanted is not null) execute function block_rental_on_open_evening();

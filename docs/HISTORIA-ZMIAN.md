@@ -11,7 +11,8 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Przycisk „Sauna”: opis i zdjęcia pisane przez właściciela (Panel → Opis sauny) oraz rezerwacje.
 - Cena na każdy wieczór osobno i powielanie cen na następny tydzień.
 - Sprawdzone: typy, testy aplikacji i funkcji, próbna wersja web. Migracji w bazie nie dało się przetestować na komputerze.
-- Do zrobienia przed włączeniem: wgranie migracji `0037` i `0038`, aktualizacja aplikacji.
+- Wynajem na wyłączność tylko w dniu, w którym właściciel zamknie wieczór, w godzinach tego dnia.
+- Baza (migracje 0037-0039) włączona 12.12. Aktualizacja na telefony: czeka na logowanie do Expo.
 
 ## 12.12.2026 — sprawdzenie przed testami: można dawać
 
