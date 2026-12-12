@@ -17,6 +17,12 @@ export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
 };
+// Licznik użytkowników aplikacji w Panelu właściciela (admin_app_users, migracja 0040).
+export type AppUsers = {
+  accounts: number; clients: number; clientsNew7: number; accountsNew7: number;
+  phones: number; peopleWithApp: number; active7: number; active30: number;
+  methods: { google: number; email: number; facebook: number; phone: number; other: number };
+};
 export type PushDraft = { topic: CampaignTopic; title: string; body: string; route: string; routeId?: string | null; audience: string; scheduledFor: Date | null };
 
 export const TOPIC_LABELS: Record<CampaignTopic, string> = {
@@ -106,6 +112,10 @@ export const pushAdmin = {
     if (getMode() === 'demo') return demoOverview;
     return call<Overview>('admin_push_overview');
   },
+  async appUsers(): Promise<AppUsers> {
+    if (getMode() === 'demo') return demoAppUsers;
+    return call<AppUsers>('admin_app_users');
+  },
   async reach(topic: CampaignTopic, audience: string): Promise<Reach> {
     if (getMode() === 'demo') return { total: 120, push: topic === 'articles' ? 64 : 86, inbox: 22, noApp: 18, cap: 4, pushOff: 0, optedOut: topic === 'articles' ? 34 : 12 };
     return call<Reach>('admin_push_audience', { p_topic: topic, p_audience: audience });
@@ -153,6 +163,10 @@ const demoCampaigns: Campaign[] = [
   { id: 'c1', topic: 'last_minute', title: 'Dziś wieczorem są wolne miejsca 🔥', body: 'Zostało 9 wolnych miejsc w saunie.', route: '/sauna', audience: 'free_tonight', scheduledFor: ago(3), status: 'sent', automation: 'last_minute', recipients: 112, pushed: 90, delivered: 88, inbox: 22, failed: 2, read: 41 },
   { id: 'c2', topic: 'events', title: 'Nowe wydarzenie: Nordycka noc ❄️', body: 'Ceremonie z lodem i ogniskiem.', route: '/wydarzenia', audience: 'all', scheduledFor: ago(28), status: 'sent', automation: null, recipients: 118, pushed: 95, delivered: 95, inbox: 23, failed: 0, read: 63 },
 ];
+const demoAppUsers: AppUsers = {
+  accounts: 134, clients: 131, clientsNew7: 9, accountsNew7: 9, phones: 97, peopleWithApp: 92, active7: 58, active30: 101,
+  methods: { google: 88, email: 43, facebook: 0, phone: 3, other: 0 },
+};
 const demoOverview: Overview = {
   devices: 97, people: 92, accounts: 131,
   automations: {
