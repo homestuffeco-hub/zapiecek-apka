@@ -178,7 +178,7 @@ export async function signIn(email: string, password: string) {
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
   const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
   if (error) {
-    if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Facebook, Google albo numerem telefonu.');
+    if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Google.');
     if (/Invalid login credentials/i.test(error.message)) throw new ApiError('Zły e-mail albo hasło.');
     throw new ApiError(cleanMessage(error.message));
   }
@@ -262,7 +262,7 @@ function authError(e: { message?: string } | null | undefined, provider?: OAuthP
   if (/Signups not allowed/i.test(msg)) return new ApiError('Nie ma konta z tym adresem. Załóż konto.');
   if (/should be different/i.test(msg)) return new ApiError('Nowe hasło musi być inne niż dotychczasowe.');
   if (/sending (confirmation|recovery|magic link)? ?e?mail|Error sending|smtp/i.test(msg))
-    return new ApiError('Wysyłanie maili jeszcze nie działa. Wejdź przez Facebook, Google albo numerem telefonu.');
+    return new ApiError('Wysyłanie maili jeszcze nie działa. Wejdź inną drogą z listy (np. Google).');
   if (/phone provider|Unsupported phone|sms provider/i.test(msg)) return new ApiError('Logowanie numerem telefonu jeszcze nie jest włączone.');
   if (/invalid phone|phone number/i.test(msg)) return new ApiError('Sprawdź numer telefonu.');
   if (/Password should be at least/i.test(msg)) return new ApiError('Hasło musi mieć co najmniej 8 znaków.');

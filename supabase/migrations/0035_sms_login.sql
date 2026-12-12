@@ -143,6 +143,8 @@ revoke all on function public.sms_config_probe() from public, anon, authenticate
 
 do $$
 begin
-  perform cron.unschedule('zapiecek-sms') where exists (select 1 from cron.job where jobname = 'zapiecek-sms');
-  perform cron.schedule('zapiecek-sms', '*/10 * * * *', 'select public.sms_check()');
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('zapiecek-sms') where exists (select 1 from cron.job where jobname = 'zapiecek-sms');
+    perform cron.schedule('zapiecek-sms', '*/10 * * * *', 'select public.sms_check()');
+  end if;
 end $$;

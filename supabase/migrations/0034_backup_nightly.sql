@@ -87,8 +87,10 @@ revoke all on function public.backup_tick(boolean) from public, anon, authentica
 -- 03:23 Polish winter time (02:23 UTC); the next tick a minute later reads the answer.
 do $$
 begin
-  perform cron.unschedule('zapiecek-backup') where exists (select 1 from cron.job where jobname = 'zapiecek-backup');
-  perform cron.unschedule('zapiecek-backup-check') where exists (select 1 from cron.job where jobname = 'zapiecek-backup-check');
-  perform cron.schedule('zapiecek-backup', '23 2 * * *', 'select public.backup_tick()');
-  perform cron.schedule('zapiecek-backup-check', '33 2 * * *', 'select public.backup_check()');
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule('zapiecek-backup') where exists (select 1 from cron.job where jobname = 'zapiecek-backup');
+    perform cron.unschedule('zapiecek-backup-check') where exists (select 1 from cron.job where jobname = 'zapiecek-backup-check');
+    perform cron.schedule('zapiecek-backup', '23 2 * * *', 'select public.backup_tick()');
+    perform cron.schedule('zapiecek-backup-check', '33 2 * * *', 'select public.backup_check()');
+  end if;
 end $$;

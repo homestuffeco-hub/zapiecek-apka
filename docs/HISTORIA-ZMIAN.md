@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 12.12.2026 — sprawdzenie przed testami: można dawać
+
+- Pełne sprawdzenie aplikacji, bazy i strony przed oddaniem testerom i Pawłowi: wszystko działa, blokerów brak
+  (wynik: `docs/19-audyt-2026-12-12.md`). Nocna kopia bazy zrobiona i sprawdzona.
+- Ekran logowania: tekst pod przyciskami nie wspomina już Facebooka ani telefonu, gdy są ukryte.
+- Poprawione uruchamianie testów bazy na komputerze (bez wpływu na żywą bazę).
+
 ## 11.12.2026 wieczorem — na jutrzejsze testy: tylko Google i e-mail
 
 - Na czas testów (12.12) ekran logowania pokazuje tylko **Google** i **e-mail**. Facebook czeka na publikację przez Meta,

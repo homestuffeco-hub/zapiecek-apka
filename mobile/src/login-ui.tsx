@@ -80,7 +80,7 @@ export function LoginScreen() {
           </View>
         );
       })}
-      <Text style={st.muted}>Nie masz Facebooka ani Google? Wejdź e-mailem z hasłem, a jeśli i to nie — numerem telefonu (kod SMS-em).</Text>
+      <Text style={st.muted}>{loginHint(shown)}</Text>
     </Card>
   );
 }
@@ -237,3 +237,11 @@ const styles = StyleSheet.create({
   panel: { gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: C.line },
   tab: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
 });
+
+// Podpowiedź pod przyciskami — tylko o drogach, które teraz widać (część może być czasowo ukryta, migracja 0036).
+export function loginHint(shown: readonly string[]): string {
+  const social = (['facebook', 'google'] as const).filter((m) => shown.includes(m)).map((m) => (m === 'facebook' ? 'Facebooka' : 'Google'));
+  if (!shown.includes('email')) return '';
+  const head = social.length ? `Nie masz ${social.join(' ani ')}? Wejdź e-mailem z hasłem` : 'Wejdź e-mailem z hasłem';
+  return shown.includes('phone') ? `${head}, a jeśli i to nie — numerem telefonu (kod SMS-em).` : `${head}.`;
+}
