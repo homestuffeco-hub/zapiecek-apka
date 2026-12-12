@@ -27,10 +27,10 @@ Szybka lista, w tej kolejności:
 4. Ostatnia aktualizacja OTA (workflow `update.yml`) = SUCCESS; strona https://sauna-zapiecek.expo.app/pobierz/ = 200.
 5. Ryzyka do powiedzenia wprost: ceny przykładowe (do potwierdzenia przez Pawła), cena wieczoru w saunie pusta,
    klucz Firebase do wymiany, Facebook/telefon ukryte, płatności online brak (świadomie), wielodostępność brak.
-Wynik: krótka lista „OK / do poprawy” w `docs/18-audyt-2026-12-12.md` + wpis w `docs/HISTORIA-ZMIAN.md`.
+Dokładna lista: `docs/18-audyt-przed-testami.md`; wynik: `docs/19-audyt-2026-12-12.md` + wpis w `docs/HISTORIA-ZMIAN.md`.
 
 ## 3. Opis techniczny dla audytora (żargon IT, po polsku)
-Plik `docs/19-opis-techniczny.md` + opublikować jako stronę/dokument (Artifact) z linkiem dla audytora. Zawartość:
+Plik `docs/20-opis-techniczny.md` + opublikować jako stronę/dokument (Artifact) z linkiem dla audytora. Zawartość:
 - Architektura: Expo SDK 58 / React Native / TypeScript / Expo Router (Android APK przez EAS, OTA `expo-updates`,
   runtimeVersion = appVersion), Supabase (PostgreSQL 17, eu-central-1 Frankfurt, RLS na wszystkich tabelach, zapis
   tylko przez funkcje SECURITY DEFINER, pg_cron, pg_net, Vault, Storage, 4 Edge Functions Deno: `calendar-sync`,
