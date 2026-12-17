@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 17.12.2026 — Audyt zadań 1–4 i cztery nowe uwagi Pawła (w kodzie, czeka na włączenie)
+## 17.12.2026 — Audyt zadań 1–4 i nowe uwagi Pawła (włączone)
 
 - **Promocje:** po „Zarezerwuj” klient widzi kalendarz tylko z dniami wyznaczonymi przez właściciela (osobno dni masażu i wieczory). Karta promocji z Aktualności pokazuje wszystkie aktywne promocje.
 - **Pakiet masaż + wieczór** odwołuje się w całości, a aplikacja o tym uprzedza.
@@ -12,7 +12,9 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Osobne powiadomienia** dla właściciela i dla masażystów, każde z własnym przełącznikiem.
 - **Forum:** pole edycji nie gubi już klawiatury po każdej literze.
 - **Rezerwacje:** masażysta dostaje wiadomość o zmienionej lub przepisanej wizycie, a klient nowe przypomnienie po zmianie terminu.
-- Pełna lista błędów i testów: `docs/AUDYT-WYNIKI-2026-12-17.md`. Migracje 0049, 0050, 0051.
+- Pełna lista błędów i testów: `docs/AUDYT-WYNIKI-2026-12-17.md`. Migracje 0049–0052 wgrane na żywą bazę, 34 zmienione funkcje zgodne z kodem. Aktualizacja OTA na kanale preview: grupa 0cb2e7a5-3335-414d-8b01-d07fba52aeae (powrót: 286e47a6-c77a-490f-829c-0db4af76fedd).
+- **Sauna (uwagi z 18:45 i 18:59):** klient nie kupuje już pojedynczego wieczoru w saunie. W zakładce Masaż, na ekranie Sauna, na Start, w Koncie i w artykułach są teraz wydarzenia, a stary adres `/sauna` przenosi do wydarzeń. Wieczór można dać tylko w promocji.
+- **Codzienne powiadomienie „Dziś wieczorem jest jeszcze miejsce” jest wyłączone** (migracja 0052), bo reklamowało wieczór, którego klient już nie kupi. Włączenie z powrotem: `select admin_set_push_automation('last_minute', true)`.
 
 ## 17.12.2026 — Ławka: właściciel może edytować wpisy (włączone)
 

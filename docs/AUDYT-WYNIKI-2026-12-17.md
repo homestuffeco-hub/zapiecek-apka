@@ -1,7 +1,7 @@
 # Wyniki audytu zadań 1–4 (17.12.2026)
 
 Audytor: Claude (Opus 5.5), na podstawie `docs/AUDYT-ZADAN-1-4.md`. Właściciel projektu zlecił od razu poprawienie błędów.
-Stan: poprawki są w kodzie i w migracjach `0049`, `0050`, `0051`. **Żywa baza i telefony jeszcze ich nie mają** (patrz „Wdrożenie”).
+Stan: **wdrożone 17.12.2026** — migracje `0049`–`0052` na żywej bazie, OTA grupa `0cb2e7a5-3335-414d-8b01-d07fba52aeae`.
 
 ## Znalezione i poprawione
 
@@ -50,7 +50,8 @@ Stan: poprawki są w kodzie i w migracjach `0049`, `0050`, `0051`. **Żywa baza 
 ## Do decyzji Pawła
 - Cała cena pakietu jest przy masażu, więc utarg i dukaty idą do masażysty, także za część z sauną.
 
-## Wdrożenie (kolejność jest ważna)
+## Wdrożenie (zrobione 17.12.2026 w tej kolejności)
+Na żywo wgrano krótszą wersję migracji 0049–0051 (same różnice, `pg_get_functiondef` + zamiana), z wynikiem identycznym jak pliki w repo (porównane sumy 34 funkcji i uprawnienia).
 1. Migracje `0049`, `0050`, `0051` na żywą bazę (stara aplikacja działa z nową bazą).
 2. Security Advisor i porównanie sum funkcji.
 3. Aktualizacja OTA na telefony (nowa aplikacja potrzebuje nowej bazy).
