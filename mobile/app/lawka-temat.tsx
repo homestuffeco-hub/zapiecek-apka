@@ -62,7 +62,7 @@ export default function ThreadScreen() {
   };
   const input = { borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 } as const;
 
-  const header = <Stack.Screen options={{ title: 'Ławka-forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
+  const header = <Stack.Screen options={{ title: 'Forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!t) return <View style={[st.screen, st.content]}>{header}<Text style={st.muted}>{error ?? 'Wczytuję…'}</Text></View>;
 
   const items: Item[] = [

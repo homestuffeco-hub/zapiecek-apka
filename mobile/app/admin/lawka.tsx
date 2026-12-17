@@ -8,7 +8,7 @@ import { plural } from '@/src/plural';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ForumAdminScreen() {
-  return <OwnerGate title="Ławka-forum"><ForumAdmin /></OwnerGate>;
+  return <OwnerGate title="Forum"><ForumAdmin /></OwnerGate>;
 }
 
 function ForumAdmin() {
@@ -38,7 +38,7 @@ function ForumAdmin() {
 
   return (
     <View style={as.screen}>
-      <Stack.Screen options={{ title: 'Ławka-forum — moderacja', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <Stack.Screen options={{ title: 'Forum — moderacja', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.hint}>Wpis zgłoszony przez 3 różne osoby ukrywa się sam i czeka na Twoją decyzję. Filtr słów i blokada linków działają automatycznie.

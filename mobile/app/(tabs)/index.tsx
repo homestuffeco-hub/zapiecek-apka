@@ -25,7 +25,7 @@ const shortcuts = [
   { label: 'Sauna', to: '/o-saunie' },
   { label: 'Karnety', to: '/karnety' },
   { label: 'Bony 🎁', to: '/bony' },
-  { label: 'Ławka-forum 💬', to: '/lawka' },
+  { label: 'Forum 💬', to: '/lawka' },
 ] as const;
 
 const visitTitle = (v: MyBooking) =>

@@ -28,11 +28,11 @@ export default function ForumScreen() {
 
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Ławka-forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      <Stack.Screen options={{ title: 'Forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Ławka-forum 💬</Text>
+        <Text style={st.h1}>Forum 💬</Text>
         <Text style={st.muted}>Rozmowy gości Zapiecka — jak na ławce między wejściami do sauny. Czytać może każdy, pisać — po zalogowaniu.</Text>
-        {home && !home.enabled ? <Card><Text style={st.body}>Ławka-forum jest chwilowo zamknięta. Zajrzyj wkrótce!</Text></Card> : null}
+        {home && !home.enabled ? <Card><Text style={st.body}>Forum jest chwilowo zamknięte. Zajrzyj wkrótce!</Text></Card> : null}
         {home?.owner ? (
           <TextLink label={`Moderacja forum${home.reports ? ` — ${home.reports} ${plural(home.reports, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')}` : ''} ›`} onPress={() => router.push('/admin/lawka')} />
         ) : null}

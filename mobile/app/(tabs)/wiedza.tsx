@@ -14,9 +14,9 @@ export default function KnowledgeScreen() {
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
         <Text style={st.h1}>Blog</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ławka-forum — rozmowy gości" onPress={() => router.push('/lawka')}
+        <Pressable accessibilityRole="button" accessibilityLabel="Forum — rozmowy gości" onPress={() => router.push('/lawka')}
           style={({ pressed }) => [st.card, { borderColor: C.accent }, pressed && { opacity: 0.85 }]}>
-          <Text style={st.h2}>💬 Ławka-forum — rozmowy gości</Text>
+          <Text style={st.h2}>💬 Forum — rozmowy gości</Text>
           <Text style={st.muted}>Zapytaj, podziel się wrażeniami, podrzuć pomysł Zapieckowi ›</Text>
         </Pressable>
         <Text style={st.section}>Wiedza</Text>

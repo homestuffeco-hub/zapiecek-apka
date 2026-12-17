@@ -153,7 +153,7 @@ const demo = (() => {
   const now = Date.now(), iso = (minAgo: number) => new Date(now - minAgo * 60_000).toISOString();
   let settings: ForumSettings = {
     enabled: true,
-    rules: 'Ławka-forum to miejsce dla gości Zapiecka. Piszemy życzliwie i po imieniu.\n• Bez wulgaryzmów, obrażania i reklam — takie wpisy znikają.\n• Nie podawaj tu telefonu ani adresu — swoich ani cudzych.\n• Pytania o zdrowie: dzielimy się doświadczeniem, ale to nie porada lekarska.\n• Coś nie tak? Dotknij „Zgłoś” — sprawdzimy.',
+    rules: 'Forum to miejsce dla gości Zapiecka. Piszemy życzliwie i po imieniu.\n• Bez wulgaryzmów, obrażania i reklam — takie wpisy znikają.\n• Nie podawaj tu telefonu ani adresu — swoich ani cudzych.\n• Pytania o zdrowie: dzielimy się doświadczeniem, ale to nie porada lekarska.\n• Coś nie tak? Dotknij „Zgłoś” — sprawdzimy.',
     sections: [
       { key: 'pierwszy-raz', name: 'Pierwszy raz w saunie', description: 'Pytania początkujących — nie ma głupich pytań' },
       { key: 'ceremonie', name: 'Ceremonie i zapachy', description: 'Aufguss, olejki, ulubione zapachy' },
@@ -173,7 +173,7 @@ const demo = (() => {
   const P = (id: string, body: string, author: string, b: ForumBadge, min: number): ForumPost =>
     ({ id, body, author, authorId: b ? null : `u-${author}`, badge: b, mine: false, createdAt: iso(min), hidden: false, hiddenReason: null, editedAt: null });
   const topics: DemoTopic[] = [
-    T('f-witamy', 'luzne', 'Witamy na Ławce-forum! Przedstaw się 👋', 'Ławka-forum to miejsce, gdzie goście Zapiecka rozmawiają ze sobą — jak na ławce między wejściami do sauny. Napisz, skąd jesteś i co lubisz najbardziej.', 600, true,
+    T('f-witamy', 'luzne', 'Witamy na forum! Przedstaw się 👋', 'Forum to miejsce, gdzie goście Zapiecka rozmawiają ze sobą — jak na ławce między wejściami do sauny. Napisz, skąd jesteś i co lubisz najbardziej.', 600, true,
       [P('fp1', 'Cześć! Marta z Wasilkowa, najbardziej lubię mokrą saunę i ognisko po wszystkim 🔥', 'Marta W.', null, 120)]),
     T('f-pierwszy', 'pierwszy-raz', 'Pierwszy raz w saunie? Zadaj tu każde pytanie', 'Ile wejść, jak długo, ręcznik czy strój… Na dobry początek: 2–3 wejścia po 8–12 minut, między nimi chłodny prysznic i odpoczynek.', 590),
     T('f-plecy', 'masaze', 'Jaki masaż na zmęczone plecy po pracy przy biurku?', 'Siedzicie cały dzień przy komputerze? Podzielcie się, co Wam pomogło.', 580, false,

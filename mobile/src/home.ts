@@ -10,7 +10,7 @@ export const PANEL_TARGETS = [
   { to: '/wydarzenia', name: 'Wydarzenia' },
   { to: '/bony', name: 'Bony' },
   { to: '/karnety', name: 'Karnety' },
-  { to: '/lawka', name: 'Ławka-forum' },
+  { to: '/lawka', name: 'Forum' },
   { to: '/wiedza', name: 'Wiedza' },
   { to: '/konto', name: 'Konto' },
 ] as const;
