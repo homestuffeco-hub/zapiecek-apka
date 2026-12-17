@@ -70,8 +70,9 @@ export default function ThreadScreen() {
     ...t.posts_.map((p) => ({ kind: 'post' as const, ...p })),
   ];
 
-  const Entry = ({ it, first }: { it: Item; first: boolean }) => (
-    <Card style={{ ...(it.badge === 'zapiecek' ? { borderColor: C.accent } : {}), ...(it.hidden ? { opacity: 0.6 } : {}) }}>
+  // zwykła funkcja, nie komponent: komponent tworzony w każdym renderze montowałby pole edycji od nowa po każdej literze
+  const renderEntry = (it: Item, first: boolean) => (
+    <Card key={it.id} style={{ ...(it.badge === 'zapiecek' ? { borderColor: C.accent } : {}), ...(it.hidden ? { opacity: 0.6 } : {}) }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <Text style={[st.body, { fontWeight: '800' }]}>{it.author}</Text>
         {it.badge ? (
@@ -117,7 +118,7 @@ export default function ThreadScreen() {
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
             </Pressable>
             {it.authorId ? (
-              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Nie pokazywać wpisów: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Ławce → Zasady.', 'Nie pokazuj',
+              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Nie pokazywać wpisów: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Nie pokazuj',
                 () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
                 <Text style={[st.muted, { fontSize: 13 }]}>Nie pokazuj mi tej osoby</Text>
               </Pressable>
@@ -135,7 +136,7 @@ export default function ThreadScreen() {
           {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (
-            <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na Ławce, a ten wpis zostanie ukryty.', 'Zablokuj',
+            <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na forum, a ten wpis zostanie ukryty.', 'Zablokuj',
               () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad forum'), 'Zablokowano na 7 dni'))} />
           ) : null}
         </View>
@@ -148,7 +149,7 @@ export default function ThreadScreen() {
       {header}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {t.pinned || t.locked ? <Text style={[st.muted, { fontWeight: '700' }]}>{[t.pinned ? '📌 przypięty' : null, t.locked ? '🔒 zamknięty — tylko do czytania' : null].filter(Boolean).join(' · ')}</Text> : null}
-        {items.map((it, i) => <Entry key={it.id} it={it} first={i === 0} />)}
+        {items.map((it, i) => renderEntry(it, i === 0))}
         {t.canReply || owner ? (
           <Card>
             <TextInput accessibilityLabel="Twoja odpowiedź" placeholder="Twoja odpowiedź…" placeholderTextColor={C.muted} value={text} onChangeText={setText}

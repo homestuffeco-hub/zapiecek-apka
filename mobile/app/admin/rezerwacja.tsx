@@ -86,7 +86,7 @@ function EditBooking() {
     if (v && cur) { edit.serviceId = cur.id; edit.variantId = v.id; }
     if (priceChanged) edit.price = priceNum;
     const lines = [v && cur ? `Masaż: ${cur.name}, ${v.minutes} min` : null,
-      priceChanged ? `Cena: ${priceNum} zł` : v ? 'Cena: wg cennika (u masażysty — jego cena)' : null].filter(Boolean).join('\n');
+      priceChanged ? `Cena: ${priceNum} zł` : v ? 'Cena: wg cennika (u masażysty — jego cena; rezerwacja z promocji zostaje w cenie promocji)' : null].filter(Boolean).join('\n');
     confirmAsk('Zmienić masaż?', `${lines}\n\nCzas trwania i bufor sprzątania przesuną się, baza sprawdzi, czy masażysta i gabinet są wolni.`, 'Zapisz', async () => {
       setBusy(true);
       try { await editMassage(p.bookingId!, edit); notify('Zapisano'); router.back(); }

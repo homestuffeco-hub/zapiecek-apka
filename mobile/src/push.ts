@@ -12,7 +12,7 @@ export type Campaign = {
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
 export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry'
-  | 'staff_massage' | 'staff_sauna' | 'staff_event';
+  | 'staff_massage' | 'staff_sauna' | 'staff_event' | 'staff_therapist';
 export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
@@ -37,11 +37,14 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
   { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
   { key: 'pass_expiry', label: 'Karnet wkrótce wygasa', hint: '14 i 3 dni przed końcem, gdy zostały wejścia' },
 ];
-// Powiadomienia dla obsługi (migracja 0022). Masażysta zawsze dostaje swoje wizyty — przełączniki dotyczą właściciela.
+// Powiadomienia właściciela o rezerwacjach (0022). Masażyści mają osobny przełącznik (0050).
 export const STAFF_AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
-  { key: 'staff_massage', label: 'Nowa i odwołana wizyta — masaż', hint: 'Do Ciebie. Masażysta zawsze dostaje informację o swoich wizytach.' },
+  { key: 'staff_massage', label: 'Nowa i odwołana wizyta — masaż', hint: 'U wszystkich masażystów, z imieniem osoby i klienta' },
   { key: 'staff_sauna', label: 'Rezerwacja wieczoru w saunie', hint: 'Nowe i odwołane rezerwacje, z liczbą osób' },
   { key: 'staff_event', label: 'Bilety na wydarzenia', hint: 'Nowe i odwołane bilety' },
+];
+export const THERAPIST_AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
+  { key: 'staff_therapist', label: 'Wizyty masażysty', hint: 'Nowa, zmieniona i odwołana wizyta — każdy masażysta tylko o swoich' },
 ];
 
 // Gotowe, przyjacielskie szablony — właściciel tylko poprawia szczegóły.
@@ -93,6 +96,16 @@ export async function markRead(id?: string) {
   await reloadInbox(true);
 }
 
+// Usuwa z mojej skrzynki jedną wiadomość albo (bez id) wszystkie (0050).
+export async function deleteMessage(id?: string) {
+  if (getMode() === 'demo') {
+    for (let i = demoInbox.length - 1; i >= 0; i--) if (!id || demoInbox[i].id === id) demoInbox.splice(i, 1);
+  } else {
+    await call('delete_my_message', { p_id: id ? Number(id) : null });
+  }
+  await reloadInbox(true);
+}
+
 // ---------- właściciel ----------
 const parseCampaign = (r: Record<string, unknown>): Campaign => ({
   id: String(r.id), topic: r.topic as CampaignTopic, title: String(r.title ?? ''), body: String(r.body ?? ''), route: (r.route as string) ?? null,
@@ -128,6 +141,14 @@ export const pushAdmin = {
   async cancel(id: string) {
     if (getMode() === 'demo') { const c = demoCampaigns.find((x) => x.id === id); if (c && c.status === 'scheduled') c.status = 'cancelled'; return; }
     await call('admin_cancel_push', { p_id: id });
+  },
+  // Usuwa z historii jedną wiadomość albo (bez id) wszystkie wysłane i odwołane; zaplanowane zostają (0050).
+  async remove(id?: string) {
+    if (getMode() === 'demo') {
+      for (let i = demoCampaigns.length - 1; i >= 0; i--) if (demoCampaigns[i].status !== 'scheduled' && (!id || demoCampaigns[i].id === id)) demoCampaigns.splice(i, 1);
+      return;
+    }
+    await call('admin_delete_push', { p_id: id ?? null });
   },
   // Zmiana zaplanowanej (jeszcze niewysłanej) wiadomości: tytuł, treść, termin.
   async edit(id: string, p: { title?: string; body?: string; scheduledFor?: Date }) {
@@ -172,5 +193,6 @@ const demoOverview: Overview = {
     last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
     pass_expiry: { enabled: true, params: {} },
     staff_massage: { enabled: true, params: {} }, staff_sauna: { enabled: true, params: {} }, staff_event: { enabled: true, params: {} },
+    staff_therapist: { enabled: true, params: {} },
   },
 };

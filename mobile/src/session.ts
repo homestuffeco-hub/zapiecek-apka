@@ -27,6 +27,8 @@ export type MyBooking = {
   serviceId?: string | null; variantId?: string | null;
   dukaty?: { points: number; value: number } | null; // część zapłacona dukatami (0021)
   due?: number | null; // do zapłaty na miejscu (cena − bon − dukaty; karnet = 0; null = cena nieustalona)
+  promotion?: string | null; // zarezerwowane w promocji (0049)
+  package?: boolean; packageMain?: boolean; // pakiet masaż + wieczór: druga część aktualna; cała cena jest przy części głównej
   settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)
 };
 

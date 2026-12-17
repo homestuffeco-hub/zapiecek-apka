@@ -1,8 +1,8 @@
-import { router, Stack } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
-import { AUTOMATIONS, pushAdmin, STAFF_AUTOMATIONS, TOPIC_LABELS, type Campaign, type Overview } from '@/src/push';
+import { AUTOMATIONS, pushAdmin, STAFF_AUTOMATIONS, THERAPIST_AUTOMATIONS, TOPIC_LABELS, type Campaign, type Overview } from '@/src/push';
 import { formatDateTime } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -26,7 +26,8 @@ function AdminPush() {
       setError((e as Error).message);
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  // także po powrocie z „Zmień” i „Nowa wiadomość” — lista od razu aktualna
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const setAuto = async (key: Parameters<typeof pushAdmin.setAutomation>[0], enabled: boolean, params?: Record<string, number>) => {
     try { await pushAdmin.setAutomation(key, enabled, params); await load(); } catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
@@ -34,6 +35,13 @@ function AdminPush() {
   const cancel = (c: Campaign) => confirmAsk('Odwołać wiadomość?', `„${c.title}” nie zostanie wysłana.`, 'Odwołaj', async () => {
     try { await pushAdmin.cancel(c.id); await load(); } catch (e) { notify('Nie udało się', (e as Error).message); }
   });
+  const remove = (c: Campaign) => confirmAsk('Usunąć z historii?', `„${c.title}” zniknie z tej listy. U klientów, którzy ją dostali, zostaje.`, 'Usuń', async () => {
+    try { await pushAdmin.remove(c.id); await load(); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); }
+  });
+  const removeAll = () => confirmAsk('Wyczyścić całą historię?', 'Znikną wszystkie wysłane i odwołane wiadomości. Zaplanowane zostają. Tego nie da się cofnąć.', 'Wyczyść', async () => {
+    try { await pushAdmin.remove(); await load(); } catch (e) { notify('Nie udało się wyczyścić', (e as Error).message); }
+  });
+  const old = (list ?? []).filter((c) => c.status !== 'scheduled').length;
   const lm = ov?.automations.last_minute;
   const nd = ov?.automations.nudge;
 
@@ -58,9 +66,11 @@ function AdminPush() {
 
         <Btn label="+ Nowa wiadomość" onPress={() => router.push('/admin/push-nowa')} />
 
-        <Card>
-          <Label hint="Informacja o każdej nowej i odwołanej rezerwacji, od razu na telefon (w nocy czeka do 7:00)">Dla Ciebie i masażystów</Label>
-          {STAFF_AUTOMATIONS.map((a) => {
+        {([['Dla Ciebie (właściciel)', 'Wszystkie nowe i odwołane rezerwacje, od razu na telefon (w nocy czekają do 7:00). Wybierz, o czym chcesz wiedzieć.', STAFF_AUTOMATIONS],
+          ['Dla masażystów', 'Osobno od Twoich. Wyłączenie tutaj nie zmienia tego, co dostajesz Ty.', THERAPIST_AUTOMATIONS]] as const).map(([head, hint, items]) => (
+        <Card key={head}>
+          <Label hint={hint}>{head}</Label>
+          {items.map((a) => {
             const on = ov?.automations[a.key]?.enabled ?? true;
             return (
               <View key={a.key} style={{ borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
@@ -71,6 +81,7 @@ function AdminPush() {
             );
           })}
         </Card>
+        ))}
 
         <Card>
           <Label hint="Działają same, z życzliwymi gotowymi tekstami">Automaty</Label>
@@ -116,6 +127,7 @@ function AdminPush() {
         </Card>
 
         <Text style={[as.h2, { marginTop: 6 }]}>Wysłane i zaplanowane (60 dni)</Text>
+        {old ? <Btn label={`Wyczyść historię (${old})`} kind="secondary" onPress={removeAll} /> : null}
         {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
         {list && !list.length ? <Text style={as.hint}>Jeszcze nic nie wysłano.</Text> : null}
         {(list ?? []).map((c) => (
@@ -136,7 +148,7 @@ function AdminPush() {
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/push-edytuj', params: { id: c.id, title: c.title, body: c.body, at: c.scheduledFor } })} />
                 <Btn label="Odwołaj" kind="link" onPress={() => cancel(c)} />
               </View>
-            ) : null}
+            ) : <Btn label="Usuń z historii" kind="link" style={{ alignSelf: 'flex-start' }} onPress={() => remove(c)} />}
           </Card>
         ))}
       </ScrollView>

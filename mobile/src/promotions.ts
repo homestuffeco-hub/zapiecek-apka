@@ -2,11 +2,11 @@
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
-import { setPhotos } from './photos';
+import { cleanUnusedPhotos } from './photos';
 import type { Raw } from './sauna';
 
 export type EveningMode = 'none' | 'any' | 'dates';
-export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'hidden';
+export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'unavailable' | 'hidden';
 export type Promotion = {
   id: string; title: string; body: string; image: string | null; photos: string[];
   serviceId: string | null; variantId: string | null; serviceName: string | null; minutes: number | null;
@@ -21,7 +21,7 @@ export type PromoDraft = {
 };
 
 export const STATE_LABEL: Record<PromoState, string> = {
-  live: 'aktywna', scheduled: 'zaplanowana', expired: 'zakończona', soldout: 'wyprzedana', hidden: 'ukryta',
+  live: 'aktywna', scheduled: 'zaplanowana', expired: 'zakończona', soldout: 'wyprzedana', unavailable: 'masaż niedostępny — popraw promocję', hidden: 'ukryta',
 };
 export const MODE_LABEL: Record<EveningMode, string> = { none: 'Bez wieczoru w saunie', any: 'Każdy wieczór w okresie promocji', dates: 'Wybrane wieczory' };
 
@@ -35,6 +35,22 @@ export const parsePromotion = (r: Raw): Promotion => ({
   used: Number(r.used ?? 0), left: r.left == null ? null : Number(r.left),
   dukaty: r.dukaty !== false, visible: r.visible !== false, sort: Number(r.sort ?? 0), state: (String(r.state ?? 'live')) as PromoState,
 });
+
+// Prawdziwa data RRRR-MM-DD (2026-02-31 → false)
+export function validDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const [y, m, d] = iso.split('-').map(Number);
+  const x = new Date(y, m - 1, d);
+  return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d;
+}
+// Ile dni wieczorów wczytać, żeby zobaczyć wszystkie z promocji (baza oddaje najwyżej 62 dni naraz).
+export function eveningDaysNeeded(p: Pick<Promotion, 'eveningMode' | 'eveningDates' | 'validTo'>, today: string): number {
+  if (p.eveningMode === 'none') return 0;
+  const last = p.eveningMode === 'dates' ? [...p.eveningDates].sort().pop() ?? null : p.validTo;
+  if (!last) return 30;
+  const day = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86_400_000; };
+  return Math.min(62, Math.max(1, day(last) - day(today) + 1));
+}
 
 // 'RRRR-MM-DD' → '12.12'
 export const shortDate = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}` : '');
@@ -88,15 +104,15 @@ export const promoAdmin = {
     const id = await call<string>('admin_save_promotion', { p: {
       id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, eveningMode: d.eveningMode,
       eveningDates: d.eveningDates, eveningSeats: d.eveningSeats, price: d.price, validFrom: d.validFrom, validTo: d.validTo,
-      maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible,
+      maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
     } });
-    await setPhotos('promotion', id, d.photos); // zdjęcia promocji (0047)
+    cleanUnusedPhotos();
     await reloadPromotions();
     return id;
   },
   async setVisible(id: string, visible: boolean) { noDemo(); await call('admin_set_promotion_visible', { p_id: id, p_visible: visible }); await reloadPromotions(); },
   async duplicate(id: string): Promise<string> { noDemo(); return call<string>('admin_duplicate_promotion', { p_id: id }); },
-  async remove(id: string): Promise<'deleted' | 'archived'> { noDemo(); const r = await call<'deleted' | 'archived'>('admin_delete_promotion', { p_id: id }); await reloadPromotions(); return r; },
+  async remove(id: string): Promise<'deleted' | 'archived'> { noDemo(); const r = await call<'deleted' | 'archived'>('admin_delete_promotion', { p_id: id }); await reloadPromotions(); cleanUnusedPhotos(); return r; },
 };
 
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {

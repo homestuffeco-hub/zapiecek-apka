@@ -5,7 +5,7 @@ import { C } from './theme';
 
 export function CoverImage({ photos, height = 120 }: { photos: string[]; height?: number }) {
   if (!photos.length) return null;
-  return <Image source={{ uri: mediaUrl(photos[0])! }} accessibilityIgnoresInvertColors style={{ width: '100%', height, borderRadius: 12, backgroundColor: C.line }} />;
+  return <Image source={{ uri: mediaUrl(photos[0])! }} accessibilityLabel="Zdjęcie" accessibilityIgnoresInvertColors style={{ width: '100%', height, borderRadius: 12, backgroundColor: C.line }} />;
 }
 
 export function PhotoGallery({ photos }: { photos: string[] }) {
@@ -15,9 +15,9 @@ export function PhotoGallery({ photos }: { photos: string[] }) {
   if (photos.length === 1) return <CoverImage photos={photos} height={Math.round(w * 9 / 16)} />;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {photos.map((p) => (
+      {photos.map((p, i) => (
         <View key={p}>
-          <Image source={{ uri: mediaUrl(p)! }} accessibilityIgnoresInvertColors style={{ width: w, height: Math.round(w * 9 / 16), borderRadius: 12, backgroundColor: C.line }} />
+          <Image source={{ uri: mediaUrl(p)! }} accessibilityLabel={`Zdjęcie ${i + 1} z ${photos.length}`} accessibilityIgnoresInvertColors style={{ width: w, height: Math.round(w * 9 / 16), borderRadius: 12, backgroundColor: C.line }} />
         </View>
       ))}
     </ScrollView>

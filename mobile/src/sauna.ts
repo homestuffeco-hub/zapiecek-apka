@@ -30,6 +30,7 @@ export type SaunaEvent = {
 };
 export type EventDraft = {
   id?: string | null; typeId: string; title: string; description: string; start: Date; end: Date; capacity: number; price: number | null;
+  photos?: string[]; // brak = bez zmian (0049)
 };
 export type Guest = {
   bookingId: string; name: string; bookedBy: string | null; email: string | null; phone: string | null;
@@ -90,6 +91,13 @@ export async function reloadSauna(days?: number) {
   if (getMode() === 'demo') { set({ sauna: demoSauna(), loaded: true }); return; }
   const r = await call<Raw | null>('app_sauna_evenings', { p_from: null, p_days: loadDays });
   set({ sauna: r ? parseSauna(r) : null, loaded: true });
+}
+
+// Wieczory na dłuższy okres (promocje) — bez zmieniania listy na ekranie Sauna.
+export async function fetchEvenings(days: number): Promise<Evening[]> {
+  if (getMode() === 'demo') return demoSauna().evenings;
+  const r = await call<Raw | null>('app_sauna_evenings', { p_from: null, p_days: Math.min(62, Math.max(1, days)) });
+  return r ? parseSauna(r).evenings : [];
 }
 
 export async function reloadEvents() {
@@ -281,6 +289,11 @@ export const saunaAdmin = {
     await reloadAll();
   },
 
+  // Część pakietu promocyjnego: co zniknie razem z tą rezerwacją (null = tylko ona).
+  async packageInfo(bookingId: string): Promise<{ promotion: string; other: string; start: string } | null> {
+    return getMode() === 'demo' ? null : call('booking_package_info', { p_booking: bookingId });
+  },
+
   async cancelGuest(bookingId: string) {
     if (getMode() === 'demo') {
       for (const t of [...demo.evenings.values(), ...demoEvents()]) {
@@ -314,7 +327,7 @@ export const saunaAdmin = {
     }
     const id = await call<string>('admin_save_event', { p: {
       id: e.id ?? null, typeId: e.typeId, title: e.title, description: e.description,
-      start: e.start.toISOString(), end: e.end.toISOString(), capacity: e.capacity, price: e.price,
+      start: e.start.toISOString(), end: e.end.toISOString(), capacity: e.capacity, price: e.price, ...(e.photos ? { photos: e.photos } : {}),
     } });
     await Promise.all([reloadEvents(), reloadOwnerEvents()]);
     return id;

@@ -4,20 +4,24 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
 import { eventTypes } from '@/src/event-types';
 import { PhotoEditor } from '@/src/photo-editor';
-import { samePhotos, setPhotos } from '@/src/photos';
+import { cleanUnusedPhotos } from '@/src/photos';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
-import { eventStatusLabel, getSaunaState, reloadEvents, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
+import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
 type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string; photos: string[] };
 type TypeDefaults = { minutes: number; price: number | null; text: string; photos: string[] };
-// domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena, opis i zdjęcia — wpisanego opisu i dodanych zdjęć nie nadpisują
-const withDefaults = (f: Form, typeId: string, d: TypeDefaults): Form => ({
-  ...f, typeId, durationMin: Math.min(Math.max(Math.round(d.minutes / 30) * 30, 30), 12 * 60),
-  price: d.price == null ? f.price : String(d.price), description: f.description.trim() ? f.description : d.text,
-  photos: f.photos.length ? f.photos : d.photos,
+// domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena, opis i zdjęcia. To, co właściciel wpisał sam, zostaje;
+// to, co podpowiedział poprzedni rodzaj (prev), zmienia się na podpowiedzi nowego.
+const durationOf = (d: TypeDefaults) => Math.min(Math.max(Math.round(d.minutes / 30) * 30, 30), 12 * 60);
+const priceOf = (d?: TypeDefaults) => (d?.price == null ? '' : String(d.price));
+const withDefaults = (f: Form, typeId: string, d: TypeDefaults, prev?: TypeDefaults): Form => ({
+  ...f, typeId, durationMin: durationOf(d),
+  price: !f.price.trim() || f.price === priceOf(prev) ? priceOf(d) : f.price,
+  description: !f.description.trim() || f.description === prev?.text ? d.text : f.description,
+  photos: !f.photos.length || f.photos.join() === prev?.photos.join() ? d.photos : f.photos,
 });
 const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtDur = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
@@ -44,21 +48,27 @@ function toDraft(f: Form, id: string | null): EventDraft | string {
   if (price != null && (!Number.isFinite(price) || price < 0)) return 'Wpisz cenę w złotych, np. 120 (puste = do ustalenia, 0 = bezpłatne).';
   const d = dayOf(f.day).date;
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, f.startMin);
-  return { id, typeId: f.typeId, title, description: f.description.trim(), start, end: new Date(+start + f.durationMin * 60_000), capacity: f.capacity, price };
+  return { id, typeId: f.typeId, title, description: f.description.trim(), start, end: new Date(+start + f.durationMin * 60_000), capacity: f.capacity, price, photos: f.photos };
 }
 
 export default function AdminEventEditScreen() {
   return <OwnerGate title="Wydarzenie"><AdminEventEdit /></OwnerGate>;
 }
 
+// inne wydarzenie (np. świeża kopia po „Powiel”) = formularz od nowa
 function AdminEventEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <EventForm key={id ?? 'new'} id={id} />;
+}
+
+function EventForm({ id }: { id?: string }) {
   const { ownerEvents, types, sauna } = useSauna();
   const isNew = !id || id === 'new';
   const existing = isNew ? null : ownerEvents.find((e) => e.id === id) ?? null;
   useEffect(() => { if (!isNew && !getSaunaState().ownerEvents.some((e) => e.id === id)) reloadOwnerEvents().catch(() => {}); }, [id, isNew]);
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [defaults, setDefaults] = useState<Record<string, TypeDefaults>>({});
   useEffect(() => {
     if (!isNew) return;
@@ -84,11 +94,11 @@ function AdminEventEdit() {
     return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{isNew && !types.length ? 'Wczytuję rodzaje wydarzeń…' : 'Wczytuję…'}</Text></View>;
   }
 
-  const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  const set = (patch: Partial<Form>) => setForm((cur) => (cur ? { ...cur, ...patch } : cur));
   // nowe wydarzenie: rodzaj podpowiada domyślny czas, cenę i opis (0045); to, co już wpisałeś, zostaje
   const pickType = (typeId: string) => {
     const dflt = defaults[typeId];
-    if (isNew && dflt) setForm(withDefaults(form, typeId, dflt));
+    if (isNew && dflt) setForm(withDefaults(form, typeId, dflt, defaults[form.typeId]));
     else set({ typeId });
   };
   const editable = !existing || (existing.status !== 'cancelled' && existing.status !== 'past');
@@ -101,16 +111,13 @@ function AdminEventEdit() {
   if (!days.includes(form.day)) days.unshift(form.day);
 
   const save = async () => {
+    if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (typeof draft === 'string') return notify('Popraw, zanim zapiszesz', draft);
     if (!existing && +draft.start <= Date.now()) return notify('Popraw, zanim zapiszesz', 'Wydarzenie musi być w przyszłości.');
     setSaving(true);
     try {
-      const savedId = await saunaAdmin.saveEvent(draft);
-      // zdjęcia zapisują się osobno (0047); błąd zdjęć nie cofa zapisanego wydarzenia
-      if (form.photos.length || (existing && !samePhotos(form.photos, existing.photos))) {
-        try { await setPhotos('event', savedId, form.photos); await Promise.all([reloadEvents(), reloadOwnerEvents()]); }
-        catch (e) { notify('Wydarzenie zapisane, ale zdjęć nie udało się zapisać', (e as Error).message); }
-      }
+      await saunaAdmin.saveEvent(draft); // razem ze zdjęciami (0049)
+      cleanUnusedPhotos();
       if (existing) { router.back(); return; }
       const when = `${dayLabel(dayOf(isoDate(draft.start)))} o ${formatTime(draft.start)}`;
       confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym wydarzeniu do osób, które chcą wiedzieć o wydarzeniach. Przed wysłaniem zobaczysz ją i poprawisz.',
@@ -142,6 +149,7 @@ function AdminEventEdit() {
       sold ? 'Odwołaj' : 'Usuń', async () => {
         try {
           const r = await saunaAdmin.removeEvent(existing.id);
+          cleanUnusedPhotos();
           notify(r.deleted ? 'Usunięto' : 'Odwołano', r.deleted ? undefined
             : `Anulowano ${r.cancelledBookings} ${plural(r.cancelledBookings, 'rezerwację', 'rezerwacje', 'rezerwacji')}. Klienci widzą, że wydarzenie zostało odwołane.`);
           router.back();
@@ -166,6 +174,7 @@ function AdminEventEdit() {
         <Card>
           <Label>Rodzaj</Label>
           <View style={as.wrap}>
+            {existing && !types.some((t) => t.id === form.typeId) ? <Pill label={existing.type} selected /> : null}
             {types.map((t) => <Pill key={t.id} label={t.name} selected={form.typeId === t.id} onPress={() => editable && pickType(t.id)} />)}
           </View>
           <Btn kind="link" label="+ Nowy rodzaj / zarządzaj rodzajami" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/admin/rodzaje-wydarzen')} />
@@ -174,7 +183,7 @@ function AdminEventEdit() {
             onChangeText={(t) => set({ description: t })} />
         </Card>
 
-        <PhotoEditor photos={form.photos} onChange={(p) => set({ photos: p })} folder="wydarzenia" label="Zdjęcia wydarzenia" />
+        <PhotoEditor photos={form.photos} onChange={(p) => set({ photos: p })} folder="wydarzenia" label="Zdjęcia wydarzenia" onBusy={setUploading} />
 
         <Card>
           <Label hint={startDate && endDate ? `${dayLabel(dayOf(form.day))} · ${timeRange(startDate, endDate)}${nextDay ? ' (koniec następnego dnia)' : ''}` : undefined}>Termin</Label>
@@ -236,7 +245,7 @@ function AdminEventEdit() {
       </ScrollView>
       <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
+        <Btn label={saving ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz'} onPress={save} disabled={saving || uploading} style={{ flex: 2 }} />
       </BottomBar>
     </View>
   );

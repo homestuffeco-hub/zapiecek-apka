@@ -1,0 +1,34 @@
+// Promocje: daty, zakres wieczorów, odczyt z bazy (0044, 0049); usuwanie wiadomości w trybie przykładowym (0050).
+// node --experimental-strip-types --import ./tests/register.mjs tests/promotions.test.mjs
+import assert from 'node:assert/strict';
+
+const P = await import('../src/promotions.ts');
+const push = await import('../src/push.ts');
+let n = 0;
+const eq = (a, b, name) => { assert.deepEqual(a, b, name); n += 1; console.log('ok', name); };
+
+eq(P.validDate('2026-12-31'), true, 'zwykła data');
+eq(P.validDate('2026-02-31'), false, '31 lutego odrzucony');
+eq(P.validDate('2028-02-29'), true, 'rok przestępny');
+eq(P.validDate('31.12.2026'), false, 'inny zapis odrzucony');
+const need = (eveningMode, eveningDates, validTo, today = '2026-12-17') => P.eveningDaysNeeded({ eveningMode, eveningDates, validTo }, today);
+eq(need('none', [], null), 0, 'bez wieczoru nic nie wczytuje');
+eq(need('dates', ['2027-01-20', '2026-12-18'], null), 35, 'wybrany wieczór za 34 dni mieści się w zakresie');
+eq(need('any', [], '2026-12-17'), 1, 'ostatni dzień promocji');
+eq(need('any', [], '2027-12-31'), 62, 'najwyżej 62 dni naraz (limit bazy)');
+eq(need('any', [], null), 30, 'bez końca: 30 dni');
+eq(need('dates', ['2027-03-30'], null, '2027-03-27'), 4, 'zmiana czasu nie gubi dnia');
+const p = P.parsePromotion({ id: 'x', title: 'T', price: '199.00', photos: null, eveningDates: null, state: 'unavailable' });
+eq([p.price, p.photos], [199, []], 'odczyt promocji bez zdjęć');
+for (const s of ['live', 'scheduled', 'expired', 'soldout', 'unavailable', 'hidden']) assert.ok(P.STATE_LABEL[s], s);
+
+await push.reloadInbox(true);
+const before = push.getInbox().items.length;
+assert.ok(before > 1);
+await push.deleteMessage(push.getInbox().items[0].id);
+eq(push.getInbox().items.length, before - 1, 'usunięta jedna wiadomość');
+await push.deleteMessage();
+eq([push.getInbox().items.length, push.getInbox().unread], [0, 0], 'usunięte wszystkie');
+await push.pushAdmin.remove();
+eq((await push.pushAdmin.campaigns()).filter((c) => c.status !== 'scheduled').length, 0, 'historia właściciela wyczyszczona');
+console.log(`${n} OK`);

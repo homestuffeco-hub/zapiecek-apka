@@ -1,11 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { markRead, reloadInbox, useInbox, type InboxItem } from '@/src/push';
+import { deleteMessage, markRead, reloadInbox, useInbox, type InboxItem } from '@/src/push';
 import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, notify, st } from '@/src/ui';
+import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 
 const ago = (iso: string) => {
   const min = Math.round((Date.now() - +new Date(iso)) / 60_000);
@@ -26,6 +26,13 @@ export default function InboxScreen() {
     else router.push('/');
   };
 
+  const remove = (m: InboxItem) => confirmAsk('Usunąć wiadomość?', `„${m.title}” zniknie z Twojej skrzynki.`, 'Usuń', () => {
+    deleteMessage(m.id).catch((e) => notify('Nie udało się usunąć', (e as Error).message));
+  });
+  const removeAll = () => confirmAsk('Usunąć wszystkie wiadomości?', 'Skrzynka będzie pusta. Tego nie da się cofnąć.', 'Usuń wszystkie', () => {
+    deleteMessage().catch((e) => notify('Nie udało się usunąć', (e as Error).message));
+  });
+
   return (
     <View style={st.screen}>
       <Stack.Screen options={{ title: 'Wiadomości', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
@@ -40,17 +47,23 @@ export default function InboxScreen() {
         {unread > 0 ? <Button label="Oznacz wszystkie jako przeczytane" variant="ghost" onPress={() => { markRead().catch((e) => notify('Nie udało się', (e as Error).message)); }} /> : null}
         {loaded && !items.length && (s.mode !== 'live' || s.me) ? <Text style={st.muted}>Na razie pusto. Tu pojawią się wiadomości o wydarzeniach, wolnych miejscach i przypomnienia o wizytach.</Text> : null}
         {items.map((m) => (
-          <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={m.title} onPress={() => open(m)}>
-            <Card style={{ flexDirection: 'row', gap: 10, borderColor: m.read ? C.line : C.accent }}>
+          // „Usuń” stoi obok przycisku wiadomości, nie w nim (przycisk w przycisku myli czytnik ekranu)
+          <Card key={m.id} style={{ borderColor: m.read ? C.line : C.accent }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={m.title} onPress={() => open(m)} style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: m.read ? 'transparent' : C.accent }} />
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[st.body, { fontWeight: m.read ? '600' : '800' }]}>{m.title}</Text>
                 <Text style={st.muted}>{m.body}</Text>
                 <Text style={[st.muted, { fontSize: 11 }]}>{ago(m.createdAt)}</Text>
               </View>
-            </Card>
-          </Pressable>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Usuń wiadomość: ${m.title}`} onPress={() => remove(m)}
+              style={{ alignSelf: 'flex-end', minHeight: 48, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' }}>
+              <Text style={{ color: C.danger, fontSize: 13, fontWeight: '700' }}>Usuń</Text>
+            </Pressable>
+          </Card>
         ))}
+        {items.length > 1 ? <Button label="Usuń wszystkie wiadomości" variant="ghost" onPress={removeAll} /> : null}
       </ScrollView>
     </View>
   );

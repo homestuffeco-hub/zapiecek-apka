@@ -1,6 +1,6 @@
 // Rodzaje wydarzeń zarządzane przez właściciela (0045): dodaj, zmień, ukryj, kolejność, usuń (archiwum, gdy była historia).
 import { ApiError, call, getMode } from './backend';
-import { setPhotos } from './photos';
+import { cleanUnusedPhotos } from './photos';
 import { reloadEvents, type Raw } from './sauna';
 
 export type EventTypeFull = {
@@ -26,8 +26,9 @@ export const eventTypes = {
     const id = await call<string>('admin_save_event_type', { p: {
       id: d.id ?? null, name: d.name, short: d.short, description: d.description, minutes: d.minutes,
       price: d.price.trim() === '' ? null : Number(d.price.replace(',', '.')), health: d.health, visible: d.visible,
+      photos: d.photos, // podpowiadają się w nowych wydarzeniach; w tym samym zapisie (0049)
     } });
-    await setPhotos('type', id, d.photos); // zdjęcia rodzaju (0047) — podpowiadają się w nowych wydarzeniach
+    cleanUnusedPhotos();
     await reloadEvents().catch(() => {});
     return id;
   },
@@ -36,6 +37,7 @@ export const eventTypes = {
     noDemo();
     const r = await call<'deleted' | 'archived'>('admin_delete_event_type', { p_id: id });
     await reloadEvents().catch(() => {});
+    cleanUnusedPhotos();
     return r;
   },
 };

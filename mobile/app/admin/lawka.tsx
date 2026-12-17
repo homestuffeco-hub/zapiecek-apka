@@ -42,7 +42,7 @@ function ForumAdmin() {
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.hint}>Wpis zgłoszony przez 3 różne osoby ukrywa się sam i czeka na Twoją decyzję. Filtr słów i blokada linków działają automatycznie.
-          Na Ławce piszesz jako „Sauna Zapiecek” — przełącznik przy odpowiedzi.</Text>
+          Na forum piszesz jako „Sauna Zapiecek” — przełącznik przy odpowiedzi.</Text>
         <Btn kind="secondary" label="Otwórz forum ›" onPress={() => router.push('/lawka')} />
 
         <Text style={as.h2}>Zgłoszenia{reports ? ` (${reports.length})` : ''}</Text>
@@ -56,13 +56,13 @@ function ForumAdmin() {
             <View style={as.wrap}>
               <Pill label="Ukryj" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'hide'), 'Ukryto')} />
               <Pill label="Zostaw — w porządku" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'keep'), 'Wpis zostaje')} />
-              <Pill label="Zablokuj autora (7 dni)" tone="danger" onPress={() => confirmAsk(`Zablokować: ${r.author}?`, 'Przez 7 dni nie napisze nic na Ławce, a wpis zostanie ukryty.', 'Zablokuj',
+              <Pill label="Zablokuj autora (7 dni)" tone="danger" onPress={() => confirmAsk(`Zablokować: ${r.author}?`, 'Przez 7 dni nie napisze nic na forum, a wpis zostanie ukryty.', 'Zablokuj',
                 () => act(() => forumAdmin.ban(r.kind, r.id, 7, 'Naruszenie zasad forum'), 'Zablokowano'))} />
               <Pill label="Zobacz temat" onPress={() => router.push({ pathname: '/lawka-temat', params: { id: r.topicId } })} />
             </View>
           </Card>
         ))}
-        {reports && !reports.length ? <Text style={as.hint}>Brak zgłoszeń — na Ławce spokojnie. 🌿</Text> : null}
+        {reports && !reports.length ? <Text style={as.hint}>Brak zgłoszeń — na forum spokojnie. 🌿</Text> : null}
 
         {bans.length ? (
           <>

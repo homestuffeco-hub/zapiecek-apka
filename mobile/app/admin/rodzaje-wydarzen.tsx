@@ -18,12 +18,14 @@ function EventTypes() {
   const [error, setError] = useState<string | null>(null);
   const [d, setD] = useState<EventTypeDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const load = useCallback(() => { eventTypes.list().then((l) => { setList(l); setError(null); }).catch((e) => setError((e as Error).message)); }, []);
   useEffect(() => { load(); }, [load]);
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); load(); } catch (e) { notify('Nie udało się', (e as Error).message); } };
 
   const save = async () => {
     if (!d) return;
+    if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (d.name.trim().length < 2) return notify('Wpisz nazwę rodzaju');
     if (d.price.trim() !== '' && !(Number(d.price.replace(',', '.')) >= 0)) return notify('Cena', 'Wpisz liczbę albo zostaw puste.');
     setBusy(true);
@@ -31,7 +33,7 @@ function EventTypes() {
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
     finally { setBusy(false); }
   };
-  const upd = (patch: Partial<EventTypeDraft>) => d && setD({ ...d, ...patch });
+  const upd = (patch: Partial<EventTypeDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
 
   return (
     <View style={as.screen}>
@@ -57,11 +59,11 @@ function EventTypes() {
         ) : null}
         {d ? (
           <>
-            <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="rodzaje" label="Zdjęcia rodzaju"
+            <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="rodzaje" label="Zdjęcia rodzaju" onBusy={setUploading}
               hint="Podpowiadają się w każdym nowym wydarzeniu tego rodzaju (przy wydarzeniu możesz je zmienić). Pierwsze zdjęcie jest okładką." />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setD(null)} />
-              <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} style={{ flex: 1 }} onPress={busy ? undefined : save} disabled={busy} />
+              <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam…' : 'Zapisz'} style={{ flex: 1 }} onPress={busy ? undefined : save} disabled={busy || uploading} />
             </View>
           </>
         ) : null}

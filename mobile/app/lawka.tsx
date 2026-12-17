@@ -22,7 +22,7 @@ export default function ForumScreen() {
   const name = (key: string) => home?.sections.find((x) => x.key === key)?.name ?? 'Inne';
   const write = () => {
     if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Czytać może każdy, pisać — po zalogowaniu.'); return router.push('/konto'); }
-    if (home?.me.banned) return notify('Blokada pisania', home.me.bannedUntil ? `Możesz znowu pisać od ${new Date(home.me.bannedUntil).toLocaleString('pl-PL')}.` : 'Twoje konto ma blokadę pisania na Ławce.');
+    if (home?.me.banned) return notify('Blokada pisania', home.me.bannedUntil ? `Możesz znowu pisać od ${new Date(home.me.bannedUntil).toLocaleString('pl-PL')}.` : 'Twoje konto ma blokadę pisania na forum.');
     router.push({ pathname: '/lawka-nowy', params: section ? { s: section } : {} });
   };
 

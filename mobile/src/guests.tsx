@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
 import { plural } from './plural';
 import { saunaAdmin, type GuestList } from './sauna';
+import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
 
@@ -47,10 +48,13 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label }: {
       setSaving(false);
     }
   };
-  const cancel = (bookingId: string, who: string, n: number) =>
-    confirmAsk('Odwołać rezerwację?', `${who} · ${osob(n)}. Miejsca wrócą do puli.`, 'Odwołaj', async () => {
+  const cancel = async (bookingId: string, who: string, n: number) => {
+    const pack = await saunaAdmin.packageInfo(bookingId).catch(() => null);
+    const extra = pack ? `\n\nTo część promocji „${pack.promotion}” — razem z nią odwoła się: ${pack.other}, ${formatDateTime(new Date(pack.start))}.` : '';
+    confirmAsk('Odwołać rezerwację?', `${who} · ${osob(n)}. Miejsca wrócą do puli.${extra}`, 'Odwołaj', async () => {
       try { await saunaAdmin.cancelGuest(bookingId); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });
+  };
 
   const guests = list?.guests ?? [];
   const people = guests.reduce((a, g) => a + g.seats, 0);

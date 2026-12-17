@@ -64,7 +64,10 @@ function BookingRow({ b }: { b: MyBooking }) {
   const massage = b.kind === 'masaz';
   const title = b.service ?? (massage ? 'Masaż' : 'Wieczór w saunie');
   const seats = b.seats ?? 1;
-  const total = b.price == null ? null : massage ? b.price : b.price * seats;
+  // bez bonu, dukatów i karnetu „do zapłaty” z bazy to dokładna cena (promocja dla grupy bywa niepodzielna co do grosza)
+  const exact = !b.pass && !b.voucher && !b.dukaty && !b.settled && b.due != null ? b.due : null;
+  const total = exact ?? (b.price == null ? null : massage ? b.price : b.price * seats);
+  const included = !!b.package && !b.packageMain; // wieczór w pakiecie: cena jest przy masażu
   // Odwołać w aplikacji można do rozpoczęcia (wieczór w saunie: do zamknięcia zapisów) — potem baza i tak odmówi.
   const now = new Date();
   const deadline = cancelDeadline(b);
@@ -82,11 +85,11 @@ function BookingRow({ b }: { b: MyBooking }) {
         b.dukaty ? `${dukaty(b.dukaty.points)}: ${zl(b.dukaty.value)}` : null,
         b.due == null ? null : b.due > 0 ? `do zapłaty na miejscu ${formatPrice(b.due)}` : 'opłacone'].filter(Boolean).join(' · ')
     : null;
-  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}`, 'Odwołaj', async () => {
+  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\nTo część promocji „${b.promotion ?? ''}”. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
-      await Promise.all([refreshBookings(), massage ? null : reloadSauna(), massage ? null : reloadEvents()]);
-      notify('Odwołano', massage ? 'Termin jest znowu wolny.' : 'Miejsca wróciły do puli.');
+      await Promise.all([refreshBookings(), massage && !b.package ? null : reloadSauna(), massage ? null : reloadEvents()]);
+      notify('Odwołano', b.package ? 'Cały pakiet jest odwołany.' : massage ? 'Termin jest znowu wolny.' : 'Miejsca wróciły do puli.');
     } catch (e) {
       notify('Nie udało się odwołać', (e as Error).message);
     }
@@ -100,6 +103,7 @@ function BookingRow({ b }: { b: MyBooking }) {
         <Text style={[st.muted, { flex: 1 }]}>{b.pass
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
           : payLine ?? (b.voucher ? voucherText(b.voucher, total)
+          : included ? `W cenie promocji „${b.promotion ?? ''}”`
           : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
           : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}

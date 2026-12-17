@@ -27,7 +27,7 @@ grant execute on function public.t_msgs(uuid, text) to public;
 \ir _helpers.sql
 -- ---------- bez logowania ----------
 set role anon;
-select pg_temp.check(jsonb_array_length(app_forum()->'sections') = 8 and app_forum()->>'rules' like 'Ławka to miejsce%', '8 działów i zasady widoczne bez logowania');
+select pg_temp.check(jsonb_array_length(app_forum()->'sections') = 8 and app_forum()->>'rules' like 'Forum to miejsce%', '8 działów i zasady widoczne bez logowania');
 select pg_temp.check(jsonb_array_length(app_forum_topics()) = 8 and app_forum_topics()->0->>'author' = 'Sauna Zapiecek', '8 tematów na start od „Sauna Zapiecek”');
 select pg_temp.check(app_forum_topics('luzne')->0->>'pinned' = 'true', 'powitanie przypięte w „Luźnych rozmowach”');
 select pg_temp.expect_error($q$select forum_new_topic('{"section": "luzne", "title": "Test", "body": "x"}')$q$, 'permission denied', 'niezalogowany nie pisze');
@@ -104,10 +104,10 @@ reset role; reset test.uid;
 
 \c - postgres
 \ir _helpers.sql
-select pg_temp.check(t_msgs(:'A', 'Nowa odpowiedź na Ławce%Ania%') = 1, 'Ala dostała powiadomienie o odpowiedzi Ani');
-select pg_temp.check(t_msgs(:'B', 'Nowa odpowiedź na Ławce%Jan K.%') = 0 and t_msgs(:'B', 'Nowa odpowiedź na Ławce%Sauna Zapiecek%') = 1,
+select pg_temp.check(t_msgs(:'A', 'Nowa odpowiedź na forum%Ania%') = 1, 'Ala dostała powiadomienie o odpowiedzi Ani');
+select pg_temp.check(t_msgs(:'B', 'Nowa odpowiedź na forum%Jan K.%') = 0 and t_msgs(:'B', 'Nowa odpowiedź na forum%Sauna Zapiecek%') = 1,
   'Ola: bez powiadomień od wyciszonego Jana, jest od Zapiecka');
-select pg_temp.check(t_msgs(:'OWNER', 'Zgłoszenie na Ławce%') >= 1, 'właściciel dostał powiadomienie o zgłoszeniu');
+select pg_temp.check(t_msgs(:'OWNER', 'Zgłoszenie na forum%') >= 1, 'właściciel dostał powiadomienie o zgłoszeniu');
 -- usunięcie konta Ali: jej temat z odpowiedziami innych zostaje bez treści, jej puste tematy znikają
 delete from auth.users where id = :'A';
 select pg_temp.check((select body from forum_topics where id = :'t1') like '(Wpis usunięty%' and (select author_id from forum_topics where id = :'t1') is null,

@@ -7,7 +7,7 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Steppe
 import { isBookable, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { PhotoEditor } from '@/src/photo-editor';
-import { draftOf, MODE_LABEL, promoAdmin, type EveningMode, type PromoDraft } from '@/src/promotions';
+import { draftOf, MODE_LABEL, promoAdmin, validDate, type EveningMode, type PromoDraft } from '@/src/promotions';
 import { dayLabel, isoDate } from '@/src/slots';
 import { notify } from '@/src/ui';
 
@@ -25,29 +25,33 @@ function AdminPromotion() {
   const [price, setPrice] = useState('');
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!id) return;
     promoAdmin.list().then((l) => {
       const p = l.find((x) => x.id === id);
       if (!p) return setError('Nie ma takiej promocji.');
-      setD(draftOf(p)); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
+      // minione wieczory wypadają: nie ma ich na liście, więc nie dałoby się ich odznaczyć
+      const now = isoDate(new Date());
+      setD({ ...draftOf(p), eveningDates: p.eveningDates.filter((x) => x >= now) }); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
     }).catch((e) => setError((e as Error).message));
   }, [id]);
 
   const services = cat.services.filter(isBookable);
   if (!d) return <View style={[as.screen, as.content]}>{<Stack.Screen options={{ title: 'Promocja' }} />}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
-  const upd = (patch: Partial<PromoDraft>) => setD({ ...d, ...patch });
+  const upd = (patch: Partial<PromoDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
   const service = services.find((s) => s.id === d.serviceId) ?? null;
   const toggleDate = (iso: string) => upd({ eveningDates: d.eveningDates.includes(iso) ? d.eveningDates.filter((x) => x !== iso) : [...d.eveningDates, iso].sort() });
 
   const save = async () => {
+    if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     const p = Number(price.replace(',', '.'));
     if (!d.title.trim()) return notify('Wpisz tytuł promocji');
     if (!price.trim() || !Number.isFinite(p) || p < 0 || p > 10000) return notify('Cena', 'Wpisz cenę pakietu: od 0 do 10 000 zł.');
     const max = limit.trim() === '' ? null : Math.floor(Number(limit));
     if (max !== null && (!Number.isFinite(max) || max < 1)) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
-    for (const v of [d.validFrom, d.validTo]) if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return notify('Data', 'Wpisz datę w formie 2026-12-31 albo zostaw puste.');
+    for (const v of [d.validFrom, d.validTo]) if (v && !validDate(v)) return notify('Data', 'Wpisz prawdziwą datę w formie 2026-12-31 albo zostaw puste.');
     setBusy(true);
     try { await promoAdmin.save({ ...d, price: p, maxUses: max }); notify('Zapisano'); router.back(); }
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
@@ -65,7 +69,7 @@ function AdminPromotion() {
           <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />
         </Card>
 
-        <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="promocje" label="Zdjęcia promocji" />
+        <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="promocje" label="Zdjęcia promocji" onBusy={setUploading} />
 
         <Card>
           <Label hint="Bez wyboru promocja ma tylko wieczór w saunie">Masaż</Label>
@@ -122,7 +126,7 @@ function AdminPromotion() {
           <ToggleRow label="Widoczna dla klientów" hint="Wyłącz, żeby schować promocję bez usuwania" value={d.visible} onChange={(v) => upd({ visible: v })} />
         </Card>
 
-        <Btn label={busy ? 'Zapisuję…' : 'Zapisz promocję'} onPress={busy ? undefined : save} disabled={busy} />
+        <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : save} disabled={busy || uploading} />
       </ScrollView>
     </View>
   );

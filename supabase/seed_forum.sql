@@ -3,8 +3,8 @@ insert into forum_topics (id, location_id, section, title, body, as_staff, pinne
 select md5('zapiecek:forum:' || x.k)::uuid, md5('zapiecek:location')::uuid, x.section, x.title, x.body, true, x.pinned,
        now() - x.age, now() - x.age
 from (values
-  ('witamy', 'luzne', 'Witamy na Ławce! Przedstaw się 👋', true, interval '0 minutes',
-   E'Ławka to miejsce, gdzie goście Zapiecka rozmawiają ze sobą — jak na ławce między wejściami do sauny.\n\n'
+  ('witamy', 'luzne', 'Witamy na forum! Przedstaw się 👋', true, interval '0 minutes',
+   E'Forum to miejsce, gdzie goście Zapiecka rozmawiają ze sobą — jak na ławce między wejściami do sauny.\n\n'
    || E'Napisz, skąd jesteś, jak często saunujesz i co lubisz najbardziej: suchą, mokrą, ceremonie, a może ognisko po wszystkim?\n\n'
    || 'Zasady są proste: życzliwie, bez wulgaryzmów i reklam. Coś nie tak? Dotknij „Zgłoś”.'),
   ('pierwszy-raz', 'pierwszy-raz', 'Pierwszy raz w saunie? Zadaj tu każde pytanie', false, interval '10 minutes',
