@@ -1,10 +1,31 @@
-// Ławka: wiersz tematu (lista) — wspólny dla Ławki i panelu.
+// Forum: wiersz tematu (lista) — wspólny dla forum i panelu; zasady do zaakceptowania przed pierwszym wpisem.
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { ago, BADGE_LABEL, type ForumTopic } from './forum';
+import { acceptRules, ago, BADGE_LABEL, type ForumTopic } from './forum';
 import { plural } from './plural';
 import { C } from './theme';
-import { st } from './ui';
+import { Button, Card, CheckRow, notify, st } from './ui';
+
+// Wymóg Google Play: kto chce pisać, najpierw akceptuje zasady. Pokazywane zamiast formularza, raz na konto.
+export function RulesGate({ rules }: { rules: string }) {
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const accept = async () => {
+    if (!checked) return notify('Zaznacz zgodę', 'Przeczytaj zasady i zaznacz, że je akceptujesz.');
+    setBusy(true);
+    try { await acceptRules(); } catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={st.h2}>Zanim napiszesz pierwszy raz</Text>
+      <Text style={st.body}>{rules}</Text>
+      <Text style={st.muted}>Wpisy, które łamią zasady, usuwamy, a ich autorów możemy zablokować.</Text>
+      <CheckRow label="Znam i akceptuję zasady forum" checked={checked} onToggle={() => setChecked(!checked)} />
+      <Button label={busy ? 'Zapisuję…' : 'Akceptuję i chcę pisać'} onPress={busy ? undefined : accept} style={checked ? undefined : { opacity: 0.5 }} />
+    </Card>
+  );
+}
 
 export function TopicRow({ t, sectionName }: { t: ForumTopic; sectionName?: string }) {
   return (

@@ -3,12 +3,13 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { ago, BADGE_LABEL, deleteMine, forumAdmin, loadForum, loadThread, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import { ago, BADGE_LABEL, deleteMine, forumAdmin, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import { RulesGate } from '@/src/forum-ui';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, Chip, confirmAsk, notify, st } from '@/src/ui';
 
-const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe porady', 'Inne'];
+const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe porady', 'Zgłaszam tę osobę', 'Inne'];
 
 type Item = { kind: 'topic' | 'post'; id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
   createdAt: string; hidden: boolean; hiddenReason: string | null; editedAt: string | null };
@@ -118,9 +119,9 @@ export default function ThreadScreen() {
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
             </Pressable>
             {it.authorId ? (
-              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Nie pokazywać wpisów: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Nie pokazuj',
+              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
                 () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
-                <Text style={[st.muted, { fontSize: 13 }]}>Nie pokazuj mi tej osoby</Text>
+                <Text style={[st.muted, { fontSize: 13 }]}>Zablokuj u mnie tę osobę</Text>
               </Pressable>
             ) : null}
           </>
@@ -150,7 +151,7 @@ export default function ThreadScreen() {
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {t.pinned || t.locked ? <Text style={[st.muted, { fontWeight: '700' }]}>{[t.pinned ? '📌 przypięty' : null, t.locked ? '🔒 zamknięty — tylko do czytania' : null].filter(Boolean).join(' · ')}</Text> : null}
         {items.map((it, i) => renderEntry(it, i === 0))}
-        {t.canReply || owner ? (
+        {t.canReply && mustAcceptRules(home) ? <RulesGate rules={home!.rules} /> : t.canReply || owner ? (
           <Card>
             <TextInput accessibilityLabel="Twoja odpowiedź" placeholder="Twoja odpowiedź…" placeholderTextColor={C.muted} value={text} onChangeText={setText}
               multiline maxLength={4000} style={{ minHeight: 90, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text,

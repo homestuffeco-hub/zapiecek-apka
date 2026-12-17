@@ -2,7 +2,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { loadForum, newTopic, useForum } from '@/src/forum';
+import { loadForum, mustAcceptRules, newTopic, useForum } from '@/src/forum';
+import { RulesGate } from '@/src/forum-ui';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Chip, notify, SectionTitle, st } from '@/src/ui';
 
@@ -31,9 +32,12 @@ export default function NewTopicScreen() {
     }
   };
 
+  const header = <Stack.Screen options={{ title: 'Nowy temat', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
+  if (mustAcceptRules(home)) return <View style={st.screen}>{header}<ScrollView contentContainerStyle={st.content}><RulesGate rules={home!.rules} /></ScrollView></View>;
+
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Nowy temat', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      {header}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <SectionTitle>Dział</SectionTitle>
         <View style={st.wrap}>{(home?.sections ?? []).map((x) => <Chip key={x.key} label={x.name} selected={section === x.key} onPress={() => setSection(x.key)} />)}</View>

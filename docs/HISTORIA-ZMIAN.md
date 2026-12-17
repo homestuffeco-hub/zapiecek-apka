@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 17.12.2026 — Przygotowanie do Google Play (w kodzie, czeka na włączenie)
+
+- **Polityka prywatności w aplikacji:** link na dole Konta i na ekranie logowania (wymóg Google). Strona www opisuje teraz faktyczny stan: forum, Kalendarz Google, SMS, sposób ochrony danych.
+- **Zasady forum:** przed pierwszym wpisem klient akceptuje zasady, raz na konto, data zostaje w bazie (migracja `0053_forum_rules_acceptance.sql`, test `forum_rules.sql` 9 ok). Czytać można bez tego. Właściciela nie pytamy.
+- **Forum:** przy zgłoszeniu jest powód „Zgłaszam tę osobę”, a „Nie pokazuj mi tej osoby” nazywa się „Zablokuj u mnie tę osobę”.
+- **Klawiatura:** nie powinna już zasłaniać pól na dole ekranu (cała aplikacja naraz), a pasek zakładek chowa się przy pisaniu. Do sprawdzenia na telefonie.
+- **Błąd startu:** ekran otwarty od razu po uruchomieniu (np. z powiadomienia) potrafił pokazać dane przykładowe i opcje właściciela na forum. Teraz ekrany czekają na połączenie z bazą.
+- **Uprawnienie „wyświetlanie nad innymi aplikacjami”** usunięte (zadziała od nowego APK).
+- Kolejność włączania: migracja 0053, potem aktualizacja na telefony, potem strona www (workflow `site.yml`).
+
 ## 17.12.2026 — Audyt zadań 1–4 i nowe uwagi Pawła (włączone)
 
 - **Promocje:** po „Zarezerwuj” klient widzi kalendarz tylko z dniami wyznaczonymi przez właściciela (osobno dni masażu i wieczory). Karta promocji z Aktualności pokazuje wszystkie aktywne promocje.

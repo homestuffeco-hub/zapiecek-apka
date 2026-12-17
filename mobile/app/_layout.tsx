@@ -2,9 +2,11 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { KeyboardAvoidingView } from 'react-native';
 import 'react-native-reanimated';
 import { startAutoUpdates } from '@/src/app-updates';
+import { initBackend } from '@/src/backend';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
 import { C } from '@/src/theme';
@@ -25,6 +27,10 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({});
+  // Ekrany dopiero po wyborze trybu (baza / podgląd / przykład). Ekran otwarty prosto ze startu (powiadomienie, link) pytał
+  // o tryb za wcześnie i wczytywał dane przykładowe z opcjami właściciela.
+  const [modeReady, setModeReady] = useState(false);
+  useEffect(() => { initBackend().finally(() => setModeReady(true)); }, []);
 
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   // Połączenie z bazą (albo podgląd / dane przykładowe) i pierwsze wczytanie danych.
@@ -39,12 +45,12 @@ export default function RootLayout() {
   }, [error]);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && modeReady) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [loaded, modeReady]);
 
-  if (!loaded) {
+  if (!loaded || !modeReady) {
     return null;
   }
 
@@ -61,6 +67,8 @@ function RootLayoutNav() {
   return (
     <ThemeProvider value={navTheme}>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
+      {/* Android: ekran jest od krawędzi do krawędzi i sam się nie zmniejsza — bez tego klawiatura zasłaniała pola na dole */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
@@ -73,6 +81,7 @@ function RootLayoutNav() {
         <Stack.Screen name="portfel" options={{ title: 'Mój portfel' }} />
         <Stack.Screen name="wyglad" options={{ title: 'Wygląd' }} />
       </Stack>
+      </KeyboardAvoidingView>
     </ThemeProvider>
   );
 }

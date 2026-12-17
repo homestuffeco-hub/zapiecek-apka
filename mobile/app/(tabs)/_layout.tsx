@@ -32,6 +32,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        tabBarHideOnKeyboard: true, // przy pisaniu pasek nie zabiera miejsca nad klawiaturą
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.muted,
         tabBarStyle: { backgroundColor: C.bar, borderTopColor: C.line, height: 56 + insets.bottom },

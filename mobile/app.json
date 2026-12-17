@@ -21,6 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "pl.saunazapiecek.app",
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "googleServicesFile": "./google-services.json"
     },
     "web": {

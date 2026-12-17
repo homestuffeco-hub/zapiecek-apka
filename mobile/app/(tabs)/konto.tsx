@@ -17,7 +17,7 @@ import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { C } from '@/src/theme';
-import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
+import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
 import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
@@ -280,7 +280,8 @@ export default function AccountScreen() {
                 }
               })} />
         ) : null}
-        <Text style={[st.muted, { textAlign: 'center', marginTop: 8, fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
+        <View style={{ alignItems: 'center' }}><PrivacyLink /></View>
+        <Text style={[st.muted, { textAlign: 'center', fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
       </ScrollView>
     </SafeAreaView>
   );

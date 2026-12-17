@@ -1,4 +1,5 @@
-import { Alert, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { PRIVACY_URL } from './config';
 import { C, R, S } from './theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -38,6 +39,11 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
       <Text style={{ color: C.accent, fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
+}
+
+// Polityka prywatności (wymóg Google Play: link także w aplikacji).
+export function PrivacyLink() {
+  return <TextLink label="Polityka prywatności" onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => notify('Nie udało się otworzyć strony', PRIVACY_URL)); }} />;
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {

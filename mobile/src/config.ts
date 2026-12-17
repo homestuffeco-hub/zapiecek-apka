@@ -5,5 +5,7 @@ export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://giq
 export const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_-Thwssx-SNscdpjUXxMH-w_h2I0bcsb';
 // Identyfikator projektu — używany przez podgląd na claude.ai (connector Supabase właściciela).
 export const SUPABASE_PROJECT_REF = 'giqiqimtvrnkifsvnvrv';
+// Publiczna strona: polityka prywatności (wymóg Google Play: link także w aplikacji).
+export const PRIVACY_URL = 'https://sauna-zapiecek.expo.app/polityka-prywatnosci/';
 // Nazwa connectora Supabase w claude.ai (dla podglądu).
 export const PREVIEW_CONNECTOR = 'Supabase';

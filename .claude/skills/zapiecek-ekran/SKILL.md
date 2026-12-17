@@ -34,7 +34,7 @@ Walidacja na ekranie jest dla wygody. Prawdę trzyma baza, więc pokaż jej komu
 ## Sprawdzone pułapki
 
 - **Pole gubi klawiaturę po każdej literze:** komponent z `TextInput` zdefiniowany wewnątrz innego komponentu. Wynieś go na zewnątrz albo użyj zwykłej funkcji `renderX`.
-- **Klawiatura zasłania pole:** na Androidzie ekran jest od krawędzi do krawędzi i sam się nie zmniejsza. Ekran z polami potrzebuje `KeyboardAvoidingView` z `behavior="padding"` albo wspólnego rozwiązania, jeśli już jest w `src/`. Sam `keyboardShouldPersistTaps` nie wystarcza.
+- **Klawiatura zasłania pole:** na Androidzie ekran jest od krawędzi do krawędzi i sam się nie zmniejsza. Załatwia to jeden `KeyboardAvoidingView` wokół całej aplikacji w `app/_layout.tsx`, więc w ekranie nie dodawaj drugiego. Osobne `Modal` go nie mają.
 - **Tekst znika po wysłaniu zdjęcia:** po `await` zmieniaj stan funkcyjnie, `setD((cur) => …)`. „Zapisz” czeka, aż `PhotoEditor` skończy (`onBusy`).
 - **Podwójny zapis:** przycisk wyłączony, gdy `busy`, z napisem „Zapisuję…”.
 - **Okienka:** `notify` i `confirmAsk` z `src/ui.tsx`, bo `Alert` nie działa w wersji web. Przycisk potwierdzenia nazywa czynność („Zatwierdź anulowanie”), bo samo „Anuluj” czyta się jak rezygnacja.

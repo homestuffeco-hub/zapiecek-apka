@@ -14,7 +14,8 @@ export type ForumPost = { id: string; body: string; author: string; authorId: st
 export type ForumThread = ForumTopic & { body: string; canReply: boolean; posts_: ForumPost[] };
 export type ForumHome = {
   enabled: boolean; rules: string; owner: boolean; sections: ForumSection[];
-  me: { loggedIn: boolean; nick: string | null; banned: boolean; bannedUntil: string | null; muted: { id: string; nick: string }[] }; reports: number | null;
+  // acceptedRules: zasady zaakceptowane przed pierwszym wpisem (0053, wymóg Google Play)
+  me: { loggedIn: boolean; nick: string | null; acceptedRules: boolean; banned: boolean; bannedUntil: string | null; muted: { id: string; nick: string }[] }; reports: number | null;
 };
 export type ForumReport = { kind: 'topic' | 'post'; id: string; topicId: string; text: string; author: string; hidden: boolean; count: number; reasons: string[]; lastAt: string };
 export type ForumBan = { userId: string; nick: string; until: string | null; reason: string | null; since: string };
@@ -56,13 +57,13 @@ const parsePost = (r: Raw): ForumPost => ({
   id: String(r.id), body: String(r.body ?? ''), author: String(r.author ?? ''), authorId: s(r.authorId), badge: badge(r.badge), mine: !!r.mine,
   createdAt: String(r.createdAt ?? ''), hidden: !!r.hidden, hiddenReason: s(r.hiddenReason), editedAt: s(r.editedAt),
 });
-const parseHome = (r: Raw): ForumHome => {
+export const parseHome = (r: Raw): ForumHome => {
   const me = (r.me as Raw) ?? {};
   return {
     enabled: r.enabled !== false, rules: String(r.rules ?? ''), owner: !!r.owner,
     sections: ((r.sections as Raw[]) ?? []).map((x) => ({ key: String(x.key), name: String(x.name ?? ''), description: String(x.description ?? ''),
       topics: Number(x.topics ?? 0), lastAt: s(x.lastAt) })),
-    me: { loggedIn: !!me.loggedIn, nick: s(me.nick), banned: !!me.banned, bannedUntil: s(me.bannedUntil),
+    me: { loggedIn: !!me.loggedIn, nick: s(me.nick), acceptedRules: me.acceptedRules !== false, banned: !!me.banned, bannedUntil: s(me.bannedUntil),
       muted: ((me.muted as Raw[]) ?? []).map((m) => ({ id: String(m.id), nick: String(m.nick ?? '') })) },
     reports: r.reports == null ? null : Number(r.reports),
   };
@@ -91,6 +92,13 @@ export async function newTopic(p: { section: string; title: string; body: string
 export async function reply(topicId: string, body: string, asStaff = false) {
   if (isDemo()) demo.reply(topicId, body); else await call('forum_reply', { p_topic: topicId, p_body: body, p_as_staff: asStaff });
 }
+// Akceptacja zasad: raz na konto, data zostaje w bazie.
+export async function acceptRules() {
+  if (isDemo()) demo.accept(); else await call('forum_accept_rules');
+  await loadForum();
+}
+// Zamiast formularza pokaż zasady: zalogowany klient, który ich jeszcze nie zaakceptował (właściciel sam je pisze).
+export const mustAcceptRules = (home: ForumHome | null) => !!home && home.me.loggedIn && !home.owner && !home.me.acceptedRules;
 export async function deleteMine(kind: 'topic' | 'post', id: string) {
   if (isDemo()) demo.hide(kind, id, 'Usunięte przez autora'); else await call('forum_delete_mine', { p_kind: kind, p_id: id });
 }
@@ -181,12 +189,13 @@ const demo = (() => {
     T('f-noc', 'wydarzenia', 'Jaką noc saunową mamy zrobić następną?', 'Noc przy świecach, ceremonie z muzyką na żywo, a może wieczór dla par? Piszcie pomysły.', 570),
   ];
   let seq = 1;
+  let accepted = false;
   const view = (t: DemoTopic): ForumTopic => { const { list: _l, body: _b, ...rest } = t; return { ...rest, posts: t.list.filter((p) => !p.hidden).length }; };
   return {
     home: (): ForumHome => ({ enabled: settings.enabled, rules: settings.rules, owner: true, reports: 0,
       sections: settings.sections.map((x) => ({ ...x, topics: topics.filter((t) => t.section === x.key && !t.hidden).length,
         lastAt: topics.filter((t) => t.section === x.key).map((t) => t.lastAt).sort().at(-1) ?? null })),
-      me: { loggedIn: true, nick: 'Ty (przykład)', banned: false, bannedUntil: null, muted: [] } }),
+      me: { loggedIn: true, nick: 'Ty (przykład)', acceptedRules: accepted, banned: false, bannedUntil: null, muted: [] } }),
     topics: (section: string | null) => topics.filter((t) => (!section || t.section === section) && !t.hidden)
       .sort((a, b) => Number(!!section && b.pinned) - Number(!!section && a.pinned) || b.lastAt.localeCompare(a.lastAt)).map(view),
     thread: (id: string): ForumThread => {
@@ -238,6 +247,7 @@ const demo = (() => {
       if (action === 'lock' || action === 'unlock') t.locked = action === 'lock';
       if (action === 'delete') topics.splice(topics.indexOf(t), 1);
     },
+    accept: () => { accepted = true; },
     settings: () => JSON.parse(JSON.stringify(settings)) as ForumSettings,
     saveSettings: (p: ForumSettings) => {
       if (!p.sections.length || p.sections.length > 12) throw new ApiError('Działów: od 1 do 12.');

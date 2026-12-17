@@ -11,7 +11,7 @@ import { confirmMethod, METHOD_LABEL, readMemory, setPendingMethod, type LoginMe
 import { retry } from './session';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, type ConsentKey } from './settings';
 import { C } from './theme';
-import { AppSwitch, Button, Card, notify, st } from './ui';
+import { AppSwitch, Button, Card, notify, PrivacyLink, st } from './ui';
 import { BrandBanner } from './brand-ui';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
@@ -81,6 +81,8 @@ export function LoginScreen() {
         );
       })}
       <Text style={st.muted}>{loginHint(shown)}</Text>
+      <Text style={st.muted}>Zanim założysz konto, zobacz, jakie dane zbieramy i po co:</Text>
+      <PrivacyLink />
     </Card>
   );
 }
