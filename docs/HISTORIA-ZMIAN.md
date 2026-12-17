@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 17.12.2026 — Audyt zadań 1–4 i cztery nowe uwagi Pawła (w kodzie, czeka na włączenie)
+
+- **Promocje:** po „Zarezerwuj” klient widzi kalendarz tylko z dniami wyznaczonymi przez właściciela (osobno dni masażu i wieczory). Karta promocji z Aktualności pokazuje wszystkie aktywne promocje.
+- **Pakiet masaż + wieczór** odwołuje się w całości, a aplikacja o tym uprzedza.
+- **Powiadomienia właściciela:** można usunąć jedną wiadomość z historii albo wyczyścić całą. Zaplanowane zostają.
+- **Wiadomości klienta:** można usunąć jedną albo wszystkie.
+- **Osobne powiadomienia** dla właściciela i dla masażystów, każde z własnym przełącznikiem.
+- **Forum:** pole edycji nie gubi już klawiatury po każdej literze.
+- **Rezerwacje:** masażysta dostaje wiadomość o zmienionej lub przepisanej wizycie, a klient nowe przypomnienie po zmianie terminu.
+- Pełna lista błędów i testów: `docs/AUDYT-WYNIKI-2026-12-17.md`. Migracje 0049, 0050, 0051.
+
 ## 17.12.2026 — Ławka: właściciel może edytować wpisy (włączone)
 
 - Uwaga Pawła „brakuje funkcji — edytuj”: przy każdym temacie i odpowiedzi na Ławce właściciel ma przycisk „Edytuj”.
