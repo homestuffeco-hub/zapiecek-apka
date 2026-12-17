@@ -239,8 +239,11 @@ select pg_temp.check((admin_session_guests(:'ev2')->'waiting') @> '[{"email": "k
 select pg_temp.check(admin_remove_event(:'ev1') = '{"deleted": false, "cancelledBookings": 1}', 'wydarzenie z biletami zostaje odwołane');
 select pg_temp.check((select e->>'status' = 'cancelled' from jsonb_array_elements(app_events(true)->'events') e where e->>'id' = :'ev1'),
   'właściciel widzi odwołane wydarzenie');
-select pg_temp.expect_error(format('select admin_save_event(%L::jsonb)', jsonb_build_object('id', :'ev1', 'typeId', :'t_noc', 'title', 'Noc',
-  'start', pg_temp.at(:'sat', '19:00'), 'end', pg_temp.at((:'sat'::date + 1), '01:00'), 'capacity', 30)), 'odwołane', 'odwołanego nie da się edytować');
+-- od 0047 właściciel poprawia także odwołane wydarzenie (nazwa, opis, cena); termin i limit zostają, wydarzenie zostaje odwołane
+select admin_save_event(jsonb_build_object('id', :'ev1', 'typeId', :'t_noc', 'title', 'Noc (odwołana)',
+  'start', pg_temp.at(:'sat', '19:00'), 'end', pg_temp.at((:'sat'::date + 1), '01:00'), 'capacity', 30)) is not null as edited_cancelled \gset
+select pg_temp.check((select e->>'status' = 'cancelled' and e->>'title' = 'Noc (odwołana)' from jsonb_array_elements(app_events(true)->'events') e where e->>'id' = :'ev1'),
+  'odwołane wydarzenie: nazwę da się poprawić, nadal jest odwołane');
 select admin_save_event(jsonb_build_object('typeId', :'t_war', 'title', 'Warsztaty saunowania',
   'start', pg_temp.at(:'thu', '12:00'), 'end', pg_temp.at(:'thu', '14:00'), 'capacity', 12, 'price', 0)) as ev3 \gset
 select pg_temp.check(admin_remove_event(:'ev3') = '{"deleted": true, "cancelledBookings": 0}', 'wydarzenie bez biletów znika');
