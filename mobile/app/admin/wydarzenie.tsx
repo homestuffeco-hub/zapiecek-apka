@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
+import { eventTypes } from '@/src/event-types';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
 import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
@@ -49,6 +50,11 @@ function AdminEventEdit() {
   useEffect(() => { if (!isNew && !getSaunaState().ownerEvents.some((e) => e.id === id)) reloadOwnerEvents().catch(() => {}); }, [id, isNew]);
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
+  const [defaults, setDefaults] = useState<Record<string, { minutes: number; price: number | null }>>({});
+  useEffect(() => {
+    if (!isNew) return;
+    eventTypes.list().then((l) => setDefaults(Object.fromEntries(l.map((t) => [t.id, { minutes: t.minutes, price: t.price }])))).catch(() => {});
+  }, [isNew, types]);
   useEffect(() => {
     if (form) return;
     if (existing) setForm(fromEvent(existing));
@@ -62,6 +68,12 @@ function AdminEventEdit() {
   }
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
+  // nowe wydarzenie: rodzaj podpowiada domyślny czas i cenę (0045)
+  const pickType = (typeId: string) => {
+    const dflt = defaults[typeId];
+    if (isNew && dflt) set({ typeId, durationMin: Math.min(Math.max(Math.round(dflt.minutes / 30) * 30, 30), 12 * 60), price: dflt.price == null ? form.price : String(dflt.price) });
+    else set({ typeId });
+  };
   const editable = !existing || (existing.status !== 'cancelled' && existing.status !== 'past');
   const draft = toDraft(form, existing?.id ?? null);
   const startDate = typeof draft === 'string' ? null : draft.start;
@@ -133,8 +145,9 @@ function AdminEventEdit() {
         <Card>
           <Label>Rodzaj</Label>
           <View style={as.wrap}>
-            {types.map((t) => <Pill key={t.id} label={t.name} selected={form.typeId === t.id} onPress={() => editable && set({ typeId: t.id })} />)}
+            {types.map((t) => <Pill key={t.id} label={t.name} selected={form.typeId === t.id} onPress={() => editable && pickType(t.id)} />)}
           </View>
+          <Btn kind="link" label="+ Nowy rodzaj / zarządzaj rodzajami" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/admin/rodzaje-wydarzen')} />
           <Field label="Nazwa" max={80} value={form.title} editable={editable} onChangeText={(t) => set({ title: t })} placeholder="np. Noc saunowa: ceremonie zapachowe" autoFocus={isNew} />
           <Field label="Opis" hint="Program, co zabrać, czy jest kolacja…" value={form.description} editable={editable} multiline max={2000}
             onChangeText={(t) => set({ description: t })} />

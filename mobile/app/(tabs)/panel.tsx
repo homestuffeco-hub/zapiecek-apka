@@ -105,6 +105,7 @@ function OwnerPanel() {
     { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
     { label: 'Sauna na wyłączność', sub: 'cennik wynajmu, kalkulator', to: '/admin/wylacznosc' },
     { label: 'Wydarzenia', sub: `${events.length} ${plural(events.length, 'nadchodzące', 'nadchodzące', 'nadchodzących')}`, to: '/admin/wydarzenia' },
+    { label: 'Rodzaje wydarzeń', sub: 'dodaj, zmień, ukryj, ułóż', to: '/admin/rodzaje-wydarzen' },
     { label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
     { label: 'Program lojalnościowy', sub: 'dukaty, karta wizyt, kampanie, utarg', to: '/admin/lojalnosc' },
   ] as const;
