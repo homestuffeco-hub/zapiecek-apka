@@ -45,13 +45,12 @@ function EventTypes() {
           <Card>
             <Text style={as.h2}>{d.id ? 'Edytuj rodzaj' : 'Nowy rodzaj'}</Text>
             <Field label="Nazwa" value={d.name} onChangeText={(v) => upd({ name: v })} max={60} placeholder="np. Joga w saunie" autoFocus />
-            <Field label="Krótki opis" hint="Widać przy rodzaju" value={d.short} onChangeText={(v) => upd({ short: v })} max={160} />
-            <Field label="Opis" hint="Opcjonalnie" value={d.description} onChangeText={(v) => upd({ description: v })} max={2000} multiline />
+            <Field label="Opis" hint="Podpowiada się w opisie każdego nowego wydarzenia tego rodzaju (możesz go tam zmienić)" value={d.description}
+              onChangeText={(v) => upd({ description: v })} max={2000} multiline />
             <Row right={<Stepper label="Domyślny czas" value={d.minutes} step={30} min={30} max={720} format={fmtDur} onChange={(v) => upd({ minutes: v })} />}>
               <Label hint="Podpowiada czas nowego wydarzenia">Domyślny czas</Label>
             </Row>
             <Field label="Domyślna cena biletu (zł)" hint="Puste = bez ceny, wpiszesz przy wydarzeniu" value={d.price} onChangeText={(v) => upd({ price: v })} keyboardType="decimal-pad" max={8} />
-            <ToggleRow label="Oświadczenie o braku przeciwwskazań" hint="Klient potwierdza przy zapisie" value={d.health} onChange={(v) => upd({ health: v })} />
             <ToggleRow label="Widoczny przy dodawaniu wydarzeń" hint="Wyłącz, żeby schować rodzaj bez usuwania" value={d.visible} onChange={(v) => upd({ visible: v })} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setD(null)} />
@@ -68,7 +67,7 @@ function EventTypes() {
             <Text style={as.hint}>
               {[fmtDur(t.minutes), t.price != null ? `${t.price} zł` : 'bez ceny', t.events ? `${t.events} wydarzeń (nadchodzących: ${t.upcoming})` : 'jeszcze bez wydarzeń'].join(' · ')}
             </Text>
-            {t.short ? <Text style={as.hint}>{t.short}</Text> : null}
+            {t.description ? <Text style={as.hint} numberOfLines={2}>{t.description}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
               <Btn kind="link" label="Edytuj" onPress={() => setD(draftOfType(t))} />
               <Btn kind="link" label={t.visible ? 'Ukryj' : 'Pokaż'} onPress={() => act(() => eventTypes.save({ ...draftOfType(t), visible: !t.visible }))} />

@@ -318,6 +318,18 @@ export const saunaAdmin = {
     return id;
   },
 
+  // Powiela zapisane wydarzenie o `days` dni; baza liczy dni w czasie lokalnym (godzina zostaje ta sama przez zmianę czasu).
+  async duplicateEvent(id: string, days = 7): Promise<string> {
+    if (getMode() === 'demo') {
+      const e = demoEvents().find((x) => x.id === id);
+      if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
+      const shift = (d: Date) => { const n = new Date(d); n.setDate(n.getDate() + days); return n; };
+      return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price });
+    }
+    const copy = await call<string>('admin_duplicate_event', { p_id: id, p_days: days });
+    await Promise.all([reloadEvents(), reloadOwnerEvents()]);
+    return copy;
+  },
   async removeEvent(id: string): Promise<{ deleted: boolean; cancelledBookings: number }> {
     let r: { deleted: boolean; cancelledBookings: number };
     if (getMode() === 'demo') {

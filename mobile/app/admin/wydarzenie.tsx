@@ -10,6 +10,12 @@ import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src
 import { confirmAsk, notify } from '@/src/ui';
 
 type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string };
+type TypeDefaults = { minutes: number; price: number | null; text: string };
+// domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena i opis — wpisanego opisu nie nadpisują
+const withDefaults = (f: Form, typeId: string, d: TypeDefaults): Form => ({
+  ...f, typeId, durationMin: Math.min(Math.max(Math.round(d.minutes / 30) * 30, 30), 12 * 60),
+  price: d.price == null ? f.price : String(d.price), description: f.description.trim() ? f.description : d.text,
+});
 const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtDur = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 const DAY_CHOICES = 120;
@@ -50,16 +56,24 @@ function AdminEventEdit() {
   useEffect(() => { if (!isNew && !getSaunaState().ownerEvents.some((e) => e.id === id)) reloadOwnerEvents().catch(() => {}); }, [id, isNew]);
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
-  const [defaults, setDefaults] = useState<Record<string, { minutes: number; price: number | null }>>({});
+  const [defaults, setDefaults] = useState<Record<string, TypeDefaults>>({});
   useEffect(() => {
     if (!isNew) return;
-    eventTypes.list().then((l) => setDefaults(Object.fromEntries(l.map((t) => [t.id, { minutes: t.minutes, price: t.price }])))).catch(() => {});
+    eventTypes.list().then((l) => setDefaults(Object.fromEntries(l.map((t) => [t.id, { minutes: t.minutes, price: t.price, text: t.description || t.short }])))).catch(() => {});
   }, [isNew, types]);
   useEffect(() => {
     if (form) return;
     if (existing) setForm(fromEvent(existing));
     else if (isNew && types.length) setForm(blank(types[0].id));
   }, [existing, isNew, types, form]);
+  // nowe wydarzenie, jeszcze nic nie wpisane: podpowiedzi z pierwszego rodzaju (czas, cena, opis)
+  const formReady = !!form;
+  useEffect(() => {
+    if (!isNew || !form || form.title || form.description || form.price) return;
+    const dflt = defaults[form.typeId];
+    if (dflt) setForm(withDefaults(form, form.typeId, dflt));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaults, formReady]);
 
   const title = isNew ? 'Nowe wydarzenie' : 'Wydarzenie';
   const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
@@ -68,10 +82,10 @@ function AdminEventEdit() {
   }
 
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
-  // nowe wydarzenie: rodzaj podpowiada domyślny czas i cenę (0045)
+  // nowe wydarzenie: rodzaj podpowiada domyślny czas, cenę i opis (0045); to, co już wpisałeś, zostaje
   const pickType = (typeId: string) => {
     const dflt = defaults[typeId];
-    if (isNew && dflt) set({ typeId, durationMin: Math.min(Math.max(Math.round(dflt.minutes / 30) * 30, 30), 12 * 60), price: dflt.price == null ? form.price : String(dflt.price) });
+    if (isNew && dflt) setForm(withDefaults(form, typeId, dflt));
     else set({ typeId });
   };
   const editable = !existing || (existing.status !== 'cancelled' && existing.status !== 'past');
@@ -103,11 +117,10 @@ function AdminEventEdit() {
     }
   };
   const duplicate = async () => {
-    if (typeof draft === 'string') return notify('Popraw, zanim powielisz', draft);
-    const week = 7 * 86_400_000;
+    if (!existing) return;
     try {
-      const copy = await saunaAdmin.saveEvent({ ...draft, id: null, start: new Date(+draft.start + week), end: new Date(+draft.end + week) });
-      notify('Powielono', `${draft.title} — ${dayLabel(dayOf(isoDate(new Date(+draft.start + week))))}`);
+      const copy = await saunaAdmin.duplicateEvent(existing.id, 7);
+      notify('Powielono na kolejny tydzień', `${existing.title} — ten sam dzień tygodnia i godzina. Poprawisz w kopii, co trzeba.`);
       router.replace({ pathname: '/admin/wydarzenie', params: { id: copy } });
     } catch (e) {
       notify('Nie udało się powielić', (e as Error).message);
