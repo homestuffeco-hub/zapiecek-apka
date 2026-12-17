@@ -13,13 +13,13 @@ Stan i linki niżej: **17.12.2026**. Google zmienia zasady co kilka miesięcy, w
 
 Sprawdź w kodzie, co już zrobione, i odhacz tutaj.
 
-- [ ] (kod gotowy 17.12, czeka na OTA) **Polityka prywatności w aplikacji** (link na ekranie Konto i przy zakładaniu konta). Na stronie www już jest. [zasada](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en)
-- [ ] (kod gotowy 17.12, czeka na migrację 0053 i OTA) **Forum: akceptacja zasad przed pierwszym wpisem**, zapisana w bazie z datą. Zgłaszanie i ukrywanie osób już działa. [zasada](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en)
-- [ ] Klawiatura nie zasłania pól: w kodzie od 17.12 (`KeyboardAvoidingView` w `app/_layout.tsx`), czeka na sprawdzenie na telefonie.
+- [x] (włączone 17.12) **Polityka prywatności w aplikacji** (link na ekranie Konto i przy zakładaniu konta). Na stronie www już jest. [zasada](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en)
+- [x] (włączone 17.12, migracja 0053) **Forum: akceptacja zasad przed pierwszym wpisem**, zapisana w bazie z datą. Zgłaszanie i ukrywanie osób już działa. [zasada](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en)
+- [ ] Klawiatura nie zasłania pól: na telefonach od 17.12 (`KeyboardAvoidingView` w `app/_layout.tsx`), czeka na sprawdzenie na telefonie.
 - [x] `SYSTEM_ALERT_WINDOW` usunięte przez `android.blockedPermissions` w `app.json` (działa od nowego APK).
 - [ ] Zbieranie awarii (`eas-observe`), dopisane do polityki prywatności i formularza danych.
 - [ ] „Nie pamiętam hasła” działa dla zwykłego klienta (własna poczta wysyłająca w Supabase).
-- [ ] (tekst gotowy 17.12, czeka na workflow `site.yml`) Polityka na stronie zgodna z prawdą.
+- [x] (opublikowane 17.12, Paweł ma ją przeczytać) Polityka na stronie zgodna z prawdą.
 - [ ] Biblioteki zgodne z Expo: `npx expo install --check`.
 
 ## 2. Konto dewelopera

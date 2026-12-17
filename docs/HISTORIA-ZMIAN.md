@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 17.12.2026 — Przygotowanie do Google Play (w kodzie, czeka na włączenie)
+## 17.12.2026 — Przygotowanie do Google Play (włączone)
 
 - **Polityka prywatności w aplikacji:** link na dole Konta i na ekranie logowania (wymóg Google). Strona www opisuje teraz faktyczny stan: forum, Kalendarz Google, SMS, sposób ochrony danych.
 - **Zasady forum:** przed pierwszym wpisem klient akceptuje zasady, raz na konto, data zostaje w bazie (migracja `0053_forum_rules_acceptance.sql`, test `forum_rules.sql` 9 ok). Czytać można bez tego. Właściciela nie pytamy.
@@ -11,7 +11,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Klawiatura:** nie powinna już zasłaniać pól na dole ekranu (cała aplikacja naraz), a pasek zakładek chowa się przy pisaniu. Do sprawdzenia na telefonie.
 - **Błąd startu:** ekran otwarty od razu po uruchomieniu (np. z powiadomienia) potrafił pokazać dane przykładowe i opcje właściciela na forum. Teraz ekrany czekają na połączenie z bazą.
 - **Uprawnienie „wyświetlanie nad innymi aplikacjami”** usunięte (zadziała od nowego APK).
-- Kolejność włączania: migracja 0053, potem aktualizacja na telefony, potem strona www (workflow `site.yml`).
+- Włączone 17.12 ok. 21:50: migracja 0053 (funkcje zgodne z kodem), strona www i aktualizacja OTA na kanale preview: grupa 9041eb07-2c49-4a6c-be99-73dc4bfd96e6 (powrót: 0cb2e7a5-3335-414d-8b01-d07fba52aeae).
 
 ## 17.12.2026 — Audyt zadań 1–4 i nowe uwagi Pawła (włączone)
 
