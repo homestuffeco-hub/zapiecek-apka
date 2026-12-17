@@ -8,9 +8,9 @@ export type ForumSection = { key: string; name: string; description: string; top
 export type ForumBadge = 'zapiecek' | 'masazysta' | null;
 export type ForumTopic = {
   id: string; section: string; title: string; excerpt: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
-  posts: number; lastAt: string; createdAt: string; pinned: boolean; locked: boolean; hidden: boolean; hiddenReason: string | null;
+  posts: number; lastAt: string; createdAt: string; pinned: boolean; locked: boolean; hidden: boolean; hiddenReason: string | null; editedAt: string | null;
 };
-export type ForumPost = { id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean; createdAt: string; hidden: boolean; hiddenReason: string | null };
+export type ForumPost = { id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean; createdAt: string; hidden: boolean; hiddenReason: string | null; editedAt: string | null };
 export type ForumThread = ForumTopic & { body: string; canReply: boolean; posts_: ForumPost[] };
 export type ForumHome = {
   enabled: boolean; rules: string; owner: boolean; sections: ForumSection[];
@@ -50,11 +50,11 @@ const badge = (v: unknown): ForumBadge => (v === 'zapiecek' || v === 'masazysta'
 export const parseTopic = (r: Raw): ForumTopic => ({
   id: String(r.id), section: String(r.section ?? ''), title: String(r.title ?? ''), excerpt: String(r.excerpt ?? ''), author: String(r.author ?? ''),
   authorId: s(r.authorId), badge: badge(r.badge), mine: !!r.mine, posts: Number(r.posts ?? 0), lastAt: String(r.lastAt ?? ''),
-  createdAt: String(r.createdAt ?? ''), pinned: !!r.pinned, locked: !!r.locked, hidden: !!r.hidden, hiddenReason: s(r.hiddenReason),
+  createdAt: String(r.createdAt ?? ''), pinned: !!r.pinned, locked: !!r.locked, hidden: !!r.hidden, hiddenReason: s(r.hiddenReason), editedAt: s(r.editedAt),
 });
 const parsePost = (r: Raw): ForumPost => ({
   id: String(r.id), body: String(r.body ?? ''), author: String(r.author ?? ''), authorId: s(r.authorId), badge: badge(r.badge), mine: !!r.mine,
-  createdAt: String(r.createdAt ?? ''), hidden: !!r.hidden, hiddenReason: s(r.hiddenReason),
+  createdAt: String(r.createdAt ?? ''), hidden: !!r.hidden, hiddenReason: s(r.hiddenReason), editedAt: s(r.editedAt),
 });
 const parseHome = (r: Raw): ForumHome => {
   const me = (r.me as Raw) ?? {};
@@ -119,6 +119,11 @@ export const forumAdmin = {
     }
     await call('admin_forum_moderate', { p_kind: kind, p_id: id, p_action: action });
   },
+  // Właściciel poprawia temat (tytuł, treść, dział) albo odpowiedź (treść); zwykli użytkownicy nie edytują.
+  async edit(kind: 'topic' | 'post', id: string, p: { title?: string; body?: string; section?: string }) {
+    if (isDemo()) { demo.edit(kind, id, p); return; }
+    await call('admin_forum_edit', { p_kind: kind, p_id: id, p });
+  },
   async ban(kind: 'topic' | 'post', id: string, days: number | null, reason: string) {
     if (isDemo()) { demo.hide(kind, id, 'Ukryte przez Zapiecek'); return; }
     await call('admin_forum_ban', { p_kind: kind, p_id: id, p_days: days, p_reason: reason || null });
@@ -163,10 +168,10 @@ const demo = (() => {
   };
   const T = (id: string, section: string, title: string, body: string, min: number, pinned = false, list: ForumPost[] = []): DemoTopic => ({
     id, section, title, body, excerpt: body.slice(0, 140), author: 'Sauna Zapiecek', authorId: null, badge: 'zapiecek', mine: false,
-    posts: list.length, lastAt: iso(list.length ? 5 : min), createdAt: iso(min), pinned, locked: false, hidden: false, hiddenReason: null, list,
+    posts: list.length, lastAt: iso(list.length ? 5 : min), createdAt: iso(min), pinned, locked: false, hidden: false, hiddenReason: null, editedAt: null, list,
   });
   const P = (id: string, body: string, author: string, b: ForumBadge, min: number): ForumPost =>
-    ({ id, body, author, authorId: b ? null : `u-${author}`, badge: b, mine: false, createdAt: iso(min), hidden: false, hiddenReason: null });
+    ({ id, body, author, authorId: b ? null : `u-${author}`, badge: b, mine: false, createdAt: iso(min), hidden: false, hiddenReason: null, editedAt: null });
   const topics: DemoTopic[] = [
     T('f-witamy', 'luzne', 'Witamy na Ławce! Przedstaw się 👋', 'Ławka to miejsce, gdzie goście Zapiecka rozmawiają ze sobą — jak na ławce między wejściami do sauny. Napisz, skąd jesteś i co lubisz najbardziej.', 600, true,
       [P('fp1', 'Cześć! Marta z Wasilkowa, najbardziej lubię mokrą saunę i ognisko po wszystkim 🔥', 'Marta W.', null, 120)]),
@@ -208,6 +213,23 @@ const demo = (() => {
       const items: { hidden: boolean; hiddenReason: string | null; id: string }[] = kind === 'topic' ? topics : topics.flatMap((t) => t.list);
       const x = items.find((i) => i.id === id);
       if (x) { x.hidden = reason != null; x.hiddenReason = reason; }
+    },
+    edit: (kind: 'topic' | 'post', id: string, p: { title?: string; body?: string; section?: string }) => {
+      const now = new Date().toISOString();
+      if (p.body !== undefined && p.body.trim().length < 2) throw new ApiError('Napisz coś w treści.');
+      if (kind === 'topic') {
+        const t = topics.find((x) => x.id === id);
+        if (!t) throw new ApiError('Nie ma takiego wpisu.');
+        if (p.title !== undefined) { if (p.title.trim().length < 3) throw new ApiError('Tytuł: co najmniej 3 znaki.'); t.title = p.title.trim(); }
+        if (p.body !== undefined) { t.body = p.body.trim(); t.excerpt = t.body.slice(0, 140); }
+        if (p.section !== undefined) { if (!settings.sections.some((x) => x.key === p.section)) throw new ApiError('Wybierz dział.'); t.section = p.section; }
+        t.editedAt = now;
+      } else {
+        const x = topics.flatMap((t) => t.list).find((i) => i.id === id);
+        if (!x) throw new ApiError('Nie ma takiego wpisu.');
+        if (p.body !== undefined) x.body = p.body.trim();
+        x.editedAt = now;
+      }
     },
     flag: (id: string, action: string) => {
       const t = topics.find((x) => x.id === id);

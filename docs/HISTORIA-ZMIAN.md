@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 17.12.2026 — Ławka: właściciel może edytować wpisy (włączone)
+
+- Uwaga Pawła „brakuje funkcji — edytuj”: przy każdym temacie i odpowiedzi na Ławce właściciel ma przycisk „Edytuj”.
+- W temacie zmienia tytuł, treść i dział, w odpowiedzi — treść. Wpis dostaje dopisek „edytowano”.
+- Zwykli użytkownicy nie mają edycji (decyzja budującego). Filtr wulgaryzmów i limity długości działają jak przy pisaniu.
+- Baza: migracja `0040_forum_owner_edit.sql` (kolumny `edited_at`, funkcja `admin_forum_edit`), wgrana na żywo i sprawdzona w cofniętej transakcji; Security Advisor bez nowych uwag. Aktualizacja OTA na kanale preview (grupa 4f69a4ab-a768-4118-80d0-b3bc578b0592).
+- Do zrobienia dalej (edycja przez właściciela): przeniesienie/zmiana istniejącej rezerwacji, edycja zaplanowanego powiadomienia, zmiana liczby osób gościa, dane klienta.
+
 ## 12.12.2026 — pierwsze poprawki od Pawła (włączone)
 
 - Ekran główny: właściciel ustawia kolejność paneli, ukrywa je i dodaje własne (Panel → Ekran główny).
