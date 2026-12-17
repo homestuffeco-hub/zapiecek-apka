@@ -7,7 +7,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
-import { editBooking, moveEveningBooking } from '@/src/owner';
+import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -15,7 +15,7 @@ export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
 }
 
-type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string };
+type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string };
 
 function EditBooking() {
   const p = useLocalSearchParams<P>();
@@ -33,6 +33,11 @@ function EditBooking() {
   const [room, setRoom] = useState<string | null>(null);
   const [moveDay, setMoveDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // masaż i cena (0043): domyślnie bieżący masaż (po nazwie z planu dnia), czas wybierasz sam
+  const services = cat.services.filter((s) => s.visible !== false && !s.archived && s.variants.length);
+  const [svc, setSvc] = useState<string | null>(services.find((s) => s.name === p.service)?.id ?? null);
+  const [variant, setVariant] = useState<string | null>(null);
+  const [price, setPrice] = useState(p.price ?? '');
   const rooms = roomsOf(cat);
   const therapists = cat.therapists.filter((t) => t.active);
   const days = massage && !DAYS.some((d) => isoDate(d.date) === day) ? [...DAYS, dayOf(day)] : DAYS;
@@ -64,6 +69,27 @@ function EditBooking() {
     confirmAsk('Zapisać zmiany?', `${lines}${p.what ? `\n\n${p.what}` : ''}\n\nKlient dostanie powiadomienie o zmianie terminu lub liczby osób.`, 'Zapisz', async () => {
       setBusy(true);
       try { await editBooking(p.bookingId!, edit); notify('Zapisano'); router.back(); }
+      catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
+      finally { setBusy(false); }
+    });
+  };
+
+  const saveMassage = () => {
+    if (!p.bookingId) return;
+    const cur = services.find((s) => s.id === svc);
+    const v = cur?.variants.find((x) => x.id === variant);
+    const priceNum = price.trim() === '' ? undefined : Number(price.replace(',', '.'));
+    const priceChanged = priceNum !== undefined && String(priceNum) !== String(Number((p.price ?? '').replace(',', '.')));
+    if (priceNum !== undefined && (!Number.isFinite(priceNum) || priceNum < 0 || priceNum > 10000)) return notify('Cena', 'Wpisz kwotę od 0 do 10 000 zł.');
+    if (!v && !priceChanged) return notify('Nic nie zmieniono', 'Wybierz masaż i czas albo wpisz nową cenę.');
+    const edit: Parameters<typeof editMassage>[1] = {};
+    if (v && cur) { edit.serviceId = cur.id; edit.variantId = v.id; }
+    if (priceChanged) edit.price = priceNum;
+    const lines = [v && cur ? `Masaż: ${cur.name}, ${v.minutes} min` : null,
+      priceChanged ? `Cena: ${priceNum} zł` : v ? 'Cena: wg cennika (u masażysty — jego cena)' : null].filter(Boolean).join('\n');
+    confirmAsk('Zmienić masaż?', `${lines}\n\nCzas trwania i bufor sprzątania przesuną się, baza sprawdzi, czy masażysta i gabinet są wolni.`, 'Zapisz', async () => {
+      setBusy(true);
+      try { await editMassage(p.bookingId!, edit); notify('Zapisano'); router.back(); }
       catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
       finally { setBusy(false); }
     });
@@ -110,6 +136,23 @@ function EditBooking() {
           <Field label="Notatka (np. telefon)" value={note} onChangeText={setNote} max={500} multiline />
         </Card>
         <Btn label={busy ? 'Zapisuję…' : 'Zapisz zmiany'} onPress={busy ? undefined : save} disabled={busy} />
+
+        {massage ? (
+          <Card>
+            <Label hint="Zmiana rodzaju, czasu i ceny zarezerwowanego masażu. Bez wyboru czasu zostaje jak jest.">Masaż i cena</Label>
+            <View style={as.wrap}>{services.map((s) => <Pill key={s.id} label={s.name} selected={svc === s.id} onPress={() => { setSvc(s.id); setVariant(null); }} />)}</View>
+            {svc ? (
+              <View style={as.wrap}>
+                {(services.find((s) => s.id === svc)?.variants ?? []).map((v) => (
+                  <Pill key={v.id} label={`${v.minutes} min${v.price != null ? ` · ${v.price} zł` : ''}`} selected={variant === v.id} onPress={() => setVariant(v.id)} />
+                ))}
+              </View>
+            ) : null}
+            <Field label="Cena tej wizyty (zł)" hint="Po zmianie masażu cena idzie za cennikiem — wpisz własną kwotę, żeby ją nadpisać" value={price}
+              onChangeText={setPrice} keyboardType="decimal-pad" max={8} />
+            <Btn label={busy ? 'Zapisuję…' : 'Zapisz masaż i cenę'} kind="secondary" onPress={busy ? undefined : saveMassage} disabled={busy} />
+          </Card>
+        ) : null}
 
         {evening ? (
           <Card>

@@ -116,6 +116,15 @@ export async function editBooking(bookingId: string, e: BookingEdit) {
   if (e.sessionId) p.sessionId = e.sessionId;
   await call('admin_edit_booking', { p_booking: bookingId, p });
 }
+// Rodzaj, czas trwania i cena zarezerwowanego masażu (0043): bez `price` cena idzie za cennikiem (u masażysty — jego cena).
+export async function editMassage(bookingId: string, e: { serviceId?: string; variantId?: string; price?: number }) {
+  if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić masażu.');
+  const p: Record<string, unknown> = {};
+  if (e.serviceId) p.serviceId = e.serviceId;
+  if (e.variantId) p.variantId = e.variantId;
+  if (e.price !== undefined) p.price = e.price;
+  await call('admin_edit_massage', { p_booking: bookingId, p });
+}
 export async function moveEveningBooking(bookingId: string, day: string) {
   if (isDemo()) throw new ApiError('W trybie przykładowym nie da się przenieść rezerwacji.');
   await call('admin_move_evening_booking', { p_booking: bookingId, p_date: day });
