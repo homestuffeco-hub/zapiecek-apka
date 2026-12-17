@@ -13,6 +13,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Powiadomienia:** zaplanowaną, jeszcze niewysłaną wiadomość można poprawić (tytuł, treść, termin), a nie tylko odwołać.
 - **Klient:** w portfelu klienta jest „Popraw dane klienta” (imię, telefon, data urodzenia).
 - Sprawdzone na żywej bazie w cofniętej transakcji (przesunięcie, zmiana gabinetu i masażysty, konflikt, przeszłość, poza dyżurem, osoby, przeniesienie wieczoru, powiadomienie, klient).
+- Audyt 17.12: nocna kopia bazy działa (ostatnia 17.12, status ok), crony aktywne, wszystkie tabele z RLS. Uwagi: kopii nie ma poza Supabase (Dysk ma stan z 12.12), link do APK wygasa 24.12, wyłączona ochrona przed wyciekłymi hasłami, kilka drobnych uwag wydajności (polityki RLS z `auth.uid()` bez `select`, ok. 40 kluczy obcych bez indeksu), 5 aktywnych telefonów z powiadomieniami.
 - Nadal bez edycji: czas trwania i rodzaj już zarezerwowanego masażu, zmiana ceny rezerwacji. Panel edycji masażysty — osobno, później.
 
 ## 12.12.2026 — pierwsze poprawki od Pawła (włączone)
