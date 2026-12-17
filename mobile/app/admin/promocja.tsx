@@ -6,9 +6,10 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { isBookable, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
+import { MonthCalendar } from '@/src/month-calendar';
 import { PhotoEditor } from '@/src/photo-editor';
 import { draftOf, MODE_LABEL, promoAdmin, validDate, type EveningMode, type PromoDraft } from '@/src/promotions';
-import { dayLabel, isoDate } from '@/src/slots';
+import { isoDate } from '@/src/slots';
 import { notify } from '@/src/ui';
 
 export default function AdminPromotionScreen() {
@@ -20,11 +21,12 @@ const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n
 function AdminPromotion() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const cat = useCatalog();
-  const DAYS = useDays(60);
+  const DAYS = useDays(62);
   const [d, setD] = useState<PromoDraft | null>(id ? null : draftOf(null));
   const [price, setPrice] = useState('');
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pickDays, setPickDays] = useState(false); // dni masażu: false = każdy w okresie, true = zaznaczone
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -34,7 +36,8 @@ function AdminPromotion() {
       if (!p) return setError('Nie ma takiej promocji.');
       // minione wieczory wypadają: nie ma ich na liście, więc nie dałoby się ich odznaczyć
       const now = isoDate(new Date());
-      setD({ ...draftOf(p), eveningDates: p.eveningDates.filter((x) => x >= now) }); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
+      setD({ ...draftOf(p), eveningDates: p.eveningDates.filter((x) => x >= now), massageDates: p.massageDates.filter((x) => x >= now) });
+      setPickDays(p.massageDates.length > 0); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
     }).catch((e) => setError((e as Error).message));
   }, [id]);
 
@@ -42,7 +45,9 @@ function AdminPromotion() {
   if (!d) return <View style={[as.screen, as.content]}>{<Stack.Screen options={{ title: 'Promocja' }} />}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
   const upd = (patch: Partial<PromoDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
   const service = services.find((s) => s.id === d.serviceId) ?? null;
-  const toggleDate = (iso: string) => upd({ eveningDates: d.eveningDates.includes(iso) ? d.eveningDates.filter((x) => x !== iso) : [...d.eveningDates, iso].sort() });
+  const toggled = (list: string[], iso: string) => (list.includes(iso) ? list.filter((x) => x !== iso) : [...list, iso].sort());
+  const cal = { first: isoDate(DAYS[0].date), last: isoDate(DAYS[DAYS.length - 1].date), enabled: () => true,
+    colors: { text: A.text, muted: A.muted, accent: A.accent, onAccent: '#fff', soft: A.accentSoft } };
 
   const save = async () => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
@@ -52,8 +57,9 @@ function AdminPromotion() {
     const max = limit.trim() === '' ? null : Math.floor(Number(limit));
     if (max !== null && (!Number.isFinite(max) || max < 1)) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
     for (const v of [d.validFrom, d.validTo]) if (v && !validDate(v)) return notify('Data', 'Wpisz prawdziwą datę w formie 2026-12-31 albo zostaw puste.');
+    if (d.serviceId && pickDays && !d.massageDates.length) return notify('Dni masażu', 'Zaznacz w kalendarzu co najmniej jeden dzień albo wybierz „Każdy dzień w okresie promocji”.');
     setBusy(true);
-    try { await promoAdmin.save({ ...d, price: p, maxUses: max }); notify('Zapisano'); router.back(); }
+    try { await promoAdmin.save({ ...d, massageDates: d.serviceId && pickDays ? d.massageDates : [], price: p, maxUses: max }); notify('Zapisano'); router.back(); }
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
     finally { setBusy(false); }
   };
@@ -83,6 +89,17 @@ function AdminPromotion() {
               <View style={as.wrap}>
                 {service.variants.map((v) => <Pill key={v.id} label={`${v.minutes} min`} selected={d.variantId === v.id} onPress={() => upd({ variantId: v.id })} />)}
               </View>
+              <Label hint="Klient zobaczy w kalendarzu tylko te dni (i tylko z wolnymi godzinami masażysty)">Kiedy można zarezerwować masaż</Label>
+              <View style={as.wrap}>
+                <Pill label="Każdy dzień w okresie promocji" selected={!pickDays} onPress={() => setPickDays(false)} />
+                <Pill label="Wybrane dni" selected={pickDays} onPress={() => setPickDays(true)} />
+              </View>
+              {pickDays ? (
+                <>
+                  <Label hint="Dotknij dnia, żeby go zaznaczyć albo odznaczyć">{`Dni masażu (wybrane: ${d.massageDates.length})`}</Label>
+                  <MonthCalendar {...cal} selected={d.massageDates} onPress={(iso) => upd({ massageDates: toggled(d.massageDates, iso) })} />
+                </>
+              ) : null}
             </>
           ) : null}
         </Card>
@@ -99,10 +116,8 @@ function AdminPromotion() {
           ) : null}
           {d.eveningMode === 'dates' ? (
             <>
-              <Label hint={`Wybrane: ${d.eveningDates.length}`}>Wybierz wieczory (najbliższe 60 dni)</Label>
-              <View style={as.wrap}>
-                {DAYS.map((x) => { const iso = isoDate(x.date); return <Pill key={iso} label={dayLabel(x)} selected={d.eveningDates.includes(iso)} onPress={() => toggleDate(iso)} />; })}
-              </View>
+              <Label hint="Dotknij dnia, żeby go zaznaczyć albo odznaczyć">{`Wieczory (wybrane: ${d.eveningDates.length})`}</Label>
+              <MonthCalendar {...cal} selected={d.eveningDates} onPress={(iso) => upd({ eveningDates: toggled(d.eveningDates, iso) })} />
             </>
           ) : null}
         </Card>

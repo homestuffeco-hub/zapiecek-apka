@@ -2,17 +2,21 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { reloadAvailability, useAvailability } from '@/src/availability';
+import { fetchAvailability, reloadAvailability } from '@/src/availability';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays, useToday } from '@/src/clock';
+import { MonthCalendar } from '@/src/month-calendar';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { promoContents } from '@/src/promo-ui';
-import { bookPromotion, eveningDaysNeeded, periodText, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
+import { bookPromotion, eveningDaysNeeded, massageDayAllowed, periodText, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
 import { eventDuring, fetchEvenings, reloadSauna, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
-import { dayLabel, dayOf, freeSlots, isoDate, timeRange, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
+import { dayLabel, dayOf, freeSlots, isoDate, timeRange, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
+
+const DAYS_SHOWN = 61; // kalendarz: dwa miesiące w przód (baza oddaje najwyżej 62 dni naraz)
+const CAL = { text: C.text, muted: C.muted, accent: C.accent, onAccent: C.onAccent, soft: C.soft };
 
 export default function PromotionScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -34,9 +38,10 @@ export default function PromotionScreen() {
 }
 
 function PromotionBooking({ promo }: { promo: Promotion }) {
-  const DAYS = useDays(14);
+  const DAYS = useDays(DAYS_SHOWN);
   const cat = useCatalog();
-  const { busy, shifts } = useAvailability();
+  const [avail, setAvail] = useState<Awaited<ReturnType<typeof fetchAvailability>> | null>(null);
+  const [availError, setAvailError] = useState(false);
   const { events } = useSauna();
   const session = useSession();
   const rooms = roomsOf(cat);
@@ -53,13 +58,21 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
   const [saving, setSaving] = useState(false);
 
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who).map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
-  const slotsOn = (d: DayItem) => (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []);
-  const autoDay = useMemo(() => DAYS.find((d) => slotsOn(d).length > 0) ?? DAYS[0],
+  useEffect(() => {
+    if (!withMassage) return;
+    let on = true;
+    fetchAvailability(DAYS_SHOWN + 1).then((a) => { if (on) { setAvail(a); setAvailError(false); } }).catch(() => { if (on) setAvailError(true); });
+    return () => { on = false; };
+  }, [withMassage, DAYS]);
+  // dni wyznaczone przez właściciela, w których jest choć jedna wolna godzina
+  const slotsOn = (d: DayItem) => (service && variant && avail && massageDayAllowed(promo, isoDate(d.date))
+    ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts: avail.shifts, busy: avail.busy }) : []);
+  const byDay = useMemo(() => new Map(DAYS.map((d) => [isoDate(d.date), slotsOn(d)] as const)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [DAYS, service, variant, who, shifts, busy, cat]);
-  const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? autoDay;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, cat]);
+    [DAYS, service, variant, who, avail, cat, promo]);
+  const day = dayKey ? dayOf(dayKey) : null;
+  const slots = dayKey ? byDay.get(dayKey) ?? [] : [];
+  const anyDay = [...byDay.values()].some((x) => x.length);
   const slot = slots.find((s) => s.time === time) ?? null;
 
   // wieczory dozwolone w promocji, na które są wolne miejsca (do 62 dni w przód; ekran Sauna wczytuje tylko 14)
@@ -94,12 +107,13 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
     try {
       const r = await bookPromotion({ promoId: promo.id, roomId: slot?.roomId ?? null, therapistId: slot?.therapistId ?? null, start: slot?.start ?? null, eveningDate: evening?.date ?? null });
       await Promise.all([refreshBookings(), reloadSauna(), reloadAvailability()].map((x) => x.catch(() => {})));
-      notify('Zarezerwowano', `${promo.title}\n${slot ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}Cena: ${formatPrice(Number(r.price))}, płatność na miejscu.`);
+      notify('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}Cena: ${formatPrice(Number(r.price))}, płatność na miejscu.`);
       router.replace('/');
     } catch (e) {
       notify('Nie udało się zarezerwować', (e as Error).message);
       // ktoś mógł zająć termin albo właściciel zmienić promocję — pokaż aktualny stan
-      reloadPromotions(); reloadAvailability().catch(() => {});
+      reloadPromotions();
+      if (withMassage) fetchAvailability(DAYS_SHOWN + 1).then(setAvail).catch(() => {});
       if (need) fetchEvenings(need).then(setAllEvenings).catch(() => {});
     } finally {
       setSaving(false);
@@ -129,25 +143,16 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
               </View>
               <Text style={st.muted}>{service.name} · {variantLabel(variant)}</Text>
               <SectionTitle>2. Dzień masażu</SectionTitle>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {DAYS.map((d) => {
-                  const on = d.key === day.key;
-                  const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
-                  return (
-                    <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} accessibilityState={{ selected: on, disabled: closed }} disabled={closed}
-                      onPress={() => { setDayKey(d.key); setTime(null); }}
-                      style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: closed ? 0.35 : 1 }}>
-                      <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
-                      <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
-                      <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closed ? 'brak' : d.mon}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+              {!avail ? <Text style={st.muted}>{availError ? 'Nie udało się wczytać terminów. Sprawdź internet i otwórz promocję jeszcze raz.' : 'Wczytuję terminy…'}</Text> : anyDay ? (
+                <Card>
+                  <MonthCalendar first={isoDate(DAYS[0].date)} last={isoDate(DAYS[DAYS.length - 1].date)} enabled={(iso) => !!byDay.get(iso)?.length}
+                    selected={dayKey ? [dayKey] : []} onPress={(iso) => { setDayKey(iso); setTime(null); }} colors={CAL} />
+                </Card>
+              ) : <Text style={st.muted}>Teraz nie ma wolnych terminów masażu w tej promocji. Zajrzyj wkrótce albo wybierz inną osobę.</Text>}
               <SectionTitle>3. Godzina</SectionTitle>
               {slots.length ? (
                 <View style={st.wrap}>{slots.map((s) => <Chip key={s.time} label={s.time} selected={s.time === time} onPress={() => setTime(s.time)} />)}</View>
-              ) : <Text style={st.muted}>Brak wolnych terminów tego dnia — wybierz inny dzień.</Text>}
+              ) : <Text style={st.muted}>{dayKey ? 'Brak wolnych terminów tego dnia — wybierz inny dzień.' : 'Najpierw wybierz dzień w kalendarzu.'}</Text>}
             </>
           )
         ) : null}
@@ -156,9 +161,11 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
           <>
             <SectionTitle>{withMassage ? '4. Wieczór w saunie' : '1. Wieczór w saunie'}</SectionTitle>
             {evenings.length ? (
-              <View style={st.wrap}>
-                {evenings.map((e) => <Chip key={e.date} label={`${dayLabel(dayOf(e.date))} · ${timeRange(e.start!, e.end!)}`} selected={e.date === eveningDate} onPress={() => setEveningDate(e.date)} />)}
-              </View>
+              <Card>
+                <MonthCalendar first={isoDate(DAYS[0].date)} last={isoDate(DAYS[DAYS.length - 1].date)} enabled={(iso) => evenings.some((e) => e.date === iso)}
+                  selected={evening ? [evening.date] : []} onPress={setEveningDate} colors={CAL} />
+                <Text style={st.body}>{evening ? `${dayLabel(dayOf(evening.date))} · ${timeRange(evening.start!, evening.end!)}` : 'Wybierz wieczór w kalendarzu.'}</Text>
+              </Card>
             ) : <Text style={st.muted}>{eveningsError ? 'Nie udało się wczytać wieczorów. Sprawdź internet i otwórz promocję jeszcze raz.' : allEvenings ? 'Teraz nie ma wolnych wieczorów w tej promocji. Zajrzyj wkrótce.' : 'Wczytuję wieczory…'}</Text>}
           </>
         ) : null}

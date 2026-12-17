@@ -192,6 +192,25 @@ reset role; reset test.uid;
 insert into loyalty_stamps (location_id, client_id, provider_id) select current_location(), :'B', :'p1' from generate_series(1, 2);
 select pg_temp.check(loyalty_check_card(:'B', :'p1') = 1, 'komplet pieczątek z długą nazwą i długą ważnością daje nagrodę (wcześniej błąd)');
 
+-- ---------- dni masażu w promocji (0051) ----------
+\c - tester
+\ir _helpers.sql
+set role authenticated;
+set test.uid = :'OWNER';
+select admin_save_promotion(jsonb_build_object('title', 'Dni Pawła', 'serviceId', :'svc', 'variantId', :'v1', 'price', 99, 'massageDates', jsonb_build_array(:'e1'))) as pday \gset
+select admin_save_promotion(jsonb_build_object('title', 'Krótka', 'serviceId', :'svc', 'variantId', :'v1', 'price', 99, 'validTo', :'d')) as pshort \gset
+select pg_temp.check((select x->'massageDates' from jsonb_array_elements(admin_promotions()) x where x->>'id' = :'pday') = jsonb_build_array(:'e1'), 'dni masażu zapisane');
+select admin_save_promotion(jsonb_build_object('id', :'pday', 'title', 'Dni Pawła', 'serviceId', :'svc', 'variantId', :'v1', 'price', 99)) as x \gset
+select pg_temp.check((select x->'massageDates' from jsonb_array_elements(admin_promotions()) x where x->>'id' = :'pday') = jsonb_build_array(:'e1'), 'starsza aplikacja (bez klucza) nie kasuje dni');
+set test.uid = :'B';
+select pg_temp.expect_error(format('select book_promotion(%L, %L, %L, %L::timestamptz)', :'pday', :'room1', :'p1', pg_temp.at(:'d'::date, '17:00')), 'nie ma masażu w tym dniu', 'dzień niewyznaczony przez właściciela — odrzucony');
+select pg_temp.expect_error(format('select book_promotion(%L, %L, %L, %L::timestamptz)', :'pshort', :'room1', :'p1', pg_temp.at(:'e1'::date, '17:00')), 'nie ma masażu w tym dniu', 'masaż po końcu promocji — odrzucony');
+select pg_temp.check(book_promotion(:'pday', :'room1', :'p1', pg_temp.at(:'e1'::date, '17:00')) is not null, 'wyznaczony dzień przechodzi');
+select cancel_booking((x->>'id')::uuid) from jsonb_array_elements(app_my_bookings()) x where x->>'promotion' = 'Dni Pawła';
+reset role; reset test.uid;
+\c - postgres
+\ir _helpers.sql
+
 -- ---------- powiadomienia: usuwanie ----------
 insert into push_campaigns (location_id, topic, title, body, status, automation, scheduled_for) values
   (current_location(), 'last_minute', 'Wysłana', 'x', 'sent', 'last_minute', now()) returning id as c1 \gset

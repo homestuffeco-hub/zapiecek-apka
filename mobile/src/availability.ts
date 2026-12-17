@@ -19,16 +19,19 @@ const DAYS_AHEAD = 15;
 
 export function clearAvailability() { set({ busy: [], shifts: [], loadedAt: 0 }); }
 
-export async function reloadAvailability() {
-  if (getMode() === 'demo') { set({ busy: demoBusy, shifts: shiftStore.get(), loadedAt: Date.now() }); return; }
+// Zajętość na dłuższy okres (kalendarz promocji) — bez zmieniania stanu ekranu Masaż.
+export async function fetchAvailability(days: number): Promise<{ busy: Busy[]; shifts: Shift[] }> {
+  if (getMode() === 'demo') return { busy: demoBusy, shifts: shiftStore.get() };
   const from = new Date(); from.setHours(0, 0, 0, 0);
-  const to = new Date(from.getTime() + DAYS_AHEAD * 86_400_000);
+  const to = new Date(from.getTime() + days * 86_400_000);
   const r = await call<{ busy: Row[]; shifts: Row[] }>('app_availability', { p_from: from.toISOString(), p_to: to.toISOString() });
-  set({
+  return {
     busy: (r?.busy ?? []).map((b) => ({ roomId: b.roomId, therapistId: b.therapistId, start: new Date(b.start), end: new Date(b.end) })),
     shifts: (r?.shifts ?? []).map((s) => ({ id: s.id!, therapistId: s.therapistId!, start: new Date(s.start), end: new Date(s.end) })),
-    loadedAt: Date.now(),
-  });
+  };
+}
+export async function reloadAvailability() {
+  set({ ...(await fetchAvailability(DAYS_AHEAD)), loadedAt: Date.now() });
 }
 
 // Dyżury: masażysta swoje, właściciel wszystkich (pilnuje baza). Zwraca komunikat błędu albo null.

@@ -4,12 +4,15 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import { ScrollView } from 'react-native';
 import { POST_KINDS, useContent } from '@/src/content';
+import { PromoCard } from '@/src/promo-ui';
+import { usePromotions } from '@/src/promotions';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { posts } = useContent();
+  const { list: promotions } = usePromotions();
   const p = posts.find((x) => x.id === id) ?? null;
   const header = <Stack.Screen options={{ title: p ? POST_KINDS[p.kind] : 'Aktualność', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!p) {
@@ -33,7 +36,10 @@ export default function PostDetailScreen() {
           <Text style={st.h1}>{p.title}</Text>
           {p.body ? <Text style={[st.body, { lineHeight: 22 }]} selectable>{p.body}</Text> : null}
         </Card>
-        {p.ctaLabel && p.ctaTarget ? <Button label={p.ctaLabel} onPress={() => router.push(p.ctaTarget as '/masaz')} /> : null}
+        {/* uwaga Pawła 17.12: na karcie promocji widać wszystkie promocje, a „Zarezerwuj” otwiera kalendarz z wyznaczonymi dniami.
+            Ogólny przycisk wpisu zostaje tylko wtedy, gdy nie ma żadnej promocji do zarezerwowania. */}
+        {promo ? promotions.map((x) => <PromoCard key={x.id} p={x} onPress={() => router.push({ pathname: '/promocja', params: { id: x.id } })} />) : null}
+        {p.ctaLabel && p.ctaTarget && !(promo && promotions.length) ? <Button label={p.ctaLabel} onPress={() => router.push(p.ctaTarget as '/masaz')} /> : null}
       </ScrollView>
     </View>
   );

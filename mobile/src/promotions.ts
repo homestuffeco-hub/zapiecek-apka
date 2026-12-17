@@ -10,12 +10,13 @@ export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'unavail
 export type Promotion = {
   id: string; title: string; body: string; image: string | null; photos: string[];
   serviceId: string | null; variantId: string | null; serviceName: string | null; minutes: number | null;
+  massageDates: string[]; // dni masażu wyznaczone przez właściciela (0051); puste = każdy dzień w okresie promocji
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number;
   price: number; validFrom: string | null; validTo: string | null; maxUses: number | null; used: number; left: number | null;
   dukaty: boolean; visible: boolean; sort: number; state: PromoState;
 };
 export type PromoDraft = {
-  id?: string; title: string; body: string; serviceId: string | null; variantId: string | null;
+  id?: string; title: string; body: string; serviceId: string | null; variantId: string | null; massageDates: string[];
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number; price: number;
   validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean; photos: string[];
 };
@@ -29,6 +30,7 @@ const s = (v: unknown) => (v == null ? null : String(v));
 export const parsePromotion = (r: Raw): Promotion => ({
   id: String(r.id), title: String(r.title ?? ''), body: String(r.body ?? ''), image: s(r.image), photos: ((r.photos as unknown[]) ?? []).map(String),
   serviceId: s(r.serviceId), variantId: s(r.variantId), serviceName: s(r.serviceName), minutes: r.minutes == null ? null : Number(r.minutes),
+  massageDates: ((r.massageDates as unknown[]) ?? []).map(String),
   eveningMode: (r.eveningMode === 'any' || r.eveningMode === 'dates' ? r.eveningMode : 'none') as EveningMode,
   eveningDates: ((r.eveningDates as unknown[]) ?? []).map(String), eveningSeats: Number(r.eveningSeats ?? 1),
   price: Number(r.price ?? 0), validFrom: s(r.validFrom), validTo: s(r.validTo), maxUses: r.maxUses == null ? null : Number(r.maxUses),
@@ -43,6 +45,10 @@ export function validDate(iso: string): boolean {
   const x = new Date(y, m - 1, d);
   return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d;
 }
+// Czy masaż z promocji wolno zarezerwować w tym dniu (tak samo w bazie: book_promotion)
+export const massageDayAllowed = (p: Pick<Promotion, 'massageDates' | 'validFrom' | 'validTo'>, iso: string) =>
+  p.massageDates.length ? p.massageDates.includes(iso) : (!p.validFrom || iso >= p.validFrom) && (!p.validTo || iso <= p.validTo);
+
 // Ile dni wieczorów wczytać, żeby zobaczyć wszystkie z promocji (baza oddaje najwyżej 62 dni naraz).
 export function eveningDaysNeeded(p: Pick<Promotion, 'eveningMode' | 'eveningDates' | 'validTo'>, today: string): number {
   if (p.eveningMode === 'none') return 0;
@@ -102,7 +108,7 @@ export const promoAdmin = {
   async save(d: PromoDraft): Promise<string> {
     noDemo();
     const id = await call<string>('admin_save_promotion', { p: {
-      id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, eveningMode: d.eveningMode,
+      id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, massageDates: d.massageDates, eveningMode: d.eveningMode,
       eveningDates: d.eveningDates, eveningSeats: d.eveningSeats, price: d.price, validFrom: d.validFrom, validTo: d.validTo,
       maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
     } });
@@ -116,9 +122,9 @@ export const promoAdmin = {
 };
 
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {
-  id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
+  id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, massageDates: p.massageDates, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
   eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible, photos: p.photos,
 } : {
-  title: '', body: '', serviceId: null, variantId: null, eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
+  title: '', body: '', serviceId: null, variantId: null, massageDates: [], eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
   validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true, photos: [],
 };

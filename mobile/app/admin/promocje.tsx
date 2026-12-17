@@ -37,7 +37,7 @@ function AdminPromotions() {
             <Text style={[as.body, { fontWeight: '800' }]}>{p.title}</Text>
             <Text style={as.body}>{promoContents(p)} · {p.price} zł</Text>
             <Text style={as.hint}>
-              {[periodText(p), p.eveningMode === 'dates' ? `${p.eveningDates.length} wybranych wieczorów` : p.eveningMode === 'any' ? 'każdy wieczór w okresie' : null,
+              {[periodText(p), p.massageDates.length ? `dni masażu: ${p.massageDates.length}` : null, p.eveningMode === 'dates' ? `${p.eveningDates.length} wybranych wieczorów` : p.eveningMode === 'any' ? 'każdy wieczór w okresie' : null,
                 p.maxUses != null ? `użyto ${p.used} z ${p.maxUses}` : `użyto ${p.used}`].filter(Boolean).join(' · ')}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
