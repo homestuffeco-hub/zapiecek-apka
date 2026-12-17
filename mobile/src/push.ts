@@ -129,6 +129,18 @@ export const pushAdmin = {
     if (getMode() === 'demo') { const c = demoCampaigns.find((x) => x.id === id); if (c && c.status === 'scheduled') c.status = 'cancelled'; return; }
     await call('admin_cancel_push', { p_id: id });
   },
+  // Zmiana zaplanowanej (jeszcze niewysłanej) wiadomości: tytuł, treść, termin.
+  async edit(id: string, p: { title?: string; body?: string; scheduledFor?: Date }) {
+    if (getMode() === 'demo') {
+      const c = demoCampaigns.find((x) => x.id === id);
+      if (!c || c.status !== 'scheduled') throw new ApiError('Tej wiadomości nie da się już zmienić.');
+      if (p.title !== undefined) c.title = p.title.trim();
+      if (p.body !== undefined) c.body = p.body.trim();
+      if (p.scheduledFor) c.scheduledFor = p.scheduledFor.toISOString();
+      return;
+    }
+    await call('admin_edit_push', { p_id: id, p: { ...p, scheduledFor: p.scheduledFor?.toISOString() } });
+  },
   async campaigns(): Promise<Campaign[]> {
     if (getMode() === 'demo') return [...demoCampaigns];
     return ((await call<Record<string, unknown>[]>('admin_push_campaigns')) ?? []).map(parseCampaign);

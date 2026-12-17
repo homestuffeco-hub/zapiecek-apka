@@ -117,6 +117,12 @@ function DayPlan() {
                         what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist}`, price: m.price, pass: m.pass, s: m.settle! }) })} />
                   </View>
                 ) : null}
+                {a.owner && !m.settle?.settled ? (
+                  <Btn kind="link" label="Zmień termin / dane" style={{ alignSelf: 'flex-start' }}
+                    onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
+                      note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId,
+                      what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist} · ${m.room}` } })} />
+                ) : null}
                 {m.phone || m.email ? (
                   <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>
                     {m.phone ? <Btn kind="link" label={`Zadzwoń: ${m.phone}`} onPress={() => Linking.openURL(`tel:${m.phone!.replace(/\s/g, '')}`)} /> : null}

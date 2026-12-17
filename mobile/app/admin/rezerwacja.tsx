@@ -1,0 +1,124 @@
+// Zmiana istniejącej rezerwacji przez właściciela (0041, 0042): masaż — termin, masażysta, gabinet;
+// wieczór — liczba osób i przeniesienie na inny dzień; wydarzenie — liczba osób; każda — imię i notatka.
+// Klient dostaje powiadomienie o zmianie terminu albo liczby osób.
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { roomsOf, useCatalog } from '@/src/catalog';
+import { useDays } from '@/src/clock';
+import { editBooking, moveEveningBooking } from '@/src/owner';
+import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
+
+export default function EditBookingScreen() {
+  return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
+}
+
+type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string };
+
+function EditBooking() {
+  const p = useLocalSearchParams<P>();
+  const cat = useCatalog();
+  const DAYS = useDays(21);
+  const massage = p.kind === 'massage';
+  const evening = p.kind === 'evening';
+  const startDate = p.start ? new Date(p.start) : null;
+  const [name, setName] = useState(p.name ?? '');
+  const [note, setNote] = useState(p.note ?? '');
+  const [seats, setSeats] = useState(Number(p.seats ?? 1) || 1);
+  const [day, setDay] = useState(startDate ? isoDate(startDate) : isoDate(new Date()));
+  const [time, setTime] = useState(startDate ? `${String(startDate.getHours()).padStart(2, '0')}:${String(startDate.getMinutes()).padStart(2, '0')}` : '12:00');
+  const [therapist, setTherapist] = useState<string | null>(p.therapistId ?? null);
+  const [room, setRoom] = useState<string | null>(null);
+  const [moveDay, setMoveDay] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rooms = roomsOf(cat);
+  const therapists = cat.therapists.filter((t) => t.active);
+  const days = massage && !DAYS.some((d) => isoDate(d.date) === day) ? [...DAYS, dayOf(day)] : DAYS;
+
+  const save = () => {
+    if (!p.bookingId) return;
+    const edit: Parameters<typeof editBooking>[1] = {};
+    if (name.trim() !== (p.name ?? '').trim()) edit.forName = name.trim();
+    if (note.trim() !== (p.note ?? '').trim()) edit.note = note.trim();
+    let when: Date | null = null;
+    if (massage) {
+      const m = /^(\d{1,2})[:.](\d{2})$/.exec(time.trim());
+      if (!m || +m[1] > 23 || +m[2] > 59) return notify('Godzina', 'Wpisz godzinę w formie 14:30.');
+      const d0 = dayOf(day).date;
+      when = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), +m[1], +m[2]);
+      if (!startDate || +when !== +startDate) edit.start = when;
+      if (therapist && therapist !== p.therapistId) edit.providerId = therapist;
+      if (room) edit.resourceId = room;
+    } else if (seats !== Number(p.seats ?? 1)) edit.seats = seats;
+    if (!Object.keys(edit).length) return notify('Nic nie zmieniono');
+    const lines = [
+      edit.start ? `Nowy termin: ${formatDateTime(when!)}` : null,
+      edit.providerId ? `Masażysta: ${therapists.find((t) => t.id === edit.providerId)?.name ?? ''}` : null,
+      edit.resourceId ? `Gabinet: ${rooms.find((r) => r.id === edit.resourceId)?.name ?? ''}` : null,
+      edit.seats ? `Liczba osób: ${edit.seats}` : null,
+      edit.forName !== undefined ? `Imię: ${edit.forName || '—'}` : null,
+      edit.note !== undefined ? 'Notatka zmieniona' : null,
+    ].filter(Boolean).join('\n');
+    confirmAsk('Zapisać zmiany?', `${lines}${p.what ? `\n\n${p.what}` : ''}\n\nKlient dostanie powiadomienie o zmianie terminu lub liczby osób.`, 'Zapisz', async () => {
+      setBusy(true);
+      try { await editBooking(p.bookingId!, edit); notify('Zapisano'); router.back(); }
+      catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
+      finally { setBusy(false); }
+    });
+  };
+
+  const move = () => {
+    if (!p.bookingId || !moveDay) return;
+    confirmAsk('Przenieść na inny wieczór?', `${dayLabel(dayOf(moveDay))}. Klient dostanie powiadomienie.`, 'Przenieś', async () => {
+      setBusy(true);
+      try { await moveEveningBooking(p.bookingId!, moveDay); notify('Przeniesiono'); router.back(); }
+      catch (e) { notify('Nie udało się przenieść', (e as Error).message); }
+      finally { setBusy(false); }
+    });
+  };
+
+  return (
+    <View style={as.screen}>
+      <Stack.Screen options={{ title: 'Zmień rezerwację', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
+        <ModeBadge />
+        <Text style={as.h1}>Zmień rezerwację</Text>
+        {p.what ? <Text style={as.hint}>{p.what}</Text> : null}
+
+        {massage ? (
+          <Card>
+            <Label hint="Czas trwania zostaje taki sam. Baza sprawdzi, czy masażysta pracuje i czy gabinet jest wolny.">Termin</Label>
+            <View style={as.wrap}>{days.map((d) => <Pill key={isoDate(d.date)} label={dayLabel(d)} selected={day === isoDate(d.date)} onPress={() => setDay(isoDate(d.date))} />)}</View>
+            <Field label="Godzina" value={time} onChangeText={setTime} placeholder="np. 14:30" keyboardType="numbers-and-punctuation" max={5} />
+            <Label hint="Bez wyboru zostaje bez zmian">Masażysta</Label>
+            <View style={as.wrap}>{therapists.map((t) => <Pill key={t.id} label={t.name} selected={therapist === t.id} onPress={() => setTherapist(t.id)} />)}</View>
+            <Label hint="Bez wyboru zostaje bez zmian">Gabinet</Label>
+            <View style={as.wrap}>{rooms.map((r) => <Pill key={r.id} label={r.name} selected={room === r.id} onPress={() => setRoom(room === r.id ? null : r.id)} />)}</View>
+          </Card>
+        ) : (
+          <Card>
+            <Row right={<Stepper label="Liczba osób" value={seats} step={1} min={1} max={200} format={(v) => String(v)} onChange={setSeats} />}>
+              <Label hint="Baza sprawdzi, czy są wolne miejsca">Liczba osób</Label>
+            </Row>
+          </Card>
+        )}
+
+        <Card>
+          <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
+          <Field label="Notatka (np. telefon)" value={note} onChangeText={setNote} max={500} multiline />
+        </Card>
+        <Btn label={busy ? 'Zapisuję…' : 'Zapisz zmiany'} onPress={busy ? undefined : save} disabled={busy} />
+
+        {evening ? (
+          <Card>
+            <Label hint="Rezerwacja przechodzi na wybrany wieczór, jeśli są tam wolne miejsca">Przenieś na inny wieczór</Label>
+            <View style={as.wrap}>{DAYS.map((d) => <Pill key={isoDate(d.date)} label={dayLabel(d)} selected={moveDay === isoDate(d.date)} onPress={() => setMoveDay(isoDate(d.date))} />)}</View>
+            <Btn label="Przenieś" kind="secondary" onPress={busy || !moveDay ? undefined : move} disabled={busy || !moveDay} />
+          </Card>
+        ) : null}
+      </ScrollView>
+    </View>
+  );
+}

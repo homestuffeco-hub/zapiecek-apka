@@ -78,7 +78,13 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label }: {
                 </View>
               ) : null}
             </View>
-            {g.settle?.settled ? null : <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />}
+            {g.settle?.settled ? null : (
+              <View style={{ alignItems: 'flex-end' }}>
+                <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
+                  kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}` } })} />
+                <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />
+              </View>
+            )}
           </View>
         ))}
         {list?.waiting.length ? (

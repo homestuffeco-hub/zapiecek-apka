@@ -7,6 +7,7 @@ import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin
 import { adjustDukaty, adjustStamps, dukaty, ENTRY_LABEL, loadClientWallet, mult, plDate, zl, type ClientWallet } from '@/src/loyalty';
 import { StampDots } from '@/src/loyalty-ui';
 import { formatDateTime } from '@/src/slots';
+import { updateClient } from '@/src/owner';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ClientWalletScreen() {
@@ -20,7 +21,11 @@ function ClientWalletView() {
   const [pts, setPts] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (id) loadClientWallet(id).then(setW).catch((e) => setError((e as Error).message)); }, [id]);
+  const [editing, setEditing] = useState(false);
+  const [fName, setFName] = useState('');
+  const [fPhone, setFPhone] = useState('');
+  const [fBirth, setFBirth] = useState('');
+  const load =useCallback(() => { if (id) loadClientWallet(id).then(setW).catch((e) => setError((e as Error).message)); }, [id]);
   useEffect(() => { load(); }, [load]);
 
   const adjust = (sign: 1 | -1) => {
@@ -33,6 +38,14 @@ function ClientWalletView() {
       catch (e) { notify('Nie udało się', (e as Error).message); }
       finally { setBusy(false); }
     });
+  };
+  const saveClient = async () => {
+    const birth = fBirth.trim();
+    if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(birth)) return notify('Data urodzenia', 'Wpisz w formie 1980-05-17 albo zostaw puste.');
+    setBusy(true);
+    try { await updateClient(w!.id, { fullName: fName, phone: fPhone, birthDate: birth || null }); setEditing(false); notify('Zapisano'); load(); }
+    catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
+    finally { setBusy(false); }
   };
   const stamp = (d: 1 | -1) => adjustStamps(w!.id, d, d > 0 ? 'Dodane ręcznie' : undefined).then(setW).catch((e) => notify('Nie udało się', (e as Error).message));
 
@@ -53,6 +66,24 @@ function ClientWalletView() {
               <Text style={as.hint}>Portfel Zapiecka{w.therapists.length ? ` · u masażystów: ${w.therapists.map((t) => `${t.name} ${dukaty(t.balance)}, karta ${t.card.count}/${t.card.size}`).join(' · ')}` : ''}</Text>
               <Text style={as.body}>{w.visits} rozliczonych wizyt · zapłacił na miejscu {zl(w.spent)}</Text>
               <Text style={as.hint}>{[w.referredBy ? `polecił(a): ${w.referredBy}` : null, w.friends ? `poleconych osób: ${w.friends}` : null].filter(Boolean).join(' · ') || 'Bez poleceń'}</Text>
+            </Card>
+
+            <Card>
+              <Text style={as.h2}>Dane klienta</Text>
+              {editing ? (
+                <>
+                  <Field label="Imię i nazwisko" value={fName} onChangeText={setFName} max={80} />
+                  <Field label="Telefon" value={fPhone} onChangeText={setFPhone} keyboardType="phone-pad" max={30} />
+                  <Field label="Data urodzenia" hint="RRRR-MM-DD, albo puste" value={fBirth} onChangeText={setFBirth} max={10} placeholder="np. 1980-05-17" />
+                  <Text style={as.hint}>E-mail należy do konta logowania i tu się go nie zmienia.</Text>
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setEditing(false)} />
+                    <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} style={{ flex: 1 }} onPress={busy ? undefined : saveClient} disabled={busy} />
+                  </View>
+                </>
+              ) : (
+                <Btn label="Popraw dane klienta" kind="secondary" onPress={() => { setFName(w.name ?? ''); setFPhone(w.phone ?? ''); setFBirth(w.birthDate ?? ''); setEditing(true); }} />
+              )}
             </Card>
 
             <Card>

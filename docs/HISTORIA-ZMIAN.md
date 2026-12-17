@@ -9,7 +9,11 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - W temacie zmienia tytuł, treść i dział, w odpowiedzi — treść. Wpis dostaje dopisek „edytowano”.
 - Zwykli użytkownicy nie mają edycji (decyzja budującego). Filtr wulgaryzmów i limity długości działają jak przy pisaniu.
 - Baza: migracja `0040_forum_owner_edit.sql` (kolumny `edited_at`, funkcja `admin_forum_edit`), wgrana na żywo i sprawdzona w cofniętej transakcji; Security Advisor bez nowych uwag. Aktualizacja OTA na kanale preview (grupa 4f69a4ab-a768-4118-80d0-b3bc578b0592).
-- Do zrobienia dalej (edycja przez właściciela): przeniesienie/zmiana istniejącej rezerwacji, edycja zaplanowanego powiadomienia, zmiana liczby osób gościa, dane klienta.
+- **Rezerwacje (migracje 0041, 0042):** w Planie dnia przy masażu jest „Zmień termin / dane”: nowy dzień i godzina, inny masażysta, inny gabinet, imię i notatka. Na liście gości wieczoru i wydarzenia jest „Zmień”: liczba osób, imię, notatka, a dla wieczoru także przeniesienie na inny dzień. Baza pilnuje dyżurów, nakładania terminów i wolnych miejsc; klient dostaje powiadomienie. Rozliczonej rezerwacji i opłaconej karnetem nie zmienia się (trzeba cofnąć rozliczenie albo odwołać).
+- **Powiadomienia:** zaplanowaną, jeszcze niewysłaną wiadomość można poprawić (tytuł, treść, termin), a nie tylko odwołać.
+- **Klient:** w portfelu klienta jest „Popraw dane klienta” (imię, telefon, data urodzenia).
+- Sprawdzone na żywej bazie w cofniętej transakcji (przesunięcie, zmiana gabinetu i masażysty, konflikt, przeszłość, poza dyżurem, osoby, przeniesienie wieczoru, powiadomienie, klient).
+- Nadal bez edycji: czas trwania i rodzaj już zarezerwowanego masażu, zmiana ceny rezerwacji. Panel edycji masażysty — osobno, później.
 
 ## 12.12.2026 — pierwsze poprawki od Pawła (włączone)
 

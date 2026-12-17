@@ -102,6 +102,29 @@ export async function deleteTask(id: string) {
   await reloadTasks();
 }
 
+// ---------- edycja rezerwacji przez właściciela (0041, 0042) ----------
+export type BookingEdit = { forName?: string; note?: string; start?: Date; providerId?: string | null; resourceId?: string; seats?: number; sessionId?: string };
+export async function editBooking(bookingId: string, e: BookingEdit) {
+  if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić rezerwacji.');
+  const p: Record<string, unknown> = {};
+  if (e.forName !== undefined) p.forName = e.forName;
+  if (e.note !== undefined) p.note = e.note;
+  if (e.start) p.start = e.start.toISOString();
+  if (e.providerId !== undefined) p.providerId = e.providerId;
+  if (e.resourceId) p.resourceId = e.resourceId;
+  if (e.seats) p.seats = e.seats;
+  if (e.sessionId) p.sessionId = e.sessionId;
+  await call('admin_edit_booking', { p_booking: bookingId, p });
+}
+export async function moveEveningBooking(bookingId: string, day: string) {
+  if (isDemo()) throw new ApiError('W trybie przykładowym nie da się przenieść rezerwacji.');
+  await call('admin_move_evening_booking', { p_booking: bookingId, p_date: day });
+}
+export async function updateClient(clientId: string, c: { fullName?: string; phone?: string; birthDate?: string | null }) {
+  if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić danych klienta.');
+  await call('admin_update_client', { p_client: clientId, p: c });
+}
+
 // ---------- plan dnia ----------
 export async function loadAgenda(day: string): Promise<Agenda> {
   if (isDemo()) return demoAgenda(day);

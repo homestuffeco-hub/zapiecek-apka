@@ -131,7 +131,12 @@ function AdminPush() {
                 dotarła do {c.recipients} os. · na telefon {c.pushed} · w aplikacji {c.inbox}{c.read ? ` · przeczytało ${c.read}` : ''}{c.failed ? ` · błędy ${c.failed}` : ''}
               </Text>
             ) : null}
-            {c.status === 'scheduled' ? <Btn label="Odwołaj" kind="link" onPress={() => cancel(c)} style={{ alignSelf: 'flex-start' }} /> : null}
+            {c.status === 'scheduled' ? (
+              <View style={{ flexDirection: 'row', gap: 14 }}>
+                <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/push-edytuj', params: { id: c.id, title: c.title, body: c.body, at: c.scheduledFor } })} />
+                <Btn label="Odwołaj" kind="link" onPress={() => cancel(c)} />
+              </View>
+            ) : null}
           </Card>
         ))}
       </ScrollView>
