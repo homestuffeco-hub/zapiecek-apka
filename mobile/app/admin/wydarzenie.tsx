@@ -3,18 +3,21 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
 import { eventTypes } from '@/src/event-types';
+import { PhotoEditor } from '@/src/photo-editor';
+import { samePhotos, setPhotos } from '@/src/photos';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
-import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
+import { eventStatusLabel, getSaunaState, reloadEvents, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
-type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string };
-type TypeDefaults = { minutes: number; price: number | null; text: string };
-// domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena i opis — wpisanego opisu nie nadpisują
+type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string; photos: string[] };
+type TypeDefaults = { minutes: number; price: number | null; text: string; photos: string[] };
+// domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena, opis i zdjęcia — wpisanego opisu i dodanych zdjęć nie nadpisują
 const withDefaults = (f: Form, typeId: string, d: TypeDefaults): Form => ({
   ...f, typeId, durationMin: Math.min(Math.max(Math.round(d.minutes / 30) * 30, 30), 12 * 60),
   price: d.price == null ? f.price : String(d.price), description: f.description.trim() ? f.description : d.text,
+  photos: f.photos.length ? f.photos : d.photos,
 });
 const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtDur = (m: number) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
@@ -24,13 +27,13 @@ function fromEvent(e: SaunaEvent): Form {
   return {
     typeId: e.typeId, title: e.title, description: e.description, day: isoDate(e.start),
     startMin: e.start.getHours() * 60 + e.start.getMinutes(), durationMin: Math.round((+e.end - +e.start) / 60_000),
-    capacity: e.capacity, price: e.price == null ? '' : String(e.price),
+    capacity: e.capacity, price: e.price == null ? '' : String(e.price), photos: e.photos,
   };
 }
 function blank(typeId: string): Form {
   const t = new Date();
   const sat = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (((6 - t.getDay() + 7) % 7) || 7)); // najbliższa sobota
-  return { typeId, title: '', description: '', day: isoDate(sat), startMin: 19 * 60, durationMin: 240, capacity: 20, price: '' };
+  return { typeId, title: '', description: '', day: isoDate(sat), startMin: 19 * 60, durationMin: 240, capacity: 20, price: '', photos: [] };
 }
 function toDraft(f: Form, id: string | null): EventDraft | string {
   const title = f.title.trim();
@@ -59,7 +62,7 @@ function AdminEventEdit() {
   const [defaults, setDefaults] = useState<Record<string, TypeDefaults>>({});
   useEffect(() => {
     if (!isNew) return;
-    eventTypes.list().then((l) => setDefaults(Object.fromEntries(l.map((t) => [t.id, { minutes: t.minutes, price: t.price, text: t.description || t.short }])))).catch(() => {});
+    eventTypes.list().then((l) => setDefaults(Object.fromEntries(l.map((t) => [t.id, { minutes: t.minutes, price: t.price, text: t.description || t.short, photos: t.photos }])))).catch(() => {});
   }, [isNew, types]);
   useEffect(() => {
     if (form) return;
@@ -102,7 +105,12 @@ function AdminEventEdit() {
     if (!existing && +draft.start <= Date.now()) return notify('Popraw, zanim zapiszesz', 'Wydarzenie musi być w przyszłości.');
     setSaving(true);
     try {
-      await saunaAdmin.saveEvent(draft);
+      const savedId = await saunaAdmin.saveEvent(draft);
+      // zdjęcia zapisują się osobno (0047); błąd zdjęć nie cofa zapisanego wydarzenia
+      if (form.photos.length || (existing && !samePhotos(form.photos, existing.photos))) {
+        try { await setPhotos('event', savedId, form.photos); await Promise.all([reloadEvents(), reloadOwnerEvents()]); }
+        catch (e) { notify('Wydarzenie zapisane, ale zdjęć nie udało się zapisać', (e as Error).message); }
+      }
       if (existing) { router.back(); return; }
       const when = `${dayLabel(dayOf(isoDate(draft.start)))} o ${formatTime(draft.start)}`;
       confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym wydarzeniu do osób, które chcą wiedzieć o wydarzeniach. Przed wysłaniem zobaczysz ją i poprawisz.',
@@ -153,7 +161,7 @@ function AdminEventEdit() {
             {eventStatusLabel(existing)} · sprzedane {existing.taken} z {existing.capacity}{existing.waiting ? ` · czeka ${existing.waiting}` : ''}
           </Text>
         ) : null}
-        {!editable ? <Text style={as.hint}>To wydarzenie jest {existing?.status === 'cancelled' ? 'odwołane' : 'zakończone'} — nie można go już zmieniać. Możesz je powielić.</Text> : null}
+        {!editable ? <Text style={as.hint}>To wydarzenie jest {existing?.status === 'cancelled' ? 'odwołane' : 'zakończone'}. Termin, limit i rodzaj zostają, ale nazwę, opis, cenę i zdjęcia nadal poprawisz. Możesz je też powielić.</Text> : null}
 
         <Card>
           <Label>Rodzaj</Label>
@@ -161,10 +169,12 @@ function AdminEventEdit() {
             {types.map((t) => <Pill key={t.id} label={t.name} selected={form.typeId === t.id} onPress={() => editable && pickType(t.id)} />)}
           </View>
           <Btn kind="link" label="+ Nowy rodzaj / zarządzaj rodzajami" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/admin/rodzaje-wydarzen')} />
-          <Field label="Nazwa" max={80} value={form.title} editable={editable} onChangeText={(t) => set({ title: t })} placeholder="np. Noc saunowa: ceremonie zapachowe" autoFocus={isNew} />
-          <Field label="Opis" hint="Program, co zabrać, czy jest kolacja…" value={form.description} editable={editable} multiline max={2000}
+          <Field label="Nazwa" max={80} value={form.title} onChangeText={(t) => set({ title: t })} placeholder="np. Noc saunowa: ceremonie zapachowe" autoFocus={isNew} />
+          <Field label="Opis" hint="Program, co zabrać, czy jest kolacja…" value={form.description} multiline max={2000}
             onChangeText={(t) => set({ description: t })} />
         </Card>
+
+        <PhotoEditor photos={form.photos} onChange={(p) => set({ photos: p })} folder="wydarzenia" label="Zdjęcia wydarzenia" />
 
         <Card>
           <Label hint={startDate && endDate ? `${dayLabel(dayOf(form.day))} · ${timeRange(startDate, endDate)}${nextDay ? ' (koniec następnego dnia)' : ''}` : undefined}>Termin</Label>
@@ -205,7 +215,7 @@ function AdminEventEdit() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}><Label hint="Za osobę · puste = do ustalenia, 0 = bezpłatne">Cena biletu</Label></View>
-            <TextInput value={form.price} editable={editable} onChangeText={(t) => set({ price: t.replace(/[^\d.,]/g, '') })} keyboardType="decimal-pad"
+            <TextInput value={form.price} onChangeText={(t) => set({ price: t.replace(/[^\d.,]/g, '') })} keyboardType="decimal-pad"
               placeholder="np. 120" placeholderTextColor="#A99A8C" accessibilityLabel="Cena biletu" style={[as.input, { width: 110, textAlign: 'right' }]} />
             <Text style={as.body}>zł</Text>
           </View>
@@ -224,12 +234,10 @@ function AdminEventEdit() {
           </View>
         ) : null}
       </ScrollView>
-      {editable ? (
-        <BottomBar>
-          <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-          <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
-        </BottomBar>
-      ) : null}
+      <BottomBar>
+        <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
+        <Btn label={saving ? 'Zapisuję…' : 'Zapisz'} onPress={save} disabled={saving} style={{ flex: 2 }} />
+      </BottomBar>
     </View>
   );
 }

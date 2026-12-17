@@ -1,6 +1,7 @@
 // Karta promocji na ekranie Start (klient) — cena pakietu, co zawiera, do kiedy, ile zostało.
 import { Text } from 'react-native';
 import { formatPrice } from './catalog';
+import { CoverImage } from './photo-gallery';
 import { periodText, type Promotion } from './promotions';
 import { C } from './theme';
 import { Button, Card, st } from './ui';
@@ -14,6 +15,7 @@ export function PromoCard({ p, onPress }: { p: Promotion; onPress?: () => void }
   const period = periodText(p);
   return (
     <Card style={{ backgroundColor: C.promo, borderColor: C.promo }}>
+      <CoverImage photos={p.photos} height={140} />
       <Text style={[st.label, { color: C.text }]}>PROMOCJA</Text>
       <Text style={st.h2}>{p.title}</Text>
       <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(p)}</Text>

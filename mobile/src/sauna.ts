@@ -26,6 +26,7 @@ export type SaunaEvent = {
   id: string; typeId: string; type: string; title: string; description: string; start: Date; end: Date;
   capacity: number; taken: number; left: number; price: number | null; cancelled: boolean;
   mine: number; waiting: number; meWaiting: boolean; status: EventStatus;
+  photos: string[]; // ścieżki w koszu „media” (0047); pierwsze = okładka
 };
 export type EventDraft = {
   id?: string | null; typeId: string; title: string; description: string; start: Date; end: Date; capacity: number; price: number | null;
@@ -80,6 +81,7 @@ function parseEvent(r: Raw): SaunaEvent {
     description: String(r.description ?? ''), start: new Date(String(r.start)), end: new Date(String(r.end)),
     capacity: num(r.capacity), taken: num(r.taken), left: num(r.left), price: price(r.price), cancelled: !!r.cancelled,
     mine: num(r.mine), waiting: num(r.waiting), meWaiting: !!r.meWaiting, status: r.status as EventStatus,
+    photos: ((r.photos as unknown[]) ?? []).map(String),
   };
 }
 
@@ -349,7 +351,7 @@ export const saunaAdmin = {
 // ---------- tryb przykładowy (bez połączenia z bazą) ----------
 type DemoTarget = { taken: number; mine: number; waiting: number; meWaiting: boolean; guests: Guest[] };
 type DemoEvening = DemoTarget & { open?: boolean; capacity?: number; override?: boolean; price?: number | null };
-type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type'> & { guests: Guest[] };
+type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type' | 'photos'> & { guests: Guest[] };
 const demo = {
   price: null as number | null,
   capacity: saunaDemo.capacity,
@@ -428,5 +430,5 @@ function demoEvents(): DemoEvent[] {
 function finishDemoEvent(e: DemoEvent, now = new Date()): SaunaEvent {
   const status: EventStatus = e.cancelled ? 'cancelled' : now >= e.end ? 'past' : now >= e.start ? 'started' : e.taken >= e.capacity ? 'full' : 'open';
   const { guests: _g, ...rest } = e;
-  return { ...rest, type: eventTypesDemo.find((x) => x.id === e.typeId)?.name ?? '', left: Math.max(e.capacity - e.taken, 0), status };
+  return { ...rest, type: eventTypesDemo.find((x) => x.id === e.typeId)?.name ?? '', left: Math.max(e.capacity - e.taken, 0), status, photos: [] };
 }

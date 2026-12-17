@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { blankType, draftOfType, eventTypes, type EventTypeDraft, type EventTypeFull } from '@/src/event-types';
+import { PhotoEditor } from '@/src/photo-editor';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function EventTypesScreen() {
@@ -52,11 +53,17 @@ function EventTypes() {
             </Row>
             <Field label="Domyślna cena biletu (zł)" hint="Puste = bez ceny, wpiszesz przy wydarzeniu" value={d.price} onChangeText={(v) => upd({ price: v })} keyboardType="decimal-pad" max={8} />
             <ToggleRow label="Widoczny przy dodawaniu wydarzeń" hint="Wyłącz, żeby schować rodzaj bez usuwania" value={d.visible} onChange={(v) => upd({ visible: v })} />
+          </Card>
+        ) : null}
+        {d ? (
+          <>
+            <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="rodzaje" label="Zdjęcia rodzaju"
+              hint="Podpowiadają się w każdym nowym wydarzeniu tego rodzaju (przy wydarzeniu możesz je zmienić). Pierwsze zdjęcie jest okładką." />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setD(null)} />
               <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} style={{ flex: 1 }} onPress={busy ? undefined : save} disabled={busy} />
             </View>
-          </Card>
+          </>
         ) : null}
 
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}

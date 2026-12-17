@@ -1,17 +1,18 @@
 // Rodzaje wydarzeń zarządzane przez właściciela (0045): dodaj, zmień, ukryj, kolejność, usuń (archiwum, gdy była historia).
 import { ApiError, call, getMode } from './backend';
+import { setPhotos } from './photos';
 import { reloadEvents, type Raw } from './sauna';
 
 export type EventTypeFull = {
   id: string; name: string; short: string; description: string; minutes: number; price: number | null;
-  health: boolean; visible: boolean; events: number; upcoming: number;
+  health: boolean; visible: boolean; events: number; upcoming: number; photos: string[];
 };
-export type EventTypeDraft = { id?: string; name: string; short: string; description: string; minutes: number; price: string; health: boolean; visible: boolean };
+export type EventTypeDraft = { id?: string; name: string; short: string; description: string; minutes: number; price: string; health: boolean; visible: boolean; photos: string[] };
 
 const parse = (r: Raw): EventTypeFull => ({
   id: String(r.id), name: String(r.name ?? ''), short: String(r.short ?? ''), description: String(r.description ?? ''),
   minutes: Number(r.minutes ?? 120), price: r.price == null ? null : Number(r.price), health: !!r.health, visible: r.visible !== false,
-  events: Number(r.events ?? 0), upcoming: Number(r.upcoming ?? 0),
+  events: Number(r.events ?? 0), upcoming: Number(r.upcoming ?? 0), photos: ((r.photos as unknown[]) ?? []).map(String),
 });
 const noDemo = () => { if (getMode() === 'demo') throw new ApiError('W trybie przykładowym nie da się zmieniać rodzajów wydarzeń.'); };
 
@@ -26,6 +27,7 @@ export const eventTypes = {
       id: d.id ?? null, name: d.name, short: d.short, description: d.description, minutes: d.minutes,
       price: d.price.trim() === '' ? null : Number(d.price.replace(',', '.')), health: d.health, visible: d.visible,
     } });
+    await setPhotos('type', id, d.photos); // zdjęcia rodzaju (0047) — podpowiadają się w nowych wydarzeniach
     await reloadEvents().catch(() => {});
     return id;
   },
@@ -39,7 +41,8 @@ export const eventTypes = {
 };
 
 // Oświadczenie o braku przeciwwskazań klient i tak potwierdza przy każdym wydarzeniu — nowy rodzaj domyślnie je wymaga.
-export const blankType = (): EventTypeDraft => ({ name: '', short: '', description: '', minutes: 120, price: '', health: true, visible: true });
+export const blankType = (): EventTypeDraft => ({ name: '', short: '', description: '', minutes: 120, price: '', health: true, visible: true, photos: [] });
 export const draftOfType = (t: EventTypeFull): EventTypeDraft => ({
   id: t.id, name: t.name, short: t.short, description: t.description, minutes: t.minutes, price: t.price == null ? '' : String(t.price), health: t.health, visible: t.visible,
+  photos: t.photos,
 });

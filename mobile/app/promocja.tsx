@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useAvailability } from '@/src/availability';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays } from '@/src/clock';
+import { PhotoGallery } from '@/src/photo-gallery';
 import { promoContents } from '@/src/promo-ui';
 import { bookPromotion, periodText, usePromotions } from '@/src/promotions';
 import { useSauna } from '@/src/sauna';
@@ -98,6 +99,7 @@ function PromotionBooking({ promoId }: { promoId: string }) {
       <Stack.Screen options={{ title: 'Promocja', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
       <ScrollView contentContainerStyle={st.content}>
         <Card style={{ backgroundColor: C.promo, borderColor: C.promo }}>
+          <PhotoGallery photos={promo.photos} />
           <Text style={st.h1}>{promo.title}</Text>
           <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(promo)}</Text>
           {promo.body ? <Text style={st.muted}>{promo.body}</Text> : null}

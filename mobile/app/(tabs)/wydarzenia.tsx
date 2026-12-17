@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
@@ -115,6 +116,7 @@ export default function EventsScreen() {
                   <Text style={st.h2}>{e.title}</Text>
                 </View>
               </View>
+              {e.photos.length ? (open ? <PhotoGallery photos={e.photos} /> : <CoverImage photos={e.photos} height={140} />) : null}
               {e.description ? <Text style={st.muted} numberOfLines={open ? undefined : 2}>{e.description}</Text> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={{ color: e.status === 'open' ? C.text : C.danger, fontWeight: '700', flex: 1 }}>{leftText(e)}</Text>

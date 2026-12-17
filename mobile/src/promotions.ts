@@ -2,12 +2,13 @@
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { setPhotos } from './photos';
 import type { Raw } from './sauna';
 
 export type EveningMode = 'none' | 'any' | 'dates';
 export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'hidden';
 export type Promotion = {
-  id: string; title: string; body: string; image: string | null;
+  id: string; title: string; body: string; image: string | null; photos: string[];
   serviceId: string | null; variantId: string | null; serviceName: string | null; minutes: number | null;
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number;
   price: number; validFrom: string | null; validTo: string | null; maxUses: number | null; used: number; left: number | null;
@@ -16,7 +17,7 @@ export type Promotion = {
 export type PromoDraft = {
   id?: string; title: string; body: string; serviceId: string | null; variantId: string | null;
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number; price: number;
-  validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean;
+  validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean; photos: string[];
 };
 
 export const STATE_LABEL: Record<PromoState, string> = {
@@ -26,7 +27,7 @@ export const MODE_LABEL: Record<EveningMode, string> = { none: 'Bez wieczoru w s
 
 const s = (v: unknown) => (v == null ? null : String(v));
 export const parsePromotion = (r: Raw): Promotion => ({
-  id: String(r.id), title: String(r.title ?? ''), body: String(r.body ?? ''), image: s(r.image),
+  id: String(r.id), title: String(r.title ?? ''), body: String(r.body ?? ''), image: s(r.image), photos: ((r.photos as unknown[]) ?? []).map(String),
   serviceId: s(r.serviceId), variantId: s(r.variantId), serviceName: s(r.serviceName), minutes: r.minutes == null ? null : Number(r.minutes),
   eveningMode: (r.eveningMode === 'any' || r.eveningMode === 'dates' ? r.eveningMode : 'none') as EveningMode,
   eveningDates: ((r.eveningDates as unknown[]) ?? []).map(String), eveningSeats: Number(r.eveningSeats ?? 1),
@@ -89,6 +90,7 @@ export const promoAdmin = {
       eveningDates: d.eveningDates, eveningSeats: d.eveningSeats, price: d.price, validFrom: d.validFrom, validTo: d.validTo,
       maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible,
     } });
+    await setPhotos('promotion', id, d.photos); // zdjęcia promocji (0047)
     await reloadPromotions();
     return id;
   },
@@ -99,8 +101,8 @@ export const promoAdmin = {
 
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {
   id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
-  eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible,
+  eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible, photos: p.photos,
 } : {
   title: '', body: '', serviceId: null, variantId: null, eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
-  validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true,
+  validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true, photos: [],
 };

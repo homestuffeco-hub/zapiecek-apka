@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { isBookable, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
+import { PhotoEditor } from '@/src/photo-editor';
 import { draftOf, MODE_LABEL, promoAdmin, type EveningMode, type PromoDraft } from '@/src/promotions';
 import { dayLabel, isoDate } from '@/src/slots';
 import { notify } from '@/src/ui';
@@ -63,6 +64,8 @@ function AdminPromotion() {
           <Field label="Opis" hint="Opcjonalnie — widoczny na karcie" value={d.body} onChangeText={(v) => upd({ body: v })} max={1000} multiline />
           <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />
         </Card>
+
+        <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="promocje" label="Zdjęcia promocji" />
 
         <Card>
           <Label hint="Bez wyboru promocja ma tylko wieczór w saunie">Masaż</Label>

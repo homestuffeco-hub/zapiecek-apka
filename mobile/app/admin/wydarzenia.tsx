@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
+import { CoverImage } from '@/src/photo-gallery';
 import { eventStatusLabel, reloadOwnerEvents, useSauna, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, timeRange } from '@/src/slots';
 
@@ -22,7 +23,8 @@ function AdminEvents() {
   const row = (e: SaunaEvent) => (
     <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Edytuj ${e.title}`} onPress={() => open(e.id)}>
       <Card style={{ gap: 4, paddingVertical: 10, opacity: e.status === 'cancelled' || e.status === 'past' ? 0.65 : 1 }}>
-        <Text style={as.hint}>{dayLabel(dayOf(isoDate(e.start)))} · {timeRange(e.start, e.end)} · {e.type}</Text>
+        {e.photos.length ? <CoverImage photos={e.photos} height={90} /> : null}
+        <Text style={as.hint}>{dayLabel(dayOf(isoDate(e.start)))} · {timeRange(e.start, e.end)} · {e.type}{e.photos.length ? ` · ${e.photos.length} zdj.` : ''}</Text>
         <Text style={[as.body, { fontWeight: '700' }]}>{e.title}</Text>
         <Text style={[as.hint, { color: e.status === 'open' ? A.ok : e.status === 'cancelled' ? A.danger : A.accent }]}>
           {eventStatusLabel(e)} · {e.taken}/{e.capacity} miejsc{e.waiting ? ` · czeka ${e.waiting}` : ''}{e.price != null ? ` · ${formatPrice(e.price)}` : ''}
