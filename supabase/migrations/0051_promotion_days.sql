@@ -162,8 +162,8 @@ begin
     end if;
   end if;
   if pr.service_id is not null and (p_resource is null or p_start is null) then raise exception 'Wybierz dzień i godzinę masażu.'; end if;
-  if pr.service_id is not null and case when cardinality(pr.massage_dates) > 0 then not (v_mday = any (pr.massage_dates))
-       else coalesce(v_mday < pr.valid_from, false) or coalesce(v_mday > pr.valid_to, false) end then
+  if pr.service_id is not null and (case when cardinality(pr.massage_dates) > 0 then not (v_mday = any (pr.massage_dates))
+       else coalesce(v_mday < pr.valid_from, false) or coalesce(v_mday > pr.valid_to, false) end) then
     raise exception 'W tej promocji nie ma masażu w tym dniu — wybierz dzień z kalendarza.';
   end if;
 
