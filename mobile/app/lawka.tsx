@@ -14,7 +14,7 @@ export default function ForumScreen() {
   const { home, topics, section } = useForum();
   const [rules, setRules] = useState(false);
   useFocusEffect(useCallback(() => {
-    loadForum().catch((e) => notify('Nie udało się wczytać Ławki', (e as Error).message));
+    loadForum().catch((e) => notify('Nie udało się wczytać forum', (e as Error).message));
     loadTopics(section).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.me?.id]));
@@ -28,16 +28,16 @@ export default function ForumScreen() {
 
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Ławka', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+      <Stack.Screen options={{ title: 'Ławka-forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Ławka 💬</Text>
+        <Text style={st.h1}>Ławka-forum 💬</Text>
         <Text style={st.muted}>Rozmowy gości Zapiecka — jak na ławce między wejściami do sauny. Czytać może każdy, pisać — po zalogowaniu.</Text>
-        {home && !home.enabled ? <Card><Text style={st.body}>Ławka jest chwilowo zamknięta. Zajrzyj wkrótce!</Text></Card> : null}
+        {home && !home.enabled ? <Card><Text style={st.body}>Ławka-forum jest chwilowo zamknięta. Zajrzyj wkrótce!</Text></Card> : null}
         {home?.owner ? (
-          <TextLink label={`Moderacja Ławki${home.reports ? ` — ${home.reports} ${plural(home.reports, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')}` : ''} ›`} onPress={() => router.push('/admin/lawka')} />
+          <TextLink label={`Moderacja forum${home.reports ? ` — ${home.reports} ${plural(home.reports, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')}` : ''} ›`} onPress={() => router.push('/admin/lawka')} />
         ) : null}
         <Pressable accessibilityRole="button" onPress={() => setRules(!rules)}>
-          <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{rules ? 'Zasady Ławki ▴' : 'Zasady Ławki ▾'}</Text>
+          <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{rules ? 'Zasady forum ▴' : 'Zasady forum ▾'}</Text>
         </Pressable>
         {rules && home ? (
           <Card>

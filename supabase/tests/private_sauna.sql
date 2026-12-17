@@ -7,7 +7,8 @@ insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-00
 \set OWNER '00000000-0000-0000-0000-00000000a001'
 \set A '00000000-0000-0000-0000-00000000c001'
 \set B '00000000-0000-0000-0000-00000000c002'
--- dzień za tydzień (wtorek), poza wieczorem 17–23: 12:00–15:00
+-- dzień za tydzień (wtorek). Od 0039 wynajem jest możliwy tylko w dniu, w którym właściciel zamknął wieczór,
+-- i tylko w godzinach tego dnia (17–23): Jan 17:00–20:00, Ala 20:00–23:00.
 select (pg_temp.next_dow(2) + 7)::text as d \gset
 
 -- ---------- kalkulator (funkcja wewnętrzna, sprawdzana jako właściciel bazy) ----------
@@ -34,6 +35,11 @@ select pg_temp.expect_error($q$select rental_quote('{dry,dry}', 4, 0)$q$, 'raz',
 
 \c - tester
 \ir _helpers.sql
+-- właściciel zamyka wieczór tego dnia (0039) — dopiero wtedy można prosić o wynajem
+set role authenticated;
+set test.uid = :'OWNER';
+select admin_set_sauna_evening(:'d'::date, false) as closed \gset
+reset role; reset test.uid;
 -- ---------- klient bez logowania ----------
 set role anon;
 select pg_temp.check(jsonb_array_length(app_rental()->'packages') = 3 and app_rental()->>'openFrom' = '10:00', 'cennik widoczny bez logowania (3 pozycje)');
@@ -45,14 +51,14 @@ select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": 
   'najpóźniej o 20:00', 'koniec po godzinach wynajmu — odrzucone');
 select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "12:00", "name": "Jan", "phone": "600100200"}')$q$,
   (now() at time zone 'Europe/Warsaw')::date), 'h wcześniej', 'za późno na prośbę (mniej niż 24 h)');
-select pg_temp.check((submit_private_sauna(format('{"packages": ["wet", "jacuzzi"], "people": 4, "whisks": 3, "date": "%s", "time": "12:00", "name": "Jan Gość", "phone": "600 100 200"}', :'d')::jsonb)->>'total')::numeric = 610,
+select pg_temp.check((submit_private_sauna(format('{"packages": ["wet", "jacuzzi"], "people": 4, "whisks": 3, "date": "%s", "time": "17:00", "name": "Jan Gość", "phone": "600 100 200"}', :'d')::jsonb)->>'total')::numeric = 610,
   'prośba bez konta: mokra 250 + 2 witki 50 + 1 witka 10 + jacuzzi 300 = 610 zł');
 reset role;
 
 -- ---------- klientka z kontem ----------
 set role authenticated;
 set test.uid = :'A';
-select (submit_private_sauna(format('{"packages": ["dry"], "people": 11, "date": "%s", "time": "16:00", "name": "Ala Nowak", "phone": "+48 600 700 800", "message": "Urodziny"}', :'d')::jsonb)->>'id') as ra \gset
+select (submit_private_sauna(format('{"packages": ["dry"], "people": 11, "date": "%s", "time": "20:00", "name": "Ala Nowak", "phone": "+48 600 700 800", "message": "Urodziny"}', :'d')::jsonb)->>'id') as ra \gset
 select pg_temp.check(jsonb_array_length(app_my_rentals()) = 1 and app_my_rentals()->0->>'status' = 'new' and (app_my_rentals()->0->>'quote')::numeric = 600,
   'Ala widzi swoją prośbę: czeka, 600 zł (11. osoba gratis)');
 select pg_temp.expect_error($q$select admin_inquiries()$q$, 'Tylko właściciel', 'klient nie widzi cudzych zapytań');
@@ -65,7 +71,7 @@ select pg_temp.expect_error(format('select cancel_my_rental_request(%L)', :'ra')
 set test.uid = :'OWNER';
 select pg_temp.check((select count(*) from jsonb_array_elements(admin_inquiries()) e where e->>'kind' = 'sauna') = 2, 'właściciel widzi 2 prośby o saunę');
 select pg_temp.check(exists (select 1 from jsonb_array_elements(admin_inquiries()) e where e->>'id' = :'ra' and e->'packages'->0->>'name' = 'Duża sauna sucha'
-  and (e->>'quote')::numeric = 600 and e->>'when' like '%16:00–19:00'), 'prośba z pozycjami, ceną i godzinami');
+  and (e->>'quote')::numeric = 600 and e->>'when' like '%20:00–23:00'), 'prośba z pozycjami, ceną i godzinami');
 select pg_temp.check((select admin_accept_inquiry(:'ra', lower(q.wanted), upper(q.wanted)) is not null from venue_inquiries q where q.id = :'ra'), 'właściciel potwierdza termin');
 select pg_temp.check((select price from venue_inquiries where id = :'ra') = 600, 'cena z kalkulatora zapisana jako cena wynajmu');
 select pg_temp.check((select count(*) from resource_reservations rr join venue_inquiries q on q.booking_id = rr.booking_id
@@ -84,14 +90,14 @@ set role anon;
 select pg_temp.check(app_rental()->'packages'->2->>'price' = '350', 'klienci widzą nową cenę');
 select pg_temp.check(jsonb_array_length(app_rental()->'busy') = 1, 'zajęty termin widoczny w kalendarzu (bez danych klienta)');
 select pg_temp.check(not (app_rental()->'busy'->0 ? 'name'), 'zajęty termin bez nazwiska');
-select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["jacuzzi"], "people": 2, "date": "%s", "time": "17:00", "name": "Ewa", "phone": "600100300"}')$q$, :'d'),
+select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["jacuzzi"], "people": 2, "date": "%s", "time": "20:00", "name": "Ewa", "phone": "600100300"}')$q$, :'d'),
   'zajęty', 'nakładający się termin — odrzucony');
 reset role;
 
 -- wieczór w saunie w czasie wynajmu: zapis niemożliwy
 set role authenticated;
 set test.uid = :'B';
-select pg_temp.expect_error(format('select book_sauna_evening(%L, 1)', :'d'), 'wynajęty', 'wieczór w saunie w czasie wynajmu — zablokowany');
+select pg_temp.expect_error(format('select book_sauna_evening(%L, 1)', :'d'), 'nieczynna', 'dzień wynajmu: wieczór zamknięty — zapis niemożliwy');
 -- wycofanie po potwierdzeniu — tylko telefonicznie
 set test.uid = :'A';
 select pg_temp.expect_error(format('select cancel_my_rental_request(%L)', :'ra'), 'zadzwoń', 'potwierdzonej prośby klient nie wycofa sam');

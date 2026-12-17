@@ -8,6 +8,8 @@ import { isBookable, useCatalog } from '@/src/catalog';
 import { plural, seatsLeft } from '@/src/plural';
 import { useContent } from '@/src/content';
 import { PostCard } from '@/src/content-ui';
+import { PromoCard } from '@/src/promo-ui';
+import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { useInbox } from '@/src/push';
 import { eventDuring, nextEvent, useSauna } from '@/src/sauna';
 import { notOver, retry, useSession, type MyBooking } from '@/src/session';
@@ -23,7 +25,7 @@ const shortcuts = [
   { label: 'Sauna', to: '/o-saunie' },
   { label: 'Karnety', to: '/karnety' },
   { label: 'Bony 🎁', to: '/bony' },
-  { label: 'Ławka 💬', to: '/lawka' },
+  { label: 'Ławka-forum 💬', to: '/lawka' },
 ] as const;
 
 const visitTitle = (v: MyBooking) =>
@@ -41,6 +43,7 @@ export default function StartScreen() {
   const cat = useCatalog();
   const { sauna, events } = useSauna();
   const { posts } = useContent();
+  const promos = usePromotions();
   const { unread } = useInbox();
   const wallet = useWallet();
   const next = nextEvent(events);
@@ -51,7 +54,7 @@ export default function StartScreen() {
   const offer = cat.services.filter(isBookable).length;
   const { panels } = useHomeLayout();
   // wejście na ekran: świeży układ od właściciela
-  useFocusEffect(useCallback(() => { loadHomeLayout(); }, []));
+  useFocusEffect(useCallback(() => { loadHomeLayout(); reloadPromotions(); }, []));
 
   const linkCard = (label: string, title: string, action: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" onPress={onPress}>
@@ -117,9 +120,14 @@ export default function StartScreen() {
           </View>
         );
       case 'promocje':
-        return posts.slice(0, 3).map((post) => (
-          <PostCard key={post.id} p={post} onCta={post.ctaTarget ? () => router.push(post.ctaTarget as '/masaz') : undefined} />
-        ));
+        return (
+          <>
+            {promos.list.map((pr) => <PromoCard key={pr.id} p={pr} onPress={() => router.push({ pathname: '/promocja', params: { id: pr.id } })} />)}
+            {posts.slice(0, 3).map((post) => (
+              <PostCard key={post.id} p={post} onCta={post.ctaTarget ? () => router.push(post.ctaTarget as '/masaz') : undefined} />
+            ))}
+          </>
+        );
       case 'wydarzenia':
         return next ? (
           <>

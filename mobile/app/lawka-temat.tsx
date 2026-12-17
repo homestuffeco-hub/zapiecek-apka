@@ -62,7 +62,7 @@ export default function ThreadScreen() {
   };
   const input = { borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 } as const;
 
-  const header = <Stack.Screen options={{ title: 'Ławka', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
+  const header = <Stack.Screen options={{ title: 'Ławka-forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!t) return <View style={[st.screen, st.content]}>{header}<Text style={st.muted}>{error ?? 'Wczytuję…'}</Text></View>;
 
   const items: Item[] = [
@@ -136,7 +136,7 @@ export default function ThreadScreen() {
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (
             <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na Ławce, a ten wpis zostanie ukryty.', 'Zablokuj',
-              () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad Ławki'), 'Zablokowano na 7 dni'))} />
+              () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad forum'), 'Zablokowano na 7 dni'))} />
           ) : null}
         </View>
       ) : null}

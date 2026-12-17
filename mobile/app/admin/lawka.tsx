@@ -8,7 +8,7 @@ import { plural } from '@/src/plural';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ForumAdminScreen() {
-  return <OwnerGate title="Ławka"><ForumAdmin /></OwnerGate>;
+  return <OwnerGate title="Ławka-forum"><ForumAdmin /></OwnerGate>;
 }
 
 function ForumAdmin() {
@@ -38,12 +38,12 @@ function ForumAdmin() {
 
   return (
     <View style={as.screen}>
-      <Stack.Screen options={{ title: 'Ławka — moderacja', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <Stack.Screen options={{ title: 'Ławka-forum — moderacja', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.hint}>Wpis zgłoszony przez 3 różne osoby ukrywa się sam i czeka na Twoją decyzję. Filtr słów i blokada linków działają automatycznie.
           Na Ławce piszesz jako „Sauna Zapiecek” — przełącznik przy odpowiedzi.</Text>
-        <Btn kind="secondary" label="Otwórz Ławkę ›" onPress={() => router.push('/lawka')} />
+        <Btn kind="secondary" label="Otwórz forum ›" onPress={() => router.push('/lawka')} />
 
         <Text style={as.h2}>Zgłoszenia{reports ? ` (${reports.length})` : ''}</Text>
         {reports?.map((r) => (
@@ -57,7 +57,7 @@ function ForumAdmin() {
               <Pill label="Ukryj" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'hide'), 'Ukryto')} />
               <Pill label="Zostaw — w porządku" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'keep'), 'Wpis zostaje')} />
               <Pill label="Zablokuj autora (7 dni)" tone="danger" onPress={() => confirmAsk(`Zablokować: ${r.author}?`, 'Przez 7 dni nie napisze nic na Ławce, a wpis zostanie ukryty.', 'Zablokuj',
-                () => act(() => forumAdmin.ban(r.kind, r.id, 7, 'Naruszenie zasad Ławki'), 'Zablokowano'))} />
+                () => act(() => forumAdmin.ban(r.kind, r.id, 7, 'Naruszenie zasad forum'), 'Zablokowano'))} />
               <Pill label="Zobacz temat" onPress={() => router.push({ pathname: '/lawka-temat', params: { id: r.topicId } })} />
             </View>
           </Card>
@@ -81,8 +81,8 @@ function ForumAdmin() {
           <>
             <Text style={as.h2}>Ustawienia</Text>
             <Card>
-              <ToggleRow label="Ławka otwarta" hint="Zamknięta: klienci nie piszą (czytać mogą)" value={cfg.enabled} onChange={(v) => setCfg({ ...cfg, enabled: v })} />
-              <Field label="Zasady Ławki" value={cfg.rules} max={2000} multiline onChangeText={(v) => setCfg({ ...cfg, rules: v })} />
+              <ToggleRow label="Forum otwarte" hint="Zamknięta: klienci nie piszą (czytać mogą)" value={cfg.enabled} onChange={(v) => setCfg({ ...cfg, enabled: v })} />
+              <Field label="Zasady forum" value={cfg.rules} max={2000} multiline onChangeText={(v) => setCfg({ ...cfg, rules: v })} />
               <Field label="Słowa niedozwolone" hint="po przecinku; wulgaryzmy filtrujemy i tak" value={words} onChangeText={setWords} />
             </Card>
             <Label hint="Nazwy działów widzą klienci. Usunięty dział — jego tematy zostają w „Najnowszych”.">Działy</Label>
@@ -94,7 +94,7 @@ function ForumAdmin() {
               </Card>
             ))}
             {cfg.sections.length < 12 ? <Btn kind="secondary" label="+ Dodaj dział" onPress={() => setCfg({ ...cfg, sections: [...cfg.sections, { key: '', name: '', description: '' }] })} /> : null}
-            <Btn label={busy ? 'Zapisuję…' : 'Zapisz ustawienia Ławki'} disabled={busy} onPress={save} />
+            <Btn label={busy ? 'Zapisuję…' : 'Zapisz ustawienia forum'} disabled={busy} onPress={save} />
           </>
         ) : null}
       </ScrollView>

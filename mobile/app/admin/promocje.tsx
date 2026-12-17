@@ -1,0 +1,55 @@
+// Panel → Promocje (0044): właściciel sam dodaje, edytuje, ukrywa, kopiuje i usuwa promocje (dowolna liczba).
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { promoContents } from '@/src/promo-ui';
+import { periodText, promoAdmin, STATE_LABEL, type Promotion } from '@/src/promotions';
+import { confirmAsk, notify } from '@/src/ui';
+
+export default function AdminPromotionsScreen() {
+  return <OwnerGate title="Promocje"><AdminPromotions /></OwnerGate>;
+}
+
+function AdminPromotions() {
+  const [list, setList] = useState<Promotion[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => { promoAdmin.list().then((l) => { setList(l); setError(null); }).catch((e) => setError((e as Error).message)); }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+  const act = async (fn: () => Promise<unknown>, ok?: string) => {
+    try { await fn(); if (ok) notify(ok); load(); } catch (e) { notify('Nie udało się', (e as Error).message); }
+  };
+
+  return (
+    <View style={as.screen}>
+      <Stack.Screen options={{ title: 'Promocje', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <ScrollView contentContainerStyle={as.content}>
+        <ModeBadge />
+        <Text style={as.h1}>Promocje</Text>
+        <Text style={as.hint}>Pakiety masaż i/lub wieczór w saunie w jednej cenie. Sam ustawiasz masaż, wieczory, cenę, daty, limit i dukaty — i zmieniasz to, kiedy chcesz.</Text>
+        <Btn label="+ Nowa promocja" onPress={() => router.push('/admin/promocja')} />
+        {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
+        {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
+        {list && !list.length ? <Text style={as.hint}>Nie ma jeszcze żadnej promocji.</Text> : null}
+        {(list ?? []).map((p) => (
+          <Card key={p.id} style={{ gap: 4, opacity: p.state === 'live' ? 1 : 0.75 }}>
+            <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}{p.dukaty ? '' : ' · bez dukatów'}</Text>
+            <Text style={[as.body, { fontWeight: '800' }]}>{p.title}</Text>
+            <Text style={as.body}>{promoContents(p)} · {p.price} zł</Text>
+            <Text style={as.hint}>
+              {[periodText(p), p.eveningMode === 'dates' ? `${p.eveningDates.length} wybranych wieczorów` : p.eveningMode === 'any' ? 'każdy wieczór w okresie' : null,
+                p.maxUses != null ? `użyto ${p.used} z ${p.maxUses}` : `użyto ${p.used}`].filter(Boolean).join(' · ')}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+              <Btn kind="link" label="Edytuj" onPress={() => router.push({ pathname: '/admin/promocja', params: { id: p.id } })} />
+              <Btn kind="link" label={p.visible ? 'Ukryj' : 'Pokaż'} onPress={() => act(() => promoAdmin.setVisible(p.id, !p.visible))} />
+              <Btn kind="link" label="Kopiuj" onPress={() => act(() => promoAdmin.duplicate(p.id), 'Kopia jest ukryta — popraw ją i pokaż.')} />
+              <Btn kind="link" label="Usuń" onPress={() => confirmAsk('Usunąć promocję?', p.used ? 'Ma już rezerwacje — trafi do archiwum, historia zostaje.' : 'Zniknie na zawsze.', 'Usuń',
+                () => act(async () => { const r = await promoAdmin.remove(p.id); notify(r === 'archived' ? 'Przeniesiono do archiwum' : 'Usunięto'); }))} />
+            </View>
+          </Card>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}

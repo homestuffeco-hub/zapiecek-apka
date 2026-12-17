@@ -8,6 +8,7 @@ import { tickClock } from './clock';
 import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
+import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 import { registerForPush } from './notifications';
 import { reloadInbox } from './push';
@@ -103,7 +104,7 @@ export async function bootstrap() {
   load = async () => {
     const { isOwner } = await refreshSession();
     try {
-      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), loadShop().catch(() => {}), loadPassShop().catch(() => {})]);
+      await Promise.all([reloadCatalog(isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), reloadPromotions().catch(() => {}), loadShop().catch(() => {}), loadPassShop().catch(() => {})]);
       lastFresh = Date.now();
       set({ ready: true, mode: getMode(), error: null });
     } catch (e) {

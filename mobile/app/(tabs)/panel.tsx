@@ -110,7 +110,8 @@ function OwnerPanel() {
   ] as const;
   const tiles3 = [
     { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
-    { label: 'Ławka', sub: 'forum: zgłoszenia, działy, zasady', to: '/admin/lawka' },
+    { label: 'Promocje', sub: 'pakiety, ceny, daty, limity', to: '/admin/promocje' },
+    { label: 'Ławka-forum', sub: 'zgłoszenia, działy, zasady', to: '/admin/lawka' },
     { label: 'Blog — wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
     { label: 'Ekran główny', sub: 'kolejność i własne panele', to: '/admin/panele' },
     { label: 'Opis sauny', sub: 'tekst i zdjęcia', to: '/admin/o-saunie' },

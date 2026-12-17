@@ -5,6 +5,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export PGOPTIONS="${PGOPTIONS:-} -c client_min_messages=warning"
+# Windows (sh z GitHub Desktop) nie ma `seq`
+command -v seq >/dev/null 2>&1 || seq() { local i=$1; while [ "$i" -le "$2" ]; do echo "$i"; i=$((i + 1)); done; }
 fresh() { # $1 = baza, $2 = 1 gdy wgrać katalog startowy
   psql -q -d postgres -c "drop database if exists $1" -c "create database $1" >/dev/null || exit 1
   psql -q -d "$1" -v ON_ERROR_STOP=1 -f tests/auth_shim.sql >/dev/null || exit 1
@@ -67,7 +69,7 @@ for i in $(seq 1 10); do
   PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1" psql -q -At -U tester -d zapiecek_t12 -c "select admin_redeem_voucher('$vid', 50)" >/dev/null 2>&1 &
 done
 wait
-red=$(psql -At -d zapiecek_t12 -c "select count(*) || ' realizacji, zostało ' || (select balance from vouchers where id = '$vid') || ' zł' from voucher_redemptions where voucher_id = '$vid'")
+red=$(psql -At -d zapiecek_t12 -c "select count(*) || ' realizacji, zostalo ' || (select balance from vouchers where id = '$vid') || ' zł' from voucher_redemptions where voucher_id = '$vid'")
 echo "równoległe realizacje bonu 200 zł po 50 zł: $red (oczekiwane 4 realizacji, zostało 0.00 zł)"
 fresh zapiecek_t13 1
 out=$(psql -d zapiecek_t13 -f tests/review_fixes.sql 2>&1)
@@ -93,7 +95,7 @@ for i in $(seq 1 10); do
   PGOPTIONS="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e2" psql -q -At -U tester -d zapiecek_t14 -c "select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + $i, 1, null, '$pid')" >/dev/null 2>&1 &
 done
 wait
-res=$(psql -At -d zapiecek_t14 -c "select (select count(*) from bookings where status = 'confirmed') || ' rezerwacji, zostało ' || pass_left('$pid') || ' wejść'")
+res=$(psql -At -d zapiecek_t14 -c "select (select count(*) from bookings where status = 'confirmed') || ' rezerwacji, zostalo ' || pass_left('$pid') || ' wejść'")
 echo "równoległe rezerwacje karnetem na 5 wejść: $res (oczekiwane 5 rezerwacji, zostało 0 wejść)"
 # 30 osób naraz rezerwuje ten sam (jeszcze nieistniejący) wieczór z limitem 23 → sprzedane dokładnie 23 miejsca, 1 wieczór
 fresh zapiecek_t5 1
@@ -168,15 +170,19 @@ fresh zapiecek_t33 1
 out=$(psql -d zapiecek_t33 -f tests/client_feedback_12_12.sql 2>&1)
 echo "client_feedback_12_12.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t34 1
+out=$(psql -d zapiecek_t34 -f tests/promotions.sql 2>&1)
+echo "promotions.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
 fresh zapiecek_t20 1
 psql -q -d zapiecek_t20 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e3', 'dukaty@example.com', now())" >/dev/null
 OWN="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000a1"; CLI="$PGOPTIONS -c test.uid=00000000-0000-0000-0000-0000000000e3"
-PGOPTIONS="$OWN" psql -q -At -U tester -d zapiecek_t20 -c "select admin_save_sauna_settings('{\"price\": 60}')" -c "select admin_adjust_dukaty('00000000-0000-0000-0000-0000000000e3', 450, 'Test równoległy')" >/dev/null
+PGOPTIONS="$OWN" psql -q -At -U tester -d zapiecek_t20 -c "select admin_save_sauna_settings('{\"price\": 60}')" -c "select admin_adjust_dukaty('00000000-0000-0000-0000-0000000000e3', 450, 'Test rownolegly')" >/dev/null
 ids=$(for i in $(seq 1 10); do PGOPTIONS="$CLI" psql -At -U tester -d zapiecek_t20 -c "select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + $i, 1)"; done)
 for b in $ids; do
   PGOPTIONS="$CLI" psql -q -At -U tester -d zapiecek_t20 -c "select pay_booking_with_dukaty('$b', 100)" >/dev/null 2>&1 &
 done
 wait
-res=$(psql -At -d zapiecek_t20 -c "select (select count(*) from dukat_entries where kind = 'redeem') || ' płatności, zostało ' || dukat_balance('00000000-0000-0000-0000-0000000000e3') || ' dukatów'")
+res=$(psql -At -d zapiecek_t20 -c "select (select count(*) from dukat_entries where kind = 'redeem') || ' platnosci, zostalo ' || dukat_balance('00000000-0000-0000-0000-0000000000e3') || ' dukatow'")
 echo "równoległe płatności dukatami (500 po 100): $res (oczekiwane 5 płatności, zostało 0 dukatów)"
