@@ -9,8 +9,7 @@ import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
-import { bookEvening, useSauna } from '@/src/sauna';
-import { dayLabel, freeSlots, isoDate, nextDays, timeRange, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
+import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
@@ -24,7 +23,6 @@ export default function MassageScreen() {
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const { busy, shifts } = useAvailability();
   const session = useSession();
-  const { sauna } = useSauna();
   const rooms = roomsOf(cat);
   const [saving, setSaving] = useState(false);
   const services = cat.services.filter(isBookable);
@@ -41,7 +39,6 @@ export default function MassageScreen() {
   // null = sam wybierz pierwszy dzień z wolnymi godzinami (wcześniej zawsze „jutro”, nawet gdy jutro nikt nie pracuje)
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
-  const [addSauna, setAddSauna] = useState(false);
   const [healthOk, setHealthOk] = useState(false);
   const [note, setNote] = useState('');
   const passes = usePasses();
@@ -65,9 +62,6 @@ export default function MassageScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, cat]);
   const slot = slots.find((s) => s.time === time) ?? null;
-  // Upsell: wieczór w saunie tego samego dnia (tylko gdy są wolne miejsca)
-  const evening = sauna?.evenings.find((e) => e.date === isoDate(day.date) && e.status === 'open' && e.start && e.end) ?? null;
-  const withSauna = addSauna && !!evening;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
   // karnet u masażysty (0027) liczy się tylko u tej osoby: wybrana godzina → jej masażysta, inaczej wybrana osoba
@@ -105,20 +99,10 @@ export default function MassageScreen() {
         start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null });
       if (usePass) await loadMyPasses(true).catch(() => {});
       if (note.trim()) await setMyBookingNote(bookingId, note).catch(() => {});
-      let saunaNote = '';
-      if (withSauna && evening) {
-        try {
-          await bookEvening(evening.date, 1);
-          saunaNote = `\n+ wieczór w saunie ${timeRange(evening.start!, evening.end!)}`;
-        } catch (e) {
-          saunaNote = `\n\nMasaż zarezerwowany, ale wieczoru w saunie nie udało się dodać: ${(e as Error).message}`;
-        }
-      }
       await refreshBookings();
       setTime(null);
-      setAddSauna(false);
       setNote('');
-      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}${saunaNote}\n\n${usePass
+      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
         ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}Przypomnienie wyślemy dzień wcześniej.`);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date) });
     } catch (e) {
@@ -188,20 +172,6 @@ export default function MassageScreen() {
           </View>
         )}
 
-        {evening ? (
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: addSauna }} aria-checked={addSauna} onPress={() => setAddSauna(!addSauna)}
-            style={[st.card, { borderStyle: 'dashed', borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: C.text, fontWeight: '700' }}>Zostań na wieczór w saunie</Text>
-              <Text style={st.muted}>{timeRange(evening.start!, evening.end!)} · sauny, basen, ognisko{evening.price != null ? ` · ${formatPrice(evening.price)} / os.` : ''}</Text>
-            </View>
-            {/* sam wygląd przycisku — dotyka się całej karty (przycisk w przycisku przeszkadzał czytnikom ekranu) */}
-            <View style={[st.chip, addSauna && { backgroundColor: C.accent, borderColor: C.accent }]}>
-              <Text style={[st.chipText, addSauna && { color: C.onAccent }]}>{addSauna ? 'Dodano' : 'Dodaj'}</Text>
-            </View>
-          </Pressable>
-        ) : null}
-
         <SectionTitle>5. Przed masażem</SectionTitle>
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel="Nie mam przeciwwskazań do masażu" onPress={() => setHealthOk(!healthOk)}
           style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
@@ -223,7 +193,7 @@ export default function MassageScreen() {
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceFor(therapist, variant))}{withSauna && evening ? ` + wieczór w saunie${evening.price != null ? ` ${formatPrice(evening.price)}` : ''}` : ''}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceFor(therapist, variant))}</Text>
           </View>
         ) : null}
 

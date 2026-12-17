@@ -11,7 +11,7 @@ import { PostCard } from '@/src/content-ui';
 import { PromoCard } from '@/src/promo-ui';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { useInbox } from '@/src/push';
-import { eventDuring, nextEvent, useSauna } from '@/src/sauna';
+import { nextEvent, useSauna } from '@/src/sauna';
 import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
@@ -41,14 +41,12 @@ const visitWhen = (v: MyBooking) => {
 export default function StartScreen() {
   const session = useSession();
   const cat = useCatalog();
-  const { sauna, events } = useSauna();
+  const { events } = useSauna();
   const { posts } = useContent();
   const promos = usePromotions();
   const { unread } = useInbox();
   const wallet = useWallet();
   const next = nextEvent(events);
-  const tonight = sauna?.evenings[0];
-  const tonightOpen = tonight && (tonight.status === 'open' || tonight.status === 'full') && tonight.start && tonight.end && !eventDuring(events, tonight) ? tonight : null;
   // najbliższa wizyta, która jeszcze się nie skończyła (lista z bazy zawiera też wizyty z ostatniej doby)
   const visit = session.bookings.find((b) => notOver(b));
   const offer = cat.services.filter(isBookable).length;
@@ -79,7 +77,7 @@ export default function StartScreen() {
             <View style={st.row}>
               <Button label="Moje wizyty" variant="ghost" style={{ flex: 1 }} onPress={() => router.push('/konto')} />
               {visit.kind === 'masaz'
-                ? <Button label="Dodaj saunę" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+                ? <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
                 : <Button label="Dodaj masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />}
             </View>
           </Card>
@@ -93,21 +91,6 @@ export default function StartScreen() {
         );
       case 'portfel':
         return <WalletCard w={wallet} loggedIn={session.mode === 'demo' || !!session.me} />;
-      case 'dzis':
-        return tonightOpen ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/sauna')}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.label}>Dziś wieczorem w saunie</Text>
-                <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{timeRange(tonightOpen.start!, tonightOpen.end!)}</Text>
-                <Text style={[st.muted, tonightOpen.status === 'full' && { color: C.danger }]}>
-                  {tonightOpen.status === 'full' ? 'Brak miejsc — zapisz się na listę oczekujących' : seatsLeft(tonightOpen.left)}
-                </Text>
-              </View>
-              <Text style={{ color: C.accent, fontWeight: '700' }}>{tonightOpen.status === 'full' ? 'Zobacz' : 'Rezerwuj'}</Text>
-            </Card>
-          </Pressable>
-        ) : null;
       case 'skroty':
         return (
           <View style={st.row}>

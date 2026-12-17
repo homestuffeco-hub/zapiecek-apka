@@ -5,7 +5,6 @@ import { call, getMode } from './backend';
 
 export const PANEL_TARGETS = [
   { to: '/masaz', name: 'Masaż' },
-  { to: '/sauna', name: 'Sauna' },
   { to: '/wynajem', name: 'Wynajem' },
   { to: '/wydarzenia', name: 'Wydarzenia' },
   { to: '/bony', name: 'Bony' },
@@ -34,7 +33,6 @@ export const BUILTIN = [
   { id: 'masaz', name: 'Masaż w Zapiecku / następna wizyta' },
   { id: 'profil', name: 'Mój profil' },
   { id: 'portfel', name: 'Mój portfel' },
-  { id: 'dzis', name: 'Dziś wieczorem w saunie' },
   { id: 'skroty', name: 'Przyciski skrótów' },
   { id: 'zasady', name: 'Zasady saunowania' },
 ] as const;

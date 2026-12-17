@@ -18,7 +18,7 @@ export default function AboutSaunaScreen() {
         {page?.text ? <Text style={st.body}>{page.text}</Text> : null}
         {page?.photos.map((p) => <Image key={p} source={{ uri: mediaUrl(p)! }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 16 }} />)}
         <Button label="Zarezerwuj saunę na wyłączność" onPress={() => router.push('/wynajem')} />
-        <Button label="Wieczór w saunie (pojedyncze wejścia)" variant="ghost" onPress={() => router.push('/sauna')} />
+        <Button label="Zarezerwuj miejsce na wydarzenie" variant="ghost" onPress={() => router.push('/wydarzenia')} />
       </ScrollView>
     </View>
   );

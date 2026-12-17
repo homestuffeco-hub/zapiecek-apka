@@ -64,7 +64,7 @@ export default function MyVoucherScreen() {
               <Text style={st.muted}>Zarezerwuj termin i pokaż kod w recepcji. {v.kind === 'amount' ? 'Bon na kwotę możesz dzielić na kilka wizyt.' : ''}</Text>
               <View style={st.row}>
                 <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-                <Button label="Sauna" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+                <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
               </View>
             </Card>
           </>

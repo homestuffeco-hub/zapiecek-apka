@@ -42,7 +42,6 @@ function AdminPush() {
     try { await pushAdmin.remove(); await load(); } catch (e) { notify('Nie udało się wyczyścić', (e as Error).message); }
   });
   const old = (list ?? []).filter((c) => c.status !== 'scheduled').length;
-  const lm = ov?.automations.last_minute;
   const nd = ov?.automations.nudge;
 
   return (
@@ -92,18 +91,6 @@ function AdminPush() {
                 <Row right={<AdminSwitch value={on} label={a.label} onChange={(v) => setAuto(a.key, v)} />}>
                   <Label hint={a.hint}>{a.label}</Label>
                 </Row>
-                {a.key === 'last_minute' && on && lm ? (
-                  <View style={{ gap: 6 }}>
-                    <Row right={<Stepper compact label="Godzina wysyłki" value={lm.params.hour ?? 13} step={1} min={9} max={19} format={toHH}
-                      onChange={(h) => setAuto('last_minute', true, { hour: h })} />}>
-                      <Text style={as.hint}>Wysyłaj o</Text>
-                    </Row>
-                    <Row right={<Stepper compact label="Najmniej wolnych miejsc" value={lm.params.minFree ?? 5} step={1} min={1} max={30} format={(v) => `${v}`}
-                      onChange={(v) => setAuto('last_minute', true, { minFree: v })} />}>
-                      <Text style={as.hint}>gdy wolnych miejsc jest co najmniej</Text>
-                    </Row>
-                  </View>
-                ) : null}
                 {a.key === 'nudge' && on && nd ? (
                   <View style={{ gap: 6 }}>
                     <Row right={<Stepper compact label="Dzień tygodnia" value={nd.params.weekday ?? 4} step={1} min={1} max={7} format={(v) => DOW[v]}

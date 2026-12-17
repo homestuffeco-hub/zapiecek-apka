@@ -18,7 +18,6 @@ export const POST_KINDS: Record<PostKind, string> = { news: 'Aktualność', prom
 // Przycisk we wpisie prowadzi tylko do ekranów aplikacji — tak samo pilnuje baza.
 export const CTA_TARGETS = [
   { target: '/masaz', name: 'Masaż', label: 'Zarezerwuj masaż' },
-  { target: '/sauna', name: 'Sauna', label: 'Zarezerwuj saunę' },
   { target: '/wydarzenia', name: 'Wydarzenia', label: 'Zobacz wydarzenia' },
   { target: '/zapytanie', name: 'Wynajem', label: 'Zapytaj o termin' },
   { target: '/wiedza', name: 'Wiedza', label: 'Czytaj' },

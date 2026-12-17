@@ -24,15 +24,14 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
   nudges: 'Odpoczynek', info: 'Informacja dla uczestników',
 };
 export const ROUTES: { route: string; label: string }[] = [
-  { route: '/', label: 'Start' }, { route: '/sauna', label: 'Sauna' }, { route: '/masaz', label: 'Masaż' },
+  { route: '/', label: 'Start' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
   { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' }, { route: '/portfel', label: 'Mój portfel' },
 ];
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
-  { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż, wieczór w saunie, wydarzenie' },
+  { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż i wydarzenie' },
   { key: 'reminder_2h', label: 'Przypomnienie 2 godziny przed masażem', hint: '„Zjedz coś lekkiego i przyjdź 10 minut wcześniej”' },
   { key: 'waitlist', label: 'Zwolniło się miejsce', hint: 'Do osób z listy oczekujących' },
-  { key: 'last_minute', label: 'Wolne miejsca dziś wieczorem', hint: 'Raz dziennie, gdy zostało dużo miejsc w saunie' },
   { key: 'nudge', label: '„Dawno Cię nie było”', hint: 'Raz w tygodniu do osób, które dawno nie przyszły' },
   { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
   { key: 'pass_expiry', label: 'Karnet wkrótce wygasa', hint: '14 i 3 dni przed końcem, gdy zostały wejścia' },
@@ -40,7 +39,7 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
 // Powiadomienia właściciela o rezerwacjach (0022). Masażyści mają osobny przełącznik (0050).
 export const STAFF_AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'staff_massage', label: 'Nowa i odwołana wizyta — masaż', hint: 'U wszystkich masażystów, z imieniem osoby i klienta' },
-  { key: 'staff_sauna', label: 'Rezerwacja wieczoru w saunie', hint: 'Nowe i odwołane rezerwacje, z liczbą osób' },
+  { key: 'staff_sauna', label: 'Sauna w promocji', hint: 'Wieczór w saunie zarezerwowany w pakiecie promocyjnym' },
   { key: 'staff_event', label: 'Bilety na wydarzenia', hint: 'Nowe i odwołane bilety' },
 ];
 export const THERAPIST_AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
@@ -51,18 +50,18 @@ export const THERAPIST_AUTOMATIONS: { key: AutomationKey; label: string; hint: s
 export const TEMPLATES: { key: string; label: string; topic: CampaignTopic; route: string; audience?: string; title: string; body: string }[] = [
   { key: 'event', label: 'Nowe wydarzenie', topic: 'events', route: '/wydarzenia', title: 'Nowe wydarzenie: Noc Kupały 🔥',
     body: 'Wianki, ognisko i ceremonie do późna. Miejsc jest niewiele — zarezerwuj bilet w aplikacji. Do zobaczenia!' },
-  { key: 'last', label: 'Wolne miejsca dziś', topic: 'last_minute', route: '/sauna', title: 'Dziś wieczorem są wolne miejsca 🔥',
-    body: 'Sauna, basen i ognisko od 17:00. Wpadnij odsapnąć po pracy — rezerwacja zajmie minutę.' },
+  { key: 'last', label: 'Wolne miejsca dziś', topic: 'last_minute', route: '/wydarzenia', title: 'Dziś wieczorem są wolne miejsca 🔥',
+    body: 'Na dzisiejsze wydarzenie zostały jeszcze miejsca. Sauna, basen i ognisko — rezerwacja zajmie minutę.' },
   { key: 'recap', label: 'Relacja z wieczoru', topic: 'recaps', route: '/', title: 'Ale to był wieczór! 📸',
     body: 'Zobacz zdjęcia i film z sobotniego wieczoru kakao. Dziękujemy, że byliście z nami!' },
   { key: 'article', label: 'Nowy artykuł', topic: 'articles', route: '/wiedza', title: 'Nowy artykuł na spokojny wieczór 📖',
     body: 'Pięć minut czytania, po których następny wieczór w saunie będzie jeszcze lepszy.' },
   { key: 'promo', label: 'Promocja', topic: 'promotions', route: '/masaz', title: 'Coś miłego dla Ciebie 🎁',
     body: 'W tym tygodniu masaż + wieczór w saunie w lepszej cenie. Zarezerwuj, zanim miejsca znikną.' },
-  { key: 'nudge', label: 'Dawno Cię nie było', topic: 'nudges', route: '/sauna', audience: 'lapsed:30', title: 'Dawno Cię nie było 🌿',
-    body: 'Tydzień w biegu? Daj sobie wieczór w saunie — odpoczynek też jest w planie dnia. Czekamy na Ciebie!' },
+  { key: 'nudge', label: 'Dawno Cię nie było', topic: 'nudges', route: '/wydarzenia', audience: 'lapsed:30', title: 'Dawno Cię nie było 🌿',
+    body: 'Tydzień w biegu? Wpadnij na wydarzenie saunowe albo masaż — odpoczynek też jest w planie dnia. Czekamy na Ciebie!' },
   { key: 'vouchers', label: 'Bony na prezent', topic: 'promotions', route: '/bony', title: 'Prezent, który się pamięta 🎁',
-    body: 'Bon na masaż albo wieczór w saunie — zamówisz go w aplikacji i wyślesz z telefonu. Idealny pod choinkę!' },
+    body: 'Bon na masaż albo wydarzenie saunowe — zamówisz go w aplikacji i wyślesz z telefonu. Idealny pod choinkę!' },
   { key: 'custom', label: 'Własna', topic: 'events', route: '/', title: '', body: '' },
 ];
 

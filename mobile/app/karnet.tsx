@@ -10,8 +10,8 @@ import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 import { money, plDate } from '@/src/vouchers';
 
-const BOOK: Record<string, { label: string; to: '/sauna' | '/masaz' | '/wydarzenia' }> = {
-  sauna: { label: 'Zarezerwuj wieczór w saunie', to: '/sauna' },
+const BOOK: Record<string, { label: string; to: '/masaz' | '/wydarzenia' }> = {
+  sauna: { label: 'Zobacz wydarzenia', to: '/wydarzenia' },
   massage: { label: 'Zarezerwuj masaż', to: '/masaz' },
   event: { label: 'Zobacz wydarzenia', to: '/wydarzenia' },
 };

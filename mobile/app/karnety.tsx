@@ -93,9 +93,9 @@ export default function PassesScreen() {
         <Card>
           <Text style={st.label}>Jak to działa</Text>
           <Text style={st.body}>1. Wybierasz karnet i płacisz na miejscu{transfer ? ' albo przelewem' : ''}.</Text>
-          <Text style={st.body}>2. Rezerwujesz wieczór, masaż albo wydarzenie — włączasz „Zapłać karnetem”.</Text>
+          <Text style={st.body}>2. Rezerwujesz masaż albo wydarzenie — włączasz „Zapłać karnetem”.</Text>
           <Text style={st.body}>3. Odwołasz rezerwację — wejście wraca na karnet.</Text>
-          <Text style={st.muted}>Na wieczór w saunie możesz zabrać kogoś bliskiego: 2 osoby = 2 wejścia z karnetu.</Text>
+          <Text style={st.muted}>Na wydarzenie możesz zabrać kogoś bliskiego: 2 osoby = 2 wejścia z karnetu.</Text>
         </Card>
 
         {old.length ? (

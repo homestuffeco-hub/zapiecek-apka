@@ -199,7 +199,7 @@ export default function AccountScreen() {
                 <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text>
                 <View style={st.row}>
                   <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-                  <Button label="Wieczór w saunie" style={{ flex: 1 }} onPress={() => router.push('/sauna')} />
+                  <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
                 </View>
               </>
             )}

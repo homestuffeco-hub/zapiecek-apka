@@ -19,7 +19,7 @@ export default function ArticleScreen() {
             <Text style={st.h1}>{a.title}</Text>
             <ArticleBody body={a.body} />
             <View style={{ gap: 8, marginTop: 8 }}>
-              <Button label="Zarezerwuj wieczór w saunie" onPress={() => router.push('/sauna')} />
+              <Button label="Zobacz wydarzenia saunowe" onPress={() => router.push('/wydarzenia')} />
               <Button label="Wróć do Wiedzy" variant="ghost" onPress={() => router.back()} />
             </View>
           </>

@@ -7,13 +7,13 @@ import { C } from '@/src/theme';
 import { st } from '@/src/ui';
 
 // Nowe menu wg kartki klienta (08.12.2026): ta zakładka to „Masaż” — rezerwacja, nasi masażyści, karnety i bony.
-// Wieczór w saunie jest w „Wydarzeniach saunowych”, wynajem w „Wynajmie” — tu zostają skróty.
+// Sauna: bilety na wydarzenia (pojedynczych wieczorów nie sprzedajemy — Paweł, 17.12.2026) i wynajem — tu zostają skróty.
 const options = [
   { title: 'Karnety 🎟️', desc: 'Kilka masaży taniej — także u wybranego masażysty', to: '/karnety' },
   { title: 'Bon podarunkowy 🎁', desc: 'Masaż, sauna albo kwota — wyślesz z telefonu', to: '/bony' },
 ] as const;
 const more = [
-  { title: 'Wieczór w saunie', desc: 'Codziennie 17:00–23:00 · sauny, basen, domki, ognisko', to: '/sauna' },
+  { title: 'Wydarzenia saunowe', desc: 'Noce saunowe, ceremonie, warsztaty — zarezerwuj miejsce', to: '/wydarzenia' },
   { title: 'Sauna na wyłączność', desc: 'Tylko dla Twojej grupy — cennik i kalkulator', to: '/wynajem' },
 ] as const;
 
