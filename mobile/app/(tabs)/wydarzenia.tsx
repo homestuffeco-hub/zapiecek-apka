@@ -8,7 +8,7 @@ import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
-import { bookEvent, joinWaitlist, leaveWaitlist, MAX_SEATS, useSauna, type SaunaEvent } from '@/src/sauna';
+import { bookEvent, joinWaitlist, leaveWaitlist, maxTickets, seatsNote, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { setEventsNotify, useMySettings } from '@/src/settings';
 import { dayOf, isoDate, timeRange } from '@/src/slots';
@@ -18,7 +18,7 @@ import { AppSwitch, Button, Card, CheckRow, Chip, Counter, notify, st } from '@/
 const bilety = (n: number) => `${n} ${plural(n, 'bilet', 'bilety', 'biletów')}`;
 const leftText = (e: SaunaEvent) =>
   e.status === 'full' ? 'Brak miejsc' : e.status === 'started' ? 'Trwa — zapisy zamknięte' : e.status === 'private' ? 'Wydarzenie prywatne'
-    : `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.capacity} ${plural(e.capacity, 'biletu', 'biletów', 'biletów')}`;
+    : seatsNote(e) ?? `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.capacity} ${plural(e.capacity, 'biletu', 'biletów', 'biletów')}`;
 
 export default function EventsScreen() {
   const { events, types, loaded } = useSauna();
@@ -33,7 +33,7 @@ export default function EventsScreen() {
   const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
   const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
   const openEvent = events.find((e) => e.id === openId) ?? null;
-  const openSeats = openEvent ? Math.min(seats, Math.max(1, Math.min(MAX_SEATS, openEvent.left))) : 1;
+  const openSeats = openEvent ? Math.min(seats, maxTickets(openEvent)) : 1;
   const evPass = useBestPass(openEvent ? { serviceId: openEvent.typeId, entries: openSeats, day: isoDate(openEvent.start) } : null);
 
   const needLogin = () => {
@@ -45,9 +45,11 @@ export default function EventsScreen() {
     return false;
   };
   const book = async (e: SaunaEvent) => {
-    const n = Math.min(seats, Math.max(1, Math.min(MAX_SEATS, e.left)));
+    const n = Math.min(seats, maxTickets(e));
+    const tooMany = () => notify('Nie ma już tylu miejsc', 'Wybierz mniej biletów albo zadzwoń do nas.');
     if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
     if (needLogin()) return;
+    if (n > e.left) return tooMany();
     setSaving(true);
     try {
       const usePass = payPass && evPass ? evPass : null;
@@ -59,7 +61,9 @@ export default function EventsScreen() {
         ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: e.typeId, seats: n, day: isoDate(e.start) });
     } catch (err) {
-      notify('Nie udało się zarezerwować', (err as Error).message);
+      // baza odpowiada „Wolnych miejsc: 3.” — przy ukrytej liczbie klient jej nie zobaczy
+      if (e.hideSeats && /Wolnych miejsc/.test((err as Error).message)) tooMany();
+      else notify('Nie udało się zarezerwować', (err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -96,7 +100,7 @@ export default function EventsScreen() {
         {shown.map((e) => {
           const d = dayOf(isoDate(e.start));
           const open = openId === e.id;
-          const max = Math.max(1, Math.min(MAX_SEATS, e.left));
+          const max = maxTickets(e);
           return (
             <Card key={e.id}>
               <View style={{ flexDirection: 'row', gap: 12 }}>

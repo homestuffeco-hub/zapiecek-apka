@@ -172,7 +172,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/p-sauna.png', fullPage: true });
     await go('/wydarzenia');
     t = await body();
-    check(t.includes('noc saunowa testowa') && t.includes('120 zł') && t.includes('zostało 20 z 20 biletów'), 'klient: wydarzenie z bazy z ceną i miejscami');
+    check(t.includes('noc saunowa testowa') && t.includes('120 zł') && t.includes('są wolne miejsca') && !t.includes('20 z 20'), 'klient: wydarzenie z bazy z ceną, bez liczby wolnych miejsc');
     await pg.screenshot({ path: out + '/p-wydarzenia.png', fullPage: true });
     await go('/');
     check((await body()).includes('najbliższe wydarzenie') && (await body()).includes('noc saunowa testowa'), 'start: najbliższe wydarzenie z bazy');

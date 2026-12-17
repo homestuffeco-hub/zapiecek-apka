@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar, ToggleRow } from '@/src/admin-ui';
 import { eventTypes } from '@/src/event-types';
 import { PhotoEditor } from '@/src/photo-editor';
 import { cleanUnusedPhotos } from '@/src/photos';
@@ -11,7 +11,7 @@ import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSaun
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
-type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string; photos: string[] };
+type Form = { typeId: string; title: string; description: string; day: string; startMin: number; durationMin: number; capacity: number; price: string; photos: string[]; hideSeats: boolean };
 type TypeDefaults = { minutes: number; price: number | null; text: string; photos: string[] };
 // domyślne wartości rodzaju: czas (zaokrąglony do pół godziny), cena, opis i zdjęcia. To, co właściciel wpisał sam, zostaje;
 // to, co podpowiedział poprzedni rodzaj (prev), zmienia się na podpowiedzi nowego.
@@ -31,13 +31,13 @@ function fromEvent(e: SaunaEvent): Form {
   return {
     typeId: e.typeId, title: e.title, description: e.description, day: isoDate(e.start),
     startMin: e.start.getHours() * 60 + e.start.getMinutes(), durationMin: Math.round((+e.end - +e.start) / 60_000),
-    capacity: e.capacity, price: e.price == null ? '' : String(e.price), photos: e.photos,
+    capacity: e.capacity, price: e.price == null ? '' : String(e.price), photos: e.photos, hideSeats: e.hideSeats,
   };
 }
 function blank(typeId: string): Form {
   const t = new Date();
   const sat = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (((6 - t.getDay() + 7) % 7) || 7)); // najbliższa sobota
-  return { typeId, title: '', description: '', day: isoDate(sat), startMin: 19 * 60, durationMin: 240, capacity: 20, price: '', photos: [] };
+  return { typeId, title: '', description: '', day: isoDate(sat), startMin: 19 * 60, durationMin: 240, capacity: 20, price: '', photos: [], hideSeats: true };
 }
 function toDraft(f: Form, id: string | null): EventDraft | string {
   const title = f.title.trim();
@@ -48,7 +48,7 @@ function toDraft(f: Form, id: string | null): EventDraft | string {
   if (price != null && (!Number.isFinite(price) || price < 0)) return 'Wpisz cenę w złotych, np. 120 (puste = do ustalenia, 0 = bezpłatne).';
   const d = dayOf(f.day).date;
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, f.startMin);
-  return { id, typeId: f.typeId, title, description: f.description.trim(), start, end: new Date(+start + f.durationMin * 60_000), capacity: f.capacity, price, photos: f.photos };
+  return { id, typeId: f.typeId, title, description: f.description.trim(), start, end: new Date(+start + f.durationMin * 60_000), capacity: f.capacity, price, photos: f.photos, hideSeats: f.hideSeats };
 }
 
 export default function AdminEventEditScreen() {
@@ -123,7 +123,7 @@ function EventForm({ id }: { id?: string }) {
       confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym wydarzeniu do osób, które chcą wiedzieć o wydarzeniach. Przed wysłaniem zobaczysz ją i poprawisz.',
         'Przygotuj wiadomość', () => router.replace({ pathname: '/admin/push-nowa', params: {
           template: 'event', title: `Nowe wydarzenie: ${draft.title}`.slice(0, 62) + ' 🔥',
-          body: `${when}. Miejsc jest ${draft.capacity} — zarezerwuj bilet w aplikacji, zanim znikną. Do zobaczenia!` } }),
+          body: `${when}. ${draft.hideSeats ? 'Liczba miejsc jest ograniczona' : `Miejsc jest ${draft.capacity}`} — zarezerwuj bilet w aplikacji, zanim znikną. Do zobaczenia!` } }),
         () => router.back());
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
@@ -222,6 +222,8 @@ function EventForm({ id }: { id?: string }) {
               <Pill key={n} label={`${n} miejsc`} selected={form.capacity === n} onPress={() => editable && set({ capacity: n })} />
             ))}
           </View>
+          <ToggleRow label="Pokazuj klientom liczbę wolnych miejsc" value={!form.hideSeats} onChange={(v) => editable && set({ hideSeats: !v })}
+            hint={form.hideSeats ? 'Wyłączone: klient widzi „Są wolne miejsca”, a pod koniec „Ostatnie miejsca”' : 'Włączone: klient widzi np. „Zostało 20 z 25 biletów”'} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}><Label hint="Za osobę · puste = do ustalenia, 0 = bezpłatne">Cena biletu</Label></View>
             <TextInput value={form.price} onChangeText={(t) => set({ price: t.replace(/[^\d.,]/g, '') })} keyboardType="decimal-pad"

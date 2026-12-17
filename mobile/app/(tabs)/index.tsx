@@ -125,7 +125,7 @@ export default function StartScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{next.title}</Text>
-                  <Text style={st.muted}>{timeRange(next.start, next.end)} · {next.status === 'full' ? 'brak miejsc' : seatsLeft(next.left).toLowerCase()}</Text>
+                  <Text style={st.muted}>{timeRange(next.start, next.end)} · {next.status === 'full' ? 'brak miejsc' : (seatsNote(next) ?? seatsLeft(next.left)).toLowerCase()}</Text>
                 </View>
               </Card>
             </Pressable>

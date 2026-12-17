@@ -27,10 +27,12 @@ export type SaunaEvent = {
   capacity: number; taken: number; left: number; price: number | null; cancelled: boolean;
   mine: number; waiting: number; meWaiting: boolean; status: EventStatus;
   photos: string[]; // ścieżki w koszu „media” (0047); pierwsze = okładka
+  hideSeats: boolean; // klient nie widzi liczby wolnych miejsc (0054)
 };
 export type EventDraft = {
   id?: string | null; typeId: string; title: string; description: string; start: Date; end: Date; capacity: number; price: number | null;
   photos?: string[]; // brak = bez zmian (0049)
+  hideSeats?: boolean; // brak = bez zmian (0054; nowe wydarzenie: ukryte)
 };
 export type Guest = {
   bookingId: string; name: string; bookedBy: string | null; email: string | null; phone: string | null;
@@ -82,7 +84,7 @@ function parseEvent(r: Raw): SaunaEvent {
     description: String(r.description ?? ''), start: new Date(String(r.start)), end: new Date(String(r.end)),
     capacity: num(r.capacity), taken: num(r.taken), left: num(r.left), price: price(r.price), cancelled: !!r.cancelled,
     mine: num(r.mine), waiting: num(r.waiting), meWaiting: !!r.meWaiting, status: r.status as EventStatus,
-    photos: ((r.photos as unknown[]) ?? []).map(String),
+    photos: ((r.photos as unknown[]) ?? []).map(String), hideSeats: r.hideSeats !== false,
   };
 }
 
@@ -131,6 +133,12 @@ export const eveningStatusLabel = (e: Evening) =>
   ({ open: 'otwarte', full: 'brak miejsc', closed: 'nieczynne', private: 'wynajęte', past: 'zapisy zamknięte' })[e.status];
 export const eventStatusLabel = (e: SaunaEvent) =>
   ({ open: 'zapisy otwarte', full: 'brak miejsc', started: 'trwa', past: 'odbyło się', cancelled: 'odwołane', private: 'wynajęte' })[e.status];
+
+// Ukryta liczba miejsc (0054): pusta sala zniechęca, więc zamiast „zostało 20 z 25” jest sam fakt. „Ostatnie” tylko, gdy to prawda.
+export const seatsNote = (e: Pick<SaunaEvent, 'hideSeats' | 'left' | 'capacity'>) =>
+  !e.hideSeats ? null : e.left <= Math.min(5, Math.ceil(e.capacity * 0.2)) ? 'Ostatnie miejsca' : 'Są wolne miejsca';
+// Ile biletów da się wybrać naraz: przy ukrytej liczbie licznik też jej nie zdradza.
+export const maxTickets = (e: Pick<SaunaEvent, 'hideSeats' | 'left'>) => (e.hideSeats ? MAX_SEATS : Math.max(1, Math.min(MAX_SEATS, e.left)));
 
 // Wydarzenie w godzinach wieczoru zajmuje saunę (0038 — baza też nie przyjmie wtedy rezerwacji).
 export const eventDuring = (events: SaunaEvent[], e: Evening) =>
@@ -314,7 +322,7 @@ export const saunaAdmin = {
       const old = e.id ? list.find((x) => x.id === e.id) : null;
       demoCheck(!old && +e.start <= Date.now(), 'Wydarzenie musi być w przyszłości.');
       demoCheck(!!old && e.capacity < old.taken, `Zapisanych jest już ${old?.taken} os. — limit nie może być mniejszy.`);
-      const row = { typeId: e.typeId, title: e.title.trim(), description: e.description.trim(), start: e.start, end: e.end, capacity: e.capacity, price: e.price };
+      const row = { typeId: e.typeId, title: e.title.trim(), description: e.description.trim(), start: e.start, end: e.end, capacity: e.capacity, price: e.price, hideSeats: e.hideSeats ?? old?.hideSeats ?? true };
       let id = e.id ?? '';
       if (old) Object.assign(old, row);
       else {
@@ -328,6 +336,7 @@ export const saunaAdmin = {
     const id = await call<string>('admin_save_event', { p: {
       id: e.id ?? null, typeId: e.typeId, title: e.title, description: e.description,
       start: e.start.toISOString(), end: e.end.toISOString(), capacity: e.capacity, price: e.price, ...(e.photos ? { photos: e.photos } : {}),
+      ...(e.hideSeats === undefined ? {} : { hideSeats: e.hideSeats }),
     } });
     await Promise.all([reloadEvents(), reloadOwnerEvents()]);
     return id;
@@ -339,7 +348,7 @@ export const saunaAdmin = {
       const e = demoEvents().find((x) => x.id === id);
       if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
       const shift = (d: Date) => { const n = new Date(d); n.setDate(n.getDate() + days); return n; };
-      return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price });
+      return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price, hideSeats: e.hideSeats });
     }
     const copy = await call<string>('admin_duplicate_event', { p_id: id, p_days: days });
     await Promise.all([reloadEvents(), reloadOwnerEvents()]);
@@ -435,7 +444,7 @@ function demoEvents(): DemoEvent[] {
       const [h, m] = e.start.split(':').map(Number);
       const start = new Date(t.getFullYear(), t.getMonth(), t.getDate() + e.inDays, h, m);
       return { id: e.id, typeId: e.typeId, title: e.title, description: e.description, start, end: new Date(+start + e.minutes * 60_000),
-        capacity: e.capacity, taken: e.taken, price: null, cancelled: false, mine: 0, waiting: e.taken >= e.capacity ? 2 : 0, meWaiting: false, guests: [] };
+        capacity: e.capacity, taken: e.taken, price: null, cancelled: false, mine: 0, waiting: e.taken >= e.capacity ? 2 : 0, meWaiting: false, guests: [], hideSeats: true };
     });
   }
   return demo.events;
