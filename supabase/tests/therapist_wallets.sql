@@ -63,7 +63,7 @@ select pg_temp.check(t_balp(:'A', :'tsier') = 170 and t_balp(:'A', null) = 50 + 
 
 -- ===== Masażystka ustala zasady swojego programu =====
 set test.uid = :'ANIA';
-select pg_temp.expect_error($q$select therapist_save_loyalty('{"earnPerZloty": 50}')$q$, 'od 0,1 do 10', 'dukaty za 1 zł poza zakresem odrzucone');
+select pg_temp.expect_error($q$select therapist_save_loyalty('{"earnPerZloty": 0}')$q$, 'większa od zera', 'zero dukatów za 1 zł odrzucone (od 0048 bez górnego limitu)');
 select pg_temp.expect_error($q$select therapist_save_loyalty('{"welcomePoints": 500}')$q$, 'Nieznane ustawienie', 'powitania masażysta nie ustawia (tylko Zapiecek)');
 select pg_temp.expect_error(format('select therapist_save_loyalty(%L)', jsonb_build_object('id', :'tsier', 'enabled', false)), 'tylko swój', 'cudzego programu nie zmieni');
 select therapist_save_loyalty('{"earnPerZloty": 2, "stampsVisits": 2, "rewardValue": 120, "rewardTitle": "Masaż gratis"}') as tl \gset

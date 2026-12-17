@@ -1,6 +1,6 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
 import { router, Stack } from 'expo-router';
-import { Children, useState } from 'react';
+import { Children, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from './session';
@@ -111,6 +111,27 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled }: {
         kind === 'link' && { minHeight: 48, minWidth: 48, paddingHorizontal: 4 }, (pressed || disabled) && { opacity: 0.6 }, style]}>
       <Text style={{ color, fontSize: 15, fontWeight: '700' }}>{label}</Text>
     </Pressable>
+  );
+}
+
+// Pole liczbowe bez sztucznych limitów (właściciel wpisuje, ile chce): przecinek albo kropka, `integer` zaokrągla do całych.
+export function NumberField({ label, hint, value, onChange, suffix, integer }: {
+  label: string; hint?: string; value: number; onChange: (n: number) => void; suffix?: string; integer?: boolean;
+}) {
+  const show = (n: number) => String(n).replace('.', ',');
+  const parse = (t: string) => { const n = Number(t.trim().replace(',', '.')); return t.trim() !== '' && Number.isFinite(n) ? n : NaN; };
+  const [text, setText] = useState(show(value));
+  // wartość zmieniona z zewnątrz (np. „Przywróć zalecane”) — pokaż ją
+  useEffect(() => { if (parse(text) !== value) setText(show(value)); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
+      <TextInput value={text} accessibilityLabel={label} keyboardType="decimal-pad" placeholderTextColor="#A99A8C"
+        onChangeText={(t) => { const clean = t.replace(/[^\d.,]/g, ''); setText(clean); const n = parse(clean); if (!Number.isNaN(n)) onChange(integer ? Math.round(n) : n); }}
+        onBlur={() => setText(show(value))} style={[as.input, { width: 110, textAlign: 'right' }]} />
+      {suffix ? <Text style={as.body}>{suffix}</Text> : null}
+    </View>
   );
 }
 

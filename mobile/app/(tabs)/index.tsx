@@ -123,9 +123,11 @@ export default function StartScreen() {
         return (
           <>
             {promos.list.map((pr) => <PromoCard key={pr.id} p={pr} onPress={() => router.push({ pathname: '/promocja', params: { id: pr.id } })} />)}
-            {posts.slice(0, 3).map((post) => (
-              <PostCard key={post.id} p={post} onCta={post.ctaTarget ? () => router.push(post.ctaTarget as '/masaz') : undefined} />
-            ))}
+            {posts.slice(0, 3).map((post) => {
+              // dotknięcie karty albo przycisku otwiera kartę ze szczegółami; dopiero stamtąd przycisk prowadzi do rezerwacji
+              const open = () => router.push({ pathname: '/aktualnosc', params: { id: post.id } });
+              return <Pressable key={post.id} onPress={open}><PostCard p={post} onCta={post.ctaTarget ? open : undefined} /></Pressable>;
+            })}
           </>
         );
       case 'wydarzenia':

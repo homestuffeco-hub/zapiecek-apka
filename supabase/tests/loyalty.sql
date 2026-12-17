@@ -270,7 +270,15 @@ select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"valuePer100
 set test.uid = :'OWNER';
 select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"cokolwiek": 1}')$q$, 'Nieznane ustawienie', 'nieznane ustawienie odrzucone');
 select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"valuePer100": "abc"}')$q$, 'sprawdź liczby', 'tekst zamiast liczby odrzucony');
-select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"stampsVisits": 1}')$q$, 'od 2 do 30', 'karta 1 wizyty odrzucona');
+select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"stampsVisits": 1}')$q$, 'co najmniej 2', 'karta 1 wizyty odrzucona');
+-- od 0048 bez sztucznych limitów: 1 dukat = 1 zł (100 dukatów = 100 zł), dowolne duże wartości; odrzucane tylko liczby, które nie mogą działać
+select pg_temp.check((admin_save_loyalty_settings('{"earnPerZloty": 1, "valuePer100": 100}')->>'valuePer100')::numeric = 100, 'od 0048: 1 dukat = 1 zł (100 dukatów = 100 zł)');
+select pg_temp.check((admin_save_loyalty_settings('{"earnPerZloty": 0.05, "valuePer100": 500, "stampsVisits": 100, "validMonths": 240, "welcomePoints": 50000}')->>'validMonths')::int = 240,
+  'od 0048: bardzo małe i bardzo duże wartości dozwolone');
+select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"earnPerZloty": 0}')$q$, 'większa od zera', 'zero dukatów za złotówkę odrzucone');
+select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"valuePer100": -5}')$q$, 'większa od zera', 'ujemna wartość dukatów odrzucona');
+select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"maxRedeemPercent": 150}')$q$, 'nie więcej niż cała cena', 'więcej niż 100% ceny nadal odrzucone');
+select admin_save_loyalty_settings('{"earnPerZloty": 1, "valuePer100": 10, "stampsVisits": 7, "validMonths": 12, "welcomePoints": 50}') is not null as restored \gset
 select pg_temp.expect_error($q$select admin_save_loyalty_settings('{"stampKinds": []}')$q$, 'zaznacz, co się liczy', 'karta bez rodzajów wizyt odrzucona');
 select admin_save_loyalty_settings('{"stampsVisits": 5, "rewardValue": 150, "welcomePoints": 0, "stampKinds": ["masaz", "sauna", "wydarzenie"]}') as st \gset
 select pg_temp.check((:'st'::jsonb->>'stampsVisits')::int = 5 and (:'st'::jsonb->>'rewardValue')::numeric = 150 and (:'st'::jsonb->>'valuePer100')::numeric = 10,

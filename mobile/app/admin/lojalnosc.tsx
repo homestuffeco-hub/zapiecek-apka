@@ -3,7 +3,7 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, NumberField, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import {
   addDays, campaignText, DEFAULT_SETTINGS, dukaty, isoToday, KIND_LABEL, loadAdminLoyalty, loadRevenue, METHOD_LABEL, METHODS, saveLoyaltySettings, STATUS_LABEL, zl,
   type AdminLoyalty, type LoyaltySettings, type Revenue, type VisitKind,
@@ -101,50 +101,38 @@ function Settings({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () 
       <ToggleRow label="Program włączony" hint="Wyłączony: nikt nie zbiera ani nie wydaje dukatów (zebrane zostają)." value={f.enabled} onChange={(v) => up({ enabled: v })} />
 
       <Text style={[as.label, { marginTop: 4 }]}>Dukaty</Text>
-      <Row right={<Stepper label="Dukaty za 1 zł" value={f.earnPerZloty} step={0.5} min={0.5} max={5} format={(v) => String(v).replace('.', ',')} onChange={(v) => up({ earnPerZloty: v })} compact />}>
-        <Label hint="Ile dukatów za każdą zapłaconą złotówkę">Za 1 zł</Label>
-      </Row>
-      <Row right={<Stepper label="Wartość 100 dukatów" value={f.valuePer100} step={1} min={1} max={50} format={(v) => `${v} zł`} onChange={(v) => up({ valuePer100: v })} compact />}>
-        <Label hint={`Czyli ${f.valuePer100}% wartości wydanej kwoty wraca do klienta`}>100 dukatów =</Label>
-      </Row>
-      <Row right={<Stepper label="Najmniej do wymiany" value={f.minRedeem} step={50} min={50} max={2000} format={pts} onChange={(v) => up({ minRedeem: v })} compact />}>
-        <Label hint="Mniejszej liczby nie da się wydać naraz">Wymiana od</Label>
-      </Row>
+      <NumberField label="Dukatów za 1 zł" hint="Ile dukatów za każdą zapłaconą złotówkę (dowolna liczba, np. 1 albo 0,5)" value={f.earnPerZloty} onChange={(v) => up({ earnPerZloty: v })} />
+      <NumberField label="100 dukatów =" suffix="zł" value={f.valuePer100} onChange={(v) => up({ valuePer100: v })}
+        hint={`1 dukat = ${zl(f.valuePer100 / 100)}. Za każdą złotówkę klient dostaje z powrotem ${Math.round(f.earnPerZloty * f.valuePer100 * 10) / 10}% jej wartości. Żeby 1 dukat = 1 zł, wpisz 100.`} />
+      <NumberField label="Wymiana od" suffix="dukatów" integer value={f.minRedeem} onChange={(v) => up({ minRedeem: v })} hint="Mniejszej liczby nie da się wydać naraz" />
       <Row right={<Stepper label="Część ceny" value={f.maxRedeemPercent} step={10} min={10} max={100} format={(v) => `${v}%`} onChange={(v) => up({ maxRedeemPercent: v })} compact />}>
-        <Label hint="Ile ceny wizyty klient może zapłacić dukatami">Najwyżej</Label>
+        <Label hint="Ile ceny wizyty klient może zapłacić dukatami (najwyżej cała cena)">Najwyżej</Label>
       </Row>
-      <Row right={<Stepper label="Ważność" value={f.validMonths} step={3} min={3} max={36} format={(v) => `${v} mies.`} onChange={(v) => up({ validMonths: v })} compact />}>
-        <Label hint="Potem dukaty przepadają (przypomnienie 30 dni wcześniej)">Ważność</Label>
-      </Row>
+      <NumberField label="Ważność" suffix="mies." integer value={f.validMonths} onChange={(v) => up({ validMonths: v })} hint="Potem dukaty przepadają (przypomnienie 30 dni wcześniej)" />
 
       <ToggleRow label="Karta wizyt" hint="Pieczątka za każdą opłaconą wizytę, komplet = bon nagroda w Moich bonach." value={f.stampsEnabled} onChange={(v) => up({ stampsEnabled: v })} />
       {f.stampsEnabled ? (
         <>
-          <Row right={<Stepper label="Wizyt na karcie" value={f.stampsVisits} step={1} min={2} max={20} format={String} onChange={(v) => up({ stampsVisits: v })} compact />}>
-            <Label hint={`${f.stampsVisits - 1} opłaconych wizyt, ${f.stampsVisits}. gratis (kampania może to zmienić na sezon)`}>Wizyt na karcie</Label>
-          </Row>
+          <NumberField label="Wizyt na karcie" integer value={f.stampsVisits} onChange={(v) => up({ stampsVisits: v })}
+            hint={`${f.stampsVisits - 1} opłaconych wizyt, ${f.stampsVisits}. gratis (kampania może to zmienić na sezon)`} />
           <Text style={as.label}>Co się liczy</Text>
           <View style={as.wrap}>{(Object.keys(KIND_LABEL) as VisitKind[]).map((k) => <Pill key={k} label={KIND_LABEL[k]} selected={f.stampKinds.includes(k)} onPress={() => toggleKind(k)} />)}</View>
           <Field label="Nazwa nagrody" value={f.rewardTitle} onChangeText={(t) => up({ rewardTitle: t })} max={60} />
-          <Row right={<Stepper label="Wartość nagrody" value={f.rewardValue} step={10} min={10} max={1000} format={(v) => `${v} zł`} onChange={(v) => up({ rewardValue: v })} compact />}>
-            <Label hint="Bon na kwotę — opłaca wizytę do tej wartości">Wartość nagrody</Label>
-          </Row>
-          <Row right={<Stepper label="Ważność nagrody" value={f.rewardValidMonths} step={1} min={1} max={12} format={(v) => `${v} mies.`} onChange={(v) => up({ rewardValidMonths: v })} compact />}>
-            <Label>Nagroda ważna</Label>
-          </Row>
+          <NumberField label="Wartość nagrody" suffix="zł" value={f.rewardValue} onChange={(v) => up({ rewardValue: v })} hint="Bon na kwotę — opłaca wizytę do tej wartości" />
+          <NumberField label="Nagroda ważna" suffix="mies." integer value={f.rewardValidMonths} onChange={(v) => up({ rewardValidMonths: v })} />
         </>
       ) : null}
 
       <Text style={[as.label, { marginTop: 4 }]}>Prezenty w dukatach</Text>
       <ToggleRow label="Na powitanie" hint="Nowe konto w aplikacji" value={f.welcomeEnabled} onChange={(v) => up({ welcomeEnabled: v })} />
-      {f.welcomeEnabled ? <Row right={<Stepper label="Powitanie" value={f.welcomePoints} step={10} min={0} max={500} format={pts} onChange={(v) => up({ welcomePoints: v })} compact />}><Label hint={`= ${zl(f.welcomePoints * f.valuePer100 / 100)}`}>Dukaty na start</Label></Row> : null}
+      {f.welcomeEnabled ? <NumberField label="Dukaty na start" integer value={f.welcomePoints} onChange={(v) => up({ welcomePoints: v })} hint={`= ${zl(f.welcomePoints * f.valuePer100 / 100)}`} /> : null}
       <ToggleRow label="Urodziny" hint="W dniu urodzin, z życzeniami (klient podaje datę w portfelu)" value={f.birthdayEnabled} onChange={(v) => up({ birthdayEnabled: v })} />
-      {f.birthdayEnabled ? <Row right={<Stepper label="Urodziny" value={f.birthdayPoints} step={10} min={0} max={1000} format={pts} onChange={(v) => up({ birthdayPoints: v })} compact />}><Label hint={`= ${zl(f.birthdayPoints * f.valuePer100 / 100)}`}>Dukaty na urodziny</Label></Row> : null}
+      {f.birthdayEnabled ? <NumberField label="Dukaty na urodziny" integer value={f.birthdayPoints} onChange={(v) => up({ birthdayPoints: v })} hint={`= ${zl(f.birthdayPoints * f.valuePer100 / 100)}`} /> : null}
       <ToggleRow label="Polecenia" hint="Po pierwszej opłaconej wizycie poleconej osoby (najwyżej 10 nagród miesięcznie na osobę)" value={f.referralEnabled} onChange={(v) => up({ referralEnabled: v })} />
       {f.referralEnabled ? (
         <>
-          <Row right={<Stepper label="Dla polecającego" value={f.referralPoints} step={10} min={0} max={1000} format={pts} onChange={(v) => up({ referralPoints: v })} compact />}><Label hint={`= ${zl(f.referralPoints * f.valuePer100 / 100)}`}>Dla polecającego</Label></Row>
-          <Row right={<Stepper label="Dla nowego klienta" value={f.referralFriendPoints} step={10} min={0} max={1000} format={pts} onChange={(v) => up({ referralFriendPoints: v })} compact />}><Label hint={`= ${zl(f.referralFriendPoints * f.valuePer100 / 100)}`}>Dla nowego klienta</Label></Row>
+          <NumberField label="Dla polecającego" integer value={f.referralPoints} onChange={(v) => up({ referralPoints: v })} hint={`= ${zl(f.referralPoints * f.valuePer100 / 100)}`} />
+          <NumberField label="Dla nowego klienta" integer value={f.referralFriendPoints} onChange={(v) => up({ referralFriendPoints: v })} hint={`= ${zl(f.referralFriendPoints * f.valuePer100 / 100)}`} />
         </>
       ) : null}
       <Btn label={busy ? 'Zapisuję…' : 'Zapisz zasady'} onPress={busy ? undefined : save} disabled={busy} />
