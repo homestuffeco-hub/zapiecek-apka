@@ -71,6 +71,7 @@ Nazwa, krótki i pełny opis po polsku, ikona 512 × 512, grafika 1024 × 500, z
 | 15.02.2027 | [limity pamięci i kodu DEX](https://support.google.com/googleplay/android-developer/answer/18852573?hl=en) |
 | 04.2027 | [składane telefony, Tier 3](https://developer.android.com/docs/quality-guidelines/adaptive-app-quality/tier-3) i 3 dodatkowe zrzuty. Aplikacja ma dziś `orientation: portrait`: na dużych ekranach system to pominie, więc układ musi działać też w poziomie |
 | 04.2027 | [przywracanie logowania na nowym telefonie](https://support.google.com/googleplay/android-developer/answer/17492799?hl=en) |
+| 2027, bez daty dla Polski | [weryfikacja dewelopera](https://developer.android.com/developer-verification) także dla APK spoza sklepu: bez rejestracji instalacja i aktualizacja z `/pobierz/` będą zablokowane na zwykłych telefonach (sprawdzone 18.12.2026) |
 | 08.2027 | cel API 37 |
 
 ## Gotowe, gdy
