@@ -84,3 +84,12 @@ assert.equal(s.seatsNote({ hideSeats: false, left: 20, capacity: 25 }), null); o
 assert.equal(s.maxTickets({ hideSeats: true, left: 2 }), s.MAX_SEATS);
 assert.equal(s.maxTickets({ hideSeats: false, left: 2 }), 2); ok('33 przy ukrytej liczbie licznik biletów jej nie zdradza');
 assert.ok(st().events.every((e) => e.hideSeats === true)); ok('34 wydarzenia przykładowe: liczba ukryta');
+// 0056: wydarzenie na wynajętym terminie — decyduje właściciel
+const rs = new Date(Date.now() + 40 * 86_400_000), re = new Date(+rs + 3 * 3_600_000);
+s.demoRentals.set('r', { start: rs, end: re });
+const dr = { typeId: 'et-war', title: 'Na wynajętym', description: '', start: rs, end: re, capacity: 10, price: null };
+await assert.rejects(s.saunaAdmin.saveEvent(dr), (e) => s.isRentalConflict(e) && /sauna jest wynajęta/.test(e.message)); ok('35 bez zgody: pytanie zamiast zapisu');
+const oid = await s.saunaAdmin.saveEvent(dr, true);
+assert.equal(st().ownerEvents.find((e) => e.id === oid)?.withRental, true); assert.equal(st().events.find((e) => e.id === oid)?.status, 'open'); ok('36 ze zgodą: wydarzenie otwarte, z dopiskiem dla właściciela');
+await s.saunaAdmin.saveEvent({ ...dr, id: oid, title: 'Nowa nazwa' }); ok('37 zmiana nazwy bez ponownego pytania');
+s.demoRentals.clear();

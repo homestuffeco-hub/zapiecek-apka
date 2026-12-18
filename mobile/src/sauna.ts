@@ -28,6 +28,7 @@ export type SaunaEvent = {
   mine: number; waiting: number; meWaiting: boolean; status: EventStatus;
   photos: string[]; // ścieżki w koszu „media” (0047); pierwsze = okładka
   hideSeats: boolean; // klient nie widzi liczby wolnych miejsc (0054)
+  withRental?: boolean; // tylko właściciel: w tych godzinach sauna jest też wynajęta, za jego zgodą (0056)
 };
 export type EventDraft = {
   id?: string | null; typeId: string; title: string; description: string; start: Date; end: Date; capacity: number; price: number | null;
@@ -84,7 +85,7 @@ function parseEvent(r: Raw): SaunaEvent {
     description: String(r.description ?? ''), start: new Date(String(r.start)), end: new Date(String(r.end)),
     capacity: num(r.capacity), taken: num(r.taken), left: num(r.left), price: price(r.price), cancelled: !!r.cancelled,
     mine: num(r.mine), waiting: num(r.waiting), meWaiting: !!r.meWaiting, status: r.status as EventStatus,
-    photos: ((r.photos as unknown[]) ?? []).map(String), hideSeats: r.hideSeats !== false,
+    photos: ((r.photos as unknown[]) ?? []).map(String), hideSeats: r.hideSeats !== false, withRental: r.withRental === true,
   };
 }
 
@@ -133,6 +134,12 @@ export const eveningStatusLabel = (e: Evening) =>
   ({ open: 'otwarte', full: 'brak miejsc', closed: 'nieczynne', private: 'wynajęte', past: 'zapisy zamknięte' })[e.status];
 export const eventStatusLabel = (e: SaunaEvent) =>
   ({ open: 'zapisy otwarte', full: 'brak miejsc', started: 'trwa', past: 'odbyło się', cancelled: 'odwołane', private: 'wynajęte' })[e.status];
+
+// Wydarzenie na wynajętym terminie (0056): baza odmawia tym kodem, ekran pyta właściciela i ponawia z allowRental.
+export const isRentalConflict = (e: unknown) => e instanceof ApiError && e.code === 'ZR001';
+// Potwierdzone wynajmy w trybie przykładowym — dopisuje je owner.ts.
+export const demoRentals = new Map<string, { start: Date; end: Date }>();
+const demoRented = (start: Date, end: Date) => [...demoRentals.values()].find((r) => +r.start < +end && +start < +r.end) ?? null;
 
 // Ukryta liczba miejsc (0054): pusta sala zniechęca, więc zamiast „zostało 20 z 25” jest sam fakt. „Ostatnie” tylko, gdy to prawda.
 export const seatsNote = (e: Pick<SaunaEvent, 'hideSeats' | 'left' | 'capacity'>) =>
@@ -314,7 +321,7 @@ export const saunaAdmin = {
     await reloadAll();
   },
 
-  async saveEvent(e: EventDraft): Promise<string> {
+  async saveEvent(e: EventDraft, allowRental = false): Promise<string> {
     if (getMode() === 'demo') {
       demoCheck(!e.title.trim(), 'Wpisz nazwę wydarzenia.');
       demoCheck(+e.end <= +e.start, 'Koniec musi być później niż początek.');
@@ -322,6 +329,11 @@ export const saunaAdmin = {
       const old = e.id ? list.find((x) => x.id === e.id) : null;
       demoCheck(!old && +e.start <= Date.now(), 'Wydarzenie musi być w przyszłości.');
       demoCheck(!!old && e.capacity < old.taken, `Zapisanych jest już ${old?.taken} os. — limit nie może być mniejszy.`);
+      const rent = demoRented(e.start, e.end), moved = !old || +old.start !== +e.start || +old.end !== +e.end;
+      if (rent && moved && !allowRental) {
+        const p2 = (x: number) => String(x).padStart(2, '0'), hm = (d: Date) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+        throw new ApiError(`W tym czasie sauna jest wynajęta (${p2(rent.start.getDate())}.${p2(rent.start.getMonth() + 1)} ${hm(rent.start)}–${hm(rent.end)}).`, 'ZR001');
+      }
       const row = { typeId: e.typeId, title: e.title.trim(), description: e.description.trim(), start: e.start, end: e.end, capacity: e.capacity, price: e.price, hideSeats: e.hideSeats ?? old?.hideSeats ?? true };
       let id = e.id ?? '';
       if (old) Object.assign(old, row);
@@ -336,21 +348,21 @@ export const saunaAdmin = {
     const id = await call<string>('admin_save_event', { p: {
       id: e.id ?? null, typeId: e.typeId, title: e.title, description: e.description,
       start: e.start.toISOString(), end: e.end.toISOString(), capacity: e.capacity, price: e.price, ...(e.photos ? { photos: e.photos } : {}),
-      ...(e.hideSeats === undefined ? {} : { hideSeats: e.hideSeats }),
+      ...(e.hideSeats === undefined ? {} : { hideSeats: e.hideSeats }), ...(allowRental ? { allowRental: true } : {}),
     } });
     await Promise.all([reloadEvents(), reloadOwnerEvents()]);
     return id;
   },
 
   // Powiela zapisane wydarzenie o `days` dni; baza liczy dni w czasie lokalnym (godzina zostaje ta sama przez zmianę czasu).
-  async duplicateEvent(id: string, days = 7): Promise<string> {
+  async duplicateEvent(id: string, days = 7, allowRental = false): Promise<string> {
     if (getMode() === 'demo') {
       const e = demoEvents().find((x) => x.id === id);
       if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
       const shift = (d: Date) => { const n = new Date(d); n.setDate(n.getDate() + days); return n; };
-      return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price, hideSeats: e.hideSeats });
+      return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price, hideSeats: e.hideSeats }, allowRental);
     }
-    const copy = await call<string>('admin_duplicate_event', { p_id: id, p_days: days });
+    const copy = await call<string>('admin_duplicate_event', { p_id: id, p_days: days, ...(allowRental ? { p_allow_rental: true } : {}) });
     await Promise.all([reloadEvents(), reloadOwnerEvents()]);
     return copy;
   },
@@ -452,5 +464,5 @@ function demoEvents(): DemoEvent[] {
 function finishDemoEvent(e: DemoEvent, now = new Date()): SaunaEvent {
   const status: EventStatus = e.cancelled ? 'cancelled' : now >= e.end ? 'past' : now >= e.start ? 'started' : e.taken >= e.capacity ? 'full' : 'open';
   const { guests: _g, ...rest } = e;
-  return { ...rest, type: eventTypesDemo.find((x) => x.id === e.typeId)?.name ?? '', left: Math.max(e.capacity - e.taken, 0), status, photos: [] };
+  return { ...rest, type: eventTypesDemo.find((x) => x.id === e.typeId)?.name ?? '', left: Math.max(e.capacity - e.taken, 0), status, photos: [], withRental: !!demoRented(e.start, e.end) };
 }

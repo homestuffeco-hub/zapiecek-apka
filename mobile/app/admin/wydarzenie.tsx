@@ -7,7 +7,7 @@ import { PhotoEditor } from '@/src/photo-editor';
 import { cleanUnusedPhotos } from '@/src/photos';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
-import { eventStatusLabel, getSaunaState, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
+import { eventStatusLabel, getSaunaState, isRentalConflict, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -110,13 +110,16 @@ function EventForm({ id }: { id?: string }) {
   const days = nextDays(DAY_CHOICES).map((d) => isoDate(d.date));
   if (!days.includes(form.day)) days.unshift(form.day);
 
-  const save = async () => {
+  // sauna wynajęta w tych godzinach: o wydarzeniu decyduje właściciel (0056)
+  const askOverRental = (e: unknown, yes: () => void) => confirmAsk('Sauna jest wtedy wynajęta',
+    `${(e as Error).message}\n\nDodać wydarzenie mimo to? Klienci będą mogli kupić bilety, a wynajem zostanie. Osobie, która wynajęła saunę, powiedz o tym sam.`, 'Dodaj mimo to', yes);
+  const save = async (allowRental = false) => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (typeof draft === 'string') return notify('Popraw, zanim zapiszesz', draft);
     if (!existing && +draft.start <= Date.now()) return notify('Popraw, zanim zapiszesz', 'Wydarzenie musi być w przyszłości.');
     setSaving(true);
     try {
-      await saunaAdmin.saveEvent(draft); // razem ze zdjęciami (0049)
+      await saunaAdmin.saveEvent(draft, allowRental); // razem ze zdjęciami (0049)
       cleanUnusedPhotos();
       if (existing) { router.back(); return; }
       const when = `${dayLabel(dayOf(isoDate(draft.start)))} o ${formatTime(draft.start)}`;
@@ -126,19 +129,21 @@ function EventForm({ id }: { id?: string }) {
           body: `${when}. ${draft.hideSeats ? 'Liczba miejsc jest ograniczona' : `Miejsc jest ${draft.capacity}`} — zarezerwuj bilet w aplikacji, zanim znikną. Do zobaczenia!` } }),
         () => router.back());
     } catch (e) {
-      notify('Nie udało się zapisać', (e as Error).message);
+      if (isRentalConflict(e)) askOverRental(e, () => save(true));
+      else notify('Nie udało się zapisać', (e as Error).message);
     } finally {
       setSaving(false);
     }
   };
-  const duplicate = async () => {
+  const duplicate = async (allowRental = false) => {
     if (!existing) return;
     try {
-      const copy = await saunaAdmin.duplicateEvent(existing.id, 7);
+      const copy = await saunaAdmin.duplicateEvent(existing.id, 7, allowRental);
       notify('Powielono na kolejny tydzień', `${existing.title} — ten sam dzień tygodnia i godzina. Poprawisz w kopii, co trzeba.`);
       router.replace({ pathname: '/admin/wydarzenie', params: { id: copy } });
     } catch (e) {
-      notify('Nie udało się powielić', (e as Error).message);
+      if (isRentalConflict(e)) askOverRental(e, () => duplicate(true));
+      else notify('Nie udało się powielić', (e as Error).message);
     }
   };
   const remove = () => {
@@ -169,6 +174,7 @@ function EventForm({ id }: { id?: string }) {
             {eventStatusLabel(existing)} · sprzedane {existing.taken} z {existing.capacity}{existing.waiting ? ` · czeka ${existing.waiting}` : ''}
           </Text>
         ) : null}
+        {existing?.withRental && editable ? <Text style={[as.hint, { color: A.accent, fontWeight: '700' }]}>W tym czasie sauna jest też wynajęta.</Text> : null}
         {!editable ? <Text style={as.hint}>To wydarzenie jest {existing?.status === 'cancelled' ? 'odwołane' : 'zakończone'}. Termin, limit i rodzaj zostają, ale nazwę, opis, cenę i zdjęcia nadal poprawisz. Możesz je też powielić.</Text> : null}
 
         <Card>
@@ -240,14 +246,14 @@ function EventForm({ id }: { id?: string }) {
 
         {existing ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn label="Powiel za tydzień" kind="secondary" onPress={duplicate} style={{ flex: 1 }} />
+            <Btn label="Powiel za tydzień" kind="secondary" onPress={() => duplicate()} style={{ flex: 1 }} />
             {editable ? <Btn label={existing.taken ? 'Odwołaj' : 'Usuń'} kind="danger" onPress={remove} style={{ flex: 1 }} /> : null}
           </View>
         ) : null}
       </ScrollView>
       <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label={saving ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz'} onPress={save} disabled={saving || uploading} style={{ flex: 2 }} />
+        <Btn label={saving ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz'} onPress={() => save()} disabled={saving || uploading} style={{ flex: 2 }} />
       </BottomBar>
     </View>
   );

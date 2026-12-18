@@ -29,6 +29,7 @@ function AdminEvents() {
         <Text style={[as.hint, { color: e.status === 'open' ? A.ok : e.status === 'cancelled' ? A.danger : A.accent }]}>
           {eventStatusLabel(e)} · {e.taken}/{e.capacity} miejsc{e.waiting ? ` · czeka ${e.waiting}` : ''}{e.price != null ? ` · ${formatPrice(e.price)}` : ''}
         </Text>
+        {e.withRental && e.status !== 'cancelled' && e.status !== 'past' ? <Text style={[as.hint, { color: A.accent }]}>W tym czasie sauna jest też wynajęta</Text> : null}
       </Card>
     </Pressable>
   );

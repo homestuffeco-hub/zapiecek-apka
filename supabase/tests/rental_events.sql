@@ -1,5 +1,5 @@
 -- Testy migracji 0055: w godzinach wydarzenia nie ma wynajmu sauny ani jacuzzi; poza nimi prośba przechodzi bez zamykania wieczoru;
--- właściciel nie przyjmie wynajmu na wydarzenie ani nie doda wydarzenia na wynajęty termin.
+-- właściciel nie przyjmie wynajmu na wydarzenie; wydarzenie na wynajęty termin tylko za zgodą (0056, event_rental.sql).
 \ir _helpers.sql
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now(), '{}');

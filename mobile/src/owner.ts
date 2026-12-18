@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { getCatalog } from './catalog';
 import { busy as demoBusy, ownerTasks } from './mock';
-import { getSaunaState, parseEvening, type Evening, type Raw } from './sauna';
+import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from './sauna';
 import { isoDate } from './slots';
 import { shiftStore } from './store';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
@@ -216,6 +216,7 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
     if (+end <= +start) throw new ApiError('Koniec wynajmu musi być później niż początek.');
     Object.assign(q, { status: 'accepted', start, end, price: price ?? q.price ?? q.quote, bookingId: 'demo' });
+    demoRentals.set(id, { start, end });
   } else {
     await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price });
   }
@@ -226,6 +227,7 @@ export async function cancelRental(id: string) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (q) q.status = 'cancelled';
+    demoRentals.delete(id);
   } else {
     await call('admin_cancel_rental', { p_id: id });
   }
