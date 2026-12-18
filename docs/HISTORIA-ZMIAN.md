@@ -6,7 +6,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 ## 18.12.2026 — Więcej w „Moich wizytach” (włączone)
 
 - **Uwaga Pawła nr 24:** w Konto → „Moje wizyty” jest przycisk „Wynajem na wyłączność”, obok „Masaż” i „Wydarzenia”. Przyciski widać zawsze, także gdy klient ma już wizyty.
-- **Wynajmy wśród wizyt:** klient widzi termin, cenę i stan swojego wynajmu, a prośbę może wycofać, zanim Paweł ją potwierdzi. Wycofane i minione znikają z listy.
+- **Uwaga nr 25, wynajmy wśród wizyt:** klient widzi termin, cenę i stan swojego wynajmu, a prośbę może wycofać, zanim Paweł ją potwierdzi. Wycofane i minione znikają z listy.
 - **Promocje:** pod przyciskami są skróty do aktywnych promocji (najwyżej 3).
 - Baza bez zmian. Test `rental.test.mjs` (nowy przypadek 19) i przejście w przeglądarce 15 OK. Aktualizacja na telefony: grupa `cd6d38e4-6568-4f7c-9b11-0f060f4be2a3` (powrót: `53173e10-325c-4856-8c2d-29c08946aba0`).
 
