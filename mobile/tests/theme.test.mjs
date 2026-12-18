@@ -42,3 +42,14 @@ assert.ok(t.sameChoice({ palette: 'len' }, { palette: 'len' }) && !t.sameChoice(
   && t.sameChoice({ palette: 'custom', accent: '#c97b84', dark: true }, { palette: 'custom', accent: '#C97B84', dark: true })
   && !t.sameChoice({ palette: 'custom', accent: '#C97B84', dark: true }, { palette: 'custom', accent: '#C97B84', dark: false }));
 ok('8 porównanie wyborów (także własny kolor jasny/ciemny)');
+// tło profilu masażysty (0058): napisy czytelne na każdym tle i przy każdym kolorze
+{
+  const T = await import('../src/theme.ts');
+  let n = 0;
+  for (const own of ['#9A5F24', '#C77B83', '#E08A6D', '#B5653A', '#D9A05B', '#C9A23A', '#8F9B4A', '#6E9A78', '#3F8C8A', '#5B8DBF', '#3B5BA5', '#8C74C4', '#8E4A78', '#FFFFFF', '#000000', '#FFFF00'])
+    for (const kind of ['app', 'light', 'dark', 'color']) {
+      const p = T.profileTheme(own, kind);
+      for (const f of [p.text, p.muted, p.accent]) for (const bg of [p.bg, p.surface]) { if (T.contrast(f, bg) < 4.5) throw new Error(`tło ${kind}, kolor ${own}: ${f} na ${bg} = ${T.contrast(f, bg).toFixed(2)}`); n++; }
+    }
+  console.log('OK tło profilu masażysty: kontrast ≥ 4,5 w', n, 'parach');
+}

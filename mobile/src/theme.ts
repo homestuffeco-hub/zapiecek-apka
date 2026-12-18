@@ -113,3 +113,15 @@ export const BRAND = { dark: '#1C1714' };
 
 export const R = { sm: 10, md: 14, lg: 18 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 };
+
+// Tło profilu (0058): jak w aplikacji, jasne, ciemne albo w kolorze masażysty — napisy zawsze czytelne.
+export type ProfileColors = { dark: boolean; bg: string; surface: string; line: string; text: string; muted: string; accent: string };
+export function profileTheme(own: string, kind?: string): ProfileColors {
+  const color = isHex(own) ? own : C.accent;
+  if (kind === 'light' || kind === 'dark') return tokens(customPalette(color, kind === 'dark'));
+  if (kind === 'color') {
+    const bg = mix(color, '#000000', 0.68), surface = mix(color, '#000000', 0.56);
+    return { dark: true, bg, surface, line: mix(surface, '#FFFFFF', 0.16), text: readable('#FFFFFF', [bg, surface], true), muted: readable(mix(color, '#FFFFFF', 0.72), [bg, surface], true), accent: readable(color, [bg, surface], true) };
+  }
+  return { dark: C.dark, bg: C.bg, surface: C.surface, line: C.line, text: C.text, muted: C.muted, accent: readable(color, [C.bg, C.surface], C.dark) };
+}

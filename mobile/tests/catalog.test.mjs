@@ -36,3 +36,16 @@ assert.equal(priceText([th('t-ania'), th('t-siergiej')], v60), '150–170 zł');
 assert.equal(priceText([th('t-ania'), th('t-siergiej')], v90), '240 zł'); ok('19 „Dowolna osoba”: zakres cen; 90 min tylko u tych, którzy robią');
 await setTherapistPrice('t-ania', v60.id, true, null); assert.equal(priceFor(th('t-ania'), v60), 170); assert.ok(!th('t-ania').prices[v60.id]);
 await assert.rejects(setTherapistPrice('t-ania', v60.id, true, -1), /od 0 do 5000/); ok('20 pusta cena = cena Zapiecka; ujemna odrzucona');
+// 0058: własny masaż i własny czas masażysty
+{
+  const M = await import('../src/catalog.ts');
+  const ann = getCatalog().therapists.find((t) => t.id === 't-ania'), ser = getCatalog().therapists.find((t) => t.id === 't-siergiej');
+  getCatalog().services.push({ id: 's-own', providerId: 't-ania', categoryId: null, name: 'Masaż miodem', short: 'a', description: 'b', variants: [{ id: 'v-own', minutes: 60, price: 220 }] });
+  assert.ok(therapistDoes(ann, 's-own')); assert.ok(!therapistDoes(ser, 's-own')); assert.equal(M.serviceLabel(getCatalog().services.at(-1)), 'Masaż miodem · u: Ania');
+  const v = { id: 'v-75', minutes: 75, price: 190, providerId: 't-ania' };
+  assert.ok(offersVariant(ann, v)); assert.ok(!offersVariant(ser, v));
+  const shared = getCatalog().services.find((s) => s.id === 's-relaks');
+  assert.equal(M.serviceText(shared, { ...ann, texts: { 's-relaks': { short: 'Moje', description: '' } } }).short, 'Moje'); assert.equal(M.serviceText(shared, { ...ann, texts: { 's-relaks': { short: 'Moje', description: '' } } }).description, shared.description);
+  assert.deepEqual(validateService({ id: 'x', providerId: 't-siergiej', categoryId: null, name: 'Masaż miodem', short: '', description: '', variants: [{ id: 'v', minutes: 60, price: 1 }] }), []);
+  ok('20 własny masaż, czas i opis: tylko u autora, ta sama nazwa u kogoś innego dozwolona');
+}

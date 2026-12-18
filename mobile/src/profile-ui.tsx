@@ -3,19 +3,9 @@
 import { Image, Text, View } from 'react-native';
 import type { ProfileBg, Therapist } from './catalog';
 import { mediaUrl } from './media';
-import { C, customPalette, isHex, mix, onColor, readable, tokens } from './theme';
+import { C, isHex, onColor, profileTheme } from './theme';
 
-// Tło profilu (0058): jak w aplikacji, jasne, ciemne albo w kolorze masażysty — napisy zawsze czytelne.
-export type ProfileColors = { dark: boolean; bg: string; surface: string; line: string; text: string; muted: string; accent: string };
-export function profileColors(t: Pick<Therapist, 'color'> & { profileBg?: ProfileBg }): ProfileColors {
-  const color = isHex(t.color) ? t.color : C.accent;
-  if (t.profileBg === 'light' || t.profileBg === 'dark') return tokens(customPalette(color, t.profileBg === 'dark'));
-  if (t.profileBg === 'color') {
-    const bg = mix(color, '#000000', 0.68), surface = mix(color, '#000000', 0.56);
-    return { dark: true, bg, surface, line: mix(surface, '#FFFFFF', 0.16), text: readable('#FFFFFF', [bg, surface], true), muted: readable(mix(color, '#FFFFFF', 0.72), [bg, surface], true), accent: readable(color, [bg, surface], true) };
-  }
-  return { dark: C.dark, bg: C.bg, surface: C.surface, line: C.line, text: C.text, muted: C.muted, accent: readable(color, [C.bg, C.surface], C.dark) };
-}
+export const profileColors = (t: Pick<Therapist, 'color'> & { profileBg?: ProfileBg }) => profileTheme(t.color, t.profileBg);
 
 export function Avatar({ t, size = 56 }: { t: Pick<Therapist, 'name' | 'color' | 'photo'>; size?: number }) {
   const url = mediaUrl(t.photo);
