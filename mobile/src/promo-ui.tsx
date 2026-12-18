@@ -22,7 +22,7 @@ export function PromoCard({ p, onPress }: { p: Promotion; onPress?: () => void }
       <CoverImage photos={p.photos} height={140} />
       <Text style={[st.label, { color: C.text }]}>PROMOCJA</Text>
       <Text style={st.h2}>{p.title}</Text>
-      <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(p)}</Text>
+      <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(p)}{p.therapistName ? ` · u: ${p.therapistName}` : ''}</Text>
       {p.body ? <Text style={st.muted}>{p.body}</Text> : null}
       <Text style={[st.h2, { color: C.text }]}>{promoPrice(p)}</Text>
       {p.options.length ? <Text style={st.body}>{p.options.map((o) => `${o.label}: ${formatPrice(o.price)}`).join(' · ')}</Text> : null}

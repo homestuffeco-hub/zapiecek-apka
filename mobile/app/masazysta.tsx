@@ -4,6 +4,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice, isBookable, offersVariant, priceFor, serviceText, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { CoverImage } from '@/src/photo-gallery';
+import { PromoCard } from '@/src/promo-ui';
+import { usePromotions } from '@/src/promotions';
 import { ProfileHero, profileColors } from '@/src/profile-ui';
 import { C, isHex, onColor } from '@/src/theme';
 import { Card, st } from '@/src/ui';
@@ -11,6 +13,7 @@ import { Card, st } from '@/src/ui';
 export default function TherapistProfileScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const cat = useCatalog();
+  const promos = usePromotions().list.filter((x) => x.therapistId === id); // jego promocje (0061)
   const t = cat.therapists.find((x) => x.id === id && x.active);
   if (!t) {
     return (
@@ -42,6 +45,7 @@ export default function TherapistProfileScreen() {
             <Text style={[st.body, { color: p.text }]}>{t.about}</Text>
           </Card>
         ) : null}
+        {promos.map((x) => <PromoCard key={x.id} p={x} onPress={() => router.push({ pathname: '/promocja', params: { id: x.id } })} />)}
         <Text style={[st.label, { color: accent }]}>Masaże</Text>
         {services.length ? services.map((s) => (
           <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name} — zarezerwuj`} onPress={() => book(s.id)}>

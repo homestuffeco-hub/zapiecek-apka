@@ -5,6 +5,7 @@ import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
 import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
 import { plural } from '@/src/plural';
 import { eveningStatusLabel } from '@/src/sauna';
+import { useCatalog } from '@/src/catalog';
 import { useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
@@ -44,6 +45,9 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 }
 
 function DayPlan() {
+  const session = useSession();
+  const me = useCatalog().therapists.find((t) => t.id === session.me?.therapistId) ?? null;
+  const canVisits = session.isOwner || (!!me && me.selfManage !== false); // „Sam zarządza swoją ofertą” (0058, 0061)
   const DAYS = useDays(14);
   const [day, setDay] = useState(isoDate(new Date()));
   const [agenda, setAgenda] = useState<Agenda | null>(null);
@@ -94,6 +98,7 @@ function DayPlan() {
             <Text style={[as.body, { color: A.ok, fontWeight: '700' }]}>Utarg dnia: {zl(a.revenue.total)} · gotówka {zl(a.revenue.cash)} · karta/BLIK {zl(a.revenue.card)}</Text>
           </Pressable>
         ) : null}
+        {canVisits ? <Btn label="+ Wpisz klienta" kind="secondary" onPress={() => router.push({ pathname: '/wizyta', params: { day } })} /> : null}
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!a && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
         {empty ? <Card><Text style={as.body}>Spokojny dzień — nic nie zaplanowano.</Text></Card> : null}
@@ -106,7 +111,7 @@ function DayPlan() {
                 <Text style={as.hint}>{m.service ?? 'Masaż'}{m.minutes ? ` · ${m.minutes} min` : ''} · {m.therapist} · {m.room}{m.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
                 {m.note ? (
                   <View style={{ backgroundColor: A.accentSoft, borderRadius: 10, padding: 8 }}>
-                    <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>Uwagi klienta: </Text>{m.note}</Text>
+                    <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>{m.walkIn ? 'Notatka: ' : 'Uwagi klienta: '}</Text>{m.note}</Text>
                   </View>
                 ) : null}
                 {m.settle ? (
@@ -122,6 +127,12 @@ function DayPlan() {
                     onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
                       note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price),
                       what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist} · ${m.room}` } })} />
+                ) : null}
+                {!a.owner && canVisits && !m.settle?.settled ? (
+                  <Btn kind="link" label={m.locked === 'package' ? 'Popraw dane' : 'Zmień / odwołaj wizytę'} style={{ alignSelf: 'flex-start' }}
+                    onPress={() => router.push({ pathname: '/wizyta', params: { bookingId: m.bookingId, name: m.client, phone: m.phone ?? '', note: m.note ?? '', start: m.start.toISOString(),
+                      therapistId: m.therapistId, service: m.service ?? '', minutes: m.minutes == null ? '' : String(m.minutes), price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0', locked: m.locked ?? '',
+                      what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${dayLabel(dayOf(day))}, ${timeRange(m.start, m.end)} · ${m.room}` } })} />
                 ) : null}
                 {m.phone || m.email ? (
                   <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>

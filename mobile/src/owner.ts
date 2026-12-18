@@ -14,6 +14,7 @@ export type AgendaMassage = {
   bookingId: string; start: Date; end: Date; service: string | null; minutes: number | null; price: number | null;
   therapistId: string; therapist: string; color: string; room: string; status: string;
   client: string; phone: string | null; email: string | null; note: string | null;
+  walkIn: boolean; locked: 'package' | 'price' | null; // 0061: klient bez konta; pakiet z sauną albo cena z promocji Zapiecka
   pass: boolean; settle: Settlement | null; // rozliczenie (tylko właściciel, 0021)
 };
 export type Agenda = {
@@ -154,6 +155,7 @@ export async function loadAgenda(day: string): Promise<Agenda> {
       minutes: m.minutes == null ? null : Number(m.minutes), price: m.price == null ? null : Number(m.price),
       therapistId: String(m.therapistId), therapist: String(m.therapist ?? ''), color: String(m.color ?? '#8A7B6E'), room: String(m.room ?? ''),
       status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note),
+      walkIn: m.walkIn === true, locked: m.package ? 'package' : m.promoLocked ? 'price' : null,
       // 0026: masażysta też rozlicza swoje masaże (baza zwraca „due” przy jego wizytach)
       pass: !!m.pass, settle: 'due' in m ? { ...parseSettlement(m), clientHidden: !r?.owner } : null,
     })),

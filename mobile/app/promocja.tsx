@@ -49,8 +49,8 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
   const withMassage = !!promo.serviceId;
   const service = cat.services.find((s) => s.id === promo.serviceId) ?? null;
   const variant = service ? (service.variants.find((v) => v.id === promo.variantId) ?? service.variants[0] ?? null) : null;
-  const able = service ? staff.filter((t) => therapistDoes(t, service.id) && (!variant || offersVariant(t, variant))) : [];
-  const [who, setWho] = useState('any');
+  const able = service ? staff.filter((t) => (!promo.therapistId || t.id === promo.therapistId) && therapistDoes(t, service.id) && (!variant || offersVariant(t, variant))) : [];
+  const [who, setWho] = useState(promo.therapistId ?? 'any');
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [eveningDate, setEveningDate] = useState<string | null>(null);
@@ -185,7 +185,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
     <View key="massage" style={{ gap: 12 }}>
       {heading('Kto masuje')}
       <View style={st.wrap}>
-        <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />
+        {promo.therapistId ? null : <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />}
         {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
       </View>
       <Text style={st.muted}>{service.name} · {variantLabel(variant)}</Text>

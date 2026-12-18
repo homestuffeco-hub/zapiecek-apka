@@ -2,7 +2,7 @@
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
-import { cleanUnusedPhotos } from './photos';
+import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import type { Raw, SaunaEvent } from './sauna';
 import { isoDate } from './slots';
 
@@ -14,6 +14,7 @@ export type PriceOption = { label: string; people: number; price: number };
 export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'unavailable' | 'hidden';
 export type Promotion = {
   id: string; title: string; body: string; image: string | null; photos: string[];
+  therapistId: string | null; therapistName: string | null; // promocja masażysty (0061); null = Zapiecek
   serviceId: string | null; variantId: string | null; serviceName: string | null; minutes: number | null;
   massageDates: string[]; // dni masażu wyznaczone przez właściciela (0051); puste = każdy dzień w okresie promocji
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number;
@@ -39,6 +40,7 @@ export const TIMING_LABEL: Record<MassageTiming, string> = { any: 'Dowolny dzie�
 const s = (v: unknown) => (v == null ? null : String(v));
 export const parsePromotion = (r: Raw): Promotion => ({
   id: String(r.id), title: String(r.title ?? ''), body: String(r.body ?? ''), image: s(r.image), photos: ((r.photos as unknown[]) ?? []).map(String),
+  therapistId: s(r.providerId), therapistName: s(r.providerName),
   serviceId: s(r.serviceId), variantId: s(r.variantId), serviceName: s(r.serviceName), minutes: r.minutes == null ? null : Number(r.minutes),
   massageDates: ((r.massageDates as unknown[]) ?? []).map(String),
   eveningMode: (r.eveningMode === 'any' || r.eveningMode === 'dates' ? r.eveningMode : 'none') as EveningMode,
@@ -143,6 +145,26 @@ export const promoAdmin = {
   async setVisible(id: string, visible: boolean) { noDemo(); await call('admin_set_promotion_visible', { p_id: id, p_visible: visible }); await reloadPromotions(); },
   async duplicate(id: string): Promise<string> { noDemo(); return call<string>('admin_duplicate_promotion', { p_id: id }); },
   async remove(id: string): Promise<'deleted' | 'archived'> { noDemo(); const r = await call<'deleted' | 'archived'>('admin_delete_promotion', { p_id: id }); await reloadPromotions(); cleanUnusedPhotos(); return r; },
+};
+
+// ---------- masażysta: promocje na własne masaże (0061) ----------
+export const myPromotions = {
+  async list(): Promise<Promotion[]> { return getMode() === 'demo' ? [] : ((await call<Raw[]>('therapist_promotions')) ?? []).map(parsePromotion); },
+  async save(d: PromoDraft): Promise<string> {
+    noDemo();
+    const id = await call<string>('therapist_save_promotion', { p: { promotion: { id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, price: d.price, options: d.options,
+      massageDates: d.massageDates, validFrom: d.validFrom, validTo: d.validTo, maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos } } });
+    cleanUnusedTherapistPhotos();
+    await reloadPromotions();
+    return id;
+  },
+  async action(id: string, action: 'show' | 'hide' | 'duplicate' | 'delete'): Promise<string> {
+    noDemo();
+    const r = await call<string>('therapist_promotion_action', { p: { promotionId: id, action } });
+    if (action === 'delete') cleanUnusedTherapistPhotos();
+    await reloadPromotions();
+    return r;
+  },
 };
 
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {

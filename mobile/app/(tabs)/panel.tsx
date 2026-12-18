@@ -46,10 +46,11 @@ export default function StaffPanelScreen() {
 
 function TherapistPanel({ name }: { name: string }) {
   const items = [
-    { label: 'Mój plan dnia', sub: 'moi klienci i dyżury, dzień po dniu', to: '/plan' },
+    { label: 'Mój plan dnia', sub: 'moi klienci: zmień, odwołaj albo wpisz wizytę', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor i tło — tak widzą Cię klienci', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
+    { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
     { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },
