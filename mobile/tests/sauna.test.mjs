@@ -75,3 +75,12 @@ assert.equal(r.deleted, false); ok('29 wydarzenie z biletami zostaje odwołane')
 assert.ok(!st().events.some((e) => e.id === e1.id)); assert.equal(st().ownerEvents.find((e) => e.id === e1.id)?.status, 'cancelled');
 ok('30 klient nie widzi odwołanego, właściciel widzi');
 assert.equal(s.nextEvent(st().events)?.id, st().events[0].id); ok('31 najbliższe wydarzenie na start');
+// 0054: ukryta liczba wolnych miejsc
+assert.equal(s.seatsNote({ hideSeats: true, left: 20, capacity: 25 }), 'Są wolne miejsca');
+assert.equal(s.seatsNote({ hideSeats: true, left: 5, capacity: 25 }), 'Ostatnie miejsca');
+assert.equal(s.seatsNote({ hideSeats: true, left: 2, capacity: 10 }), 'Ostatnie miejsca');
+assert.equal(s.seatsNote({ hideSeats: true, left: 3, capacity: 10 }), 'Są wolne miejsca');
+assert.equal(s.seatsNote({ hideSeats: false, left: 20, capacity: 25 }), null); ok('32 ukryta liczba: „Są wolne miejsca”, pod koniec „Ostatnie miejsca”');
+assert.equal(s.maxTickets({ hideSeats: true, left: 2 }), s.MAX_SEATS);
+assert.equal(s.maxTickets({ hideSeats: false, left: 2 }), 2); ok('33 przy ukrytej liczbie licznik biletów jej nie zdradza');
+assert.ok(st().events.every((e) => e.hideSeats === true)); ok('34 wydarzenia przykładowe: liczba ukryta');

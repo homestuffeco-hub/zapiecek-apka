@@ -11,7 +11,7 @@ import { PostCard } from '@/src/content-ui';
 import { PromoCard } from '@/src/promo-ui';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { useInbox } from '@/src/push';
-import { nextEvent, useSauna } from '@/src/sauna';
+import { nextEvent, seatsNote, useSauna } from '@/src/sauna';
 import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
