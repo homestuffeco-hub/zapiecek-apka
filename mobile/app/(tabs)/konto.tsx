@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking } from '@/src/availability';
@@ -16,6 +16,8 @@ import { cancelDeadline, notOver, refreshBookings, retry, useSession, type MyBoo
 import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
+import { reloadPromotions, usePromotions } from '@/src/promotions';
+import { cancelMyRental, canWithdraw, loadMyRentals, RENTAL_STATUS, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
 import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
@@ -128,8 +130,32 @@ function BookingRow({ b }: { b: MyBooking }) {
   );
 }
 
+// Wynajem sauny na wyłączność wśród wizyt (uwaga Pawła nr 24): stan prośby, a przed potwierdzeniem także wycofanie.
+function RentalRow({ r }: { r: MyRental }) {
+  const price = r.price ?? r.quote;
+  const withdraw = () => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj', async () => {
+    try { await cancelMyRental(r.id); notify('Prośba wycofana'); } catch (e) { notify('Nie udało się wycofać', (e as Error).message); }
+  });
+  return (
+    <View style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
+      <Text style={st.label}>Wynajem na wyłączność</Text>
+      <Text style={[st.body, { fontWeight: '700' }]}>{r.items.map((i) => i.name).join(' + ') || 'Sauna'}{r.people ? ` · ${r.people} ${plural(r.people, 'osoba', 'osoby', 'osób')}` : ''}</Text>
+      <Text style={st.muted}>{r.start ? formatDateTime(r.start) : ''}{r.end ? `–${formatTime(r.end)}` : ''}{price == null ? '' : ` · ${formatPrice(price)}, płatność na miejscu`}</Text>
+      <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{RENTAL_STATUS[r.status]}</Text>
+      {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" onPress={withdraw} />
+        : r.status === 'accepted' ? <Text style={st.muted}>Odwołanie: zadzwoń</Text> : null}
+    </View>
+  );
+}
+
 export default function AccountScreen() {
   const s = useSession();
+  const loggedIn = !!s.me;
+  const rentals = upcomingRentals(useRental().mine, new Date());
+  const promotions = usePromotions().list;
+  const [rentalsError, setRentalsError] = useState(false);
+  const loadRentals = useCallback(() => loadMyRentals(loggedIn).then(() => setRentalsError(false), () => setRentalsError(true)), [loggedIn]);
+  useFocusEffect(useCallback(() => { loadRentals(); reloadPromotions().catch(() => {}); }, [loadRentals]));
   const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
@@ -194,15 +220,21 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Card>
             <Text style={st.label}>Moje wizyty</Text>
-            {s.bookings.length ? s.bookings.map((b) => <BookingRow key={b.id} b={b} />) : (
+            {s.bookings.map((b) => <BookingRow key={b.id} b={b} />)}
+            {rentals.map((r) => <RentalRow key={r.id} r={r} />)}
+            {rentalsError ? (
               <>
-                <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text>
-                <View style={st.row}>
-                  <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-                  <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
-                </View>
+                <Text style={st.muted}>Nie udało się wczytać Twoich wynajmów.</Text>
+                <Button label="Spróbuj ponownie" variant="ghost" onPress={loadRentals} />
               </>
-            )}
+            ) : !s.bookings.length && !rentals.length ? <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text> : null}
+            {/* uwaga Pawła nr 24: wynajem obok masażu i wydarzeń; przyciski zostają także, gdy są już wizyty */}
+            <View style={st.row}>
+              <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
+              <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
+            </View>
+            <Button label="Wynajem na wyłączność" onPress={() => router.push('/wynajem')} />
+            {promotions.slice(0, 3).map((p) => <Button key={p.id} label={`Promocja: ${p.title}`} variant="ghost" onPress={() => router.push({ pathname: '/promocja', params: { id: p.id } })} />)}
           </Card>
         ) : null}
 

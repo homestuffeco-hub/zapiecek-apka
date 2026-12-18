@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Więcej w „Moich wizytach” (gotowe, jeszcze nie wysłane na telefony)
+
+- **Uwaga Pawła nr 24:** w Konto → „Moje wizyty” jest przycisk „Wynajem na wyłączność”, obok „Masaż” i „Wydarzenia”. Przyciski widać zawsze, także gdy klient ma już wizyty.
+- **Wynajmy wśród wizyt:** klient widzi termin, cenę i stan swojego wynajmu, a prośbę może wycofać, zanim Paweł ją potwierdzi. Wycofane i minione znikają z listy.
+- **Promocje:** pod przyciskami są skróty do aktywnych promocji (najwyżej 3).
+- Baza bez zmian. Test `rental.test.mjs` (nowy przypadek 19) i przejście w przeglądarce 15 OK.
+
 ## 18.12.2026 — Masażysta rządzi u siebie, etap 1 (włączone)
 
 - **Uwaga Pawła nr 22, własne masaże:** w „Moje masaże i ceny” masażysta dodaje swój masaż (nazwa, opisy, zdjęcia, kilka czasów z cenami, kategoria, oznaczenie), zmienia go, kopiuje, chowa, układa i usuwa. Klient rezerwuje go tylko u tej osoby.

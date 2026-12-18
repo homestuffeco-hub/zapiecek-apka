@@ -37,6 +37,15 @@ assert.equal(res.total, 600);
 assert.equal(r.getRentalState().mine[0].status, 'new');
 await r.cancelMyRental(r.getRentalState().mine[0].id);
 assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (demo) → Moje prośby → wycofana');
+// Konto → Moje wizyty (uwaga nr 24): tylko trwające i przyszłe, bez wycofanych, najbliższe pierwsze
+{
+  const at = (day, h) => new Date(2027, 0, day, h), now = at(5, 13);
+  const one = (id, status, day) => ({ id, status, items: [], quote: 240, price: null, start: at(day, 12), end: at(day, 15), people: 4, whisks: null, createdAt: '' });
+  const list = [one('pozniej', 'new', 9), one('trwa', 'accepted', 5), one('bylo', 'accepted', 4), one('wycofana', 'cancelled', 8), one('odmowa', 'rejected', 7), { ...one('bez-terminu', 'new', 6), end: null }];
+  assert.deepEqual(r.upcomingRentals(list, now).map((x) => x.id), ['trwa', 'odmowa', 'pozniej']);
+  assert.deepEqual(['new', 'offer_sent', 'accepted', 'rejected', 'cancelled'].map((status) => r.canWithdraw({ status })), [true, true, false, false, false]);
+  ok('19 wynajmy w Moich wizytach');
+}
 // wydarzenie zajmuje saunę i jacuzzi (0055)
 const { getSaunaState } = await import('../src/sauna.ts');
 const ev = getSaunaState().events[0];

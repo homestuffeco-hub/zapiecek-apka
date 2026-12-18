@@ -30,6 +30,11 @@ export type RentalRequest = { packages: string[]; people: number; whisks: number
 export const RENTAL_STATUS: Record<RentalStatus, string> = {
   new: 'Czeka na potwierdzenie', offer_sent: 'Odpowiedzieliśmy — sprawdź telefon', accepted: 'Potwierdzone', rejected: 'Termin niedostępny', cancelled: 'Wycofane',
 };
+// „Moje wizyty” w Koncie: wynajmy, które jeszcze się nie skończyły (wycofane znikają, odmowa zostaje do dnia wynajmu).
+export const upcomingRentals = (list: MyRental[], now: Date) => list
+  .filter((r) => r.status !== 'cancelled' && !!r.end && r.end > now)
+  .sort((a, b) => +(a.start ?? 0) - +(b.start ?? 0));
+export const canWithdraw = (r: MyRental) => r.status === 'new' || r.status === 'offer_sent';
 export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłączone — klient wysyła je w aplikacji. Prośby widzisz w Panelu → Zapytania o wynajem.';
 
 // Domyślny cennik = kartka właściciela (08.12.2026) — taki sam jak rental_defaults() w bazie.
