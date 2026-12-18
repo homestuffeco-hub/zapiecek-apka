@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Stały link do pobrania aplikacji (włączone)
+
+- **Strona pobierania** https://sauna-zapiecek.expo.app/pobierz/ prowadzi do nowego APK (1.1.0, versionCode 3, 47 MB), który leży na stałe w Supabase. Link z Expo wygasałby 24.12, ten nie wygasa.
+- Plik ma ten sam podpis co poprzedni. Kto ma już aplikację, nie musi nic robić.
+- Technicznie: migracja `0062_apk_bucket.sql` (publiczny kosz `apk`, z aplikacji nikt tam nie pisze), funkcja `publish-apk` (kopiuje jeden plik o znanej sumie SHA-256, niczego nie nadpisuje), `tools/site-download.mjs` przyjmuje też adres z kosza. Strona opublikowana przez `eas deploy` z tego komputera. Darmowy Supabase ma limit 50 MB na plik i miesięczny limit transferu.
+
 ## 18.12.2026 — Masażysta rządzi u siebie, etap 2 (włączone)
 
 - **Wizyty:** w planie dnia masażysta zmienia termin, masaż, cenę i gabinet swojej wizyty, odwołuje ją i wpisuje klienta z telefonu. Aplikacja podpowiada wolne godziny, a poza grafikiem pyta o zgodę. Klient z kontem dostaje wiadomość, Paweł też wie o zmianie.

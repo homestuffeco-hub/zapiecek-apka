@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []));
 const versionRe = /^\d+(\.\d+){0,2}$/;
-if (!/^https:\/\/expo\.dev\/artifacts\/eas\/[\w-]+\.apk$/.test(args.url ?? '')) throw new Error('--url: link do APK z expo.dev/artifacts');
+// stałe miejsce: publiczny kosz „apk” w Supabase (kopiuje tam supabase/functions/publish-apk); link z Expo wygasa po ok. 14 dniach
+if (!/^https:\/\/(expo\.dev\/artifacts\/eas\/[\w-]+|giqiqimtvrnkifsvnvrv\.supabase\.co\/storage\/v1\/object\/public\/apk\/[\w.-]+)\.apk$/.test(args.url ?? '')) throw new Error('--url: link do APK z kosza „apk” w Supabase albo z expo.dev/artifacts');
 if (!versionRe.test(args.version ?? '')) throw new Error('--version: np. 1.2.0');
 
 const jsonPath = join(root, 'site/app-version.json');
