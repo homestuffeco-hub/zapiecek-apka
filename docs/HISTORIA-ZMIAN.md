@@ -3,12 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Masażysta rządzi u siebie, etap 2 (gotowe, jeszcze nie włączone)
+## 18.12.2026 — Masażysta rządzi u siebie, etap 2 (włączone)
 
 - **Wizyty:** w planie dnia masażysta zmienia termin, masaż, cenę i gabinet swojej wizyty, odwołuje ją i wpisuje klienta z telefonu. Aplikacja podpowiada wolne godziny, a poza grafikiem pyta o zgodę. Klient z kontem dostaje wiadomość, Paweł też wie o zmianie.
 - **Moje promocje:** własna promocja na swój masaż z ceną, dniami, datami, limitem i zdjęciami. Klient widzi ją na Start i w profilu masażysty, a rezerwuje tylko u tej osoby.
 - **Granice:** masażysta nie rusza cudzych wizyt, pakietów z sauną ani cen z promocji Zapiecka. Przełącznik „Sam zarządza swoją ofertą” wyłącza całość. Paweł widzi i zmienia wszystko, może też wpisać klienta dowolnej osobie.
-- Baza: migracja `0061_therapist_visits_promotions.sql`, test `therapist_stage2.sql` 60 ok (bez migracji 24 FAIL). Zmiany jednej linijki w długich funkcjach robi `pg_temp.patch` na ich ostatniej wersji. Przejście w przeglądarce 16 OK.
+- Baza: migracja `0061_therapist_visits_promotions.sql`, test `therapist_stage2.sql` 60 ok (bez migracji 24 FAIL). Zmiany jednej linijki w długich funkcjach robi `pg_temp.patch` na ich ostatniej wersji. Przejście w przeglądarce 16 OK. Wgrane na żywo 18.12.2026, aktualizacja na telefony: grupa `f9306053-8796-4d7f-b1c7-b2fcc84efdde` (powrót: `dee9c88d-aa19-4d6c-b71a-3a4379d1fe3b`).
 - **APK:** nowy plik 1.1.0 (versionCode 3) tylko dla prawdziwych telefonów, o połowę mniejszy. Numer wersji bez zmian, więc stare i nowe telefony dostają te same aktualizacje.
 
 ## 18.12.2026 — Wynajem: więcej ustawień dla Pawła (włączone)
