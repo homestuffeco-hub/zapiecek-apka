@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
@@ -38,7 +38,7 @@ export default function EventsScreen() {
 
   // wejście „do najbliższego wydarzenia” (ekran Sauna, karta na Start, starsze linki): rozwiń je i przewiń do niego
   const { najblizsze } = useLocalSearchParams<{ najblizsze?: string }>();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const tops = useRef<Record<string, number>>({});
   const entered = useRef<string | undefined>(undefined);
   const nearestId = nextEvent(events)?.id ?? null;
