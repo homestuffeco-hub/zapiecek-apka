@@ -93,6 +93,6 @@ reset role; reset test.uid;
 
 \c - postgres
 \ir _helpers.sql
-select pg_temp.check(not has_function_privilege('anon', 'admin_save_event_type(jsonb)', 'execute') and not has_function_privilege('anon', 'admin_duplicate_event(uuid,int)', 'execute')
+select pg_temp.check(not has_function_privilege('anon', 'admin_save_event_type(jsonb)', 'execute') and not has_function_privilege('anon', 'admin_duplicate_event(uuid,int,boolean)', 'execute')
   and not has_function_privilege('anon', 'admin_delete_event_type(uuid)', 'execute') and not has_function_privilege('anon', 'admin_move_event_type(uuid,int)', 'execute'),
   'uprawnienia: tylko dla zalogowanych właścicieli');
