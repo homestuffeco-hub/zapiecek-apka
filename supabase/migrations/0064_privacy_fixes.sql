@@ -238,7 +238,7 @@ begin
   v_left := s.capacity - session_taken(p_session);
   if v_left <= 0 then raise exception 'Brak wolnych miejsc.'; end if;
   if p_seats > v_left then
-    if s.hide_seats and not p_by_owner then raise exception 'Wolnych miejsc jest mniej, niż wybrano.'; end if; -- the number stays hidden (0064)
+    if s.kind = 'event' and s.hide_seats and not p_by_owner then raise exception 'Wolnych miejsc jest mniej, niż wybrano.'; end if; -- the number stays hidden (0064)
     raise exception 'Wolnych miejsc: %.', v_left;
   end if;
   v_price := coalesce(s.price, (select price from services where id = s.service_id));

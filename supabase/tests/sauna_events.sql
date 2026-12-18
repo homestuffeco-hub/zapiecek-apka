@@ -197,8 +197,8 @@ select pg_temp.expect_error(format('select admin_save_event(%L::jsonb)', jsonb_b
 
 set test.uid = :'A';
 select pg_temp.check(book_session(:'ev1', 2) is not null, 'A kupuje 2 bilety');
-select pg_temp.check((select (e->>'taken')::int = 2 and (e->>'left')::int = 28 and (e->>'mine')::int = 2
-  from jsonb_array_elements(app_events()->'events') e where e->>'id' = :'ev1'), 'wydarzenie: 2 zajęte, „moje” 2');
+select pg_temp.check((select (e->>'left')::int = 20 and (e->>'mine')::int = 2
+  from jsonb_array_elements(app_events()->'events') e where e->>'id' = :'ev1'), 'wydarzenie: „moje” 2, liczba wolnych miejsc ukryta (0064)');
 select pg_temp.check((select e->>'service' = 'Noc saunowa: ceremonie zapachowe' and (e->>'price')::numeric = 120 and (e->>'seats')::int = 2
   and (e->>'end')::timestamptz = pg_temp.at((:'sat'::date + 1), '01:00') from jsonb_array_elements(app_my_bookings()) e where e->>'kind' = 'wydarzenie'),
   'bilet w moich rezerwacjach');
