@@ -57,8 +57,9 @@ function AdminInquiry() {
     setBusy(true);
     try { await fn(); if (ok) notify(ok[0], ok[1]); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
   };
-  const told = sauna && q.hasAccount;
-  const tells = !sauna ? '' : told ? '\nKlient od razu dostanie o tym wiadomość.' : '\nTa osoba nie ma konta w aplikacji, więc zadzwoń do niej.';
+  const ahead = sauna && (!q.end || +q.end > Date.now()); // o minionym wynajmie baza już nie pisze
+  const told = ahead && q.hasAccount;
+  const tells = !ahead ? '' : told ? '\nKlient od razu dostanie o tym wiadomość.' : '\nTa osoba nie ma konta w aplikacji, więc zadzwoń do niej.';
   const reject = () => confirmAsk('Odrzucić prośbę?', `Termin zostaje wolny.${tells}`, 'Odrzuć', () => run(async () => {
     await updateInquiry(q.id, { status: 'rejected', ...(told && clientNote.trim() ? { clientNote: clientNote.trim() } : {}) }); setClientNote('');
   }, ['Prośba odrzucona', told ? 'Klient dostał wiadomość.' : undefined]));
@@ -68,7 +69,7 @@ function AdminInquiry() {
   };
   const clientNoteField = (label: string) => (told
     ? <Field label={label} hint="Opcjonalnie. Klient dostanie to razem z informacją o terminie." value={clientNote} onChangeText={setClientNote} multiline max={300} />
-    : sauna ? <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text> : null);
+    : ahead ? <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text> : null);
   const saveNote = () => run(async () => { await updateInquiry(q.id, { ownerNote: noteText, price: priceText }); setNote(null); setPrice(null); }, ['Zapisano']);
   const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
   const accept = () => {
