@@ -292,7 +292,7 @@ function demoAgenda(day: string): Agenda {
     massages: demoBusy.filter((b) => b.therapistId && b.roomId && sameDay(b.start)).map((b, i) => ({
       bookingId: `demo-${i}`, start: b.start, end: b.end, service: 'Masaż (przykład)', minutes: Math.round((+b.end - +b.start) / 60_000), price: null,
       therapistId: b.therapistId!, therapist: name(b.therapistId), color: color(b.therapistId), room: room(b.roomId), status: 'confirmed',
-      client: 'Przykładowy klient', phone: null, email: null, note: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
+      client: 'Przykładowy klient', phone: null, email: null, note: null, walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
     })),
     shifts: shiftStore.get().filter((x) => sameDay(x.start)).map((x) => ({ therapistId: x.therapistId, therapist: name(x.therapistId), start: x.start, end: x.end })),
     sauna: s.sauna?.evenings.find((e) => e.date === day) ?? null,

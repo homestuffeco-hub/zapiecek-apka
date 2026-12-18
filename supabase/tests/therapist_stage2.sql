@@ -132,7 +132,7 @@ set test.uid = :'ANIA';
 select pg_temp.expect_error(format('select therapist_save_promotion(%L)', jsonb_build_object('promotion', :'base'::jsonb || jsonb_build_object('id', :'p3'))), 'dodał do tej promocji saunę', 'promocję z sauną zmienia właściciel');
 set test.uid = :'ALA';
 select book_promotion(:'p3', :'room2', :'ta', pg_temp.at(:'d'::date, '13:00'), :'d'::date)->>'bookingId' as bs \gset
-select book_promotion(:'pz', :'room1', :'ta', pg_temp.at(:'d'::date, '14:15'))->>'bookingId' as bz \gset
+select book_promotion(:'pz', :'room1', :'ta', pg_temp.at(:'d'::date, '11:45'))->>'bookingId' as bz \gset
 set test.uid = :'ANIA';
 select pg_temp.expect_error(format('select therapist_edit_visit(%L, %L)', :'bs', jsonb_build_object('start', pg_temp.at(:'d'::date, '17:00'))), 'w pakiecie z sauną', 'pakietu z sauną nie przenosi');
 select pg_temp.expect_error(format('select therapist_cancel_visit(%L)', :'bs'), 'w pakiecie z sauną', 'ani nie odwołuje');
