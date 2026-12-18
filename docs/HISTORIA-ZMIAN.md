@@ -3,6 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Od razu do najbliższego wydarzenia (czeka na wysłanie)
+
+- **Uwaga Pawła nr 17:** przycisk „Zarezerwuj miejsce na wydarzenie” na ekranie Sauna otwiera Wydarzenia z już rozwiniętym najbliższym wydarzeniem. Tak samo karta „Najbliższe wydarzenie” na Start i stare linki do „Wieczoru w saunie”.
+- Zwykłe wejście w zakładkę Wydarzenia jest bez zmian. Baza bez zmian.
+
 ## 18.12.2026 — O wydarzeniu w czasie wynajmu decyduje Paweł (włączone)
 
 - **Uwaga Pawła nr 16:** gdy sauna jest wynajęta, aplikacja nie blokuje już dodania wydarzenia, tylko pyta „Dodać wydarzenie mimo to?” i podaje godziny wynajmu. Tak samo przy zmianie terminu i przy „Powiel za tydzień”.
