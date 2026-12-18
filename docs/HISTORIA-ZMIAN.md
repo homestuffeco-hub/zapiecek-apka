@@ -3,11 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — O wydarzeniu w czasie wynajmu decyduje Paweł (czeka na włączenie)
+## 18.12.2026 — O wydarzeniu w czasie wynajmu decyduje Paweł (włączone)
 
 - **Uwaga Pawła nr 16:** gdy sauna jest wynajęta, aplikacja nie blokuje już dodania wydarzenia, tylko pyta „Dodać wydarzenie mimo to?” i podaje godziny wynajmu. Tak samo przy zmianie terminu i przy „Powiel za tydzień”.
 - **Po zgodzie** klienci widzą wydarzenie normalnie i kupują bilety, a wynajem zostaje. W Panelu przy wydarzeniu jest dopisek „W tym czasie sauna jest też wynajęta”. Klienci tego dopisku nie widzą.
-- Baza: migracja `0056_event_during_rental.sql`, test `event_rental.sql` 19 ok. Starsza aplikacja nadal dostaje odmowę z godzinami wynajmu.
+- Baza: migracja `0056_event_during_rental.sql`, test `event_rental.sql` 19 ok. Starsza aplikacja nadal dostaje odmowę z godzinami wynajmu. Wgrane na żywo 18.12.2026, aktualizacja na telefony: grupa `1f062528-4daf-4c4a-a1e2-6e2e28a61b3d` (powrót: `e8daf15f-b8ec-4158-94e2-af1ba4fadb26`).
 
 ## 18.12.2026 — Wynajem nie koliduje z wydarzeniami (włączone)
 
