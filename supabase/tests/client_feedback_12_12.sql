@@ -1,6 +1,6 @@
 -- Testy migracji 0037–0039 (uwagi Pawła z 12.12.2026):
 --   0037 układ ekranu głównego; 0038 opis sauny, cena na każdy wieczór, powielanie cen, wydarzenie zajmuje wieczór;
---   0039 wynajem na wyłączność tylko w dniu, w którym właściciel zamknął wieczór, w godzinach tego dnia.
+--   (0039 — wynajem tylko w dniu zamkniętego wieczoru — cofnięte w 0055, test w rental_events.sql).
 \ir _helpers.sql
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now(), '{}'),
@@ -73,22 +73,3 @@ select admin_save_event(jsonb_build_object('typeId', :'t_noc', 'title', 'Noc sau
 set test.uid = :'A';
 select pg_temp.expect_error(format('select book_sauna_evening(%L::date, 1)', :'d4'), 'jest wydarzenie', 'w dniu wydarzenia nie ma wejść na wieczór');
 reset role; reset test.uid;
-
--- ---------- 0039: wynajem tylko w dniu zamkniętego wieczoru ----------
-set role anon;
-select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "18:00", "name": "Jan", "phone": "600100200"}')$q$, :'d8'),
-  'otwarta dla wszystkich', 'wynajem w dniu, w którym sauna jest otwarta dla wszystkich — odrzucony');
-reset role;
-set role authenticated;
-set test.uid = :'OWNER';
-select admin_set_sauna_evening(:'d9'::date, true) as ev9 \gset
-select admin_set_sauna_evening(:'d10'::date, false) as ev10 \gset
-reset role; reset test.uid;
-set role anon;
-select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "18:00", "name": "Jan", "phone": "600100200"}')$q$, :'d9'),
-  'wieczór w saunie dla wszystkich', 'otwarty wieczór blokuje wynajem nawet bez zapisów');
-select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "12:00", "name": "Jan", "phone": "600100200"}')$q$, :'d10'),
-  'wynajem jest możliwy w godzinach', 'zamknięty wieczór: wynajem tylko w godzinach tego dnia');
-select pg_temp.check((submit_private_sauna(format('{"packages": ["dry"], "people": 4, "date": "%s", "time": "18:00", "name": "Jan", "phone": "600100200"}', :'d10')::jsonb)->>'id') is not null,
-  'zamknięty wieczór: wynajem w godzinach tego dnia przyjęty');
-reset role;

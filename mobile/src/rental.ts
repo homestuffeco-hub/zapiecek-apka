@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { demoAddInquiry } from './owner';
 import { plural } from './plural';
-import type { Raw } from './sauna';
+import { getSaunaState, reloadEvents, type Raw } from './sauna';
 
 export type WhiskMode = 'none' | 'free' | 'paid';
 export type RentalPackage = {
@@ -148,7 +148,11 @@ let demoSettings: RentalSettings = clone(DEFAULT_RENTAL);
 let demoMine: MyRental[] = [];
 
 export async function loadRental() {
-  if (isDemo()) { set({ settings: { ...demoSettings, packages: demoSettings.packages.filter((p) => p.visible) }, busy: [] }); return; }
+  if (isDemo()) {
+    await reloadEvents(); // wydarzenia zajmują saunę — w bazie robi to app_rental (0055)
+    set({ settings: { ...demoSettings, packages: demoSettings.packages.filter((p) => p.visible) }, busy: getSaunaState().events.map((e) => ({ start: e.start, end: e.end })) });
+    return;
+  }
   const r = await call<Raw>('app_rental');
   set({ settings: parseSettings(r), busy: ((r?.busy as Raw[]) ?? []).map((b) => ({ start: new Date(String(b.start)), end: new Date(String(b.end)) })) });
 }
@@ -168,6 +172,7 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
     if (!f.date || !f.time) throw new ApiError('Wybierz dzień i godzinę.');
     const q = quote(demoSettings, f.packages, f.people, f.whisks);
     const start = startOf(f.date, f.time), end = new Date(+start + q.hours * 3_600_000);
+    if (overlaps(state.busy, start, end)) throw new ApiError('W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.');
     const id = `r-${Date.now().toString(36)}`;
     demoMine.unshift({ id, status: 'new', items: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })), quote: q.total, price: null,
       start, end, people: f.people, whisks: q.whisks || null, createdAt: new Date().toISOString() });

@@ -7,8 +7,7 @@ insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-00
 \set OWNER '00000000-0000-0000-0000-00000000a001'
 \set A '00000000-0000-0000-0000-00000000c001'
 \set B '00000000-0000-0000-0000-00000000c002'
--- dzień za tydzień (wtorek). Od 0039 wynajem jest możliwy tylko w dniu, w którym właściciel zamknął wieczór,
--- i tylko w godzinach tego dnia (17–23): Jan 17:00–20:00, Ala 20:00–23:00.
+-- dzień za tydzień (wtorek): Jan 17:00–20:00, Ala 20:00–23:00.
 select (pg_temp.next_dow(2) + 7)::text as d \gset
 
 -- ---------- kalkulator (funkcja wewnętrzna, sprawdzana jako właściciel bazy) ----------
@@ -35,7 +34,7 @@ select pg_temp.expect_error($q$select rental_quote('{dry,dry}', 4, 0)$q$, 'raz',
 
 \c - tester
 \ir _helpers.sql
--- właściciel zamyka wieczór tego dnia (0039) — dopiero wtedy można prosić o wynajem
+-- właściciel zamyka wieczór tego dnia (do prośby o wynajem niepotrzebne od 0055; niżej sprawdzamy zapis na taki wieczór)
 set role authenticated;
 set test.uid = :'OWNER';
 select admin_set_sauna_evening(:'d'::date, false) as closed \gset

@@ -144,7 +144,7 @@ export default function PrivateSaunaScreen() {
             {times.length ? (
               <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
             ) : <Text style={st.muted}>Tego dnia nie ma już wolnych godzin — wybierz inny dzień.</Text>}
-            <Text style={st.muted}>Czas wynajmu: {hours} h. Codziennie 17–23 strefa saun jest otwarta dla wszystkich — wynajem w tych godzinach potwierdzimy, jeśli nie będzie zapisanych gości.</Text>
+            <Text style={st.muted}>Czas wynajmu: {hours} h. W godzinach wydarzeń wynajem jest niedostępny.</Text>
 
             <SectionTitle>4. Cena</SectionTitle>
             <Card style={q ? { borderColor: C.accent } : undefined}>

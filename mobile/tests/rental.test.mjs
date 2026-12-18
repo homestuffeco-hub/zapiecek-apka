@@ -37,6 +37,13 @@ assert.equal(res.total, 600);
 assert.equal(r.getRentalState().mine[0].status, 'new');
 await r.cancelMyRental(r.getRentalState().mine[0].id);
 assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (demo) → Moje prośby → wycofana');
+// wydarzenie zajmuje saunę i jacuzzi (0055)
+const { getSaunaState } = await import('../src/sauna.ts');
+const ev = getSaunaState().events[0];
+assert.ok(ev && r.overlaps(r.getRentalState().busy, ev.start, ev.end));
+const p2 = (x) => String(x).padStart(2, '0');
+await assert.rejects(r.submitRental({ packages: ['jacuzzi'], people: 2, whisks: 0, date: `${ev.start.getFullYear()}-${p2(ev.start.getMonth() + 1)}-${p2(ev.start.getDate())}`,
+  time: `${p2(ev.start.getHours())}:${p2(ev.start.getMinutes())}`, name: 'Ala', phone: '600700800', email: '', message: '' }), /jest wydarzenie/); ok('18 w godzinach wydarzenia wynajem niedostępny');
 const adm = await r.loadRentalAdmin();
 adm.packages[2].price = 350;
 await r.saveRentalAdmin(adm);
