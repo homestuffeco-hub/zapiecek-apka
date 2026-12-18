@@ -2,6 +2,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { mediaUrl } from '@/src/media';
+import { nearestEventHref } from '@/src/sauna';
 import { loadSaunaPage, type SaunaPage } from '@/src/sauna-page';
 import { C } from '@/src/theme';
 import { Button, st } from '@/src/ui';
@@ -18,7 +19,7 @@ export default function AboutSaunaScreen() {
         {page?.text ? <Text style={st.body}>{page.text}</Text> : null}
         {page?.photos.map((p) => <Image key={p} source={{ uri: mediaUrl(p)! }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 16 }} />)}
         <Button label="Zarezerwuj saunę na wyłączność" onPress={() => router.push('/wynajem')} />
-        <Button label="Zarezerwuj miejsce na wydarzenie" variant="ghost" onPress={() => router.push('/wydarzenia')} />
+        <Button label="Zarezerwuj miejsce na wydarzenie" variant="ghost" onPress={() => router.push(nearestEventHref())} />
       </ScrollView>
     </View>
   );

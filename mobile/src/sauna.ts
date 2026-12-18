@@ -130,6 +130,8 @@ const reloadAll = () => Promise.all([reloadSauna(), reloadEvents(), state.ownerE
 export const includedList = (s: Sauna | null) => (s?.description ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
 export const eveningOn = (iso: string) => state.sauna?.evenings.find((e) => e.date === iso) ?? null;
 export const nextEvent = (events: SaunaEvent[]) => events.find((e) => e.status === 'open' || e.status === 'full') ?? null;
+// Zakładka Wydarzenia z rozwiniętym najbliższym wydarzeniem (Paweł, 16.12.2026). Nowa wartość = nowe wejście, więc działa za każdym razem.
+export const nearestEventHref = () => ({ pathname: '/wydarzenia' as const, params: { najblizsze: String(Date.now()) } });
 export const eveningStatusLabel = (e: Evening) =>
   ({ open: 'otwarte', full: 'brak miejsc', closed: 'nieczynne', private: 'wynajęte', past: 'zapisy zamknięte' })[e.status];
 export const eventStatusLabel = (e: SaunaEvent) =>

@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice } from '@/src/catalog';
@@ -8,7 +8,7 @@ import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
-import { bookEvent, joinWaitlist, leaveWaitlist, maxTickets, seatsNote, useSauna, type SaunaEvent } from '@/src/sauna';
+import { bookEvent, joinWaitlist, leaveWaitlist, maxTickets, nextEvent, seatsNote, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { setEventsNotify, useMySettings } from '@/src/settings';
 import { dayOf, isoDate, timeRange } from '@/src/slots';
@@ -35,6 +35,21 @@ export default function EventsScreen() {
   const openEvent = events.find((e) => e.id === openId) ?? null;
   const openSeats = openEvent ? Math.min(seats, maxTickets(openEvent)) : 1;
   const evPass = useBestPass(openEvent ? { serviceId: openEvent.typeId, entries: openSeats, day: isoDate(openEvent.start) } : null);
+
+  // wejście „do najbliższego wydarzenia” (ekran Sauna, karta na Start, starsze linki): rozwiń je i przewiń do niego
+  const { najblizsze } = useLocalSearchParams<{ najblizsze?: string }>();
+  const scroll = useRef<ScrollView>(null);
+  const tops = useRef<Record<string, number>>({});
+  const entered = useRef<string | undefined>(undefined);
+  const nearestId = nextEvent(events)?.id ?? null;
+  useEffect(() => {
+    if (!najblizsze || !nearestId || entered.current === najblizsze) return;
+    entered.current = najblizsze;
+    setFilter('all'); setOpenId(nearestId); setSeats(1); setHealthOk(false);
+    // karty przed najbliższym (np. trwające wydarzenie) — dopiero po ułożeniu ekranu znamy jego miejsce
+    const t = setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, (tops.current[nearestId] ?? 0) - 12), animated: true }), 250);
+    return () => clearTimeout(t);
+  }, [najblizsze, nearestId]);
 
   const needLogin = () => {
     if (session.mode === 'live' && !session.me) {
@@ -80,7 +95,7 @@ export default function EventsScreen() {
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={st.content}>
+      <ScrollView ref={scroll} contentContainerStyle={st.content}>
         <Text style={st.h1}>Wydarzenia saunowe</Text>
         <Text style={st.muted}>Noce saunowe, ceremonie, warsztaty — zarezerwuj miejsce</Text>
         {usedTypes.length > 1 ? (
@@ -102,7 +117,8 @@ export default function EventsScreen() {
           const open = openId === e.id;
           const max = maxTickets(e);
           return (
-            <Card key={e.id}>
+            <View key={e.id} onLayout={(ev) => { tops.current[e.id] = ev.nativeEvent.layout.y; }}>
+            <Card>
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{d.num}</Text>
@@ -141,6 +157,7 @@ export default function EventsScreen() {
                   onPress={() => waitlist(e)} />
               ) : null}
             </Card>
+            </View>
           );
         })}
 

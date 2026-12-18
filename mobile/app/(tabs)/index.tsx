@@ -11,7 +11,7 @@ import { PostCard } from '@/src/content-ui';
 import { PromoCard } from '@/src/promo-ui';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { useInbox } from '@/src/push';
-import { nextEvent, seatsNote, useSauna } from '@/src/sauna';
+import { nearestEventHref, nextEvent, seatsNote, useSauna } from '@/src/sauna';
 import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
@@ -117,7 +117,7 @@ export default function StartScreen() {
         return next ? (
           <>
             <Text style={st.h2}>Najbliższe wydarzenie</Text>
-            <Pressable accessibilityRole="button" onPress={() => router.push('/wydarzenia')}>
+            <Pressable accessibilityRole="button" onPress={() => router.push(nearestEventHref())}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{dayOf(isoDate(next.start)).num}</Text>
