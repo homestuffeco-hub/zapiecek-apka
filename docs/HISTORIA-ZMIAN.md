@@ -3,12 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Klient dowiaduje się o odmowie i odwołaniu wynajmu (gotowe, jeszcze nie włączone)
+## 18.12.2026 — Klient dowiaduje się o odmowie i odwołaniu wynajmu (włączone)
 
 - **Wiadomość do klienta:** gdy Paweł odrzuci prośbę o saunę na wyłączność albo odwoła potwierdzony wynajem, klient z kontem dostaje powiadomienie i wiadomość w aplikacji. Wcześniej wiedział tylko o potwierdzeniu.
 - **Panel → Zapytania:** Paweł może dopisać własny tekst (do 300 znaków). Odmowa najpierw pyta o potwierdzenie. Gdy klient nie ma konta, Panel podpowiada, żeby zadzwonić.
 - **Konto klienta:** odwołany wynajem nie znika, tylko ma napis „Odwołane przez Zapiecek”.
-- Baza: migracja `0059_rental_client_notices.sql`, test `rental_notices.sql` 26 ok (bez migracji 16 FAIL). Starsza aplikacja działa dalej. Przejście w przeglądarce 9 OK.
+- Baza: migracja `0059_rental_client_notices.sql`, test `rental_notices.sql` 26 ok (bez migracji 16 FAIL). Starsza aplikacja działa dalej. Przejście w przeglądarce 9 OK. Wgrane na żywo 18.12.2026, aktualizacja na telefony: grupa `25ce3a09-320a-4f18-bc34-cba5f7fa4f51` (powrót: `cd6d38e4-6568-4f7c-9b11-0f060f4be2a3`).
 
 ## 18.12.2026 — Więcej w „Moich wizytach” (włączone)
 
