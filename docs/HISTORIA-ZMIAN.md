@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Promocje: więcej ustawień dla Pawła (czeka na włączenie)
+
+- **Kilka cen w jednej promocji**, np. „1 osoba 250 zł” i „Para 450 zł”. Klient wybiera wariant, a karta na Start pokazuje „od 250 zł” i wszystkie ceny.
+- **Wydarzenie w pakiecie:** promocja może zawierać bilet na każde nadchodzące wydarzenie, na wybrane rodzaje albo na wybrane wydarzenia. Wieczór w saunie działa jak dotąd.
+- **Kiedy jest masaż:** w dowolny dzień, tego samego dnia albo tego samego dnia przed sauną. Wtedy klient widzi tylko pasujące godziny.
+- **Ostrzeżenie** przy zapisie, gdy tytuł albo opis mówi o masażu, a masaż nie jest wybrany.
+- Odwołanie jednej części pakietu odwołuje drugą, jak dotąd. Wariant jest w notatce rezerwacji.
+- Baza: migracja `0057_promotion_options.sql`, test `promotion_options.sql` 31 ok (bez migracji 10 FAIL). Starsza aplikacja nie kasuje nowych ustawień, a przy takiej promocji prosi o ponowne otwarcie aplikacji.
+
 ## 18.12.2026 — Od razu do najbliższego wydarzenia (włączone)
 
 - **Uwaga Pawła nr 17:** przycisk „Zarezerwuj miejsce na wydarzenie” na ekranie Sauna otwiera Wydarzenia z już rozwiniętym najbliższym wydarzeniem. Tak samo karta „Najbliższe wydarzenie” na Start i stare linki do „Wieczoru w saunie”.
