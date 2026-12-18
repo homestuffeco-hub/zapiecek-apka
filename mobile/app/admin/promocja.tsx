@@ -1,4 +1,4 @@
-// Promocja: tytuł, opis, cena pakietu, masaż i czas, wieczory w saunie (każdy w okresie albo wybrane), osoby, daty od–do,
+// Promocja: tytuł, opis, jedna cena albo kilka (1 osoba, para…), masaż i czas, wieczór w saunie albo wydarzenie, pora masażu, osoby, daty od–do,
 // limit użyć (puste = bez limitu), dukaty, widoczność. Wszystko edytowalne w każdej chwili (0044).
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -8,13 +8,17 @@ import { isBookable, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
 import { PhotoEditor } from '@/src/photo-editor';
-import { draftOf, MODE_LABEL, promoAdmin, validDate, type EveningMode, type PromoDraft } from '@/src/promotions';
-import { isoDate } from '@/src/slots';
-import { notify } from '@/src/ui';
+import { draftOf, EVENT_MODE_LABEL, MODE_LABEL, promoAdmin, TIMING_LABEL, validDate, type EveningMode, type EventMode, type MassageTiming, type PromoDraft } from '@/src/promotions';
+import { reloadEvents, useSauna } from '@/src/sauna';
+import { dayLabel, dayOf, isoDate, timeRange } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
 
 export default function AdminPromotionScreen() {
   return <OwnerGate title="Promocja"><AdminPromotion /></OwnerGate>;
 }
+
+type OptionRow = { label: string; people: number; price: string };
+const START_OPTIONS: OptionRow[] = [{ label: '1 osoba', people: 1, price: '' }, { label: 'Para', people: 2, price: '' }];
 
 const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
 
@@ -26,6 +30,9 @@ function AdminPromotion() {
   const [price, setPrice] = useState('');
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
+  const [options, setOptions] = useState<OptionRow[] | null>(null); // null = jedna cena
+  const { events, types } = useSauna();
+  useEffect(() => { reloadEvents().catch(() => {}); }, []);
   const [pickDays, setPickDays] = useState(false); // dni masażu: false = każdy w okresie, true = zaznaczone
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +44,8 @@ function AdminPromotion() {
       // minione wieczory wypadają: nie ma ich na liście, więc nie dałoby się ich odznaczyć
       const now = isoDate(new Date());
       setD({ ...draftOf(p), eveningDates: p.eveningDates.filter((x) => x >= now), massageDates: p.massageDates.filter((x) => x >= now) });
-      setPickDays(p.massageDates.length > 0); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
+      setPickDays(p.massageDates.length > 0); setPrice(String(p.price));
+      setOptions(p.options.length ? p.options.map((o) => ({ ...o, price: String(o.price) })) : null); setLimit(p.maxUses == null ? '' : String(p.maxUses));
     }).catch((e) => setError((e as Error).message));
   }, [id]);
 
@@ -45,21 +53,37 @@ function AdminPromotion() {
   if (!d) return <View style={[as.screen, as.content]}>{<Stack.Screen options={{ title: 'Promocja' }} />}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
   const upd = (patch: Partial<PromoDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
   const service = services.find((s) => s.id === d.serviceId) ?? null;
+  const part = d.eventMode !== 'none' ? 'event' : d.eveningMode !== 'none' ? 'evening' : 'none'; // co z sauny jest w pakiecie
+  const setPart = (x: 'none' | 'evening' | 'event') => upd({ eveningMode: x === 'evening' ? (d.eveningDates.length ? 'dates' : 'any') : 'none', eventMode: x === 'event' ? 'any' : 'none' });
+  const pickable = events.filter((e) => e.status !== 'private' && e.status !== 'started');
+  const toggledId = (list: string[], x: string) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+  const setOption = (i: number, patch: Partial<OptionRow>) => setOptions((cur) => (cur ? cur.map((o, k) => (k === i ? { ...o, ...patch } : o)) : cur));
   const toggled = (list: string[], iso: string) => (list.includes(iso) ? list.filter((x) => x !== iso) : [...list, iso].sort());
   const cal = { first: isoDate(DAYS[0].date), last: isoDate(DAYS[DAYS.length - 1].date), enabled: () => true,
     colors: { text: A.text, muted: A.muted, accent: A.accent, onAccent: '#fff', soft: A.accentSoft } };
 
-  const save = async () => {
+  const save = async (sure = false) => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
-    const p = Number(price.replace(',', '.'));
+    const num = (t: string) => (t.trim() ? Number(t.replace(',', '.')) : NaN);
+    const okPrice = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10000;
     if (!d.title.trim()) return notify('Wpisz tytuł promocji');
-    if (!price.trim() || !Number.isFinite(p) || p < 0 || p > 10000) return notify('Cena', 'Wpisz cenę pakietu: od 0 do 10 000 zł.');
+    const opts = (options ?? []).map((o) => ({ label: o.label.trim(), people: o.people, price: num(o.price) }));
+    for (const o of opts) if (!o.label || !okPrice(o.price)) return notify('Warianty ceny', `Wpisz nazwę i cenę każdego wariantu${o.label ? ` — sprawdź „${o.label}”` : ''}.`);
+    const p = opts.length ? Math.min(...opts.map((o) => o.price)) : num(price);
+    if (!okPrice(p)) return notify('Cena', 'Wpisz cenę pakietu: od 0 do 10 000 zł.');
+    if (!d.serviceId && part === 'none') return notify('Co jest w promocji', 'Wybierz masaż, wieczór w saunie albo wydarzenie.');
+    if (d.eventMode === 'types' && !d.eventTypes.length) return notify('Wydarzenia', 'Zaznacz co najmniej jeden rodzaj wydarzenia.');
+    if (d.eventMode === 'events' && !d.eventIds.length) return notify('Wydarzenia', 'Zaznacz co najmniej jedno wydarzenie.');
     const max = limit.trim() === '' ? null : Math.floor(Number(limit));
     if (max !== null && (!Number.isFinite(max) || max < 1)) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
     for (const v of [d.validFrom, d.validTo]) if (v && !validDate(v)) return notify('Data', 'Wpisz prawdziwą datę w formie 2026-12-31 albo zostaw puste.');
     if (d.serviceId && pickDays && !d.massageDates.length) return notify('Dni masażu', 'Zaznacz w kalendarzu co najmniej jeden dzień albo wybierz „Każdy dzień w okresie promocji”.');
+    // częsta pomyłka: opis mówi o masażu, a masaż nie jest wybrany — klient rezerwuje wtedy samą saunę
+    if (!sure && !d.serviceId && /masa[żz]/i.test(`${d.title} ${d.body}`)) {
+      return confirmAsk('Promocja bez masażu?', 'W tytule albo opisie jest masaż, ale nie jest wybrany w polu „Masaż”. Klient zarezerwuje samą saunę, bez godziny u masażysty. Zapisać mimo to?', 'Zapisz', () => save(true));
+    }
     setBusy(true);
-    try { await promoAdmin.save({ ...d, massageDates: d.serviceId && pickDays ? d.massageDates : [], price: p, maxUses: max }); notify('Zapisano'); router.back(); }
+    try { await promoAdmin.save({ ...d, massageDates: d.serviceId && pickDays ? d.massageDates : [], price: p, options: opts, maxUses: max }); notify('Zapisano'); router.back(); }
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
     finally { setBusy(false); }
   };
@@ -72,13 +96,35 @@ function AdminPromotion() {
         <Card>
           <Field label="Tytuł" value={d.title} onChangeText={(v) => upd({ title: v })} max={80} placeholder="np. Masaż + wieczór w saunie we dwoje" />
           <Field label="Opis" hint="Opcjonalnie — widoczny na karcie" value={d.body} onChangeText={(v) => upd({ body: v })} max={1000} multiline />
-          <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />
+        </Card>
+
+        <Card>
+          <Label hint="Cena całego pakietu, nie za osobę">Cena</Label>
+          <View style={as.wrap}>
+            <Pill label="Jedna cena" selected={!options} onPress={() => setOptions(null)} />
+            <Pill label="Kilka cen (np. 1 osoba, para)" selected={!!options} onPress={() => setOptions((cur) => cur ?? START_OPTIONS.map((o, i) => ({ ...o, price: i === 0 ? price : '' })))} />
+          </View>
+          {options ? (
+            <>
+              {options.map((o, i) => (
+                <View key={i} style={{ gap: 8, borderTopWidth: i ? 1 : 0, borderColor: A.line, paddingTop: i ? 10 : 0 }}>
+                  <Field label={`Wariant ${i + 1}: nazwa`} value={o.label} onChangeText={(v) => setOption(i, { label: v })} max={40} placeholder="np. Para" />
+                  <Field label={`Wariant ${i + 1}: cena razem (zł)`} value={o.price} onChangeText={(v) => setOption(i, { price: v })} keyboardType="decimal-pad" max={8} placeholder="np. 450" />
+                  <Row right={<Stepper label={`Wariant ${i + 1}: osoby`} value={o.people} step={1} min={1} max={20} format={(v) => String(v)} onChange={(v) => setOption(i, { people: v })} />}>
+                    <Label hint="Tyle miejsc zajmie na saunie">Liczba osób</Label>
+                  </Row>
+                  {options.length > 1 ? <Btn kind="link" label={`Usuń wariant ${i + 1}`} onPress={() => setOptions(options.filter((_, k) => k !== i))} style={{ alignSelf: 'flex-start' }} /> : null}
+                </View>
+              ))}
+              {options.length < 10 ? <Btn kind="secondary" label="+ Dodaj wariant" onPress={() => setOptions([...options, { label: '', people: 1, price: '' }])} /> : null}
+            </>
+          ) : <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />}
         </Card>
 
         <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="promocje" label="Zdjęcia promocji" onBusy={setUploading} />
 
         <Card>
-          <Label hint="Bez wyboru promocja ma tylko wieczór w saunie">Masaż</Label>
+          <Label hint="Bez wyboru promocja ma tylko saunę: wieczór albo wydarzenie">Masaż</Label>
           <View style={as.wrap}>
             <Pill label="Bez masażu" selected={!d.serviceId} onPress={() => upd({ serviceId: null, variantId: null })} />
             {services.map((s) => <Pill key={s.id} label={s.name} selected={d.serviceId === s.id} onPress={() => upd({ serviceId: s.id, variantId: s.variants[0]?.id ?? null })} />)}
@@ -105,13 +151,35 @@ function AdminPromotion() {
         </Card>
 
         <Card>
-          <Label hint="Które wieczory wchodzą w pakiet — zmieniasz to, kiedy chcesz">Wieczór w saunie</Label>
+          <Label hint="Wieczór to zwykły dzień saunowy bez wydarzenia. W dniu wydarzenia wybierz „Wydarzenie”.">Sauna w pakiecie</Label>
           <View style={as.wrap}>
-            {(['none', 'any', 'dates'] as EveningMode[]).map((m) => <Pill key={m} label={MODE_LABEL[m]} selected={d.eveningMode === m} onPress={() => upd({ eveningMode: m })} />)}
+            <Pill label="Bez sauny" selected={part === 'none'} onPress={() => setPart('none')} />
+            <Pill label="Wieczór w saunie" selected={part === 'evening'} onPress={() => setPart('evening')} />
+            <Pill label="Wydarzenie" selected={part === 'event'} onPress={() => setPart('event')} />
           </View>
-          {d.eveningMode !== 'none' ? (
+          {part === 'evening' ? <Label>Które wieczory</Label> : null}
+          {part === 'event' ? <Label>Na które wydarzenia</Label> : null}
+          {part === 'event' ? (
+            <View style={as.wrap}>
+              {(['any', 'types', 'events'] as Exclude<EventMode, 'none'>[]).map((m) => <Pill key={m} label={EVENT_MODE_LABEL[m]} selected={d.eventMode === m} onPress={() => upd({ eventMode: m })} />)}
+            </View>
+          ) : null}
+          {d.eventMode === 'types' ? (
+            <View style={as.wrap}>
+              {types.map((t) => <Pill key={t.id} label={t.name} selected={d.eventTypes.includes(t.id)} onPress={() => upd({ eventTypes: toggledId(d.eventTypes, t.id) })} />)}
+            </View>
+          ) : null}
+          {d.eventMode === 'events' ? (pickable.length ? (
+            <View style={as.wrap}>
+              {pickable.map((e) => <Pill key={e.id} label={`${dayLabel(dayOf(isoDate(e.start)))}, ${timeRange(e.start, e.end)} · ${e.title}`} selected={d.eventIds.includes(e.id)} onPress={() => upd({ eventIds: toggledId(d.eventIds, e.id) })} />)}
+            </View>
+          ) : <Text style={as.hint}>Nie ma nadchodzących wydarzeń — dodaj je w Panel → Wydarzenia.</Text>) : null}
+          <View style={as.wrap}>
+            {(part === 'evening' ? (['any', 'dates'] as EveningMode[]) : []).map((m) => <Pill key={m} label={MODE_LABEL[m]} selected={d.eveningMode === m} onPress={() => upd({ eveningMode: m })} />)}
+          </View>
+          {part !== 'none' && !options ? (
             <Row right={<Stepper label="Liczba osób" value={d.eveningSeats} step={1} min={1} max={20} format={(v) => String(v)} onChange={(v) => upd({ eveningSeats: v })} />}>
-              <Label hint="Na wieczór w pakiecie">Liczba osób</Label>
+              <Label hint="Tyle miejsc na saunie obejmuje cena">Liczba osób</Label>
             </Row>
           ) : null}
           {d.eveningMode === 'dates' ? (
@@ -121,6 +189,16 @@ function AdminPromotion() {
             </>
           ) : null}
         </Card>
+
+        {d.serviceId && part !== 'none' ? (
+          <Card>
+            <Label hint={part === 'event' ? 'Względem wydarzenia, które wybierze klient' : 'Względem wieczoru, który wybierze klient'}>Kiedy jest masaż</Label>
+            <View style={as.wrap}>
+              {(['any', 'same_day', 'before'] as MassageTiming[]).map((m) => <Pill key={m} label={TIMING_LABEL[m]} selected={d.massageTiming === m} onPress={() => upd({ massageTiming: m })} />)}
+            </View>
+            <Text style={as.hint}>{d.massageTiming === 'before' ? 'Klient zobaczy tylko godziny, po których masaż skończy się przed sauną.' : d.massageTiming === 'same_day' ? 'Klient wybierze godzinę masażu w dniu sauny, także w jej trakcie.' : 'Klient wybierze dzień masażu osobno.'} Masażysta musi mieć wtedy otwarty grafik.</Text>
+          </Card>
+        ) : null}
 
         <Card>
           <Label hint="Puste = bez ograniczenia. Po terminie promocja znika sama.">Od kiedy do kiedy</Label>
@@ -141,7 +219,7 @@ function AdminPromotion() {
           <ToggleRow label="Widoczna dla klientów" hint="Wyłącz, żeby schować promocję bez usuwania" value={d.visible} onChange={(v) => upd({ visible: v })} />
         </Card>
 
-        <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : save} disabled={busy || uploading} />
+        <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : () => save()} disabled={busy || uploading} />
       </ScrollView>
     </View>
   );

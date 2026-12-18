@@ -3,21 +3,29 @@
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { cleanUnusedPhotos } from './photos';
-import type { Raw } from './sauna';
+import type { Raw, SaunaEvent } from './sauna';
+import { isoDate } from './slots';
 
 export type EveningMode = 'none' | 'any' | 'dates';
+// 0057: bilet na wydarzenie w pakiecie, pora masażu względem wydarzenia/wieczoru, kilka cen w jednej promocji
+export type EventMode = 'none' | 'any' | 'types' | 'events';
+export type MassageTiming = 'any' | 'same_day' | 'before';
+export type PriceOption = { label: string; people: number; price: number };
 export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'unavailable' | 'hidden';
 export type Promotion = {
   id: string; title: string; body: string; image: string | null; photos: string[];
   serviceId: string | null; variantId: string | null; serviceName: string | null; minutes: number | null;
   massageDates: string[]; // dni masażu wyznaczone przez właściciela (0051); puste = każdy dzień w okresie promocji
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number;
+  eventMode: EventMode; eventTypes: string[]; eventIds: string[]; massageTiming: MassageTiming;
+  options: PriceOption[]; // puste = jedna cena (price, eveningSeats); inaczej price = najtańszy wariant
   price: number; validFrom: string | null; validTo: string | null; maxUses: number | null; used: number; left: number | null;
   dukaty: boolean; visible: boolean; sort: number; state: PromoState;
 };
 export type PromoDraft = {
   id?: string; title: string; body: string; serviceId: string | null; variantId: string | null; massageDates: string[];
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number; price: number;
+  eventMode: EventMode; eventTypes: string[]; eventIds: string[]; massageTiming: MassageTiming; options: PriceOption[];
   validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean; photos: string[];
 };
 
@@ -25,6 +33,8 @@ export const STATE_LABEL: Record<PromoState, string> = {
   live: 'aktywna', scheduled: 'zaplanowana', expired: 'zakończona', soldout: 'wyprzedana', unavailable: 'masaż niedostępny — popraw promocję', hidden: 'ukryta',
 };
 export const MODE_LABEL: Record<EveningMode, string> = { none: 'Bez wieczoru w saunie', any: 'Każdy wieczór w okresie promocji', dates: 'Wybrane wieczory' };
+export const EVENT_MODE_LABEL: Record<Exclude<EventMode, 'none'>, string> = { any: 'Każde wydarzenie w okresie promocji', types: 'Wybrane rodzaje', events: 'Wybrane wydarzenia' };
+export const TIMING_LABEL: Record<MassageTiming, string> = { any: 'Dowolny dzień', same_day: 'Tego samego dnia', before: 'Tego samego dnia, przed sauną' };
 
 const s = (v: unknown) => (v == null ? null : String(v));
 export const parsePromotion = (r: Raw): Promotion => ({
@@ -33,6 +43,10 @@ export const parsePromotion = (r: Raw): Promotion => ({
   massageDates: ((r.massageDates as unknown[]) ?? []).map(String),
   eveningMode: (r.eveningMode === 'any' || r.eveningMode === 'dates' ? r.eveningMode : 'none') as EveningMode,
   eveningDates: ((r.eveningDates as unknown[]) ?? []).map(String), eveningSeats: Number(r.eveningSeats ?? 1),
+  eventMode: (['any', 'types', 'events'].includes(String(r.eventMode)) ? r.eventMode : 'none') as EventMode,
+  eventTypes: ((r.eventTypes as unknown[]) ?? []).map(String), eventIds: ((r.eventIds as unknown[]) ?? []).map(String),
+  massageTiming: (r.massageTiming === 'same_day' || r.massageTiming === 'before' ? r.massageTiming : 'any') as MassageTiming,
+  options: ((r.options as Raw[]) ?? []).map((o) => ({ label: String(o.label ?? ''), people: Number(o.people ?? 1), price: Number(o.price ?? 0) })),
   price: Number(r.price ?? 0), validFrom: s(r.validFrom), validTo: s(r.validTo), maxUses: r.maxUses == null ? null : Number(r.maxUses),
   used: Number(r.used ?? 0), left: r.left == null ? null : Number(r.left),
   dukaty: r.dukaty !== false, visible: r.visible !== false, sort: Number(r.sort ?? 0), state: (String(r.state ?? 'live')) as PromoState,
@@ -48,6 +62,14 @@ export function validDate(iso: string): boolean {
 // Czy masaż z promocji wolno zarezerwować w tym dniu (tak samo w bazie: book_promotion)
 export const massageDayAllowed = (p: Pick<Promotion, 'massageDates' | 'validFrom' | 'validTo'>, iso: string) =>
   p.massageDates.length ? p.massageDates.includes(iso) : (!p.validFrom || iso >= p.validFrom) && (!p.validTo || iso <= p.validTo);
+
+// Wydarzenia, na które klient może kupić tę promocję (tak samo w bazie: book_promotion)
+export const promoEvents = (p: Pick<Promotion, 'eventMode' | 'eventTypes' | 'eventIds' | 'validFrom' | 'validTo'>, events: SaunaEvent[], seats: number) =>
+  p.eventMode === 'none' ? [] : events.filter((e) => e.status === 'open' && e.left >= seats && (p.eventMode === 'events' ? p.eventIds.includes(e.id)
+    : (p.eventMode === 'any' || p.eventTypes.includes(e.typeId)) && (!p.validFrom || isoDate(e.start) >= p.validFrom) && (!p.validTo || isoDate(e.start) <= p.validTo)));
+// Czy masaż o tej godzinie pasuje do wydarzenia albo wieczoru zaczynającego się o „anchor”
+export const massageFits = (timing: MassageTiming, start: Date, minutes: number, anchor: Date) =>
+  timing === 'any' || (isoDate(start) === isoDate(anchor) && (timing === 'same_day' || +start + minutes * 60_000 <= +anchor));
 
 // Ile dni wieczorów wczytać, żeby zobaczyć wszystkie z promocji (baza oddaje najwyżej 62 dni naraz).
 export function eveningDaysNeeded(p: Pick<Promotion, 'eveningMode' | 'eveningDates' | 'validTo'>, today: string): number {
@@ -86,13 +108,14 @@ export async function reloadPromotions() {
   }
 }
 
-export async function bookPromotion(b: { promoId: string; roomId?: string | null; therapistId?: string | null; start?: Date | null; eveningDate?: string | null; forName?: string }) {
+export async function bookPromotion(b: { promoId: string; roomId?: string | null; therapistId?: string | null; start?: Date | null; eveningDate?: string | null; forName?: string;
+  eventId?: string | null; option?: number | null; price?: number }) {
   const mode = getMode();
   if (mode === 'preview') throw new ApiError('W podglądzie rezerwacje są wyłączone — klient rezerwuje w aplikacji po zalogowaniu.');
   if (mode === 'demo') throw new ApiError('W trybie przykładowym nie da się zarezerwować promocji.');
   const r = await call<{ bookingId: string; eveningBookingId: string | null; price: number }>('book_promotion', {
     p_promo: b.promoId, p_resource: b.roomId ?? null, p_provider: b.therapistId ?? null, p_start: b.start ? b.start.toISOString() : null,
-    p_evening: b.eveningDate ?? null, p_for_name: b.forName ?? null,
+    p_evening: b.eveningDate ?? null, p_for_name: b.forName ?? null, p_event: b.eventId ?? null, p_option: b.option ?? null, p_price: b.price ?? null,
   });
   await reloadPromotions();
   return r;
@@ -110,6 +133,7 @@ export const promoAdmin = {
     const id = await call<string>('admin_save_promotion', { p: {
       id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, massageDates: d.massageDates, eveningMode: d.eveningMode,
       eveningDates: d.eveningDates, eveningSeats: d.eveningSeats, price: d.price, validFrom: d.validFrom, validTo: d.validTo,
+      eventMode: d.eventMode, eventTypes: d.eventTypes, eventIds: d.eventIds, massageTiming: d.massageTiming, options: d.options,
       maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
     } });
     cleanUnusedPhotos();
@@ -124,7 +148,9 @@ export const promoAdmin = {
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {
   id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, massageDates: p.massageDates, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
   eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible, photos: p.photos,
+  eventMode: p.eventMode, eventTypes: p.eventTypes, eventIds: p.eventIds, massageTiming: p.massageTiming, options: p.options,
 } : {
   title: '', body: '', serviceId: null, variantId: null, massageDates: [], eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
   validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true, photos: [],
+  eventMode: 'none', eventTypes: [], eventIds: [], massageTiming: 'any', options: [],
 };

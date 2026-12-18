@@ -3,8 +3,8 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
-import { promoContents } from '@/src/promo-ui';
-import { periodText, promoAdmin, STATE_LABEL, type Promotion } from '@/src/promotions';
+import { promoContents, promoPrice } from '@/src/promo-ui';
+import { EVENT_MODE_LABEL, periodText, promoAdmin, STATE_LABEL, TIMING_LABEL, type Promotion } from '@/src/promotions';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function AdminPromotionsScreen() {
@@ -26,7 +26,7 @@ function AdminPromotions() {
       <ScrollView contentContainerStyle={as.content}>
         <ModeBadge />
         <Text style={as.h1}>Promocje</Text>
-        <Text style={as.hint}>Pakiety masaż i/lub wieczór w saunie w jednej cenie. Sam ustawiasz masaż, wieczory, cenę, daty, limit i dukaty — i zmieniasz to, kiedy chcesz.</Text>
+        <Text style={as.hint}>Pakiety: masaż, wieczór w saunie albo wydarzenie. Sam ustawiasz, co wchodzi w pakiet, jedną lub kilka cen, dni, limit i dukaty — i zmieniasz to, kiedy chcesz.</Text>
         <Btn label="+ Nowa promocja" onPress={() => router.push('/admin/promocja')} />
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
@@ -35,9 +35,10 @@ function AdminPromotions() {
           <Card key={p.id} style={{ gap: 4, opacity: p.state === 'live' ? 1 : 0.75 }}>
             <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}{p.dukaty ? '' : ' · bez dukatów'}</Text>
             <Text style={[as.body, { fontWeight: '800' }]}>{p.title}</Text>
-            <Text style={as.body}>{promoContents(p)} · {p.price} zł</Text>
+            <Text style={as.body}>{promoContents(p)} · {p.options.length ? p.options.map((o) => `${o.label} ${o.price} zł`).join(', ') : promoPrice(p)}</Text>
             <Text style={as.hint}>
               {[periodText(p), p.massageDates.length ? `dni masażu: ${p.massageDates.length}` : null, p.eveningMode === 'dates' ? `wybrane wieczory: ${p.eveningDates.length}` : p.eveningMode === 'any' ? 'każdy wieczór w okresie' : null,
+                p.eventMode !== 'none' ? EVENT_MODE_LABEL[p.eventMode].toLowerCase() : null, p.massageTiming !== 'any' ? `masaż: ${TIMING_LABEL[p.massageTiming].toLowerCase()}` : null,
                 p.maxUses != null ? `użyto ${p.used} z ${p.maxUses}` : `użyto ${p.used}`].filter(Boolean).join(' · ')}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>

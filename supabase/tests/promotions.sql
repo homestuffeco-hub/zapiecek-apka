@@ -169,5 +169,5 @@ reset role; reset test.uid;
 \c - postgres
 \ir _helpers.sql
 select pg_temp.check(not has_function_privilege('anon', 'admin_save_promotion(jsonb)', 'execute') and not has_function_privilege('anon', 'admin_delete_promotion(uuid)', 'execute')
-  and not has_function_privilege('anon', 'book_promotion(uuid,uuid,uuid,timestamptz,date,text)', 'execute') and not has_table_privilege('authenticated', 'promotions', 'select')
+  and not has_function_privilege('anon', 'book_promotion(uuid,uuid,uuid,timestamptz,date,text,uuid,int,numeric)', 'execute') and not has_table_privilege('authenticated', 'promotions', 'select')
   and has_function_privilege('anon', 'app_promotions()', 'execute'), 'uprawnienia: edycja tylko dla właściciela, lista publiczna, tabela tylko przez funkcje');
