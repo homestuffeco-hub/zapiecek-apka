@@ -8,7 +8,7 @@ import { useDays } from '@/src/clock';
 import { plural } from '@/src/plural';
 import { isoDate, timeRange } from '@/src/slots';
 import {
-  cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, RENTAL_STATUS, startOf, startTimes, submitRental, useRental,
+  cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalLabel, startOf, startTimes, submitRental, useRental,
   type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
@@ -179,7 +179,7 @@ export default function PrivateSaunaScreen() {
             <SectionTitle>Moje prośby</SectionTitle>
             {mine.map((r) => (
               <Card key={r.id} style={r.status === 'accepted' ? { borderColor: C.accent } : undefined}>
-                <Text style={[st.body, { fontWeight: '800', color: r.status === 'accepted' ? C.accent : C.text }]}>{RENTAL_STATUS[r.status]}</Text>
+                <Text style={[st.body, { fontWeight: '800', color: r.status === 'accepted' ? C.accent : C.text }]}>{rentalLabel(r)}</Text>
                 <Text style={st.body}>{r.items.map((i) => i.name).join(' + ')}</Text>
                 <Text style={st.muted}>{r.start && r.end ? `${plDay(r.start)}, ${timeRange(r.start, r.end)}` : ''}{r.people ? ` · ${r.people} os.` : ''} · {zl(r.price ?? r.quote ?? 0)}</Text>
                 {r.status === 'new' || r.status === 'offer_sent' ? (

@@ -24,16 +24,18 @@ export type RentalStatus = 'new' | 'offer_sent' | 'accepted' | 'rejected' | 'can
 export type MyRental = {
   id: string; status: RentalStatus; items: { name: string; price: number; hours: number }[]; quote: number | null; price: number | null;
   start: Date | null; end: Date | null; people: number | null; whisks: number | null; createdAt: string;
+  cancelledByOwner?: boolean; // 0059: odwołał Zapiecek (a nie klient wycofał prośbę)
 };
 export type RentalRequest = { packages: string[]; people: number; whisks: number; date: string; time: string; name: string; phone: string; email: string; message: string };
 
 export const RENTAL_STATUS: Record<RentalStatus, string> = {
   new: 'Czeka na potwierdzenie', offer_sent: 'Odpowiedzieliśmy — sprawdź telefon', accepted: 'Potwierdzone', rejected: 'Termin niedostępny', cancelled: 'Wycofane',
 };
-// „Moje wizyty” w Koncie: wynajmy, które jeszcze się nie skończyły (wycofane znikają, odmowa zostaje do dnia wynajmu).
+// „Moje wizyty” w Koncie: wynajmy, które jeszcze się nie skończyły (wycofane znikają; odmowa i odwołanie przez Zapiecek zostają do dnia wynajmu).
 export const upcomingRentals = (list: MyRental[], now: Date) => list
-  .filter((r) => r.status !== 'cancelled' && !!r.end && r.end > now)
+  .filter((r) => (r.status !== 'cancelled' || !!r.cancelledByOwner) && !!r.end && r.end > now)
   .sort((a, b) => +(a.start ?? 0) - +(b.start ?? 0));
+export const rentalLabel = (r: MyRental) => (r.status === 'cancelled' && r.cancelledByOwner ? 'Odwołane przez Zapiecek' : RENTAL_STATUS[r.status]);
 export const canWithdraw = (r: MyRental) => r.status === 'new' || r.status === 'offer_sent';
 export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłączone — klient wysyła je w aplikacji. Prośby widzisz w Panelu → Zapytania o wynajem.';
 
@@ -147,6 +149,7 @@ const parseMine = (r: Raw): MyRental => ({
   id: String(r.id), status: (r.status as RentalStatus) ?? 'new',
   items: ((r.packages as Raw[]) ?? []).map((i) => ({ name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
   quote: nn(r.quote), price: nn(r.price), start: d(r.start), end: d(r.end), people: nn(r.people), whisks: nn(r.whisks), createdAt: String(r.createdAt ?? ''),
+  cancelledByOwner: r.cancelledByOwner === true,
 });
 
 let demoSettings: RentalSettings = clone(DEFAULT_RENTAL);
@@ -184,7 +187,7 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
     demoAddInquiry({ id, status: 'new', kind: 'sauna', name: f.name.trim(), company: null, phone: f.phone.trim(), email: f.email.trim() || null,
       people: f.people, when: `${f.date.split('-').reverse().join('.')}, ${f.time}`, message: f.message.trim() || null, ownerNote: null, price: null,
       start, end, bookingId: null, createdAt: new Date().toISOString(), packages: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })),
-      quote: q.total, whisks: q.whisks || null });
+      quote: q.total, whisks: q.whisks || null, hasAccount: true });
     await loadMyRentals(true);
     return { total: q.total };
   }

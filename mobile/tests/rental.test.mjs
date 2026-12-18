@@ -44,6 +44,9 @@ assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (de
   const list = [one('pozniej', 'new', 9), one('trwa', 'accepted', 5), one('bylo', 'accepted', 4), one('wycofana', 'cancelled', 8), one('odmowa', 'rejected', 7), { ...one('bez-terminu', 'new', 6), end: null }];
   assert.deepEqual(r.upcomingRentals(list, now).map((x) => x.id), ['trwa', 'odmowa', 'pozniej']);
   assert.deepEqual(['new', 'offer_sent', 'accepted', 'rejected', 'cancelled'].map((status) => r.canWithdraw({ status })), [true, true, false, false, false]);
+  const off = { ...one('odwolana', 'cancelled', 6), cancelledByOwner: true };
+  assert.deepEqual(r.upcomingRentals([...list, off], now).map((x) => x.id), ['trwa', 'odwolana', 'odmowa', 'pozniej']);
+  assert.equal(r.rentalLabel(off), 'Odwołane przez Zapiecek'); assert.equal(r.rentalLabel(list[3]), 'Wycofane'); assert.ok(!r.canWithdraw(off));
   ok('19 wynajmy w Moich wizytach');
 }
 // wydarzenie zajmuje saunę i jacuzzi (0055)

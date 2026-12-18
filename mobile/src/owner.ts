@@ -32,6 +32,7 @@ export type Inquiry = {
   start: Date | null; end: Date | null; bookingId: string | null; createdAt: string;
   // 0028: sauna na wyłączność — wybrane pozycje cennika, cena z kalkulatora, witki
   kind: 'venue' | 'sauna'; packages: { name: string; price: number; hours: number }[]; quote: number | null; whisks: number | null;
+  hasAccount: boolean; // 0059: klient z kontem dostaje wiadomość o odmowie i odwołaniu, do reszty trzeba zadzwonić
 };
 export type InquiryForm = { name: string; company: string; phone: string; email: string; people: string; when: string; message: string };
 
@@ -172,7 +173,7 @@ const parseInquiry = (r: Raw): Inquiry => ({
   id: String(r.id), status: (r.status as InquiryStatus) ?? 'new', name: String(r.name ?? ''), company: str(r.company), phone: str(r.phone),
   email: str(r.email), people: r.people == null ? null : Number(r.people), when: str(r.when), message: str(r.message), ownerNote: str(r.ownerNote),
   price: r.price == null ? null : Number(r.price), start: d(r.start), end: d(r.end), bookingId: str(r.bookingId), createdAt: String(r.createdAt ?? ''),
-  kind: r.kind === 'sauna' ? 'sauna' : 'venue',
+  kind: r.kind === 'sauna' ? 'sauna' : 'venue', hasAccount: r.hasAccount === true,
   packages: ((r.packages as Raw[]) ?? []).map((i) => ({ name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
   quote: r.quote == null ? null : Number(r.quote), whisks: r.whisks == null ? null : Number(r.whisks),
 });
@@ -184,7 +185,7 @@ export async function submitInquiry(f: InquiryForm) {
     demoInquiries().unshift({ id: `q-${Date.now().toString(36)}`, status: 'new', name: f.name.trim(), company: f.company.trim() || null,
       phone: f.phone.trim() || null, email: f.email.trim().toLowerCase() || null, people: f.people.trim() ? Number(f.people) : null,
       when: f.when.trim() || null, message: f.message.trim() || null, ownerNote: null, price: null, start: null, end: null, bookingId: null,
-      createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null });
+      createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null, hasAccount: false });
     return;
   }
   await call('submit_venue_inquiry', { p: f });
@@ -196,7 +197,7 @@ export async function reloadInquiries() {
   set({ inquiries: (r ?? []).map(parseInquiry), inquiriesLoaded: true });
 }
 
-export async function updateInquiry(id: string, patch: { status?: InquiryStatus; ownerNote?: string; price?: string }) {
+export async function updateInquiry(id: string, patch: { status?: InquiryStatus; ownerNote?: string; price?: string; clientNote?: string }) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
@@ -223,13 +224,13 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
   await reloadInquiries();
 }
 
-export async function cancelRental(id: string) {
+export async function cancelRental(id: string, clientNote = '') {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (q) q.status = 'cancelled';
     demoRentals.delete(id);
   } else {
-    await call('admin_cancel_rental', { p_id: id });
+    await call('admin_cancel_rental', { p_id: id, ...(clientNote.trim() ? { p_client_note: clientNote.trim() } : {}) });
   }
   await reloadInquiries();
 }
@@ -250,7 +251,7 @@ function demoInquiries(): Inquiry[] {
   if (!demoInquiryList) {
     demoInquiryList = [{ id: 'q1', status: 'new', name: 'Anna Nowak', company: 'Firma ACME', phone: '600 100 200', email: 'anna@example.com', people: 25,
       when: 'sobota w grudniu, wieczór', message: 'Wieczór firmowy: sauna, kolacja przy ognisku.', ownerNote: null, price: null, start: null, end: null,
-      bookingId: null, createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null }];
+      bookingId: null, createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null, hasAccount: false }];
   }
   return demoInquiryList;
 }

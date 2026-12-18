@@ -29,6 +29,7 @@ function AdminInquiry() {
   const [day, setDay] = useState(DAYS[1]);
   const [startMin, setStartMin] = useState(18 * 60);
   const [duration, setDuration] = useState(5 * 60);
+  const [clientNote, setClientNote] = useState(''); // wiadomość do klienta przy odmowie albo odwołaniu (0059)
   const [busy, setBusy] = useState(false);
   // sauna na wyłączność: termin z prośby klienta od razu w polach „Przyjmij i zablokuj”
   useEffect(() => {
@@ -56,7 +57,18 @@ function AdminInquiry() {
     setBusy(true);
     try { await fn(); if (ok) notify(ok[0], ok[1]); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
   };
-  const setStatus = (status: InquiryStatus) => run(() => updateInquiry(q.id, { status }));
+  const told = sauna && q.hasAccount;
+  const tells = !sauna ? '' : told ? '\nKlient od razu dostanie o tym wiadomość.' : '\nTa osoba nie ma konta w aplikacji, więc zadzwoń do niej.';
+  const reject = () => confirmAsk('Odrzucić prośbę?', `Termin zostaje wolny.${tells}`, 'Odrzuć', () => run(async () => {
+    await updateInquiry(q.id, { status: 'rejected', ...(told && clientNote.trim() ? { clientNote: clientNote.trim() } : {}) }); setClientNote('');
+  }, ['Prośba odrzucona', told ? 'Klient dostał wiadomość.' : undefined]));
+  const setStatus = (status: InquiryStatus) => {
+    if (status === 'rejected' && sauna && (q.status === 'new' || q.status === 'offer_sent')) return reject();
+    return run(() => updateInquiry(q.id, { status }));
+  };
+  const clientNoteField = (label: string) => (told
+    ? <Field label={label} hint="Opcjonalnie. Klient dostanie to razem z informacją o terminie." value={clientNote} onChangeText={setClientNote} multiline max={300} />
+    : sauna ? <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text> : null);
   const saveNote = () => run(async () => { await updateInquiry(q.id, { ownerNote: noteText, price: priceText }); setNote(null); setPrice(null); }, ['Zapisano']);
   const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
   const accept = () => {
@@ -64,8 +76,8 @@ function AdminInquiry() {
     confirmAsk('Zablokować termin?', `${dayLabel(dayOf(day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\n${what}${sauna && q.phone ? '\nKlient z kontem dostanie powiadomienie.' : ''}`,
       'Zablokuj', () => run(() => acceptInquiry(q.id, start, end, parsedPrice), ['Termin zablokowany', 'Wynajem jest w planie dnia. Wieczór w saunie w tym czasie klienci widzą jako wynajęty.']));
   };
-  const cancel = () => confirmAsk('Odwołać wynajem?', 'Termin wróci do puli — klienci znowu będą mogli rezerwować saunę i masaże.', 'Odwołaj',
-    () => run(() => cancelRental(q.id), ['Wynajem odwołany']));
+  const cancel = () => confirmAsk('Odwołać wynajem?', 'Termin wróci do puli — klienci znowu będą mogli rezerwować saunę i masaże.' + tells, 'Odwołaj',
+    () => run(async () => { await cancelRental(q.id, told ? clientNote : ''); setClientNote(''); }, ['Wynajem odwołany', told ? 'Klient dostał wiadomość.' : undefined]));
 
   return (
     <View style={as.screen}>
@@ -98,6 +110,7 @@ function AdminInquiry() {
                 <Pill key={s} label={s === 'new' ? 'Nowe' : s === 'offer_sent' ? 'Oferta wysłana' : 'Odrzucone'} selected={q.status === s} onPress={() => setStatus(s)} />
               ))}
             </View>
+            {q.status === 'new' || q.status === 'offer_sent' ? clientNoteField('Wiadomość do klienta przy odmowie') : null}
           </Card>
         ) : null}
 
@@ -119,6 +132,7 @@ function AdminInquiry() {
             <Label>Zablokowany termin</Label>
             <Text style={[as.body, { fontWeight: '800' }]}>{dayLabel(dayOf(isoDate(q.start)))} · {timeRange(q.start, q.end)}</Text>
             <Text style={as.hint}>{q.price != null ? `Cena: ${formatPrice(q.price)} · ` : ''}{sauna ? 'w tym czasie strefa saun jest zajęta' : 'w tym czasie sauna i gabinety są niedostępne dla klientów'}</Text>
+            {clientNoteField('Wiadomość do klienta przy odwołaniu')}
             <Btn label="Odwołaj wynajem" kind="danger" onPress={cancel} disabled={busy} />
           </Card>
         ) : null}

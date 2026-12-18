@@ -17,7 +17,7 @@ import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
-import { cancelMyRental, canWithdraw, loadMyRentals, RENTAL_STATUS, upcomingRentals, useRental, type MyRental } from '@/src/rental';
+import { cancelMyRental, canWithdraw, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
 import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
@@ -141,7 +141,7 @@ function RentalRow({ r }: { r: MyRental }) {
       <Text style={st.label}>Wynajem na wyłączność</Text>
       <Text style={[st.body, { fontWeight: '700' }]}>{r.items.map((i) => i.name).join(' + ') || 'Sauna'}{r.people ? ` · ${r.people} ${plural(r.people, 'osoba', 'osoby', 'osób')}` : ''}</Text>
       <Text style={st.muted}>{r.start ? formatDateTime(r.start) : ''}{r.end ? `–${formatTime(r.end)}` : ''}{price == null ? '' : ` · ${formatPrice(price)}, płatność na miejscu`}</Text>
-      <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{RENTAL_STATUS[r.status]}</Text>
+      <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' || r.status === 'cancelled' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{rentalLabel(r)}</Text>
       {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" onPress={withdraw} />
         : r.status === 'accepted' ? <Text style={st.muted}>Odwołanie: zadzwoń</Text> : null}
     </View>
