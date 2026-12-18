@@ -5,7 +5,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
-import { roomsOf, useCatalog } from '@/src/catalog';
+import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
@@ -140,7 +140,7 @@ function EditBooking() {
         {massage ? (
           <Card>
             <Label hint="Zmiana rodzaju, czasu i ceny zarezerwowanego masażu. Bez wyboru czasu zostaje jak jest.">Masaż i cena</Label>
-            <View style={as.wrap}>{services.map((s) => <Pill key={s.id} label={s.name} selected={svc === s.id} onPress={() => { setSvc(s.id); setVariant(null); }} />)}</View>
+            <View style={as.wrap}>{services.map((s) => <Pill key={s.id} label={serviceLabel(s)} selected={svc === s.id} onPress={() => { setSvc(s.id); setVariant(null); }} />)}</View>
             {svc ? (
               <View style={as.wrap}>
                 {(services.find((s) => s.id === svc)?.variants ?? []).map((v) => (

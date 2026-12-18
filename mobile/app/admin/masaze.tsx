@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
-import { badgeLabel, catalog, formatPrice, minPrice, useCatalog, type Service } from '@/src/catalog';
+import { badgeLabel, catalog, formatPrice, minPrice, serviceLabel, useCatalog, type Service } from '@/src/catalog';
 
 type Filter = 'all' | 'visible' | 'hidden' | 'archived';
 const FILTERS: [Filter, string][] = [['all', 'Wszystkie'], ['visible', 'Widoczne'], ['hidden', 'Ukryte'], ['archived', 'Archiwum']];
@@ -21,7 +21,7 @@ function AdminServices() {
     if (filter === 'visible' && s.visible === false) return false;
     if (filter === 'hidden' && s.visible !== false) return false;
     const t = q.trim().toLowerCase();
-    return !t || s.name.toLowerCase().includes(t) || s.short.toLowerCase().includes(t);
+    return !t || serviceLabel(s).toLowerCase().includes(t) || s.short.toLowerCase().includes(t);
   };
   const list = cat.services.filter(match);
   const groups = [...[...cat.categories].sort((a, b) => a.sort - b.sort), { id: null as string | null, name: 'Bez kategorii', sort: 999 }]
@@ -51,7 +51,7 @@ function AdminServices() {
                 <Card key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, opacity: s.archived ? 0.7 : 1 }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edytuj ${s.name}`} onPress={() => open(s.id)} style={{ flex: 1, gap: 3 }}>
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <Text style={[as.body, { fontWeight: '700' }, hidden && { color: A.muted }]}>{s.name}</Text>
+                      <Text style={[as.body, { fontWeight: '700' }, hidden && { color: A.muted }]}>{serviceLabel(s)}</Text>
                       {s.badge ? <Text style={{ fontSize: 11, fontWeight: '800', color: A.accent }}>{badgeLabel(s.badge)?.toUpperCase()}</Text> : null}
                     </View>
                     <Text style={as.hint}>

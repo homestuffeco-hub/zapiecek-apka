@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
-import { priceFor, therapistDoes, useCatalog } from '@/src/catalog';
+import { priceFor, serviceLabel, therapistDoes, useCatalog } from '@/src/catalog';
 import { entriesText, passAdmin, usePasses, type PassOfferDraft } from '@/src/passes';
 import { useSauna } from '@/src/sauna';
 import { confirmAsk, notify } from '@/src/ui';
@@ -74,7 +74,7 @@ function PassOffer() {
           ) : null}
           <Text style={as.hint}>Masaż:</Text>
           <View style={as.wrap}>
-            {massages.map((s) => <Pill key={s.id} label={s.name} selected={d.serviceId === s.id} onPress={() => pickMassage(s.id, s.variants[0]?.id ?? null)} />)}
+            {massages.map((s) => <Pill key={s.id} label={serviceLabel(s)} selected={d.serviceId === s.id} onPress={() => pickMassage(s.id, s.variants[0]?.id ?? null)} />)}
           </View>
           {massage ? (
             <View style={as.wrap}>

@@ -2,11 +2,12 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { bookMassage, useAvailability } from '@/src/availability';
-import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { cancelPolicy } from '@/src/mock';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
+import { PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
@@ -25,9 +26,9 @@ export default function MassageScreen() {
   const session = useSession();
   const rooms = roomsOf(cat);
   const [saving, setSaving] = useState(false);
-  const services = cat.services.filter(isBookable);
-  const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
   const staff = cat.therapists.filter((t) => t.active);
+  const services = cat.services.filter((s) => isBookable(s) && (!s.providerId || staff.some((t) => t.id === s.providerId)));
+  const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
 
   // z profilu masażysty: /masaz?t=<masażysta>&s=<masaż>
   const params = useLocalSearchParams<{ t?: string; s?: string }>();
@@ -45,9 +46,12 @@ export default function MassageScreen() {
   const [payPass, setPayPass] = useState(true);
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
-  const variant = service?.variants.find((v) => v.id === variantId) ?? service?.variants[0];
+  // czasy, które robi ktoś z wybranych osób (w tym czasy dodane przez masażystę, 0058)
+  const doers = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
+  const times = service ? service.variants.filter((v) => doers.some((t) => (who === 'any' || t.id === who) && offersVariant(t, v))) : [];
+  const variant = times.find((v) => v.id === variantId) ?? times[0] ?? service?.variants[0];
   // kto robi ten masaż w wybranym czasie (masażysta może nie robić np. 90 min — cennik 0025)
-  const able = service ? staff.filter((t) => therapistDoes(t, service.id) && (!variant || offersVariant(t, variant))) : [];
+  const able = doers.filter((t) => !variant || offersVariant(t, variant));
   const pricedBy = who === 'any' ? able : able.filter((t) => t.id === who);
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
@@ -79,6 +83,9 @@ export default function MassageScreen() {
       </View>
     );
   }
+
+  // masażysta może mieć własny opis wspólnego masażu (0058)
+  const about = serviceText(service, who !== 'any' ? staff.find((t) => t.id === who) : null);
 
   // inny masaż albo osoba → znowu pierwszy dzień z wolnymi godzinami
   const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null); setDayKey(null);
@@ -124,12 +131,14 @@ export default function MassageScreen() {
         {shown.map((s) => <ServiceCard key={s.id} s={s} therapists={staff} selected={s.id === service.id} onPress={() => pickService(s)} />)}
 
         <View style={[st.card, { gap: 6 }]}>
+          <PhotoGallery photos={service.photos ?? []} />
           <Text style={st.h2}>{service.name}</Text>
-          {service.description ? <Text style={st.muted}>{service.description}</Text> : null}
-          {service.variants.length > 1 ? (
+          {service.providerId ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>Tylko u: {doers[0]?.name}</Text> : null}
+          {about.description ? <Text style={st.muted}>{about.description}</Text> : null}
+          {times.length > 1 ? (
             <View style={st.wrap}>
-              {service.variants.map((v) => (
-                <Chip key={v.id} label={`${variantLabel(v)} · ${priceText(service ? staff.filter((t) => therapistDoes(t, service.id) && (who === 'any' || t.id === who)) : [], v)}`} selected={v.id === variant.id}
+              {times.map((v) => (
+                <Chip key={v.id} label={`${variantLabel(v)} · ${priceText(doers.filter((t) => who === 'any' || t.id === who), v)}${v.providerId && who === 'any' ? ` · u: ${doers.find((t) => t.id === v.providerId)?.name ?? ''}` : ''}`} selected={v.id === variant.id}
                   onPress={() => { setVariantId(v.id); setTime(null); }} />
               ))}
             </View>

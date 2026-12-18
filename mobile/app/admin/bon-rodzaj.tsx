@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
-import { useCatalog } from '@/src/catalog';
+import { useCatalog, serviceLabel } from '@/src/catalog';
 import { useSauna } from '@/src/sauna';
 import { confirmAsk, notify } from '@/src/ui';
 import { money, useVouchers, voucherAdmin, type OfferDraft } from '@/src/vouchers';
@@ -87,7 +87,7 @@ function VoucherOffer() {
             {isSauna && sauna?.price == null ? <Text style={[as.hint, { color: A.danger }]}>Wieczór w saunie nie ma jeszcze ceny — ustaw ją w Panel → Sauna albo wpisz cenę bonu niżej.</Text> : null}
             <View style={as.wrap}>
               {massages.flatMap((s) => s.variants.map((v) => (
-                <Pill key={v.id} label={`${s.name} ${v.minutes} min`} selected={d.variantId === v.id} onPress={() => pickMassage(s.id, v.id)} />
+                <Pill key={v.id} label={`${serviceLabel(s)} ${v.minutes} min`} selected={d.variantId === v.id} onPress={() => pickMassage(s.id, v.id)} />
               )))}
             </View>
             {picked ? <Text style={as.hint}>Wybrano: {picked.name}</Text> : null}

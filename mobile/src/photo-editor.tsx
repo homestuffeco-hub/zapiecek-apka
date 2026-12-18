@@ -7,8 +7,9 @@ import { mediaUrl, pickAndUploadSiteImage } from './media';
 import { MAX_PHOTOS } from './photos';
 import { notify } from './ui';
 
-export function PhotoEditor({ photos, onChange, folder, label = 'Zdjęcia', hint, onBusy }: {
+export function PhotoEditor({ photos, onChange, folder, label = 'Zdjęcia', hint, onBusy, upload }: {
   photos: string[]; onChange: (p: string[]) => void; folder: string; label?: string; hint?: string;
+  upload?: () => Promise<string | null>; // inny folder niż site/ (masażysta: własny)
   onBusy?: (busy: boolean) => void; // wysyłanie trwa — formularz blokuje wtedy „Zapisz”
 }) {
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,7 @@ export function PhotoEditor({ photos, onChange, folder, label = 'Zdjęcia', hint
   const add = async () => {
     working(true);
     try {
-      const path = await pickAndUploadSiteImage(folder);
+      const path = await (upload ? upload() : pickAndUploadSiteImage(folder));
       if (path) latest.current.onChange([...latest.current.photos, path]);
     } catch (e) {
       notify('Nie udało się dodać zdjęcia', (e as Error).message);

@@ -9,7 +9,7 @@ export default function AdminTherapistsScreen() {
 
 function AdminTherapists() {
   const cat = useCatalog();
-  const live = cat.services.filter((s) => !s.archived).length;
+  const live = cat.services.filter((s) => !s.archived && !s.providerId).length;
   const open = (id: string) => router.push({ pathname: '/admin/masazysta', params: { id } });
   const active = cat.therapists.filter((t) => t.active).length;
 
@@ -27,7 +27,7 @@ function AdminTherapists() {
             <Pressable style={{ flex: 1, gap: 2 }} onPress={() => open(t.id)} accessibilityRole="button" accessibilityLabel={`Edytuj ${t.name}`}>
               <Text style={[as.body, { fontWeight: '700' }]}>{t.name}</Text>
               <Text style={as.hint}>
-                {t.external ? 'Dochodzi · sam otwiera grafik' : 'Na etacie · stałe godziny'} · {t.allServices ? 'wszystkie masaże' : `${t.serviceIds.length} z ${live} masaży`}
+                {t.external ? 'Dochodzi · sam otwiera grafik' : 'Na etacie · stałe godziny'} · {t.allServices ? 'wszystkie masaże' : `${t.serviceIds.length} z ${live} masaży`}{(() => { const n = cat.services.filter((s) => s.providerId === t.id && !s.archived).length; return n ? ` · własne: ${n}` : ''; })()}
               </Text>
             </Pressable>
             <View>

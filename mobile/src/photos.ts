@@ -13,3 +13,12 @@ export async function cleanUnusedPhotos() {
     if (paths?.length) await getSupabase()?.storage.from('media').remove(paths);
   } catch { /* zostaje na następny raz */ }
 }
+
+// To samo dla folderu masażysty (0058): zdjęcia jego masaży, których już nie używa.
+export async function cleanUnusedTherapistPhotos() {
+  if (getMode() !== 'live') return;
+  try {
+    const paths = await call<string[]>('therapist_unused_photos');
+    if (paths?.length) await getSupabase()?.storage.from('media').remove(paths);
+  } catch { /* zostaje na następny raz */ }
+}

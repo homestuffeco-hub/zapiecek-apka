@@ -26,7 +26,7 @@ function AdminTherapistEdit() {
   const isNew = id === 'new' || !cat.therapists.some((t) => t.id === id);
   const [t, setT] = useState<Therapist>(() => structuredClone(getCatalog().therapists.find((x) => x.id === id)) ?? blank());
   const set = (patch: Partial<Therapist>) => setT((x) => ({ ...x, ...patch }));
-  const services = cat.services.filter((s) => !s.archived);
+  const services = cat.services.filter((s) => !s.archived && !s.providerId); // własne masaże masażysta ma w swoim cenniku
   const categories = [...cat.categories].sort((a, b) => a.sort - b.sort);
 
   const setDay = (d: number, v: [string, string] | null) => set({ hours: { ...(t.hours ?? {}), [d]: v } });
@@ -136,6 +136,8 @@ function AdminTherapistEdit() {
             <Label hint="Zdjęcie, zdjęcie w tle, opis „o mnie” i kolor. Masażysta z kontem zmienia to sam w swoim panelu.">Profil dla klientów</Label>
             <Btn label="Otwórz profil" kind="secondary" onPress={() => router.push({ pathname: '/profil', params: { id: t.id } })} />
             <Btn label="Masaże i ceny tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/cennik', params: { id: t.id } })} />
+            <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
+              onChange={(v) => { set({ selfManage: v }); catalog.setTherapistSelf(t.id, v).catch((e) => { set({ selfManage: !v }); notify('Nie udało się zapisać', (e as Error).message); }); }} />
             <Btn label="Program dukatów tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })} />
           </Card>
         ) : null}

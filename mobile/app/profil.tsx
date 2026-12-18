@@ -4,14 +4,15 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge } from '@/src/admin-ui';
-import { saveTherapistProfile, useCatalog } from '@/src/catalog';
+import { saveTherapistProfile, useCatalog, type ProfileBg } from '@/src/catalog';
 import { canUpload, mediaUrl, pickAndUploadProviderImage, removeMedia } from '@/src/media';
-import { Avatar } from '@/src/profile-ui';
+import { Avatar, profileColors } from '@/src/profile-ui';
 import { useSession } from '@/src/session';
 import { SWATCHES } from '@/src/theme-ui';
 import { notify } from '@/src/ui';
 
 const COLORS = ['#9A5F24', ...SWATCHES];
+const BACKGROUNDS: [ProfileBg, string][] = [['app', 'Jak w aplikacji'], ['light', 'Jasne'], ['dark', 'Ciemne'], ['color', 'W moim kolorze']];
 
 export default function ProfileEditScreen() {
   const s = useSession();
@@ -19,9 +20,9 @@ export default function ProfileEditScreen() {
   const cat = useCatalog();
   const targetId = s.isOwner && id ? id : s.me?.therapistId ?? (s.isOwner ? id : undefined);
   const t = cat.therapists.find((x) => x.id === targetId);
-  const [form, setForm] = useState({ name: '', bio: '', about: '', color: '#9A5F24' });
+  const [form, setForm] = useState<{ name: string; bio: string; about: string; color: string; bg: ProfileBg }>({ name: '', bio: '', about: '', color: '#9A5F24', bg: 'app' });
   const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => { if (t) setForm({ name: t.name, bio: t.bio ?? '', about: t.about ?? '', color: t.color }); }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (t) setForm({ name: t.name, bio: t.bio ?? '', about: t.about ?? '', color: t.color, bg: t.profileBg ?? 'app' }); }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = <Stack.Screen options={{ title: s.isOwner && id ? `Profil: ${t?.name ?? ''}` : 'Mój profil', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!t) {
@@ -32,11 +33,11 @@ export default function ProfileEditScreen() {
     );
   }
 
-  const changed = form.name !== t.name || form.bio !== (t.bio ?? '') || form.about !== (t.about ?? '') || form.color.toUpperCase() !== t.color.toUpperCase();
+  const changed = form.name !== t.name || form.bio !== (t.bio ?? '') || form.about !== (t.about ?? '') || form.color.toUpperCase() !== t.color.toUpperCase() || form.bg !== (t.profileBg ?? 'app');
   const save = async () => {
     setBusy('save');
     try {
-      await saveTherapistProfile({ id: t.id, name: form.name, bio: form.bio, about: form.about, color: form.color });
+      await saveTherapistProfile({ id: t.id, name: form.name, bio: form.bio, about: form.about, color: form.color, bg: form.bg });
       notify('Zapisano', 'Klienci widzą już nowy profil.');
     } catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(null); }
   };
@@ -104,6 +105,27 @@ export default function ProfileEditScreen() {
                 onPress={() => setForm({ ...form, color: c })}
                 style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c, borderWidth: form.color.toUpperCase() === c ? 4 : 0, borderColor: A.text }} />
             ))}
+          </View>
+        </Card>
+
+        <Card>
+          <Text style={as.h2}>Tło mojego profilu</Text>
+          <Text style={as.hint}>Tak klienci zobaczą całą Twoją stronę. Napisy same dobierają się do tła.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {BACKGROUNDS.map(([bg, label]) => {
+              const p = profileColors({ color: form.color, profileBg: bg });
+              const on = form.bg === bg;
+              return (
+                <Pressable key={bg} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Tło: ${label}`} onPress={() => setForm({ ...form, bg })}
+                  style={{ flexGrow: 1, flexBasis: 130, borderRadius: 14, borderWidth: on ? 3 : 1, borderColor: on ? A.text : A.line, backgroundColor: p.bg, padding: 10, gap: 6 }}>
+                  <View style={{ backgroundColor: p.surface, borderRadius: 8, borderWidth: 1, borderColor: p.line, padding: 8, gap: 2 }}>
+                    <Text style={{ color: p.text, fontWeight: '800' }}>{form.name || 'Imię'}</Text>
+                    <Text style={{ color: p.accent, fontSize: 12, fontWeight: '700' }}>60 min · 180 zł</Text>
+                  </View>
+                  <Text style={{ color: p.text, fontSize: 13, fontWeight: '700' }}>{on ? '✓ ' : ''}{label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Card>
 

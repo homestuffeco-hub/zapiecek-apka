@@ -48,8 +48,8 @@ function TherapistPanel({ name }: { name: string }) {
   const items = [
     { label: 'Mój plan dnia', sub: 'moi klienci i dyżury, dzień po dniu', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
-    { label: 'Mój profil', sub: 'zdjęcie, opis, kolor — tak widzą Cię klienci', to: '/profil' },
-    { label: 'Moje masaże i ceny', sub: 'co robisz, w jakim czasie i za ile', to: '/cennik' },
+    { label: 'Mój profil', sub: 'zdjęcie, opis, kolor i tło — tak widzą Cię klienci', to: '/profil' },
+    { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
     { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },

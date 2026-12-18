@@ -4,7 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
-import { isBookable, useCatalog } from '@/src/catalog';
+import { isBookable, serviceLabel, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
 import { PhotoEditor } from '@/src/photo-editor';
@@ -127,7 +127,7 @@ function AdminPromotion() {
           <Label hint="Bez wyboru promocja ma tylko saunę: wieczór albo wydarzenie">Masaż</Label>
           <View style={as.wrap}>
             <Pill label="Bez masażu" selected={!d.serviceId} onPress={() => upd({ serviceId: null, variantId: null })} />
-            {services.map((s) => <Pill key={s.id} label={s.name} selected={d.serviceId === s.id} onPress={() => upd({ serviceId: s.id, variantId: s.variants[0]?.id ?? null })} />)}
+            {services.map((s) => <Pill key={s.id} label={serviceLabel(s)} selected={d.serviceId === s.id} onPress={() => upd({ serviceId: s.id, variantId: s.variants[0]?.id ?? null })} />)}
           </View>
           {service && service.variants.length ? (
             <>

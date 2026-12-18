@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { rooms as demoRooms } from './mock';
+import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import { seedCatalog } from './seed';
 import type { OpeningHours, Room } from './slots';
 
@@ -15,7 +16,8 @@ export const BADGES: { id: Badge; label: string }[] = [
 ];
 export const badgeLabel = (b?: Badge | null) => BADGES.find((x) => x.id === b)?.label;
 
-export type Variant = { id: string; minutes: number; price: number | null; label?: string | null };
+// providerId (0058): czas, który do wspólnego masażu dodał jeden masażysta — tylko u niego
+export type Variant = { id: string; minutes: number; price: number | null; label?: string | null; providerId?: string | null };
 export type Category = { id: string; name: string; sort: number };
 export type Service = {
   id: string;
@@ -27,7 +29,10 @@ export type Service = {
   visible?: boolean; // false = ukryty przed klientami (domyślnie widoczny)
   archived?: boolean; // „usunięty” — w archiwum, można przywrócić
   variants: Variant[];
+  providerId?: string | null; // własny masaż masażysty (0058); brak = wspólny, Zapiecka
+  photos?: string[]; // ścieżki w koszu „media”; pierwsze = okładka
 };
+export type ProfileBg = 'app' | 'light' | 'dark' | 'color';
 export type Therapist = {
   id: string;
   name: string;
@@ -43,6 +48,9 @@ export type Therapist = {
   photo?: string | null; // ścieżka w koszu „media” (adres: src/media.ts → mediaUrl)
   cover?: string | null; // zdjęcie w tle profilu
   prices?: Record<string, { price: number | null; offered: boolean }>; // cennik masażysty (0025): tylko różnice od cennika Zapiecka
+  texts?: Record<string, { short: string; description: string }>; // własne opisy wspólnych masaży (0058)
+  selfManage?: boolean; // „Sam zarządza swoją ofertą” — przełącznik właściciela (0058)
+  profileBg?: ProfileBg; // tło profilu u klienta (0058)
 };
 export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
 
@@ -92,12 +100,13 @@ export async function reloadCatalog(includeHidden: boolean) {
   commit({
     version: seedCatalog.version,
     categories: c.categories ?? [],
-    services: (c.services ?? []).map((s) => ({ ...s, variants: s.variants ?? [] })),
+    services: (c.services ?? []).map(parseService),
     therapists: (c.therapists ?? []).map((t) => ({ ...t, serviceIds: t.serviceIds ?? [], hours: t.hours ?? undefined,
       prices: Object.fromEntries(Object.entries(t.prices ?? {}).map(([k, v]) => [k, { offered: v.offered !== false, price: v.price == null ? null : Number(v.price) }])) })),
     rooms: c.rooms ?? [],
   });
 }
+const parseService = (s: Service): Service => ({ ...s, photos: s.photos ?? [], variants: (s.variants ?? []).map((v) => ({ ...v, price: v.price == null ? null : Number(v.price) })) });
 let lastIncludeHidden = false;
 export function setCatalogScope(includeHidden: boolean) { lastIncludeHidden = includeHidden; }
 const refresh = () => reloadCatalog(lastIncludeHidden);
@@ -114,9 +123,17 @@ export const minPrice = (s: Service, ts?: Therapist[]) => {
 };
 export const formatPrice = (p: number | null) => (p == null ? 'cena do ustalenia' : `${Number(p).toLocaleString('pl-PL')} zł`);
 export const variantLabel = (v: Variant) => (v.label ? `${v.label} · ${v.minutes} min` : `${v.minutes} min`);
-export const therapistDoes = (t: Therapist, serviceId: string) => t.active && (t.allServices || t.serviceIds.includes(serviceId));
+// Własny masaż (0058) wykonuje tylko jego autor, wspólny — każdy, kto go ma na liście.
+export const therapistDoes = (t: Therapist, serviceId: string) => {
+  const owner = state.services.find((s) => s.id === serviceId)?.providerId;
+  return t.active && (owner ? owner === t.id : t.allServices || t.serviceIds.includes(serviceId));
+};
+// „Masaż Ani · u: Ania” — na listach, gdzie stoją obok siebie masaże wspólne i własne
+export const serviceLabel = (s: Service) => { const t = s.providerId ? state.therapists.find((x) => x.id === s.providerId) : null; return t ? `${s.name} · u: ${t.name}` : s.name; };
+// Opis masażu u danej osoby: jej własny albo (puste pole) opis Zapiecka.
+export const serviceText = (s: Service, t?: Therapist | null) => ({ short: t?.texts?.[s.id]?.short || s.short, description: t?.texts?.[s.id]?.description || s.description });
 // Cennik masażysty (0025): brak wpisu = robi ten czas za cenę Zapiecka.
-export const offersVariant = (t: Therapist, v: Variant) => t.prices?.[v.id]?.offered !== false;
+export const offersVariant = (t: Therapist, v: Variant) => (!v.providerId || v.providerId === t.id) && t.prices?.[v.id]?.offered !== false;
 export const priceFor = (t: Therapist | null | undefined, v: Variant): number | null => {
   const o = t?.prices?.[v.id];
   return o && o.offered && o.price != null ? Number(o.price) : v.price;
@@ -130,7 +147,7 @@ export function priceText(ts: Therapist[], v: Variant) {
 }
 
 // Walidacja przed zapisem — natychmiastowa podpowiedź (baza sprawdza to samo jeszcze raz).
-export function validateService(s: Service): string[] {
+export function validateService(s: Service, among: Service[] = state.services.filter((x) => (x.providerId ?? null) === (s.providerId ?? null))): string[] {
   const e: string[] = [];
   if (!s.name.trim()) e.push('Wpisz nazwę masażu.');
   if (s.name.trim().length > 60) e.push('Nazwa jest za długa (max 60 znaków).');
@@ -138,7 +155,7 @@ export function validateService(s: Service): string[] {
   if (!s.variants.length) e.push('Dodaj przynajmniej jeden czas trwania.');
   if (s.variants.some((v) => v.minutes < 5 || v.minutes > 480)) e.push('Czas masażu musi być od 5 do 480 minut.');
   if (s.variants.some((v) => v.price != null && (isNaN(v.price) || v.price < 0))) e.push('Cena nie może być ujemna.');
-  const dup = state.services.find((x) => x.id !== s.id && !x.archived && x.name.trim().toLowerCase() === s.name.trim().toLowerCase());
+  const dup = among.find((x) => x.id !== s.id && !x.archived && x.name.trim().toLowerCase() === s.name.trim().toLowerCase());
   if (dup) e.push(`Masaż „${dup.name}” już istnieje.`);
   return e;
 }
@@ -153,6 +170,7 @@ export const catalog = {
       variants: [...s.variants].sort((a, b) => a.minutes - b.minutes) };
     if (live()) {
       const id = await call<string>('admin_save_service', { p: clean });
+      cleanUnusedPhotos();
       await refresh();
       return id;
     }
@@ -284,7 +302,38 @@ export const catalog = {
     commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, accountEmail: e || null } : t)) });
     return e ? 'linked' : 'unlinked';
   },
+  // „Sam zarządza swoją ofertą” (0058)
+  async setTherapistSelf(id: string, on: boolean) {
+    if (live()) { await call('admin_set_therapist_self', { p_id: id, p_on: on }); return refresh(); }
+    commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, selfManage: on } : t)) });
+  },
   resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms }); },
+};
+
+// Własne masaże, opisy i czasy masażysty (0058). `who` = id masażysty tylko wtedy, gdy zmienia je właściciel.
+const whoArg = (who?: string) => (who ? { id: who } : {});
+const noDemo = () => { if (!live()) throw new ApiError('W trybie przykładowym nie da się zmieniać własnych masaży.', 'demo'); };
+export const ownServices = {
+  async list(who?: string): Promise<Service[]> {
+    if (!live()) return state.services.filter((s) => !!s.providerId && (!who || s.providerId === who));
+    return ((await call<Service[]>('therapist_services', { p: whoArg(who) })) ?? []).map(parseService);
+  },
+  async save(who: string | undefined, s: Service): Promise<string> {
+    noDemo();
+    const id = await call<string>('therapist_save_service', { p: { ...whoArg(who), service: { ...s, name: s.name.trim(), short: s.short.trim(), description: s.description.trim() } } });
+    cleanUnusedTherapistPhotos();
+    await refresh();
+    return id;
+  },
+  async action(who: string | undefined, serviceId: string, action: 'show' | 'hide' | 'delete' | 'restore' | 'duplicate' | 'up' | 'down'): Promise<string> {
+    noDemo();
+    const r = await call<string>('therapist_service_action', { p: { ...whoArg(who), serviceId, action } });
+    await refresh();
+    return r;
+  },
+  async saveText(who: string | undefined, x: { serviceId: string; short: string; description: string }) { noDemo(); await call('therapist_save_text', { p: { ...whoArg(who), ...x } }); await refresh(); },
+  async saveVariant(who: string | undefined, x: { serviceId: string; variantId?: string; minutes: number; price: number }) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), ...x } }); await refresh(); },
+  async removeVariant(who: string | undefined, serviceId: string, variantId: string) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), serviceId, variantId, remove: true } }); await refresh(); },
 };
 
 // Cennik masażysty (0025): robię / nie robię masażu i — dla każdego czasu — robię / nie robię + własna cena (null = cena Zapiecka).
@@ -305,7 +354,7 @@ export async function setTherapistPrice(therapistId: string | undefined, variant
 
 // Profil masażysty („mały kraj”, migracja 0024): masażysta zapisuje swój, właściciel — każdy (z id).
 // Tylko podane pola; photoPath / coverPath = null usuwa zdjęcie.
-export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null };
+export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null; bg?: ProfileBg };
 export async function saveTherapistProfile(p: ProfilePatch) {
   if (live()) { await call('therapist_save_profile', { p }); return refresh(); }
   const id = p.id ?? state.therapists[0]?.id;
@@ -315,6 +364,7 @@ export async function saveTherapistProfile(p: ProfilePatch) {
     ...(p.bio !== undefined ? { bio: p.bio.trim() } : {}),
     ...(p.about !== undefined ? { about: p.about.trim() } : {}),
     ...(p.color !== undefined ? { color: p.color.toUpperCase() } : {}),
+    ...(p.bg !== undefined ? { profileBg: p.bg } : {}),
     ...(p.photoPath !== undefined ? { photo: p.photoPath } : {}),
     ...(p.coverPath !== undefined ? { cover: p.coverPath } : {}),
   })) });

@@ -2,8 +2,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatPrice, isBookable, offersVariant, priceFor, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
-import { ProfileHero, therapistAccent } from '@/src/profile-ui';
+import { formatPrice, isBookable, offersVariant, priceFor, serviceText, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
+import { CoverImage } from '@/src/photo-gallery';
+import { ProfileHero, profileColors } from '@/src/profile-ui';
 import { C, isHex, onColor } from '@/src/theme';
 import { Card, st } from '@/src/ui';
 
@@ -20,34 +21,38 @@ export default function TherapistProfileScreen() {
     );
   }
   const color = isHex(t.color) ? t.color : C.accent;
-  const accent = therapistAccent(t);
-  const services = cat.services.filter((s) => isBookable(s) && therapistDoes(t, s.id) && s.variants.some((v) => offersVariant(t, v)));
+  const p = profileColors(t); // tło wybrane przez masażystę (0058)
+  const accent = p.accent;
+  const card = { backgroundColor: p.surface, borderColor: p.line };
+  const services = cat.services.filter((s) => isBookable(s) && therapistDoes(t, s.id) && s.variants.some((v) => offersVariant(t, v)))
+    .sort((a, b) => Number(!!b.providerId) - Number(!!a.providerId)); // własne masaże na górze
   const book = (serviceId?: string) => router.push({ pathname: '/masaz', params: { t: t.id, ...(serviceId ? { s: serviceId } : {}) } });
   return (
-    <SafeAreaView style={st.screen} edges={['bottom']}>
-      <Stack.Screen options={{ title: t.name }} />
+    <SafeAreaView style={[st.screen, { backgroundColor: p.bg }]} edges={['bottom']}>
+      <Stack.Screen options={{ title: t.name, headerStyle: { backgroundColor: p.bg }, headerTintColor: p.text }} />
       <ScrollView contentContainerStyle={[st.content, { gap: 14 }]}>
-        <ProfileHero t={t} />
+        <ProfileHero t={t} textColor={p.text} mutedColor={p.muted} ringColor={p.bg} />
         <Pressable accessibilityRole="button" onPress={() => book()}
           style={{ backgroundColor: color, borderRadius: 14, paddingVertical: 14, alignItems: 'center' }}>
           <Text style={{ color: onColor(color), fontWeight: '800', fontSize: 16 }}>Zarezerwuj u: {t.name}</Text>
         </Pressable>
         {t.about ? (
-          <Card>
+          <Card style={card}>
             <Text style={[st.label, { color: accent }]}>O mnie</Text>
-            <Text style={st.body}>{t.about}</Text>
+            <Text style={[st.body, { color: p.text }]}>{t.about}</Text>
           </Card>
         ) : null}
         <Text style={[st.label, { color: accent }]}>Masaże</Text>
         {services.length ? services.map((s) => (
           <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name} — zarezerwuj`} onPress={() => book(s.id)}>
-            <Card style={{ gap: 4 }}>
-              <Text style={st.h2}>{s.name}</Text>
-              {s.short ? <Text style={st.muted}>{s.short}</Text> : null}
+            <Card style={{ gap: 4, ...card }}>
+              <CoverImage photos={s.photos ?? []} height={120} />
+              <Text style={[st.h2, { color: p.text }]}>{s.name}</Text>
+              {serviceText(s, t).short ? <Text style={[st.muted, { color: p.muted }]}>{serviceText(s, t).short}</Text> : null}
               <Text style={[st.body, { color: accent, fontWeight: '700' }]}>{s.variants.filter((v) => offersVariant(t, v)).map((v) => `${variantLabel(v)} · ${formatPrice(priceFor(t, v))}`).join('   ')}</Text>
             </Card>
           </Pressable>
-        )) : <Text style={st.muted}>Lista masaży pojawi się wkrótce.</Text>}
+        )) : <Text style={[st.muted, { color: p.muted }]}>Lista masaży pojawi się wkrótce.</Text>}
       </ScrollView>
     </SafeAreaView>
   );
