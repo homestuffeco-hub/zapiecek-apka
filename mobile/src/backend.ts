@@ -191,8 +191,9 @@ export async function signUp(email: string, password: string, fullName: string, 
   await initBackend();
   if (!client) throw new ApiError('Zakładanie konta działa w aplikacji, nie w podglądzie.');
   if (password.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
+  let created: string | null;
   try {
-    await call('register_with_password', { p: { email: email.trim(), password, name: fullName.trim(), consents: consents ?? {},
+    created = await call<string>('register_with_password', { p: { email: email.trim(), password, name: fullName.trim(), consents: consents ?? {},
       ref: referralCode?.trim() || null } });
   } catch (e) {
     const err = e as ApiError;
@@ -207,6 +208,7 @@ export async function signUp(email: string, password: string, fullName: string, 
     emit();
     return { needsConfirmation: !data.session };
   }
+  if (created === 'exists') throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.'); // 0064: odpowiedź, nie błąd
   await signIn(email, password);
   return { needsConfirmation: false };
 }

@@ -5,8 +5,8 @@
 set role anon;
 select pg_temp.check(register_with_password('{"email": " Nowa@Example.com ", "password": "tajnehaslo1", "name": "Nowa  Klientka",
   "consents": {"marketing_push": true, "marketing_sms": false}, "ref": "ab-12"}') = 'ok', 'bez logowania: konto założone od razu');
-select pg_temp.expect_error($q$select register_with_password('{"email": "nowa@example.com", "password": "innehaslo1", "name": "Ktoś"}')$q$,
-  'już istnieje', 'ten sam adres drugi raz — odrzucone (wielkość liter bez znaczenia)');
+select pg_temp.check(register_with_password('{"email": "nowa@example.com", "password": "innehaslo1", "name": "Ktoś"}') = 'exists',
+  'ten sam adres drugi raz — odrzucone (wielkość liter bez znaczenia; od 0064 odpowiedź zamiast błędu)');
 select pg_temp.expect_error($q$select register_with_password('{"email": "zly-adres", "password": "tajnehaslo1", "name": "Ola"}')$q$, 'Sprawdź adres', 'zły e-mail');
 select pg_temp.expect_error($q$select register_with_password('{"email": "a@b.pl", "password": "krotkie", "name": "Ola"}')$q$, 'co najmniej 8', 'za krótkie hasło');
 select pg_temp.expect_error($q$select register_with_password('{"email": "a@b.pl", "password": "tajnehaslo1", "name": "O"}')$q$, 'imię', 'brak imienia');

@@ -10,7 +10,7 @@ import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
-import { registerForPush } from './notifications';
+import { dropStalePush, registerForPush } from './notifications';
 import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
 import { loadMyVouchers, loadShop } from './vouchers';
@@ -89,6 +89,7 @@ export async function refreshSession() {
     loadWallet(!!me).catch(() => {}),
   ]);
   if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
+  else if (mode === 'live' && !error) dropStalePush().catch(() => {});
   return { mode, isOwner };
 }
 
