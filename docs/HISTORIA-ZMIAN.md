@@ -3,11 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Ukryta liczba wolnych miejsc na wydarzeniach (czeka na włączenie)
+## 18.12.2026 — Ukryta liczba wolnych miejsc na wydarzeniach (włączone)
 
 - **Uwaga Pawła nr 13:** klient nie widzi już „Zostało 20 z 25 biletów”, tylko „Są wolne miejsca”, a pod koniec „Ostatnie miejsca” (najwyżej 20% miejsc, max 5). Przy komplecie dalej „Brak miejsc” i lista oczekujących. Tak samo na Start.
 - **Przełącznik w Panel → Wydarzenie:** „Pokazuj klientom liczbę wolnych miejsc”, domyślnie wyłączony. Powielenie wydarzenia zachowuje ustawienie. Gotowa wiadomość o nowym wydarzeniu nie podaje liczby miejsc, gdy jest ukryta.
-- Baza: migracja `0054_hide_free_seats.sql`, test `hide_seats.sql` 8 ok (bez migracji 6 FAIL). Starsza aplikacja działa dalej i nie zmienia ustawienia przy zapisie.
+- Baza: migracja `0054_hide_free_seats.sql`, test `hide_seats.sql` 8 ok (bez migracji 6 FAIL). Starsza aplikacja działa dalej i nie zmienia ustawienia przy zapisie. Wgrane na żywo 18.12.2026, aktualizacja na telefony: grupa `e0ddb948-3082-428c-8d1a-dfd57b640272` (powrót: `9041eb07-2c49-4a6c-be99-73dc4bfd96e6`).
 
 ## 17.12.2026 — Przygotowanie do Google Play (włączone)
 
