@@ -20,13 +20,24 @@
 - `select * from backup_runs order by id desc limit 5;`
 - Kopia od ręki: `select backup_tick(true);` (nazwa z godziną), po kilku sekundach `select backup_check();`.
 
-## Przywracanie (gdyby coś poszło źle)
-1. Pobrać plik z Supabase → Storage → `backups` (albo z Drive), rozpakować (gzip).
-2. Na czystym projekcie wgrać migracje z repozytorium (`supabase/migrations/`).
-3. Wgrać dane tabel z pliku (`tables` → `insert … select * from jsonb_populate_recordset(...)`),
-   w kolejności zależności (najpierw `locations`, `resources`, `services`…). Robi to Claude przez connector.
-4. Konta: klienci logują się ponownie przez Google (te same adresy → te same profile po `id` z `authUsers`).
-   Hasła z logowania e-mailem nie są w kopii — trzeba je ustawić na nowo.
+## Przywracanie (sprawdzone 18.12.2026 na czterech kopiach)
+Od migracji 0064 kopia ma też liczniki, nazwy migracji i listę zdjęć (format `zapiecek-backup-2`).
+
+**Próba na tym komputerze (zawsze najpierw, nic nie zmienia na żywo):** uruchomić lokalny PostgreSQL (port 5499), potem
+`node supabase/tools/restore-backup.mjs <kopia.json.gz> --psql C:\Users\User\pgtools\pgserver\pgserver\pginstall\bin\psql.exe`.
+Dla kopii sprzed 18.12 dopisać `--schema`: 11.12 → `0034`, 12.12 → `0036`, 17.12 → `0052`. Wynik ma brzmieć „backup restores completely”.
+
+**Prawdziwa awaria:**
+1. Nowy, pusty projekt Supabase i migracje z repozytorium (do numeru z kopii).
+2. To samo polecenie z `--out restore.sql` tworzy gotowy plik. Wgrać go w całości, jednym poleceniem. Plik zawiera dane klientów: nie do gita, po wszystkim skasować.
+3. Nowsze migracje, potem zdjęcia z `kopie-bazy\zdjecia` do kosza `media` (te same ścieżki).
+4. Sekrety funkcji, klucz w Vault, logowanie Google i adres projektu w aplikacji ustawić od nowa, bo kopia ich celowo nie ma.
+5. Klienci logują się ponownie. Haseł w kopii nie ma, więc konta z e-mailem i hasłem trzeba odzyskać przez Google albo nowe hasło.
+
+Nie wgrywać ręcznie „po kolei”: bez liczników pierwsza sprzedaż bonu kończy się błędem, a Supabase nie pozwala wyłączyć sprawdzania powiązań.
+
+## Kopia na komputer i Dysk Google
+Zapytanie i polecenie są opisane na górze `supabase/tools/save-backup.mjs`: wynik idzie prosto do pliku, suma SHA-256 pochodzi z bazy, zdjęcia pobierają się same. Na Dysk plik trafia przez odwołanie `sha256:<suma>:<ścieżka>`, bez przepisywania.
 
 ## Kopia poza Supabase (Google Drive) — co tydzień (od 11.12.2026)
 Zaplanowane zadanie `trig_01UZBysYY8wasMh1t4swtBca` („… co tydzień, w tej rozmowie”): niedziela 04:41 czasu polskiego,

@@ -6,7 +6,10 @@ Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, 
 
 ## Drugi przebieg, pełny audyt (18.12.2026 wieczorem, po migracji 0063)
 
-Sam odczyt żywej bazy i próby na lokalnej kopii. Niczego nie poprawiono.
+Audyt był samym odczytem. Poprawki weszły osobno tego samego dnia:
+- **Na żywo (migracja `0064_privacy_fixes.sql`):** Z3, Z7, Z8, Z9 i pełniejsza kopia bazy. Przed wgraniem zrobiona kopia, po wgraniu próba usunięcia konta na żywej bazie z wycofaniem.
+- **W kodzie, czeka na aktualizację telefonów (OTA):** Z11 i komunikat „Konto już istnieje” po zmianie Z9. Do tego czasu osoba, która zakłada konto na zajęty adres, zobaczy komunikat o złym haśle.
+- **Otwarte:** Z10 (wyłączenie Facebooka w panelu Supabase).
 
 **Werdykt:** nie ma dziury, przez którą obca osoba dostałaby się do danych klientów albo przejęła konto znaną nam drogą. Do poprawy przed Google Play jest jedna rzecz: dane, które zostają po usunięciu konta (Z7).
 
@@ -42,10 +45,18 @@ Nadal otwarte z pierwszego przebiegu: Z4, Z5, Z6 (następny APK), kopia bazy poz
 
 - **Serena (692 eksporty w 65 plikach `mobile/src`, potwierdzone wyszukiwaniem tekstu):** 9 nieużywanych: `isCatalogLoaded`, `getForumState`, `PREVIEW_FORUM`, `articles` i `place` w `mock.ts`, `clearOwner`, `eveningOn`, `useShifts`, `isSame`. Kolejnych 8 używają tylko testy. Osiem można usunąć. `clearOwner` lepiej podłączyć do wylogowania: zadania i zapytania właściciela zostają dziś w pamięci do zamknięcia aplikacji (ekrany zasłania `OwnerGate`, więc nikt ich nie zobaczy).
 
+### Uzupełnienie: wszystkie funkcje, adresy powrotu, odtworzenie bazy
+- **Funkcje:** przeczytana treść wszystkich 419 funkcji żywej bazy. Nowej drogi do cudzych danych nie ma. Dodatkowo: dane z wynajmu były kopiowane także do notatki rezerwacji (objęte poprawką Z7). Wewnętrznie `book_sauna_evening` nadal przyjmuje pojedynczy wieczór, choć ekran go nie sprzedaje (migracja 0052 ukryła tylko ekran); zostaje, bo korzystają z tego promocje.
+- **Adresy powrotu po logowaniu:** serwer odrzuca obce strony i `localhost`, przyjmuje tylko adresy `saunazapiecek://`. Sprawdzone z zewnątrz celowo złym kodem.
+- **Odtworzenie z kopii:** cztery kopie (11, 12, 17 i 18.12) odtworzone lokalnie, każda tabela co do wiersza zgodna, powiązania całe, nowsze migracje wchodzą na odtworzone dane. Znalezione i naprawione luki:
+  1. po dawnej instrukcji trzy liczniki (bony, dukaty, wiadomości) stałyby w miejscu i pierwsza sprzedaż bonu kończyłaby się błędem,
+  2. kolumny `vouchers.code_key` nie wolno wgrywać, bo baza liczy ją sama,
+  3. Supabase nie pozwala wyłączyć sprawdzania powiązań, więc tabele trzeba wgrywać w dobrej kolejności,
+  4. zdjęć nie było w żadnej kopii.
+
 ### Nie sprawdzono w tym przebiegu
 - Telefon: logowanie Google po 0063, powiadomienia, wylogowanie bez internetu.
-- Panel Supabase (adresy powrotu, limity), 2FA na kontach, wymiana klucza Firebase, odtworzenie bazy z kopii.
-- Treść wszystkich funkcji: z żywej bazy przeczytano ok. 90 związanych z logowaniem, pieniędzmi, rezerwacjami i masażystami. W funkcjach `admin_…` sprawdzono obecność kontroli właściciela, nie całą treść.
+- Panel Supabase: limity prób logowania i SMTP (Chrome był wylogowany z Supabase). 2FA na kontach, wymiana klucza Firebase. Odtworzenie na prawdziwym, pustym projekcie Supabase (sprawdzone tylko lokalnie).
 - `calendar-sync`: plik `sync.ts` nie był porównany z repozytorium.
 
 ## Znaleziska z pierwszego przebiegu
