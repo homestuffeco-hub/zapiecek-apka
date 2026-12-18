@@ -1,8 +1,8 @@
 # Audyt bezpieczeństwa i gotowości do sprzedaży (18.12.2026)
 
-Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, żywa baza (tylko odczyt), historia gita. Sam audyt niczego nie zmienił. Poprawki Z1 i Z2 są w kodzie, ale nie na żywo.
+Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, żywa baza (tylko odczyt), historia gita. Sam audyt niczego nie zmienił. Poprawki Z1 i Z2 włączono na żywo 18.12.2026.
 
-**Werdykt:** baza i plik APK są w dobrym stanie, ale logowanie ma jedną poważną dziurę (Z1). Trzeba ją zamknąć przed szerszym udostępnieniem aplikacji.
+**Werdykt:** baza i plik APK są w dobrym stanie, ale logowanie ma jedną poważną dziurę (Z1). Zamknięta tego samego dnia migracją 0063; czeka jeszcze próba na telefonie.
 
 ## Znaleziska
 
@@ -13,8 +13,8 @@ Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, 
 - **Co może się stać:** obca osoba zakłada konto na adres klienta i ustawia swoje hasło. Klient wchodzi później przez Google i trafia na to samo konto. Obca osoba nadal loguje się swoim hasłem i widzi wizyty, bony oraz uwagi o zdrowiu.
 - **Gorszy wariant:** to samo z adresem masażysty. `admin_link_therapist_account` (`0030_one_login.sql`) łączy po samym adresie, więc właściciel nadałby obcej osobie dostęp do klientów tego masażysty.
 - **Co ogranicza szkodę:** roli właściciela tak się nie zdobędzie, bo `owner_promote` wymaga, żeby pierwszą drogą logowania było Google lub Facebook. Dziś wszystkie 4 konta są z Google i żadne nie ma hasła, więc nikt nie został tak przejęty.
-- **Poprawka (GOTOWA, NIE WGRANA):** migracja `0063_login_takeover.sql`. Gdy Google lub Facebook pierwszy raz potwierdzi adres konta z hasłem, baza kasuje stare hasło, otwarte sesje, dopięty numer telefonu, klucze dostępu i telefony zapisane do powiadomień. Panel łączy masażystę po e-mailu tylko wtedy, gdy Google lub Facebook potwierdził ten adres; łączenie po numerze telefonu bez zmian. Zakładanie konta bez maila potwierdzającego zostaje.
-- **Sprawdzenie:** `supabase/tests/login_takeover.sql` 18 ok, bez migracji 9 FAIL. Prawdziwego łączenia kont przez serwer logowania Supabase nie da się odtworzyć lokalnie, więc po wgraniu potrzebna jest próba na koncie testowym.
+- **Poprawka (WGRANA 18.12.2026):** migracja `0063_login_takeover.sql`. Gdy Google lub Facebook pierwszy raz potwierdzi adres konta z hasłem, baza kasuje stare hasło, otwarte sesje, dopięty numer telefonu, klucze dostępu i telefony zapisane do powiadomień. Panel łączy masażystę po e-mailu tylko wtedy, gdy Google lub Facebook potwierdził ten adres; łączenie po numerze telefonu bez zmian. Zakładanie konta bez maila potwierdzającego zostaje.
+- **Sprawdzenie:** `supabase/tests/login_takeover.sql` 18 ok, bez migracji 9 FAIL. Prawdziwego łączenia kont przez serwer logowania Supabase nie da się odtworzyć lokalnie, więc potrzebna jest próba na koncie testowym. Próba w żywej bazie z wycofaniem przeszła.
 - **Co zostaje:** token wydany przed przejęciem działa do wygaśnięcia, w Supabase domyślnie godzinę. Klient, który sam założył konto hasłem, po pierwszym wejściu przez Google loguje się już przez Google.
 
 ### Z2. Link może zalogować telefon na cudze konto
@@ -22,7 +22,7 @@ Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, 
 
 - **Dowód:** `mobile/src/backend.ts:289-296` przyjmuje z linku `saunazapiecek://auth-callback` gotowe `access_token` i `refresh_token`. Taki link może wywołać każda strona i aplikacja.
 - **Co może się stać:** wylogowany klient klika link i nieświadomie pracuje na koncie atakującego, np. wpisuje tam telefon i uwagi o zdrowiu. Zalogowanych chroni warunek w `app/auth-callback.tsx:22`.
-- **Poprawka (GOTOWA, NIE WYSŁANA):** aplikacja bierze z linku tylko `code` (`readAuthReturn` w `backend.ts`). Kod PKCE działa wyłącznie w telefonie, który zaczął logowanie. Test `backend.test.mjs` 20–22. Wystarczy OTA.
+- **Poprawka (WYSŁANA 18.12.2026):** aplikacja bierze z linku tylko `code` (`readAuthReturn` w `backend.ts`). Kod PKCE działa wyłącznie w telefonie, który zaczął logowanie. Test `backend.test.mjs` 20–22. Wystarczy OTA.
 
 ### Drobne
 

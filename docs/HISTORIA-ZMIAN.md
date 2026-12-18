@@ -3,12 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Bezpieczniejsze logowanie (gotowe, CZEKA na włączenie)
+## 18.12.2026 — Bezpieczniejsze logowanie (włączone)
 
 - **Cudzy e-mail:** jeśli ktoś obcy założył konto na czyjś adres, traci do niego dostęp, gdy prawdziwa osoba wejdzie przez Google albo Facebooka. Zakładanie konta bez maila potwierdzającego zostaje.
 - **Masażyści:** konto z e-mailem i hasłem musi raz wejść przez Google na ten sam adres, zanim Paweł je powiąże. Dwa konta już powiązane są z Google, więc nic się dla nich nie zmienia.
 - **Obcy link** nie zaloguje już telefonu na cudze konto.
-- Baza: migracja `0063_login_takeover.sql`, test `login_takeover.sql` 18 ok (bez migracji 9 FAIL). Cała paczka: 43 pliki bez nowych błędów, testy równoległe 4/5/23/5 zgodnie z oczekiwaniem, `tsc` i 15 plików JS przechodzą, paczka Android się buduje. Stara aplikacja działa z nową bazą.
+- Baza: migracja `0063_login_takeover.sql`, test `login_takeover.sql` 18 ok (bez migracji 9 FAIL). Cała paczka: 43 pliki bez nowych błędów, testy równoległe 4/5/23/5 zgodnie z oczekiwaniem, `tsc` i 15 plików JS przechodzą, paczka Android się buduje. Wgrane na żywo 18.12.2026, próba na żywej bazie z wycofaniem zgodna z oczekiwaniem. Aktualizacja na telefony: grupa `a6492a27-49c5-4221-8827-5f3b8b48340e` (powrót: `f9306053-8796-4d7f-b1c7-b2fcc84efdde`). Do sprawdzenia na telefonie: logowanie Google i konto założone hasłem, a potem otwarte przez Google.
 
 ## 18.12.2026 — Audyt bezpieczeństwa i nowy skill (bez zmian w aplikacji)
 
