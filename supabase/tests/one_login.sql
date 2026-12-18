@@ -54,7 +54,8 @@ set test.uid = '00000000-0000-0000-0000-00000000e011';
 select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-darek')::uuid, '600 100 200') = 'linked', 'masażysta po numerze telefonu (WhatsApp)');
 select pg_temp.check((select x->>'accountEmail' from jsonb_array_elements(app_catalog(true)->'therapists') x where x->>'id' = md5('zapiecek:t-darek')::uuid::text) = '+48600100200',
   'panel pokazuje numer konta masażysty');
-select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-siergiej')::uuid, 'ALA@example.com') = 'linked', 'masażysta po e-mailu (konto z hasłem, bez potwierdzania)');
+select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-siergiej')::uuid, 'ALA@example.com')$q$, 'Kontynuuj z Google', 'konto z samym hasłem — najpierw wejście przez Google (0063)');
+select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-siergiej')::uuid, 'BARTEK@gmail.com') = 'linked', 'masażysta po e-mailu (konto Google)');
 select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-ania')::uuid, '600100200')$q$, 'już powiązane', 'jedno konto = jeden masażysta');
 select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-ania')::uuid, '511222333')$q$, 'przez WhatsApp', 'nieznany numer — podpowiedź');
 select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-ania')::uuid, 'nikt@example.com')$q$, 'zalogował się', 'nieznany e-mail — podpowiedź');

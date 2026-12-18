@@ -3,10 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Bezpieczniejsze logowanie (gotowe, CZEKA na włączenie)
+
+- **Cudzy e-mail:** jeśli ktoś obcy założył konto na czyjś adres, traci do niego dostęp, gdy prawdziwa osoba wejdzie przez Google albo Facebooka. Zakładanie konta bez maila potwierdzającego zostaje.
+- **Masażyści:** konto z e-mailem i hasłem musi raz wejść przez Google na ten sam adres, zanim Paweł je powiąże. Dwa konta już powiązane są z Google, więc nic się dla nich nie zmienia.
+- **Obcy link** nie zaloguje już telefonu na cudze konto.
+- Baza: migracja `0063_login_takeover.sql`, test `login_takeover.sql` 18 ok (bez migracji 9 FAIL). Cała paczka: 43 pliki bez nowych błędów, testy równoległe 4/5/23/5 zgodnie z oczekiwaniem, `tsc` i 15 plików JS przechodzą, paczka Android się buduje. Stara aplikacja działa z nową bazą.
+
 ## 18.12.2026 — Audyt bezpieczeństwa i nowy skill (bez zmian w aplikacji)
 
 - Nowy skill `zapiecek-audyt`: sprawdza plik APK, bazę, logowanie i klucze. Własny skaner APK działa bez Javy i Android SDK.
-- Pierwszy audyt: `docs/AUDYT-BEZPIECZENSTWA-2026-12-18.md`. Baza i APK w dobrym stanie. Do poprawy przed szerszym udostępnieniem: zakładanie konta na cudzy e-mail (Z1) i link logujący na cudze konto (Z2). Nic jeszcze nie poprawiono.
+- Pierwszy audyt: `docs/AUDYT-BEZPIECZENSTWA-2026-12-18.md`. Baza i APK w dobrym stanie. Do poprawy przed szerszym udostępnieniem: zakładanie konta na cudzy e-mail (Z1) i link logujący na cudze konto (Z2). Poprawki opisane wyżej.
 - W tym samym pliku tabela: co mamy, czego brakuje i co dodać przed sprzedażą innym salonom.
 
 ## 18.12.2026 — Stały link do pobrania aplikacji (włączone)

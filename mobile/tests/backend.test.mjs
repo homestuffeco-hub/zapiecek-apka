@@ -1,7 +1,7 @@
 // Testy warstwy połączenia (podgląd przez connector): zapis literałów SQL, odczyt wyników, komunikaty błędów.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/backend.test.mjs
 import assert from 'node:assert/strict';
-import { cleanMessage, parseSqlRows, sqlLiteral } from '../src/backend.ts';
+import { cleanMessage, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
 const ok = (n) => console.log('OK', n);
 
 assert.equal(sqlLiteral(null), 'null'); assert.equal(sqlLiteral(undefined), 'null'); ok('1 null');
@@ -27,3 +27,9 @@ assert.equal(cleanMessage('ERROR:  42501: Tylko właściciel może to zmienić')
 assert.equal(cleanMessage('permission denied for function admin_save_service'), 'Brak uprawnień do tej operacji.'); ok('17 permission denied po ludzku');
 assert.equal(cleanMessage('TypeError: Failed to fetch'), 'Brak połączenia z internetem. Spróbuj ponownie.'); ok('18 brak internetu po ludzku');
 assert.equal(cleanMessage('Masaż „X” już istnieje.'), 'Masaż „X” już istnieje.'); ok('19 zwykły komunikat bez zmian');
+
+const back = 'saunazapiecek://auth-callback';
+assert.deepEqual(readAuthReturn(`${back}?code=abc-123`), { code: 'abc-123', error: null }); ok('20 powrót z logowania: kod PKCE');
+assert.deepEqual(readAuthReturn(`${back}#access_token=OBCY&refresh_token=OBCY`), { code: null, error: null });
+assert.deepEqual(readAuthReturn(`${back}?access_token=OBCY&refresh_token=OBCY`), { code: null, error: null }); ok('21 link z gotowymi tokenami nie loguje na cudze konto');
+assert.equal(readAuthReturn(`${back}?error=access_denied&error_description=User+denied`).error, 'User denied'); ok('22 błąd z adresu powrotu');

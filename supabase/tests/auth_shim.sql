@@ -32,6 +32,13 @@ create table if not exists auth.identities (
   updated_at timestamptz,
   last_sign_in_at timestamptz
 );
+-- 0063: otwarte logowania i klucze dostępu (kasowane, gdy Google potwierdzi adres)
+create table if not exists auth.sessions (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade
+);
+create table if not exists auth.webauthn_credentials (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade
+);
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 create or replace function auth.role() returns text language sql stable as $$ select 'authenticated' $$;
 create or replace function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
@@ -63,7 +70,7 @@ grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
 
--- 0030: każde konto w testach dostaje sposób logowania (jak w Supabase). Domyślnie: właściciel testowy przez Google,
+-- 0030: każde konto w testach dostaje sposób logowania (jak w Supabase). Domyślnie: właściciel testowy i masażyści przez Google,
 -- konto bez e-maila przez telefon (WhatsApp), reszta e-mailem; test może podać raw_app_meta_data->>'provider'.
 create or replace function auth.shim_identity() returns trigger language plpgsql as $$
 begin
@@ -71,7 +78,7 @@ begin
   insert into auth.identities (user_id, provider, provider_id, identity_data)
   values (new.id,
           coalesce(new.raw_app_meta_data->>'provider',
-                   case when lower(new.email) = 'wlasciciel@example.com' then 'google' when new.email is null then 'phone' else 'email' end),
+                   case when lower(new.email) ~ '^(wlasciciel@example\.com$|(ania|darek|sergiej|siergiej)@)' then 'google' when new.email is null then 'phone' else 'email' end),
           new.id::text, jsonb_build_object('sub', new.id::text, 'email', new.email));
   return null;
 end $$;

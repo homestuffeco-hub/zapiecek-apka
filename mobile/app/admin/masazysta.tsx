@@ -144,7 +144,7 @@ function AdminTherapistEdit() {
 
         {!isNew ? (
           <Card>
-            <Label hint="Masażysta loguje się w aplikacji tak jak klienci (Facebook, Google, numer telefonu albo e-mail). Wpisz tu e-mail jego konta albo numer telefonu, jeśli wchodzi numerem telefonu. Wtedy po zalogowaniu ma swój Panel.">
+            <Label hint="Masażysta loguje się w aplikacji tak jak klienci (Facebook, Google, numer telefonu albo e-mail). Wpisz tu e-mail jego konta albo numer telefonu, jeśli wchodzi numerem telefonu. Konto z e-mailem i hasłem musi najpierw raz wejść przez Google na ten sam adres. Po powiązaniu i zalogowaniu ma swój Panel.">
               Konto do logowania
             </Label>
             <Field label="E-mail albo telefon" value={account} onChangeText={setAccount} placeholder="np. darek@gmail.com albo 600 100 200"

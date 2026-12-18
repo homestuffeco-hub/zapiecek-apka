@@ -269,32 +269,28 @@ function authError(e: { message?: string } | null | undefined, provider?: OAuthP
   return new ApiError(cleanMessage(msg || 'Nie udało się zalogować.'));
 }
 
-// Dokończenie logowania z adresu powrotu (kod PKCE w ?code=…, albo tokeny w #access_token=…).
-export async function completeAuthFromUrl(url: string): Promise<boolean> {
-  await initBackend();
-  if (!client || !url) return false;
+// Co wolno wziąć z adresu powrotu: kod PKCE (działa tylko w telefonie, który zaczął logowanie) albo błąd.
+// Gotowych tokenów (#access_token=…) NIE przyjmujemy: link saunazapiecek:// może otworzyć każda strona i aplikacja,
+// więc obcy link logowałby klienta na cudze konto.
+export function readAuthReturn(url: string): { code: string | null; error: string | null } {
   const q = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
   const h = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
   const params = new URLSearchParams(q);
   new URLSearchParams(h).forEach((v, k) => params.set(k, v));
-  const err = params.get('error_description') || params.get('error');
+  return { code: params.get('code'), error: params.get('error_description') || params.get('error') };
+}
+
+// Dokończenie logowania z adresu powrotu (kod PKCE w ?code=…).
+export async function completeAuthFromUrl(url: string): Promise<boolean> {
+  await initBackend();
+  if (!client || !url) return false;
+  const { code, error: err } = readAuthReturn(url);
   if (err) throw new ApiError(/cancel|denied/i.test(err) ? 'Logowanie przerwane.' : cleanMessage(err.replace(/\+/g, ' ')));
-  const code = params.get('code');
-  if (code) {
-    const { error } = await client.auth.exchangeCodeForSession(code);
-    if (error) throw authError(error);
-    emit();
-    return true;
-  }
-  const access = params.get('access_token');
-  const refresh = params.get('refresh_token');
-  if (access && refresh) {
-    const { error } = await client.auth.setSession({ access_token: access, refresh_token: refresh });
-    if (error) throw authError(error);
-    emit();
-    return true;
-  }
-  return false;
+  if (!code) return false;
+  const { error } = await client.auth.exchangeCodeForSession(code);
+  if (error) throw authError(error);
+  emit();
+  return true;
 }
 
 // „Kontynuuj z Google / Facebookiem”: przeglądarka logowania → powrót do aplikacji → sesja.

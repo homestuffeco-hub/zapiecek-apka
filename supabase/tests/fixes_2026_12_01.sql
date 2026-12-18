@@ -26,9 +26,13 @@ select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-siergiej')::uu
 select pg_temp.check((select profile_id from providers where id = md5('zapiecek:t-siergiej')::uuid) = :'SIERGIEJ_ACC',
   'B1 połączone jest PRAWDZIWE konto Siergieja, nie napastnika z podmienionym profilem');
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000d002', 'darek.nowy@example.com');
--- od 0030 logowanie e-mailem nie wymaga potwierdzenia — konto bez potwierdzenia też można połączyć
+-- od 0063 konto z samym e-mailem trzeba raz potwierdzić wejściem przez Google na ten sam adres
+select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-darek')::uuid, 'darek.nowy@example.com')$q$,
+  'Kontynuuj z Google', 'B1 konta z samym e-mailem nie da się połączyć (0063)');
+insert into auth.identities (user_id, provider, provider_id, identity_data)
+  values ('00000000-0000-0000-0000-00000000d002', 'google', 'g-darek', '{"email": "darek.nowy@example.com"}');
 select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-darek')::uuid, 'darek.nowy@example.com') = 'linked',
-  'B1 konto e-mail bez potwierdzania można połączyć (0030)');
+  'B1 po wejściu przez Google konto można połączyć');
 select pg_temp.expect_error($q$select admin_link_therapist_account(md5('zapiecek:t-darek')::uuid, 'nikt@example.com')$q$,
   'Nie ma konta z adresem', 'B1 nieistniejące konto — dalej jasny komunikat');
 
