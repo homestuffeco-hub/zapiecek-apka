@@ -3,12 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Wynajem: więcej ustawień dla Pawła (gotowe, jeszcze nie włączone)
+## 18.12.2026 — Wynajem: więcej ustawień dla Pawła (włączone)
 
 - **Własne teksty:** Panel → Sauna na wyłączność → „Wiadomości do klienta o wynajmie”. Paweł pisze tytuł i treść potwierdzenia, zmiany, odmowy i odwołania, każdą włącza albo wyłącza i widzi podgląd. Termin, cenę, osoby i pozycje aplikacja wstawia sama.
 - **Przy jednym wynajmie:** wybór „Jak w ustawieniach”, „Wyślij” albo „Nie wysyłaj” i dopisek od siebie.
 - **„Zmień wynajem”:** potwierdzony wynajem można poprawić bez odwoływania: dzień, godziny, co jest wynajęte, osoby, witki, cena, imię i telefon. Baza pilnuje innych wynajmów i wydarzeń, a przy odmowie stary termin zostaje.
-- Baza: migracja `0060_rental_owner_options.sql`, test `rental_options.sql` 41 ok (bez migracji 34 FAIL). Starsza aplikacja działa dalej. Przejście w przeglądarce 18 OK.
+- Baza: migracja `0060_rental_owner_options.sql`, test `rental_options.sql` 41 ok (bez migracji 34 FAIL). Starsza aplikacja działa dalej. Przejście w przeglądarce 18 OK. Wgrane na żywo 18.12.2026, aktualizacja na telefony: grupa `dee9c88d-aa19-4d6c-b71a-3a4379d1fe3b` (powrót: `25ce3a09-320a-4f18-bc34-cba5f7fa4f51`).
 
 ## 18.12.2026 — Klient dowiaduje się o odmowie i odwołaniu wynajmu (włączone)
 
