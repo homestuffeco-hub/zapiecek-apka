@@ -77,7 +77,7 @@ select pg_temp.check((select count(*) from t_msgs(:'r6')) = 0, 'wycofana przez k
 set test.uid = :'B';
 select pg_temp.check(t_mine(:'r4') is null, 'inna osoba nie widzi cudzego wynajmu');
 select pg_temp.expect_error(format('select admin_cancel_rental(%L::uuid, %L)', :'r4', 'x'), 'Tylko właściciel', 'klient nie odwoła wynajmu');
-select pg_temp.expect_error(format('select rental_notify_client(null::venue_inquiries, %L, %L, %L, %L)', 'a', 'b', 'c', 'd'), 'permission denied', 'funkcja pomocnicza niedostępna z aplikacji');
+select pg_temp.check(not (select bool_or(has_function_privilege('authenticated', oid, 'execute')) from pg_proc where proname = 'rental_notify_client'), 'funkcja pomocnicza niedostępna z aplikacji');
 reset role; reset test.uid; set role anon;
 select pg_temp.expect_error(format('select admin_cancel_rental(%L::uuid)', :'r4'), 'permission denied', 'bez logowania brak dostępu');
 reset role;

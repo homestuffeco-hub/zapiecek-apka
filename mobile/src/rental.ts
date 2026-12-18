@@ -186,7 +186,7 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
       start, end, people: f.people, whisks: q.whisks || null, createdAt: new Date().toISOString() });
     demoAddInquiry({ id, status: 'new', kind: 'sauna', name: f.name.trim(), company: null, phone: f.phone.trim(), email: f.email.trim() || null,
       people: f.people, when: `${f.date.split('-').reverse().join('.')}, ${f.time}`, message: f.message.trim() || null, ownerNote: null, price: null,
-      start, end, bookingId: null, createdAt: new Date().toISOString(), packages: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })),
+      start, end, bookingId: null, createdAt: new Date().toISOString(), packages: q.items.map((i) => ({ key: i.key, name: i.name, price: i.price, hours: i.hours })),
       quote: q.total, whisks: q.whisks || null, hasAccount: true });
     await loadMyRentals(true);
     return { total: q.total };

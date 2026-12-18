@@ -45,6 +45,7 @@ function RentalAdmin() {
         <ModeBadge />
         <Text style={as.hint}>Klient wybiera, co wynajmuje, liczbę osób, dzień i godzinę — aplikacja liczy cenę wg tego cennika i wysyła Ci prośbę
           (Panel → Zapytania o wynajem). Po rozmowie dotykasz „Zablokuj termin” — wtedy strefa saun jest zajęta, gabinety masażu zostają wolne.</Text>
+        <Btn kind="secondary" label="Wiadomości do klienta o wynajmie ›" onPress={() => router.push('/admin/wynajem-wiadomosci')} />
         <Card>
           <ToggleRow label="Wynajem w aplikacji włączony" hint="Wyłączony: klient widzi prośbę o telefon" value={s.enabled} onChange={(v) => setS({ ...s, enabled: v })} />
           <Field label="Opis dla klienta" value={s.intro} max={600} multiline onChangeText={(v) => setS({ ...s, intro: v })} />

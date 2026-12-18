@@ -31,10 +31,17 @@ export type Inquiry = {
   people: number | null; when: string | null; message: string | null; ownerNote: string | null; price: number | null;
   start: Date | null; end: Date | null; bookingId: string | null; createdAt: string;
   // 0028: sauna na wyłączność — wybrane pozycje cennika, cena z kalkulatora, witki
-  kind: 'venue' | 'sauna'; packages: { name: string; price: number; hours: number }[]; quote: number | null; whisks: number | null;
+  kind: 'venue' | 'sauna'; packages: { key: string; name: string; price: number; hours: number }[]; quote: number | null; whisks: number | null;
   hasAccount: boolean; // 0059: klient z kontem dostaje wiadomość o odmowie i odwołaniu, do reszty trzeba zadzwonić
 };
 export type InquiryForm = { name: string; company: string; phone: string; email: string; people: string; when: string; message: string };
+
+// 0060: przy jednej sprawie dopisek i wybór, czy wysłać wiadomość (null = jak w ustawieniach wiadomości)
+export type ClientTell = { clientNote?: string; notify?: boolean | null };
+// zmiana potwierdzonego wynajmu: brak pola = bez zmian
+export type RentalEdit = { start?: string; end?: string; price?: string; people?: number | null; name?: string; phone?: string; packages?: string[]; whisks?: number };
+const tellJson = (t: ClientTell) => ({ ...(t.clientNote?.trim() ? { clientNote: t.clientNote.trim() } : {}), ...(t.notify == null ? {} : { notify: t.notify }) });
+const tellArgs = (t: ClientTell) => ({ ...(t.clientNote?.trim() ? { p_client_note: t.clientNote.trim() } : {}), ...(t.notify == null ? {} : { p_notify: t.notify }) });
 
 export const INQUIRY_STATUS: Record<InquiryStatus, string> = {
   new: 'Nowe', offer_sent: 'Oferta wysłana', accepted: 'Przyjęte — termin zablokowany', rejected: 'Odrzucone', cancelled: 'Odwołane',
@@ -174,7 +181,7 @@ const parseInquiry = (r: Raw): Inquiry => ({
   email: str(r.email), people: r.people == null ? null : Number(r.people), when: str(r.when), message: str(r.message), ownerNote: str(r.ownerNote),
   price: r.price == null ? null : Number(r.price), start: d(r.start), end: d(r.end), bookingId: str(r.bookingId), createdAt: String(r.createdAt ?? ''),
   kind: r.kind === 'sauna' ? 'sauna' : 'venue', hasAccount: r.hasAccount === true,
-  packages: ((r.packages as Raw[]) ?? []).map((i) => ({ name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
+  packages: ((r.packages as Raw[]) ?? []).map((i) => ({ key: String(i.key ?? ''), name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
   quote: r.quote == null ? null : Number(r.quote), whisks: r.whisks == null ? null : Number(r.whisks),
 });
 
@@ -197,7 +204,7 @@ export async function reloadInquiries() {
   set({ inquiries: (r ?? []).map(parseInquiry), inquiriesLoaded: true });
 }
 
-export async function updateInquiry(id: string, patch: { status?: InquiryStatus; ownerNote?: string; price?: string; clientNote?: string }) {
+export async function updateInquiry(id: string, patch: { status?: InquiryStatus; ownerNote?: string; price?: string }, tell: ClientTell = {}) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
@@ -206,12 +213,12 @@ export async function updateInquiry(id: string, patch: { status?: InquiryStatus;
     if (patch.ownerNote !== undefined) q.ownerNote = patch.ownerNote.trim() || null;
     if (patch.price !== undefined) q.price = patch.price.trim() === '' ? null : Number(patch.price.replace(',', '.'));
   } else {
-    await call('admin_update_inquiry', { p_id: id, p: patch });
+    await call('admin_update_inquiry', { p_id: id, p: { ...patch, ...tellJson(tell) } });
   }
   await reloadInquiries();
 }
 
-export async function acceptInquiry(id: string, start: Date, end: Date, price: number | null) {
+export async function acceptInquiry(id: string, start: Date, end: Date, price: number | null, tell: ClientTell = {}) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
@@ -219,18 +226,34 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
     Object.assign(q, { status: 'accepted', start, end, price: price ?? q.price ?? q.quote, bookingId: 'demo' });
     demoRentals.set(id, { start, end });
   } else {
-    await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price });
+    await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price, ...tellArgs(tell) });
   }
   await reloadInquiries();
 }
 
-export async function cancelRental(id: string, clientNote = '') {
+export async function editRental(id: string, patch: RentalEdit, tell: ClientTell = {}) {
+  if (isDemo()) {
+    const q = demoInquiries().find((x) => x.id === id);
+    if (!q || q.status !== 'accepted') throw new ApiError('Zmieniać można tylko przyjęty wynajem.');
+    if (patch.start && patch.end) { q.start = new Date(patch.start); q.end = new Date(patch.end); demoRentals.set(id, { start: q.start, end: q.end }); }
+    if (patch.price !== undefined) q.price = patch.price === '' ? null : Number(patch.price);
+    if (patch.people !== undefined) q.people = patch.people;
+    if (patch.whisks !== undefined) q.whisks = patch.whisks || null;
+    if (patch.name) q.name = patch.name;
+    if (patch.phone) q.phone = patch.phone;
+  } else {
+    await call('admin_edit_rental', { p_id: id, p: { ...patch, ...tellJson(tell) } });
+  }
+  await reloadInquiries();
+}
+
+export async function cancelRental(id: string, tell: ClientTell = {}) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (q) q.status = 'cancelled';
     demoRentals.delete(id);
   } else {
-    await call('admin_cancel_rental', { p_id: id, ...(clientNote.trim() ? { p_client_note: clientNote.trim() } : {}) });
+    await call('admin_cancel_rental', { p_id: id, ...tellArgs(tell) });
   }
   await reloadInquiries();
 }

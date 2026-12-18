@@ -1,0 +1,121 @@
+// Panel → Zapytania → zmiana potwierdzonego wynajmu (0060) i wspólny wybór terminu wynajmu.
+import { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Field, Label, Pill, Row, Stepper } from './admin-ui';
+import { formatPrice } from './catalog';
+import { useDays } from './clock';
+import type { Inquiry, RentalEdit } from './owner';
+import { loadRentalAdmin, quote, type Quote, type RentalSettings } from './rental';
+import { dayLabel, dayOf, formatTime, isoDate } from './slots';
+import { notify } from './ui';
+
+const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const fmtDur = (m: number) => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+
+export type Term = { day: string; startMin: number; duration: number };
+export const termOf = (start: Date, end: Date): Term =>
+  ({ day: isoDate(start), startMin: start.getHours() * 60 + start.getMinutes(), duration: Math.max(60, Math.round((+end - +start) / 60_000)) });
+export const termDates = (t: Term) => {
+  const d = dayOf(t.day).date;
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, t.startMin);
+  return { start, end: new Date(+start + t.duration * 60_000) };
+};
+
+export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Term) => void }) {
+  const days = useDays(180);
+  // trwający wynajem mógł zacząć się wczoraj — jego dzień też musi być na liście
+  const list = useMemo(() => { const l = days.map((d) => isoDate(d.date)); return l.includes(value.day) ? l : [value.day, ...l]; }, [days, value.day]);
+  const { start, end } = termDates(value);
+  return (
+    <>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {list.map((iso) => {
+          const d = dayOf(iso);
+          const on = iso === value.day;
+          return (
+            <Pressable key={iso} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Wynajem ${dayLabel(d)}`} onPress={() => onChange({ ...value, day: iso })}
+              style={{ width: 54, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+                borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
+              <Text style={{ fontSize: 11, color: on ? '#fff' : A.muted }}>{d.dow}</Text>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: on ? '#fff' : A.text }}>{d.num}</Text>
+              <Text style={{ fontSize: 10, color: on ? '#fff' : A.muted }}>{d.mon}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Row right={<Stepper label="Początek wynajmu" value={value.startMin} step={30} min={0} max={23 * 60 + 30} format={toHHMM} onChange={(startMin) => onChange({ ...value, startMin })} />}>
+        <Label>Od</Label>
+      </Row>
+      <Row right={<Stepper label="Czas wynajmu" value={value.duration} step={30} min={60} max={72 * 60} format={fmtDur} onChange={(duration) => onChange({ ...value, duration })} />}>
+        <Label hint={`do ${formatTime(end)}${isoDate(end) !== isoDate(start) ? ` (${dayLabel(dayOf(isoDate(end)))})` : ''}`}>Jak długo</Label>
+      </Row>
+    </>
+  );
+}
+
+const num = (t: string) => { const x = t.trim().replace(',', '.'); return x === '' ? null : Number(x); };
+const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
+
+export function RentalEditForm({ q, busy, onSave, onClose }: { q: Inquiry; busy: boolean; onSave: (patch: RentalEdit) => void; onClose: () => void }) {
+  const sauna = q.kind === 'sauna';
+  const oldKeys = q.packages.map((p) => p.key).filter(Boolean);
+  const [term, setTerm] = useState<Term>(() => termOf(q.start!, q.end!));
+  const [keys, setKeys] = useState(oldKeys);
+  const [people, setPeople] = useState(q.people == null ? '' : String(q.people));
+  const [whisks, setWhisks] = useState(String(q.whisks ?? 0));
+  const [price, setPrice] = useState(q.price == null ? '' : String(q.price));
+  const [name, setName] = useState(q.name);
+  const [phone, setPhone] = useState(q.phone ?? '');
+  const [settings, setSettings] = useState<RentalSettings | null>(null);
+  useEffect(() => { if (sauna) loadRentalAdmin().then(setSettings).catch((e) => notify('Nie udało się wczytać cennika', (e as Error).message)); }, [sauna]);
+
+  const nPeople = num(people), nWhisks = num(whisks) ?? 0, nPrice = num(price);
+  let calc: Quote | null = null;
+  let calcError: string | null = null;
+  if (sauna && settings) { try { calc = quote(settings, keys, nPeople ?? 0, nWhisks); } catch (e) { calcError = (e as Error).message; } }
+  const offer = (settings?.packages ?? []).filter((p) => p.visible);
+
+  const save = () => {
+    const { start, end } = termDates(term);
+    if (nPrice != null && (!Number.isFinite(nPrice) || nPrice < 0)) return notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 540.');
+    if (nPeople != null && !(Number.isInteger(nPeople) && nPeople > 0)) return notify('Popraw liczbę osób');
+    if (sauna && nPeople == null) return notify('Wpisz liczbę osób');
+    const peopleChanged = nPeople !== q.people, whisksChanged = nWhisks !== (q.whisks ?? 0), keysChanged = !sameKeys(keys, oldKeys);
+    if (keysChanged && !calc) return notify('Co jest wynajęte', calcError ?? 'Cennik jeszcze się wczytuje. Spróbuj za chwilę.');
+    const patch: RentalEdit = {
+      ...(+start !== +q.start! || +end !== +q.end! ? { start: start.toISOString(), end: end.toISOString() } : {}),
+      ...(nPrice !== q.price ? { price: nPrice == null ? '' : String(nPrice) } : {}),
+      ...(peopleChanged ? { people: nPeople } : {}), ...(sauna && whisksChanged ? { whisks: nWhisks } : {}),
+      // pozycje liczy baza; gdy czegoś nie ma już w cenniku, zostają takie jak były
+      ...(sauna && calc && (keysChanged || peopleChanged || whisksChanged) ? { packages: keys } : {}),
+      ...(name.trim() !== q.name ? { name: name.trim() } : {}), ...(phone.trim() !== (q.phone ?? '') ? { phone: phone.trim() } : {}),
+    };
+    if (!Object.keys(patch).length) return notify('Nic się nie zmieniło');
+    onSave(patch);
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      <TermPicker value={term} onChange={setTerm} />
+      {sauna ? (
+        <>
+          <Label>Co jest wynajęte</Label>
+          <View style={as.wrap}>
+            {offer.map((p) => <Pill key={p.key} label={p.name} selected={keys.includes(p.key)} onPress={() => setKeys(keys.includes(p.key) ? keys.filter((k) => k !== p.key) : [...keys, p.key])} />)}
+          </View>
+        </>
+      ) : null}
+      <Field label="Liczba osób" value={people} onChangeText={(t) => setPeople(t.replace(/\D/g, ''))} keyboardType="number-pad" />
+      {sauna ? <Field label="Witki (szt.)" value={whisks} onChangeText={(t) => setWhisks(t.replace(/\D/g, ''))} keyboardType="number-pad" /> : null}
+      <Field label="Cena za wynajem (zł)" value={price} onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" />
+      {calc && calc.total !== nPrice ? <Btn kind="link" label={`Wg cennika: ${formatPrice(calc.total)}. Wpisz tę cenę`} style={{ alignSelf: 'flex-start' }} onPress={() => setPrice(String(calc!.total))} /> : null}
+      {calcError ? <Text style={as.hint}>Cennik: {calcError} Cenę możesz wpisać dowolną.</Text> : null}
+      <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} />
+      <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Btn label="Nie zmieniaj" kind="secondary" style={{ flex: 1 }} onPress={onClose} />
+        <Btn label={busy ? 'Zapisuję…' : 'Zapisz zmiany'} style={{ flex: 1 }} onPress={busy ? undefined : save} disabled={busy} />
+      </View>
+    </View>
+  );
+}
