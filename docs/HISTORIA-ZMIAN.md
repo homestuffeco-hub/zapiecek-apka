@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Pełny audyt, drugi przebieg (bez zmian w aplikacji)
+
+- Sprawdzone po migracji 0063: żywa baza, logowanie, plik APK, funkcje serwerowe, testy. Gość bez konta nie odczyta danych klientów.
+- Do poprawy przed Google Play: po usunięciu konta zostają imię, telefon i e-mail w zapytaniach o wynajem (Z7). Reszta to drobiazgi (Z3, Z8–Z11).
+- Szczegóły: `docs/AUDYT-BEZPIECZENSTWA-2026-12-18.md`. Serena (narzędzie do kodu) zna teraz projekt `zapiecek`.
+
 ## 18.12.2026 — Bezpieczniejsze logowanie (włączone)
 
 - **Cudzy e-mail:** jeśli ktoś obcy założył konto na czyjś adres, traci do niego dostęp, gdy prawdziwa osoba wejdzie przez Google albo Facebooka. Zakładanie konta bez maila potwierdzającego zostaje.

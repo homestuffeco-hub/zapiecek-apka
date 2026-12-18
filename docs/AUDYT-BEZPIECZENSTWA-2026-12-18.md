@@ -4,7 +4,51 @@ Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, 
 
 **Werdykt:** baza i plik APK są w dobrym stanie, ale logowanie ma jedną poważną dziurę (Z1). Zamknięta tego samego dnia migracją 0063; czeka jeszcze próba na telefonie.
 
-## Znaleziska
+## Drugi przebieg, pełny audyt (18.12.2026 wieczorem, po migracji 0063)
+
+Sam odczyt żywej bazy i próby na lokalnej kopii. Niczego nie poprawiono.
+
+**Werdykt:** nie ma dziury, przez którą obca osoba dostałaby się do danych klientów albo przejęła konto znaną nam drogą. Do poprawy przed Google Play jest jedna rzecz: dane, które zostają po usunięciu konta (Z7).
+
+### Z7. Po usunięciu konta zostają imię, telefon i e-mail w zapytaniach o wynajem
+**Waga: średnia, przed sklepem do poprawy. Status: POTWIERDZONE** (odtworzone lokalnie).
+
+- **Dowód:** `delete_my_account` i `profiles_before_delete` nie dotykają `venue_inquiries`. Klucz obcy zeruje tylko `client_id`. W próbie po usunięciu konta zostały: imię i nazwisko, telefon, e-mail, treść wiadomości oraz `source_key` z numerem konta.
+- **Co może się stać:** aplikacja i strona `usuwanie-danych` obiecują usunięcie tych danych, a tak się nie dzieje. Google Play wymaga, żeby usunięcie konta usuwało też powiązane dane.
+- **Poprawka:** w `profiles_before_delete` (działa przy każdej drodze usunięcia) wyczyścić dane kontaktowe, wiadomość i `source_key`. Prośby bez odpowiedzi anulować. Do decyzji: co z potwierdzonym przyszłym wynajmem, bo Paweł musi wiedzieć, kto przyjedzie.
+- **Sprawdzenie:** test SQL: zapytanie, usunięcie konta, brak danych osoby w `venue_inquiries`.
+
+### Drobne (waga niska)
+
+| Nr | Co | Dowód | Poprawka |
+|---|---|---|---|
+| Z3, szerzej | Ukrytą liczbę miejsc oddaje samo `app_events`, nie tylko `session_seats_left`. Dawna poprawka by nie wystarczyła | żywe API bez logowania: 3 z 3 wydarzeń z `hideSeats` mają `left`, `taken` i `capacity` | baza oddaje gotowy napis („Są wolne miejsca”, „Ostatnie miejsca”), a liczby tylko właścicielowi; ekran liczy dziś napis z `left` (`sauna.ts:147`) |
+| Z8 | Notatka Pawła lub masażysty do rezerwacji to to samo pole, co uwagi klienta. Klient może ją odczytać przez API i nadpisać | `bookings.notes`; próba lokalna: klient przeczytał i zmienił notatkę właściciela. W aplikacji klient jej nie widzi | osobna kolumna na notatkę obsługi, bez prawa odczytu dla klienta |
+| Z9 | Można bez limitu sprawdzać, czy dany e-mail ma konto | `register_with_password` odpowiada „Konto już istnieje” przed limitem; 50 prób, 0 zapisanych | liczyć też te próby. Uwaga: `raise` cofa zapis próby, więc funkcja musi zwrócić wynik, jak `claim_voucher` |
+| Z10 | Facebook jest ukryty w aplikacji, ale włączony na serwerze | `/auth/v1/settings`: `facebook: true`; `login.hidden` | jeśli na razie niepotrzebny, wyłączyć w panelu Supabase |
+| Z11 | Po wylogowaniu bez internetu telefon może dalej dostawać powiadomienia poprzedniej osoby. Status: PRAWDOPODOBNE | `notifications.ts:49`: adres telefonu jest tylko w pamięci, a błąd wyrejestrowania jest pomijany | zapamiętać adres w telefonie i ponowić wyrejestrowanie |
+
+Nadal otwarte z pierwszego przebiegu: Z4, Z5, Z6 (następny APK), kopia bazy poza Supabase, zbieranie awarii.
+
+### Wyniki sprawdzeń
+- **Testy SQL:** 43 pliki. Jedyny FAIL (`app_api.sql`, duplikat nazwy z „Ą”) to skutek ustawienia językowego `C` w lokalnej bazie. Żywa baza ma `en_US.UTF-8` i porównuje polskie litery poprawnie. Testy równoległe zgodne z oczekiwaniem: 4/5/23/5.
+- **Aplikacja:** `tsc` bez błędów, 15 z 15 plików testów JS przechodzi. Funkcje serwerowe: 14 i 11 testów OK.
+- **Żywe API jako gość:** zero wierszy z profili, rezerwacji, zapytań, bonów, opinii i adresów telefonów. Katalog nie oddaje e-maili masażystów.
+- **Baza:** każda tabela z RLS, zero zapisu z pominięciem funkcji, kopia z 18.12 `ok`, zero błędów cron w dobie, w logach API z doby brak odpowiedzi 5xx.
+- **Funkcje serwerowe:** `backup`, `send-sms` i `publish-apk` na serwerze mają ten sam kod co repozytorium.
+- **APK:** wynik bez zmian, ten sam certyfikat. Ostatnia aktualizacja OTA to grupa `a6492a27` z poprawką logowania.
+- **Historia gita:** brak kluczy w sprawdzonych wzorach.
+- **Wydajność (Supabase Advisor):** 68 kluczy obcych bez indeksu, 240 uwag o nakładających się regułach, 13 o `auth.uid()` w regułach. Przy kilkudziesięciu wierszach w tabelach bez znaczenia, wrócić przed większym ruchem.
+
+- **Serena (692 eksporty w 65 plikach `mobile/src`, potwierdzone wyszukiwaniem tekstu):** 9 nieużywanych: `isCatalogLoaded`, `getForumState`, `PREVIEW_FORUM`, `articles` i `place` w `mock.ts`, `clearOwner`, `eveningOn`, `useShifts`, `isSame`. Kolejnych 8 używają tylko testy. Osiem można usunąć. `clearOwner` lepiej podłączyć do wylogowania: zadania i zapytania właściciela zostają dziś w pamięci do zamknięcia aplikacji (ekrany zasłania `OwnerGate`, więc nikt ich nie zobaczy).
+
+### Nie sprawdzono w tym przebiegu
+- Telefon: logowanie Google po 0063, powiadomienia, wylogowanie bez internetu.
+- Panel Supabase (adresy powrotu, limity), 2FA na kontach, wymiana klucza Firebase, odtworzenie bazy z kopii.
+- Treść wszystkich funkcji: z żywej bazy przeczytano ok. 90 związanych z logowaniem, pieniędzmi, rezerwacjami i masażystami. W funkcjach `admin_…` sprawdzono obecność kontroli właściciela, nie całą treść.
+- `calendar-sync`: plik `sync.ts` nie był porównany z repozytorium.
+
+## Znaleziska z pierwszego przebiegu
 
 ### Z1. Ktoś może założyć konto na cudzy e-mail i zachować do niego dostęp
 **Waga: wysoka. Status: PRAWDOPODOBNE** (droga wynika z kodu i dokumentacji Supabase, nie była odtwarzana).
