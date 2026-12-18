@@ -26,6 +26,16 @@ eq([monthWeeks('2026-12')[0], monthWeeks('2026-12').length], [[null, '2026-12-01
 eq(monthWeeks('2027-02').flat().filter(Boolean).length, 28, 'kalendarz: luty ma 28 dni');
 const p = P.parsePromotion({ id: 'x', title: 'T', price: '199.00', photos: null, eveningDates: null, state: 'unavailable' });
 eq([p.price, p.photos], [199, []], 'odczyt promocji bez zdjęć');
+// 0057: wydarzenia w promocji, pora masażu, kilka cen
+eq([p.eventMode, p.massageTiming, p.options], ['none', 'any', []], 'starsza odpowiedź bazy: bez nowych ustawień');
+const at = (d, h, m = 0) => new Date(2027, 0, d, h, m);
+const ev = (id, typeId, d, left = 10, status = 'open') => ({ id, typeId, start: at(d, 18), end: at(d, 23), left, status });
+const evs = [ev('a', 't1', 5), ev('b', 't2', 6), ev('c', 't1', 20, 1), ev('d', 't1', 7, 0, 'full')];
+const pick = (x, seats = 1) => P.promoEvents({ eventMode: 'any', eventTypes: [], eventIds: [], validFrom: null, validTo: null, ...x }, evs, seats).map((e) => e.id);
+eq([pick({}), pick({}, 2), pick({ validTo: '2027-01-05' }), pick({ eventMode: 'none' })], [['a', 'b', 'c'], ['a', 'b'], ['a'], []], 'wydarzenia: wolne miejsca dla pary i okres promocji');
+eq([pick({ eventMode: 'types', eventTypes: ['t1'] }), pick({ eventMode: 'events', eventIds: ['b'], validTo: '2027-01-01' })], [['a', 'c'], ['b']], 'wydarzenia: wybrane rodzaje i wybrane wydarzenia');
+const fits = (timing, d, h, m = 0) => P.massageFits(timing, at(d, h, m), 60, at(5, 18));
+eq([fits('before', 5, 17), fits('before', 5, 17, 30), fits('same_day', 5, 19), fits('same_day', 6, 10), fits('any', 9, 10)], [true, false, true, false, true], 'pora masażu względem wydarzenia');
 for (const s of ['live', 'scheduled', 'expired', 'soldout', 'unavailable', 'hidden']) assert.ok(P.STATE_LABEL[s], s);
 
 await push.reloadInbox(true);
