@@ -6,7 +6,7 @@ import { formatPrice } from './catalog';
 import { useDays } from './clock';
 import type { Inquiry, RentalEdit } from './owner';
 import { loadRentalAdmin, quote, type Quote, type RentalSettings } from './rental';
-import { dayLabel, dayOf, formatTime, isoDate } from './slots';
+import { dayLabel, dayOf, formatTime, isoDate, timeRange } from './slots';
 import { notify } from './ui';
 
 const toHHMM = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -28,6 +28,7 @@ export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Ter
   const { start, end } = termDates(value);
   return (
     <>
+      <Text style={[as.body, { fontWeight: '800' }]}>Wybrany termin: {dayLabel(dayOf(value.day))}, {timeRange(start, end)}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {list.map((iso) => {
           const d = dayOf(iso);
