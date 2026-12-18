@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Masażysta rządzi u siebie, etap 1 (czeka na włączenie)
+
+- **Uwaga Pawła nr 22, własne masaże:** w „Moje masaże i ceny” masażysta dodaje swój masaż (nazwa, opisy, zdjęcia, kilka czasów z cenami, kategoria, oznaczenie), zmienia go, kopiuje, chowa, układa i usuwa. Klient rezerwuje go tylko u tej osoby.
+- **Masaże Zapiecka:** masażysta pisze własny opis i dodaje własny czas. Widać je tylko u niego.
+- **Uwaga nr 23, tło profilu:** jak w aplikacji, jasne, ciemne albo w kolorze masażysty. Napisy same dobierają się do tła.
+- **Paweł** widzi i poprawia wszystko, a przy masażyście ma przełącznik „Sam zarządza swoją ofertą”. Przy masażach Zapiecka może też dodać zdjęcia.
+- Masażysta nie zmieni masaży innej osoby ani wspólnych. Usunięty masażysta: jego masaże idą do archiwum.
+- Baza: migracja `0058_therapist_own_services.sql`, test `own_services.sql` 49 ok (bez migracji 18 FAIL).
+
 ## 18.12.2026 — Promocje: więcej ustawień dla Pawła (czeka na włączenie)
 
 - **Kilka cen w jednej promocji**, np. „1 osoba 250 zł” i „Para 450 zł”. Klient wybiera wariant, a karta na Start pokazuje „od 250 zł” i wszystkie ceny.
