@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 18.12.2026 — Wynajem nie koliduje z wydarzeniami (czeka na włączenie)
+
+- **Uwaga Pawła nr 14:** w zakładce Wynajem nie da się już wybrać godzin, które zachodzą na wydarzenie. Dotyczy wszystkich saun, jacuzzi i pakietów.
+- **Wynajem znów działa na każdy dzień:** zniknęła reguła z 12.12, że prośbę można wysłać tylko na dzień z zamkniętym wieczorem. Wynajem blokują teraz wydarzenia i potwierdzone wynajmy, a prośbę dalej potwierdza Paweł.
+- **Panel:** aplikacja nie przyjmie wynajmu w czasie wydarzenia ani nie zapisze wydarzenia na wynajęty termin i mówi, z czym jest kolizja.
+- Baza: migracja `0055_rental_vs_events.sql` (usuwa wyzwalacz z 0039), test `rental_events.sql` 19 ok (bez migracji 11 FAIL).
+
 ## 18.12.2026 — Ukryta liczba wolnych miejsc na wydarzeniach (włączone)
 
 - **Uwaga Pawła nr 13:** klient nie widzi już „Zostało 20 z 25 biletów”, tylko „Są wolne miejsca”, a pod koniec „Ostatnie miejsca” (najwyżej 20% miejsc, max 5). Przy komplecie dalej „Brak miejsc” i lista oczekujących. Tak samo na Start.
