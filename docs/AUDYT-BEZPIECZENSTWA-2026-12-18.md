@@ -8,7 +8,7 @@ Pierwszy audyt skillem `zapiecek-audyt`. Badane: `zapiecek-1.1.0-3` (APK), kod, 
 
 Audyt był samym odczytem. Poprawki weszły osobno tego samego dnia:
 - **Na żywo (migracja `0064_privacy_fixes.sql`):** Z3, Z7, Z8, Z9 i pełniejsza kopia bazy. Przed wgraniem zrobiona kopia, po wgraniu próba usunięcia konta na żywej bazie z wycofaniem.
-- **W kodzie, czeka na aktualizację telefonów (OTA):** Z11 i komunikat „Konto już istnieje” po zmianie Z9. Do tego czasu osoba, która zakłada konto na zajęty adres, zobaczy komunikat o złym haśle.
+- **Wysłane na telefony (OTA `093d4e36`):** Z11 i komunikat „Konto już istnieje” po zmianie Z9. Próba na telefonie jeszcze nie zrobiona.
 - **Otwarte:** Z10 (wyłączenie Facebooka w panelu Supabase).
 
 **Werdykt:** nie ma dziury, przez którą obca osoba dostałaby się do danych klientów albo przejęła konto znaną nam drogą. Do poprawy przed Google Play jest jedna rzecz: dane, które zostają po usunięciu konta (Z7).

@@ -3,14 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 18.12.2026 — Poprawki po audycie (baza włączona, aplikacja czeka na wysłanie)
+## 18.12.2026 — Poprawki po audycie (włączone)
 
 - **Usunięcie konta** kasuje też imię, telefon, e-mail i wiadomość z próśb o wynajem. Przy potwierdzonym przyszłym wynajmie kontakt znika dzień po terminie, żeby Paweł wiedział, kto przyjedzie.
 - **Ukryta liczba miejsc** na wydarzeniu jest ukryta także poza ekranem. Paweł widzi ją jak dotąd.
 - **Notatki obsługi** do rezerwacji: klient ich nie odczyta i nie nadpisze.
 - **Zakładanie konta:** sprawdzanie, czy ktoś ma konto, liczy się do limitu 5 prób na godzinę.
 - **Kopie:** nowa kopia ma liczniki i listę zdjęć, zdjęcia są pierwszy raz skopiowane. Cztery kopie odtworzone na próbę bez błędu.
-- Technicznie: migracja `0064_privacy_fixes.sql`, test `privacy_fixes.sql` 27 ok, cała paczka 44 pliki bez nowych błędów, narzędzia `supabase/tools/`. W aplikacji (jeszcze nie na telefonach): komunikat o zajętym adresie i pewniejsze wyłączanie powiadomień po wylogowaniu.
+- Technicznie: migracja `0064_privacy_fixes.sql`, test `privacy_fixes.sql` 27 ok, cała paczka 44 pliki bez nowych błędów, narzędzia `supabase/tools/`. W aplikacji: komunikat o zajętym adresie i pewniejsze wyłączanie powiadomień po wylogowaniu. Aktualizacja na telefony: grupa `093d4e36-d390-478d-a46e-1746a7b4fe7f` (powrót: `a6492a27-49c5-4221-8827-5f3b8b48340e`). Do sprawdzenia na telefonie: zakładanie konta na zajęty adres, logowanie Google, powiadomienia po wylogowaniu bez internetu.
 
 ## 18.12.2026 — Pełny audyt, drugi przebieg (bez zmian w aplikacji)
 
