@@ -68,7 +68,7 @@ function AdminInquiry() {
     return run(() => updateInquiry(q.id, { status }));
   };
   const clientNoteField = (label: string) => (told
-    ? <Field label={label} hint="Opcjonalnie. Klient dostanie to razem z informacją o terminie." value={clientNote} onChangeText={setClientNote} multiline max={300} />
+    ? <Field label={label} hint="Opcjonalnie, np. powód albo inny termin" value={clientNote} onChangeText={setClientNote} multiline max={300} />
     : ahead ? <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text> : null);
   const saveNote = () => run(async () => { await updateInquiry(q.id, { ownerNote: noteText, price: priceText }); setNote(null); setPrice(null); }, ['Zapisano']);
   const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
