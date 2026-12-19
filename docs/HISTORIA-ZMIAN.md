@@ -3,15 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 19.12.2026 — Krótki opis promocji na Start (przygotowane, jeszcze nie wysłane)
+## 19.12.2026 — Krótki opis promocji na Start (włączone)
 
 - **Uwaga Pawła:** karta promocji pokazuje dwie linijki opisu i „Czytaj więcej”. Cały opis jest po wejściu w promocję. Tak samo w Aktualnościach i w profilu masażysty.
-- Technicznie: tylko `src/promo-ui.tsx`, bez zmian w bazie.
+- Technicznie: tylko `src/promo-ui.tsx`, bez zmian w bazie. Aktualizacja na telefony: grupa 5f3464a2-2926-4f26-b0dd-e0d1abb95c80 (powrót: e2dd6c9d-8289-432f-a8be-764cbcc17c3b).
 
-## 19.12.2026 — Napis „Panel” w dolnym pasku (przygotowane, jeszcze nie wysłane)
+## 19.12.2026 — Napis „Panel” w dolnym pasku (włączone)
 
 - Na zrzucie Pawła zakładka „Panel” była ucięta do „Pa…”. Wcześniejsze poprawki paska objęły wszystkie zakładki oprócz niej. Teraz ma tyle miejsca, ile potrzebuje, a przy dużej czcionce napis się zmniejsza zamiast ucinać.
-- Technicznie: tylko `app/(tabs)/_layout.tsx`.
+- Technicznie: tylko `app/(tabs)/_layout.tsx`. Ta sama aktualizacja co krótki opis promocji.
 
 ## 19.12.2026 — Ocena wizyty: „Nie tym razem” i znikanie ocenionych (włączone)
 
