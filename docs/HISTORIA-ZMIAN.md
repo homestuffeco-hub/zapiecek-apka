@@ -3,6 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 19.12.2026 — Krótki opis promocji na Start (przygotowane, jeszcze nie wysłane)
+
+- **Uwaga Pawła:** karta promocji pokazuje dwie linijki opisu i „Czytaj więcej”. Cały opis jest po wejściu w promocję. Tak samo w Aktualnościach i w profilu masażysty.
+- Technicznie: tylko `src/promo-ui.tsx`, bez zmian w bazie.
+
 ## 19.12.2026 — Napis „Panel” w dolnym pasku (przygotowane, jeszcze nie wysłane)
 
 - Na zrzucie Pawła zakładka „Panel” była ucięta do „Pa…”. Wcześniejsze poprawki paska objęły wszystkie zakładki oprócz niej. Teraz ma tyle miejsca, ile potrzebuje, a przy dużej czcionce napis się zmniejsza zamiast ucinać.
