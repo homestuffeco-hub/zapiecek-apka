@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 19.12.2026 — Kolory z mandali (przygotowane, jeszcze nie włączone)
+
+- **Uwaga Pawła:** kolory aplikacji według mandali. W Wyglądzie dochodzą dwie palety: „Mandala” (złoto i błękit na czerni) i „Mandala jasna”. Obecne kolory nikomu się same nie zmienią, Paweł wybiera w Panel → Wygląd.
+- **Kolejność:** najpierw migracja, potem aktualizacja na telefony, na końcu wybór palety. Telefon bez aktualizacji pokaże przy nowej palecie domyślne „Drewno i bursztyn”.
+- Technicznie: `src/theme.ts` (nowy drugi kolor palety dla kart promocji), migracja `0066_mandala_theme.sql`, testy `theme.test.mjs` i `theme.sql`.
+
 ## 19.12.2026 — Krótki opis promocji na Start (włączone)
 
 - **Uwaga Pawła:** karta promocji pokazuje dwie linijki opisu i „Czytaj więcej”. Cały opis jest po wejściu w promocję. Tak samo w Aktualnościach i w profilu masażysty.
