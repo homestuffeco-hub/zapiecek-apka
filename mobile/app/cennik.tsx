@@ -149,7 +149,7 @@ function OwnVariantRow({ sv, v, who, run }: { sv: Service; v: Variant; who?: str
       </Row>
       <MinutesInput value={minutes} label="Mój czas" inputStyle={as.input} textStyle={as.body} onChange={setMinutes} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" accessibilityLabel={`Cena mojego czasu: ${v.minutes} min`} style={[as.input, { flex: 1 }]} />
+        <TextInput value={text} onChangeText={setText} onBlur={() => { if (changed && minutes === v.minutes) save(); }} keyboardType="decimal-pad" accessibilityLabel={`Cena mojego czasu: ${v.minutes} min`} style={[as.input, { flex: 1 }]} />
         <Text style={as.body}>zł</Text>
       </View>
       {changed ? <Btn label="Zapisz czas i cenę" kind="secondary" onPress={save} /> : null}

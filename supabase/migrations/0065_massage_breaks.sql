@@ -94,8 +94,11 @@ begin
     raise exception 'Nie ma takiego zabiegu.';
   end if;
   if nullif(btrim(p->>'minutes'), '') is not null then v_min := massage_number(p, 'minutes', 0, 600, 'Przerwa (minuty)'); end if;
-  delete from massage_breaks where provider_id = v_id and variant_id is not distinct from v_var;
-  if v_min is not null then insert into massage_breaks (provider_id, variant_id, minutes) values (v_id, v_var, v_min); end if;
+  if v_min is null then delete from massage_breaks where provider_id = v_id and variant_id is not distinct from v_var;
+  else
+    insert into massage_breaks (provider_id, variant_id, minutes) values (v_id, v_var, v_min)
+      on conflict (provider_id, coalesce(variant_id, '00000000-0000-0000-0000-000000000000'::uuid)) do update set minutes = excluded.minutes, updated_at = now();
+  end if;
   return massage_break(v_id, v_var);
 end;
 $$;
@@ -178,7 +181,7 @@ begin
   if p_start is null or p_start < now() then raise exception 'Termin w przeszłości'; end if;
   if not v_owner then
     -- aplikacja nie pokazuje godzin bliższych niż leadMin; baza zostawia 30 min zapasu na wypełnienie formularza
-    if p_start < now() + make_interval(mins => greatest(v_lead - 30, least(v_lead, 30))) then
+    if p_start < now() + make_interval(mins => greatest(v_lead - 30, 0)) then
       raise exception 'Ten termin jest już zbyt blisko — zadzwoń do nas, sprawdzimy.';
     end if;
     if p_start > now() + interval '180 days' then raise exception 'Masaże rezerwujemy najwyżej pół roku do przodu.'; end if;
@@ -230,12 +233,12 @@ begin
   end if;
   -- przerwa masażysty przed i po tej wizycie (0065); właściciela nie dotyczy
   if p_provider is not null and not v_owner then
-    select upper(rr.during) + make_interval(mins => massage_break(p_provider, booking_variant(rr.booking_id))) into v_next
+    select max(upper(rr.during) + make_interval(mins => massage_break(p_provider, booking_variant(rr.booking_id)))) into v_next
       from resource_reservations rr
       where rr.provider_id = p_provider and rr.active and rr.booking_id <> b_id and upper(rr.during) <= p_start
-      order by upper(rr.during) desc limit 1;
+        and upper(rr.during) > p_start - interval '600 minutes'; -- najdłuższa możliwa przerwa
     if p_start < v_next then
-      raise exception 'Masażysta ma wtedy przerwę między masażami. Najbliższa możliwa godzina po niej: %.', to_char(v_next at time zone 'Europe/Warsaw', 'HH24:MI');
+      raise exception 'Masażysta ma przerwę między masażami do %. Wybierz inną godzinę.', to_char(v_next at time zone 'Europe/Warsaw', 'HH24:MI');
     end if;
     if exists (select 1 from resource_reservations rr
                where rr.provider_id = p_provider and rr.active and rr.booking_id <> b_id and lower(rr.during) >= v_end

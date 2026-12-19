@@ -8,7 +8,7 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Steppe
 import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
 import { useAvailability } from '@/src/availability';
 import { useDays } from '@/src/clock';
-import { missingBreak } from '@/src/massage-rules';
+import { breakFor, missingBreak } from '@/src/massage-rules';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -42,7 +42,7 @@ function EditBooking() {
   const [price, setPrice] = useState(p.price ?? '');
   const rooms = roomsOf(cat);
   const therapists = cat.therapists.filter((t) => t.active);
-  const { busy: taken } = useAvailability();
+  const { busy: taken, rules } = useAvailability();
   const ownRow = startDate ? taken.find((b) => b.roomId && b.therapistId === p.therapistId && +b.start === +startDate) : undefined;
   const days = massage && !DAYS.some((d) => isoDate(d.date) === day) ? [...DAYS, dayOf(day)] : DAYS;
 
@@ -65,7 +65,7 @@ function EditBooking() {
     // przerwa obowiązuje klientów, właściciel dostaje tylko uwagę (dla najbliższych 15 dni, tyle zna aplikacja)
     const to = edit.providerId ?? p.therapistId;
     const gap = when && to && ownRow && (edit.start || edit.providerId)
-      ? missingBreak(taken, to, when, new Date(+when + (+ownRow.end - +ownRow.start)), ownRow.breakMin ?? 0, to === p.therapistId ? startDate : null) : null;
+      ? missingBreak(taken, to, when, new Date(+when + (+ownRow.end - +ownRow.start)), to === p.therapistId ? ownRow.breakMin ?? 0 : breakFor(rules, to, null), to === p.therapistId ? startDate : null) : null;
     const lines = [
       edit.start ? `Nowy termin: ${formatDateTime(when!)}` : null,
       edit.providerId ? `Masażysta: ${therapists.find((t) => t.id === edit.providerId)?.name ?? ''}` : null,
@@ -95,7 +95,9 @@ function EditBooking() {
     if (v && cur) { edit.serviceId = cur.id; edit.variantId = v.id; }
     if (priceChanged) edit.price = priceNum;
     const lines = [v && cur ? `Masaż: ${cur.name}, ${v.minutes} min` : null,
-      priceChanged ? `Cena: ${priceNum} zł` : v ? 'Cena: wg cennika (u masażysty — jego cena; rezerwacja z promocji zostaje w cenie promocji)' : null].filter(Boolean).join('\n');
+      priceChanged ? `Cena: ${priceNum} zł` : v ? 'Cena: wg cennika (u masażysty — jego cena; rezerwacja z promocji zostaje w cenie promocji)' : null,
+      v && startDate && p.therapistId && missingBreak(taken, p.therapistId, startDate, new Date(+startDate + v.minutes * 60_000), breakFor(rules, p.therapistId, v.id), startDate)
+        ? 'Uwaga: między masażami zabraknie pełnej przerwy.' : null].filter(Boolean).join('\n');
     confirmAsk('Zmienić masaż?', `${lines}\n\nCzas trwania i bufor sprzątania przesuną się, baza sprawdzi, czy masażysta i gabinet są wolni.`, 'Zapisz', async () => {
       setBusy(true);
       try { await editMassage(p.bookingId!, edit); notify('Zapisano'); router.back(); }

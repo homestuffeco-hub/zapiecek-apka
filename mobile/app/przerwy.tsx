@@ -7,9 +7,9 @@ import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, BottomBar, Btn, Card, Label, ModeBadge, Pill } from '@/src/admin-ui';
 import { saveBreak, saveMassageRules, useAvailability } from '@/src/availability';
-import { isBookable, offersVariant, reloadCatalog, roomsOf, therapistDoes, useCatalog } from '@/src/catalog';
+import { isBookable, offersVariant, reloadCatalog, roomsOf, useCatalog } from '@/src/catalog';
 import { nextAfter, ownBreak, type MassageRules } from '@/src/massage-rules';
-import { useSession } from '@/src/session';
+import { retry, useSession } from '@/src/session';
 import { fmtMinutes } from '@/src/time-input';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -17,8 +17,9 @@ export default function BreaksScreen() {
   const s = useSession();
   const { loadedAt } = useAvailability();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Przerwy i godziny' : 'Moje przerwy', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  const problem = !s.ready || (s.mode !== 'demo' && !loadedAt) ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Przerwy ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
-  if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text></Card></View>;
+  const missing = s.mode !== 'demo' && !loadedAt;
+  const problem = !s.ready || (missing && !s.error) ? 'Wczytuję…' : missing ? `Nie udało się wczytać przerw. ${s.error}` : !s.isOwner && !s.me?.therapistId ? 'Przerwy ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && missing && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}>{header}<Breaks owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }
 
@@ -60,6 +61,12 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
   const save = async () => {
     for (const r of RULES) if (r.key !== 'cancelHours' && edits[r.key] === '') return notify(r.label, 'Wpisz liczbę. Zero też jest w porządku.');
     if (rooms.some((r) => edits[`room:${r.id}`] === '')) return notify('Sprzątanie gabinetu', 'Wpisz liczbę minut. Zero też jest w porządku.');
+    const tooBig = Object.entries(edits).find(([k, v]) => k.includes('|') && Number(v) > 600);
+    if (tooBig) {
+      const tid = tooBig[0].split('|')[0];
+      setPickedId(tid);
+      return notify(`Przerwa: ${cat.therapists.find((x) => x.id === tid)?.name ?? ''}`, 'Wpisz od 0 do 600 minut.');
+    }
     setBusy(true);
     // zapisane pola od razu znikają z listy zmian: po błędzie zostaje tylko to, co się nie zapisało
     const done = (keys: string[]) => setEdits((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))));
@@ -81,13 +88,13 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
     } catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(false); }
   };
 
-  const treatments = t ? cat.services.filter((x) => isBookable(x) && (!x.providerId || x.providerId === t.id) && therapistDoes(t, x.id))
+  const treatments = t ? cat.services.filter((x) => isBookable(x) && (x.providerId ? x.providerId === t.id : t.allServices || t.serviceIds.includes(x.id)))
     .map((x) => ({ s: x, variants: x.variants.filter((v) => offersVariant(t, v)) })).filter((x) => x.variants.length) : [];
   const field = (key: string, value: string, was: string, label: string, unit: string, placeholder = '') => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <TextInput value={value} editable={canEdit} keyboardType="number-pad" maxLength={5} placeholder={placeholder} placeholderTextColor="#A99A8C" accessibilityLabel={`${label}, ${unit === 'h' ? 'godziny' : 'minuty'}`}
+      <TextInput value={value} editable={canEdit && !busy} keyboardType="number-pad" maxLength={5} placeholder={placeholder} placeholderTextColor="#A99A8C" accessibilityLabel={`${label}, ${unit === 'h' ? 'godziny' : 'minuty'}`}
         selectTextOnFocus onChangeText={(x) => set(key, x, was)} style={[as.input, { width: 84, textAlign: 'center' }, key in edits && { borderColor: A.accent }]} />
-      <Text style={as.body}>{unit}</Text>
+      <Text style={[as.body, { width: 30 }]}>{unit}</Text>
     </View>
   );
   const line = { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: A.line, paddingTop: 10 } as const;
@@ -112,7 +119,7 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
             {rooms.length ? (
               <Card>
                 <Text style={as.h2}>Sprzątanie gabinetu</Text>
-                <Text style={as.hint}>Tyle po masażu zajęty jest sam gabinet, także dla innej osoby. Nowy czas dotyczy kolejnych rezerwacji.</Text>
+                <Text style={as.hint}>Tyle po masażu zajęty jest sam gabinet, także dla innej osoby.</Text>
                 {rooms.map((r) => (
                   <View key={r.id} style={line}>
                     <Text style={[as.body, { flex: 1 }]}>{r.name}</Text>

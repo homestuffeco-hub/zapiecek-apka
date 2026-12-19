@@ -122,6 +122,15 @@ set test.uid = :'OWNER';
 select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room2', :'d4', '14:00', :'sv') = 'ok', 'właściciel rezerwuje bez przerwy');
 select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room2', :'d4', '14:30', :'sv') like '%właśnie się zajął%', 'dwóch klientów naraz nie wpisze nawet właściciel');
 
+-- długa przerwa obowiązuje, nawet gdy właściciel wstawi w nią krótką wizytę; 30 min zapasu na formularz
+select :'d'::date + 4 as d5 \gset
+select therapist_save_break(jsonb_build_object('id', :'ta', 'variantId', :'v90', 'minutes', 180));
+set test.uid = :'OLA';
+select pg_temp.check(pg_temp.book(:'v90', :'ta', :'room1', :'d5', '12:00', :'sv') = 'ok', '90 min z przerwą 180 min');
+set test.uid = :'OWNER';
+select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room2', :'d5', '13:30', :'sv') = 'ok', 'właściciel wstawia wizytę w przerwę');
+set test.uid = :'OLA';
+select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room1', :'d5', '15:00', :'sv') like '%do 16:30%', 'klient nadal nie wejdzie w długą przerwę');
 -- zmiana zasad dotyczy też wizyt już umówionych
 set test.uid = :'OWNER';
 select admin_save_massage_rules('{"breakMin": 90}');

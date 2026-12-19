@@ -72,7 +72,7 @@ export default function ScheduleScreen() {
   return (
     <View style={st.screen}>
       <Stack.Screen options={{ title: session.isOwner ? 'Grafik masażystów' : 'Mój grafik', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
-      <ScrollView contentContainerStyle={st.content}>
+      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {session.isOwner ? (
           <View style={[st.card, { gap: 8 }]}>
             <Text style={st.muted}>Jako właściciel możesz otwierać dyżury każdemu. Wybierz masażystę:</Text>

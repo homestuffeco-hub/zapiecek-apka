@@ -62,8 +62,10 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const locked = !owner && p.locked === 'package', priceLocked = locked || (!owner && p.locked === 'price');
   const hasAccount = !isNew && p.walkIn !== '1';
   const days = DAYS.some((d) => isoDate(d.date) === day) ? DAYS : [dayOf(day), ...DAYS];
-  // podpowiedzi wolnych godzin; każdą inną można wpisać ręcznie
-  const slots = t && minutes && avail ? freeSlots({ day: dayOf(day).date, serviceId: service?.id ?? '', durationMin: minutes, rooms, leadMin: 0, stepMin: avail.rules.stepMin, shifts: avail.shifts, busy: avail.busy,
+  // podpowiedzi wolnych godzin; każdą inną można wpisać ręcznie. Zmieniana wizyta (i sprzątanie po niej) nie zajmuje miejsca samej sobie
+  const own = old ? avail?.busy.find((b) => b.roomId && b.therapistId === p.therapistId && +b.start === +old) : null;
+  const others = (avail?.busy ?? []).filter((b) => b !== own && !(own && !b.therapistId && b.roomId === own.roomId && +b.start === +own.end));
+  const slots = t && minutes && avail ? freeSlots({ day: dayOf(day).date, serviceId: service?.id ?? '', durationMin: minutes, rooms, leadMin: 0, stepMin: avail.rules.stepMin, shifts: avail.shifts, busy: others,
     therapists: [withBreak({ id: t.id, name: t.name, external: t.external, hours: t.hours }, avail.rules, variant?.id)] }) : [];
 
   const pickService = (id: string) => {

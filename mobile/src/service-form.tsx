@@ -40,7 +40,7 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
         {s.variants.map((v) => (
           <View key={v.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <MinutesInput value={v.minutes} label="Czas masażu" inputStyle={as.input} textStyle={as.body} onChange={(minutes) => setVariant(v.id, { minutes })} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 120 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 130 }}>
               <TextInput value={priceText[v.id] ?? ''} keyboardType="decimal-pad" placeholder="cena" placeholderTextColor="#A99A8C"
                 accessibilityLabel={`Cena za ${v.minutes} minut`}
                 onChangeText={(t) => {
@@ -48,7 +48,7 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
                   setPriceText((p) => ({ ...p, [v.id]: clean }));
                   setVariant(v.id, { price: clean === '' ? null : Number(clean) });
                 }}
-                style={[as.input, { flex: 1 }]} />
+                style={[as.input, { flex: 1, minWidth: 0 }]} />
               <Text style={as.body}>zł</Text>
             </View>
             {s.variants.length > 1 ? (
