@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 19.12.2026 — Kolory z mandali (przygotowane, jeszcze nie włączone)
+## 19.12.2026 — Kolory z mandali (migracja 0066 na żywo, aktualizacja na telefony jeszcze niewysłana)
 
 - **Uwaga Pawła:** kolory aplikacji według mandali. W Wyglądzie dochodzą dwie palety: „Mandala” (złoto i błękit na czerni) i „Mandala jasna”. Obecne kolory nikomu się same nie zmienią, Paweł wybiera w Panel → Wygląd.
 - **Kolejność:** najpierw migracja, potem aktualizacja na telefony, na końcu wybór palety. Telefon bez aktualizacji pokaże przy nowej palecie domyślne „Drewno i bursztyn”.
