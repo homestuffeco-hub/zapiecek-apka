@@ -3,6 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 19.12.2026 — „Nie tym razem” przy ocenie wizyty (przygotowane, jeszcze nie wysłane)
+
+- **Uwaga Pawła:** na ekranie „Oceń wizytę” jest przycisk „Nie tym razem”, który zamyka ekran bez oceny. Zastąpił „Wróć”, bo robi to samo. Po wysłaniu oceny przycisk znów nazywa się „Wróć”.
+- Technicznie: tylko `app/opinia.tsx`, bez zmian w bazie.
+
 ## 19.12.2026 — Przerwa między masażami i własne czasy (włączone)
 
 - **Uwaga Pawła:** po każdym masażu masażysta ma 30 minut przerwy. Masaż 60 min o 12:00 → następny od 13:30, 90 min o 12:00 → następny od 14:00.

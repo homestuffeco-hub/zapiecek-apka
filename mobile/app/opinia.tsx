@@ -74,7 +74,8 @@ export default function ReviewScreen() {
           <Button label="Wystaw opinię w Google" variant={sent ? 'primary' : 'ghost'} onPress={google} />
         </Card>
       ) : null}
-      <Button label="Wróć" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      {/* uwaga Pawła nr 27: ocena jest dobrowolna; po wysłaniu (albo gdy ocena już jest) zostaje zwykłe „Wróć” */}
+      <Button label={sent || info?.mine ? 'Wróć' : 'Nie tym razem'} variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
     </ScrollView>
   );
 }
