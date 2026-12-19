@@ -18,6 +18,8 @@ select pg_temp.expect_error($q$select theme_settings()$q$, 'permission denied', 
 set test.uid = :'OWNER';
 select pg_temp.check(admin_save_theme('{"palette": "roz"}')->>'palette' = 'roz', 'właściciel wybiera paletę „róż pudrowy”');
 select pg_temp.check(app_theme() = '{"palette": "roz"}'::jsonb, 'klienci dostają nową paletę');
+select pg_temp.check(admin_save_theme('{"palette": "mandala"}')->>'palette' = 'mandala', 'paleta „Mandala” (0066)');
+select pg_temp.check(admin_save_theme('{"palette": "mandala-jasna"}')->>'palette' = 'mandala-jasna', 'paleta „Mandala jasna” (0066)');
 select pg_temp.expect_error($q$select admin_save_theme('{"palette": "neon"}')$q$, 'Nieznana paleta', 'nieznana paleta odrzucona');
 select pg_temp.expect_error($q$select admin_save_theme('{"palette": "custom", "accent": "red"}')$q$, 'kolor przewodni', 'własny kolor musi być w formacie #RRGGBB');
 select pg_temp.expect_error($q$select admin_save_theme('{"palette": "custom", "accent": "#C97B84", "dark": "może"}')$q$, 'Nieprawidłowe', 'jasny/ciemny tylko tak/nie');

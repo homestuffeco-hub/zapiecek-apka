@@ -8,9 +8,9 @@
 // Każda paleta podaje tylko kilka kolorów bazowych; reszta (linie, pasek, karty promocji, przyciski) liczy się sama,
 // a test (tests/theme.test.mjs) pilnuje czytelności: tekst ≥ 4,5:1 wobec tła i kart (norma WCAG AA).
 
-export type PaletteId = 'drewno' | 'las' | 'noc' | 'kamien' | 'roz' | 'lawenda' | 'len';
+export type PaletteId = 'drewno' | 'las' | 'noc' | 'kamien' | 'roz' | 'lawenda' | 'len' | 'mandala' | 'mandala-jasna';
 export type ThemeChoice = { palette: PaletteId | 'custom'; accent?: string; dark?: boolean };
-type Base = { bg: string; surface: string; text: string; muted: string; accent: string; danger: string; dark: boolean };
+type Base = { bg: string; surface: string; text: string; muted: string; accent: string; danger: string; dark: boolean; second?: string }; // second: drugi kolor (karty promocji i banery)
 export type Palette = Base & { id: PaletteId | 'custom'; name: string; hint: string };
 
 export const PALETTES: Palette[] = [
@@ -28,6 +28,11 @@ export const PALETTES: Palette[] = [
     bg: '#F6F3FB', surface: '#FFFFFF', text: '#2D2840', muted: '#625C78', accent: '#6B4FB0', danger: '#B3261E' },
   { id: 'len', name: 'Len i szałwia', hint: 'jasno, naturalnie', dark: false,
     bg: '#F4F1E9', surface: '#FFFFFF', text: '#2B2922', muted: '#625D50', accent: '#52704A', danger: '#B3261E' },
+  // kolory odczytane ze zdjęcia mandali Pawła (uwaga nr 30, 19.12.2026): złoto, błękit, róż na czerni
+  { id: 'mandala', name: 'Mandala', hint: 'złoto i błękit na czerni', dark: true, second: '#15AAD0',
+    bg: '#171613', surface: '#24221E', text: '#F5EFE4', muted: '#C9C1B2', accent: '#E3A620', danger: '#EC8A93' },
+  { id: 'mandala-jasna', name: 'Mandala jasna', hint: 'błękit i złoto na jasnym', dark: false, second: '#E3A620',
+    bg: '#F3F6F5', surface: '#FFFFFF', text: '#1F2A2D', muted: '#55625F', accent: '#0B7189', danger: '#B3261E' },
 ];
 export const DEFAULT_THEME: ThemeChoice = { palette: 'drewno' };
 
@@ -72,8 +77,9 @@ export const sameChoice = (a: ThemeChoice | null | undefined, b: ThemeChoice | n
 
 // Karta w odcieniu akcentu — słabszy odcień, jeśli mocniejszy pogorszyłby czytelność napisów na niej.
 function tint(p: Palette, t: number, fronts: string[]) {
+  const color = p.second ?? p.accent;
   for (let x = t; x > 0; x -= 0.02) {
-    const c = mix(p.surface, p.accent, x);
+    const c = mix(p.surface, color, x);
     if (fronts.every((f) => contrast(f, c) >= 4.5)) return c;
   }
   return p.surface;

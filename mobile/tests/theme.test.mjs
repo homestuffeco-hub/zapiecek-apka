@@ -34,6 +34,13 @@ assert.notEqual(t.customPalette('#FFFF00', false).accent, '#FFFF00'); ok('4 żó
 assert.equal(t.paletteFor(null).id, 'drewno'); assert.equal(t.paletteFor({ palette: 'neon' }).id, 'drewno');
 assert.equal(t.paletteFor({ palette: 'custom', accent: 'zly' }).id, 'drewno'); ok('5 brak / nieznany wybór → domyślne „Drewno”');
 assert.equal(t.paletteFor({ palette: 'roz' }).dark, false); ok('6 „Róż pudrowy” to jasny motyw');
+{ // wybór „Mandala” musi przejść w bazie: lista w najnowszej migracji z admin_save_theme = lista w aplikacji
+  const fs = await import('node:fs');
+  const dir = new URL('../../supabase/migrations/', import.meta.url);
+  const last = fs.readdirSync(dir).sort().map((f) => fs.readFileSync(new URL(f, dir), 'utf8')).filter((x) => x.includes('function admin_save_theme(')).pop();
+  const ids = [...last.match(/v_palette not in \(([^)]*)\)/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(ids, [...t.PALETTES.map((p) => p.id), 'custom'].sort()); ok('6b baza zna wszystkie palety z aplikacji');
+}
 
 t.applyTheme({ palette: 'lawenda' });
 assert.equal(t.C.palette, 'lawenda'); assert.equal(t.C.bg, '#F6F3FB'); assert.equal(t.C.dark, false); assert.equal(t.C.panelBg, '#F6F1EA');
