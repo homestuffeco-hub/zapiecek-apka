@@ -12,6 +12,8 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
 select md5('zapiecek:t-ania')::uuid as ta, md5('zapiecek:t-darek')::uuid as td \gset
 select admin_link_therapist_account(:'ta', 'ania@example.com');
 select admin_link_therapist_account(:'td', 'darek@example.com');
+-- te testy sprawdzają inne zasady, więc wizyty stoją jedna po drugiej: przerwa z 0065 wyłączona
+update locations set settings = jsonb_set(coalesce(settings, '{}'), '{massage}', '{"breakMin": 0}');
 select pg_temp.next_dow(3) + 7 as d \gset
 delete from availability_rules where provider_id in (:'ta', :'td');
 insert into provider_shifts (provider_id, during) select x, tstzrange(pg_temp.at(:'d'::date, '10:00'), pg_temp.at(:'d'::date, '18:00'), '[)') from unnest(array[:'ta', :'td']::uuid[]) x;

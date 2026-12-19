@@ -10,6 +10,8 @@ exception when insufficient_privilege then
   return true;
 end $$;
 
+-- te testy sprawdzają inne zasady, więc wizyty stoją jedna po drugiej: przerwa z 0065 wyłączona
+update locations set settings = jsonb_set(coalesce(settings, '{}'), '{massage}', '{"breakMin": 0}');
 -- ===== 1. Właściciel tylko z zaproszenia =====
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000f1', 'obcy@example.com', now());
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-0000000000f1') = 'client',
