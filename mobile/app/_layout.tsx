@@ -12,10 +12,8 @@ import { bootstrap } from '@/src/session';
 import { C } from '@/src/theme';
 
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+// Ekran „Coś poszło nie tak” po polsku; zgłasza też awarię.
+export { ErrorScreen as ErrorBoundary } from '@/src/error-screen';
 
 export const unstable_settings = {
   // Ensure that reloading on `/modal` keeps a back button present.

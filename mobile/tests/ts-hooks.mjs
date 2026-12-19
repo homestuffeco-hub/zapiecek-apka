@@ -1,6 +1,7 @@
 // Pozwala testom w Node importować pliki .ts bez rozszerzenia (jak robi to bundler aplikacji)
 // oraz podmienia moduły dostępne tylko w telefonie na proste atrapy.
 const STUBS = {
+  'expo': 'export const requireOptionalNativeModule = (n) => globalThis.__NATIVE__?.[n] ?? null;',
   'react-native': 'export const Platform = { OS: "web" }; export default {};',
   '@react-native-async-storage/async-storage': 'export default { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} };',
   'react-native-url-polyfill/auto': 'export {};',

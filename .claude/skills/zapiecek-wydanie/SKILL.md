@@ -55,10 +55,24 @@ Przed wysyłką zapisz w jednym zdaniu: co uznamy za awarię i do której grupy 
 Commit w repo, potem w `mobile/`:
 
 ```powershell
-npx eas-cli@latest update --channel preview --environment preview --message "krótki opis po polsku"
+npx eas-cli@latest update --channel preview --environment preview --upload-source-maps --message "krótki opis po polsku"
 ```
 
-Dzisiejsze telefony mają APK z kanału `preview`. Wersja ze sklepu będzie miała kanał `production`, więc od publikacji w Google Play tę samą poprawkę wyślij na oba kanały.
+**Kanały.** O tym, skąd telefon bierze aktualizacje, decyduje profil, którym zbudowano APK:
+
+| Profil | Kanał | Kto ma |
+|---|---|---|
+| `preview` | `preview` | telefon budującego do prób; do czasu APK 1.2.0 także wszyscy klienci (wersja 1.1.0) |
+| `clients` | `production` | klienci, plik ze strony `/pobierz/` |
+| `production` | `production` | Google Play (AAB) |
+
+Dopóki klienci mają 1.1.0, wysyłka na `preview` trafia od razu do wszystkich. Od 1.2.0 są dwa kroki z **tego samego commita**: najpierw `preview` i próba na telefonie budującego, potem:
+
+```powershell
+npx eas-cli@latest update --channel production --environment production --upload-source-maps --message "krótki opis po polsku"
+```
+
+Nie używaj do tego `update:republish`: przenosi samą paczkę, bez map kodu, i raport o awarii nie wskaże miejsca w kodzie. `update:republish` zostaje do wycofywania.
 
 Alternatywa: workflow `update.yml` przez connector Expo, ale bierze kod z GitHuba, więc wymaga wcześniejszego pusha. Push robi budujący w GitHub Desktop (Push origin).
 
@@ -67,10 +81,17 @@ Sprawdzenie na telefonie: zamknąć aplikację całkiem i otworzyć, najwyżej d
 ## 5b. Nowy APK
 
 1. Podnieś `version` w `mobile/app.json` (1.1.0 → 1.2.0). `versionCode` rośnie sam.
-2. Commit i push, potem build profilu `preview`: connector Expo `build_run` (ANDROID, `baseDirectory: mobile`) albo `npx eas-cli@latest build -p android --profile preview`. Darmowy plan: kolejka bywa godzinna i jest 15 buildów Androida w miesiącu, więc zbierz poprawki w jeden build.
+2. Commit i push, potem build profilu `clients` (plik dla klientów): connector Expo `build_run` (ANDROID, `baseDirectory: mobile`) albo `npx eas-cli@latest build -p android --profile clients`. Do prób aktualizacji na telefonie budującego osobny build `preview`.
+   Gotowy plik sprawdź skillem `android-audit`, zanim ktokolwiek go dostanie: kanał, certyfikat, uprawnienia, rozmiar poniżej 50 MB. Darmowy plan: kolejka bywa godzinna i jest 15 buildów Androida w miesiącu, więc zbierz poprawki w jeden build.
 3. Strona pobierania: `node tools/site-download.mjs --url <APK> --version <x.y.z>`, commit, push, workflow `site.yml`. `--min` ustaw tylko wtedy, gdy stara wersja naprawdę nie może działać, bo blokuje wtedy aplikację przy każdym starcie.
 4. Link z Expo wygasa po ok. 14 dniach. Stałe miejsce to publiczny plik w Supabase Storage (limit Free 50 MB). **Uwaga:** `site-download.mjs` przyjmuje tylko adresy `expo.dev/artifacts/eas/…`, więc przed użyciem stałego adresu rozszerz jego sprawdzanie o ten jeden host.
 5. Zainstaluj na telefonie w miejsce starej wersji i sprawdź, że konto zostało.
+
+## 5c. Awarie (od APK 1.2.0)
+
+Aplikacja sama zgłasza błędy do EAS Observe (`mobile/src/crash-reports.ts`, tylko błędy, bez statystyk). Podgląd: expo.dev → projekt → Observe → Errors, narzędzie `observe_errors` w connectorze Expo albo `npx eas-cli@latest observe:errors`. Zajrzyj dzień po każdym wydaniu. Awaria natywna pojawia się dopiero po ponownym uruchomieniu aplikacji.
+
+`expo-observe` wczytuj tylko przez `crash-reports.ts`. Zwykły import wywraca APK 1.1.0 przy starcie, a aktualizacja OTA trafia także tam.
 
 ## 6. Po wydaniu
 

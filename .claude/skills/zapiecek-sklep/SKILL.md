@@ -17,7 +17,7 @@ Sprawdź w kodzie, co już zrobione, i odhacz tutaj.
 - [x] (włączone 17.12, migracja 0053) **Forum: akceptacja zasad przed pierwszym wpisem**, zapisana w bazie z datą. Zgłaszanie i ukrywanie osób już działa. [zasada](https://support.google.com/googleplay/android-developer/answer/9876937?hl=en)
 - [ ] Klawiatura nie zasłania pól: na telefonach od 17.12 (`KeyboardAvoidingView` w `app/_layout.tsx`), czeka na sprawdzenie na telefonie.
 - [x] `SYSTEM_ALERT_WINDOW` usunięte przez `android.blockedPermissions` w `app.json` (działa od nowego APK).
-- [ ] Zbieranie awarii (`eas-observe`), dopisane do polityki prywatności i formularza danych.
+- [ ] Zbieranie awarii: w kodzie od 19.12 (`src/crash-reports.ts`), w polityce dopisane w `site/`. Zadziała od APK 1.2.0; wtedy opublikuj stronę i zmień datę polityki. W formularzu danych zaznacz: dzienniki awarii, identyfikator instalacji.
 - [ ] „Nie pamiętam hasła” działa dla zwykłego klienta (własna poczta wysyłająca w Supabase).
 - [x] (opublikowane 17.12, Paweł ma ją przeczytać) Polityka na stronie zgodna z prawdą.
 - [ ] Biblioteki zgodne z Expo: `npx expo install --check`.
@@ -40,7 +40,7 @@ Status przedsiębiorcy: nowe konto deklaruje od razu. Dane kontaktowe będą pub
 ## 3. Formularze w Play Console
 
 Przygotuj odpowiedzi do wklejenia, wyprowadzone z kodu i polityki, nie z pamięci:
-- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi o zdrowiu, wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach. Odpowiedzi muszą zgadzać się z polityką.
+- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi o zdrowiu, wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach (treść błędu, model telefonu, wersja systemu i aplikacji, język, losowy numer instalacji; odbiorca: Expo). Odpowiedzi muszą zgadzać się z polityką.
 - **Usuwanie konta:** w aplikacji Konto → Usuń konto, w sieci `https://sauna-zapiecek.expo.app/usuwanie-danych/`. [zasada](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)
 - **Deklaracja zdrowotna:** aplikacja zbiera uwagi o zdrowiu do masażu. Strona Google nie rozstrzyga wprost takich aplikacji, więc opisz to zgodnie z prawdą. Teksty o saunie i masażu bez obietnic leczenia. [zasada](https://support.google.com/googleplay/android-developer/answer/16679511?hl=en)
 - **Dostęp dla sprawdzających:** stałe konto klienta z e-mailem i hasłem, bez kodów SMS, instrukcja po angielsku. Konto testowe nie może mieć roli właściciela z prawdziwymi danymi klientów. [zasada](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en)

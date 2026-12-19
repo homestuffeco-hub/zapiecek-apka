@@ -1,4 +1,5 @@
 # Over-the-air app update (EAS Update) for installed apps on the "preview" channel.
+# Since APK 1.2.0 clients are on the "production" channel (build profile "clients"): test here first, then publish there.
 # Runs only on demand — Claude starts it via the Expo connector after tests pass.
 # JS/screen changes only. Native changes (new native module, app.json plugins/permissions)
 # need a new APK with a higher version (runtimeVersion = app version).
@@ -16,5 +17,5 @@ jobs:
         run: node -v && npm ci --no-audit --no-fund
         working_directory: ./mobile
       - name: Publish update to the preview channel
-        run: npx -y eas-cli@latest update --channel preview --environment preview --message "$(git log -1 --pretty=%s)" --non-interactive
+        run: npx -y eas-cli@latest update --channel preview --environment preview --upload-source-maps --message "$(git log -1 --pretty=%s)" --non-interactive
         working_directory: ./mobile

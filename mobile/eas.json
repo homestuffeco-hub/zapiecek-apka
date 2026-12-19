@@ -1,12 +1,29 @@
 {
   "cli": {
-    "version": ">= 16.0.0",
+    "version": ">= 28.3.0",
     "appVersionSource": "remote"
   },
   "build": {
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "uploadSourceMaps": true,
+      "android": {
+        "buildType": "apk",
+        "image": "latest",
+        "env": {
+          "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
+        }
+      },
+      "ios": {
+        "image": "latest"
+      },
+      "autoIncrement": true
+    },
+    "clients": {
+      "distribution": "internal",
+      "channel": "production",
+      "uploadSourceMaps": true,
       "android": {
         "buildType": "apk",
         "image": "latest",
@@ -22,6 +39,7 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
+      "uploadSourceMaps": true,
       "android": {
         "image": "latest"
       },

@@ -20,6 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
+      "allowBackup": false,
       "package": "pl.saunazapiecek.app",
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "googleServicesFile": "./google-services.json"
@@ -57,6 +58,14 @@
           "photosPermission": "Zapiecek potrzebuje dostępu do zdjęć, żeby dodać zdjęcie do Twojego profilu.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": false
+          }
         }
       ]
     ],

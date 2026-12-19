@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 19.12.2026 — Cztery poprawki do następnego APK (przygotowane, jeszcze nie wysłane)
+
+- **Awarie:** nowa wersja sama zgłosi, że się wywróciła, razem z miejscem w kodzie. Wysyła tylko błędy, bez statystyk i bez danych klienta.
+- **Ekran błędu po polsku:** „Coś poszło nie tak” z przyciskiem „Spróbuj ponownie” zamiast angielskiego czarnego ekranu.
+- **Osobny kanał dla klientów:** próbna aktualizacja trafi najpierw tylko na telefon budującego.
+- **Kopia Androida** nie zabierze już sesji logowania. Na nowym telefonie trzeba się po prostu zalogować.
+- **Tylko szyfrowane połączenia**, także na Androidzie 7 i 8.
+- Zadziała dopiero w nowym pliku APK (1.2.0). Na obecnych telefonach nic się nie zmienia, a zwykłe aktualizacje nadal można wysyłać.
+- Technicznie: `src/crash-reports.ts`, `src/error-screen.tsx`, profil `clients` w `eas.json`, `expo-observe` i `expo-build-properties`, test `tests/release.test.mjs` 14 ok (przed zmianą 12 FAIL). Polityka prywatności dopisana w `site/`, nieopublikowana.
+
 ## 18.12.2026 — Poprawki po audycie (włączone)
 
 - **Usunięcie konta** kasuje też imię, telefon, e-mail i wiadomość z próśb o wynajem. Przy potwierdzonym przyszłym wynajmie kontakt znika dzień po terminie, żeby Paweł wiedział, kto przyjedzie.
