@@ -11,21 +11,29 @@ import { requireOptionalNativeModule } from 'expo';
 
 type Observe = typeof import('expo-observe').Observe;
 
-function start(): Observe | null {
-  if (process.env.EXPO_OS === 'web') return null;
+let observe: Observe | null = null;
+
+// Warunek obejmuje całość, żeby budowanie strony i podglądu pominęło expo-observe.
+if (process.env.EXPO_OS !== 'web') {
   try {
-    if (!requireOptionalNativeModule('ExpoObserve') || !requireOptionalNativeModule('ExpoAppMetrics')) return null;
-    const { Observe } = require('expo-observe') as typeof import('expo-observe');
-    Observe.configure({ sampleRate: 0, errorSampleRate: 1, networkTraces: false });
-    return Observe;
+    if (requireOptionalNativeModule('ExpoObserve') && requireOptionalNativeModule('ExpoAppMetrics')) {
+      const { Observe } = require('expo-observe') as typeof import('expo-observe');
+      Observe.configure({ sampleRate: 0, errorSampleRate: 1, networkTraces: false });
+      observe = Observe;
+      // Moduł sam wysyła dopiero, gdy ktoś wyjdzie z aplikacji. Telefon, na którym pada ona przy każdym starcie, nie zgłosiłby nic.
+      Observe.dispatchEvents().catch(() => {});
+    }
   } catch {
-    return null; // zgłaszanie awarii nigdy nie może samo wywrócić aplikacji
+    // zgłaszanie awarii nigdy nie może samo wywrócić aplikacji
   }
 }
 
-const observe = start();
-
-/** Błąd, który aplikacja złapała sama (np. ekran „Coś poszło nie tak”). Pozostałe zgłaszają się bez naszego udziału. */
+/**
+ * Błąd, który aplikacja złapała sama (np. ekran „Coś poszło nie tak”).
+ * Same zgłaszają się: błędy, których nikt nie złapał, i awarie Androida. NIE zgłaszają się: odrzucone obietnice (async bez
+ * catch) i błędy połknięte przez catch. Nie włączaj zgłaszania wszystkich odrzuceń: w ich treści bywa telefon lub e-mail
+ * (np. nieudane otwarcie `tel:` albo `mailto:`).
+ */
 export function reportError(error: unknown): void {
   try { observe?.reportError(error); } catch { /* jak wyżej */ }
 }

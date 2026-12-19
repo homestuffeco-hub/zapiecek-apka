@@ -48,7 +48,10 @@ Potem przeklikaj zmienione ekrany w przeglądarce (`tests/e2e.cjs`, opis w nagł
 
 ## 4. Plan wycofania
 
-Przed wysyłką zapisz w jednym zdaniu: co uznamy za awarię i do której grupy aktualizacji wracamy (`npx eas-cli@latest update:list`). Powrót = ponowne opublikowanie poprzedniej grupy; składnię sprawdź w `npx eas-cli@latest update:republish --help`.
+Przed wysyłką zapisz w jednym zdaniu, co uznamy za awarię, i numer wysłanej grupy (`npx eas-cli@latest update:list`).
+
+- **Zła aktualizacja OTA:** `npx eas-cli@latest update:rollback <ID wadliwej grupy>`. Wraca do poprzedniej aktualizacji tej samej wersji, a gdy żadnej nie było (pierwsza wysyłka na nowy kanał lub wersję), do kodu wbudowanego w APK. Wadliwa grupa musi być najnowsza.
+- **Zły APK:** zainstalowanego pliku nie da się cofnąć bez odinstalowania. Przywróć poprzednie `app-version.json` i stronę `/pobierz/`, żeby nikt więcej go nie pobrał, a potem zrób nowy build z poprzednim kodem i wyższym `versionCode`.
 
 ## 5a. Wysyłka OTA
 
@@ -74,22 +77,27 @@ npx eas-cli@latest update --channel production --environment production --upload
 
 Nie używaj do tego `update:republish`: przenosi samą paczkę, bez map kodu, i raport o awarii nie wskaże miejsca w kodzie. `update:republish` zostaje do wycofywania.
 
-Alternatywa: workflow `update.yml` przez connector Expo, ale bierze kod z GitHuba, więc wymaga wcześniejszego pusha. Push robi budujący w GitHub Desktop (Push origin).
+**Pilna poprawka dla osób, które zostały na 1.1.0** (gdy `version` jest już wyższe): ustaw na chwilę `"version": "1.1.0"` w `app.json`, wyślij na `preview`, przywróć numer. Działa tylko, dopóki kod radzi sobie bez `expo-observe` (część 5c).
+
+Alternatywa bez komputera: workflowy `update.yml` (kanał `preview`) i `update-clients.yml` (klienci, kanał `production`, od 1.2.0) przez connector Expo. Biorą kod z GitHuba, więc wymagają wcześniejszego pusha. Push robi budujący w GitHub Desktop (Push origin).
 
 Sprawdzenie na telefonie: zamknąć aplikację całkiem i otworzyć, najwyżej dwa razy. Na dole ekranu Konto jest „Wersja X · aktualizacja data godzina”.
 
 ## 5b. Nowy APK
 
 1. Podnieś `version` w `mobile/app.json` (1.1.0 → 1.2.0). `versionCode` rośnie sam.
-2. Commit i push, potem build profilu `clients` (plik dla klientów): connector Expo `build_run` (ANDROID, `baseDirectory: mobile`) albo `npx eas-cli@latest build -p android --profile clients`. Do prób aktualizacji na telefonie budującego osobny build `preview`.
-   Gotowy plik sprawdź skillem `android-audit`, zanim ktokolwiek go dostanie: kanał, certyfikat, uprawnienia, rozmiar poniżej 50 MB. Darmowy plan: kolejka bywa godzinna i jest 15 buildów Androida w miesiącu, więc zbierz poprawki w jeden build.
-3. Strona pobierania: `node tools/site-download.mjs --url <APK> --version <x.y.z>`, commit, push, workflow `site.yml`. `--min` ustaw tylko wtedy, gdy stara wersja naprawdę nie może działać, bo blokuje wtedy aplikację przy każdym starcie.
-4. Link z Expo wygasa po ok. 14 dniach. Stałe miejsce to publiczny plik w Supabase Storage (limit Free 50 MB). **Uwaga:** `site-download.mjs` przyjmuje tylko adresy `expo.dev/artifacts/eas/…`, więc przed użyciem stałego adresu rozszerz jego sprawdzanie o ten jeden host.
-5. Zainstaluj na telefonie w miejsce starej wersji i sprawdź, że konto zostało.
+2. Commit i push, potem build profilu `clients` (plik dla klientów): connector Expo `build_run` (ANDROID, `baseDirectory: mobile`) albo `npx eas-cli@latest build -p android --profile clients`. Darmowy plan: kolejka bywa godzinna i jest 15 buildów Androida w miesiącu, więc zbierz poprawki w jeden build.
+3. Gotowy plik sprawdź skillem `android-audit`: kanał `production`, ten sam certyfikat, rozmiar poniżej 50 MB (52 428 800 B, limit kosza). Przy 1.2.0 nowe uprawnienie `FOREGROUND_SERVICE` jest spodziewane (WorkManager z `expo-observe`).
+4. **Próba na telefonie budującego, zanim zobaczy go ktokolwiek inny:** zainstaluj w miejsce starej wersji z linku Expo. Aplikacja startuje, konto zostało, działa logowanie Google, powiadomienie i zdjęcie.
+5. Stałe miejsce pliku (link z Expo wygasa po ok. 14 dniach): w `supabase/functions/publish-apk/index.ts` zmień `SOURCE`, `NAME` i `SHA256`, wdróż i wywołaj raz (POST). Zwróci adres w Supabase.
+6. Dopiero teraz strona, bo od tej chwili aplikacja proponuje nowy plik wszystkim: `node tools/site-download.mjs --url <adres z Supabase> --version <x.y.z>`, commit, push, workflow `site.yml`. Publikuje się cały folder `site/`: jeśli zmieniła się polityka prywatności, popraw w niej datę „Obowiązuje od”. `--min` ustaw tylko wtedy, gdy stara wersja naprawdę nie może działać, bo blokuje wtedy aplikację przy każdym starcie.
+7. Potem, z tego samego commita, build `preview` na telefon budującego, żeby od teraz dostawał próbne aktualizacje. Kolejność ma znaczenie: oba pliki to ta sama aplikacja, a Android nie zainstaluje pliku z niższym `versionCode`.
 
 ## 5c. Awarie (od APK 1.2.0)
 
 Aplikacja sama zgłasza błędy do EAS Observe (`mobile/src/crash-reports.ts`, tylko błędy, bez statystyk). Podgląd: expo.dev → projekt → Observe → Errors, narzędzie `observe_errors` w connectorze Expo albo `npx eas-cli@latest observe:errors`. Zajrzyj dzień po każdym wydaniu. Awaria natywna pojawia się dopiero po ponownym uruchomieniu aplikacji.
+
+**Pusta lista nie dowodzi, że wszystko działa.** Nie zgłaszają się: odrzucone obietnice (async bez `catch`), błędy połknięte przez `catch`, zawieszenia bez zamknięcia (ANR), brak pamięci i bardzo wczesna awaria, zanim moduł ruszy.
 
 `expo-observe` wczytuj tylko przez `crash-reports.ts`. Zwykły import wywraca APK 1.1.0 przy starcie, a aktualizacja OTA trafia także tam.
 

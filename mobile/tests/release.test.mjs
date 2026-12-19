@@ -1,11 +1,12 @@
 // Ustawienia pliku dla klientów i zgłaszanie awarii.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/release.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 let ok = 0, bad = 0;
 const t = async (name, fn) => { try { await fn(); ok++; console.log('ok', name); } catch (e) { bad++; console.log('FAIL', name, '—', String(e.message).split('\n')[0]); } };
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+const text = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const app = json('../app.json').expo, eas = json('../eas.json').build;
 
 // ── app.json ──
@@ -31,13 +32,16 @@ await t('plik dla klientów: APK na telefony, kolejny numer', () => {
 await t('do sklepu nadal AAB', () => assert.notEqual(eas.production.android?.buildType, 'apk'));
 await t('awarie wskażą miejsce w kodzie (mapy źródeł)', () => { for (const p of ['preview', 'clients', 'production']) assert.equal(eas[p]?.uploadSourceMaps, true, p); });
 
+await t('awarie samego Androida da się odczytać (symbole R8)', () => { for (const p of ['preview', 'clients', 'production']) assert.equal(eas[p]?.android?.uploadDebugSymbols, true, p); });
+
 // ── src/crash-reports.ts ──
 const configured = [], reported = [];
+let sent = 0;
 let loads = 0, n = 0;
 globalThis.require = (name) => {
   assert.equal(name, 'expo-observe'); loads++;
   if (globalThis.__BROKEN__) throw new Error('moduł uszkodzony');
-  return { Observe: { configure: (c) => configured.push(c), reportError: (e) => { if (globalThis.__BROKEN__) throw e; reported.push(e); } } };
+  return { Observe: { configure: (c) => configured.push(c), reportError: (e) => { if (globalThis.__BROKEN__) throw e; reported.push(e); }, dispatchEvents: async () => { sent++; if (globalThis.__OFFLINE__) throw new Error('brak sieci'); } } };
 };
 const load = (os, native) => { process.env.EXPO_OS = os; globalThis.__NATIVE__ = native; return import(`../src/crash-reports.ts?${n++}`); };
 const BOTH = { ExpoObserve: {}, ExpoAppMetrics: {} };
@@ -53,14 +57,34 @@ await t('nowy APK: tylko błędy, bez statystyk i bez śledzenia ruchu', async (
   assert.deepEqual(configured, [{ sampleRate: 0, errorSampleRate: 1, networkTraces: false }]);
 });
 await t('błąd ekranu jest zgłaszany', async () => { const m = await load('android', BOTH); const e = new Error('ekran'); m.reportError(e); assert.equal(reported.at(-1), e); });
-await t('uszkodzone zgłaszanie nie wywraca aplikacji', async () => { globalThis.__BROKEN__ = true; const m = await load('android', BOTH); m.reportError(new Error('x')); globalThis.__BROKEN__ = false; });
+await t('zaległe awarie wychodzą zaraz po starcie, nie dopiero po wyjściu z aplikacji', async () => { const before = sent; await load('android', BOTH); assert.equal(sent, before + 1); });
+await t('brak internetu przy wysyłce nie szkodzi', async () => { globalThis.__OFFLINE__ = true; const m = await load('android', BOTH); await new Promise((r) => setTimeout(r, 5)); globalThis.__OFFLINE__ = false; const e = new Error('po'); m.reportError(e); assert.equal(reported.at(-1), e); });
+await t('uszkodzone zgłaszanie nie wywraca aplikacji', async () => {
+  const works = await load('android', BOTH);
+  globalThis.__BROKEN__ = true;
+  works.reportError(new Error('zepsuło się w trakcie'));
+  const m = await load('android', BOTH); m.reportError(new Error('zepsute od początku'));
+  globalThis.__BROKEN__ = false;
+});
 await t('zgłaszanie startuje przed resztą aplikacji', () => {
   const imports = readFileSync(new URL('../index.js', import.meta.url), 'utf8').match(/^import .*$/gm);
   assert.equal(imports[0], "import './src/crash-reports';");
 });
 await t('expo-observe nigdzie nie jest wczytywane bez sprawdzenia', () => {
-  const src = readFileSync(new URL('../src/crash-reports.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /^import (?!type ).*expo-observe/m);
+  const root = new URL('../', import.meta.url);
+  const files = ['app', 'src', 'components', 'constants'].flatMap((d) => readdirSync(new URL(d, root), { recursive: true }).map((f) => `${d}/${f}`.replaceAll('\\', '/')))
+    .filter((f) => /\.(ts|tsx|js|jsx)$/.test(f)).concat('index.js');
+  assert.ok(files.length > 100 && files.includes('src/crash-reports.ts'), `znalezione pliki: ${files.length}`);
+  const loads = files.flatMap((f) => text(`../${f}`).split('\n')
+    .filter((l) => !/^\s*(\/\/|\*)/.test(l) && /['"]expo-(observe|app-metrics)[/'"]/.test(l.replace(/typeof import\([^)]*\)/g, '')) && !/^\s*import type /.test(l))
+    .map((l) => `${f}: ${l.trim()}`));
+  assert.deepEqual(loads.map((l) => l.split(':')[0]), ['src/crash-reports.ts'], loads.join(' | '));
+  const src = text('../src/crash-reports.ts');
+  assert.ok(src.indexOf("requireOptionalNativeModule('ExpoObserve')") < src.indexOf("require('expo-observe')"));
+});
+await t('ekran błędu jest podłączony i zgłasza awarię', () => {
+  assert.match(text('../app/_layout.tsx'), /export \{ ErrorScreen as ErrorBoundary \} from '@\/src\/error-screen';/);
+  assert.match(text('../src/error-screen.tsx'), /useEffect\(\(\) => \{ reportError\(error\); \}, \[error\]\);/);
 });
 
 console.log(bad ? `${bad} FAIL, ${ok} OK` : `${ok}/${ok} OK`);

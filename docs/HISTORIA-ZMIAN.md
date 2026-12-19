@@ -5,13 +5,14 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
 ## 19.12.2026 — Cztery poprawki do następnego APK (przygotowane, jeszcze nie wysłane)
 
-- **Awarie:** nowa wersja sama zgłosi, że się wywróciła, razem z miejscem w kodzie. Wysyła tylko błędy, bez statystyk i bez danych klienta.
+- **Awarie:** nowa wersja sama zgłosi, że się wywróciła, razem z miejscem w kodzie. Wysyła tylko błędy, bez statystyk oraz bez imienia, telefonu i rezerwacji.
 - **Ekran błędu po polsku:** „Coś poszło nie tak” z przyciskiem „Spróbuj ponownie” zamiast angielskiego czarnego ekranu.
 - **Osobny kanał dla klientów:** próbna aktualizacja trafi najpierw tylko na telefon budującego.
-- **Kopia Androida** nie zabierze już sesji logowania. Na nowym telefonie trzeba się po prostu zalogować.
+- **Kopia w chmurze Google** nie zabierze już sesji logowania, więc na nowym telefonie trzeba się po prostu zalogować. Przy przenoszeniu danych bezpośrednio z telefonu na telefon niektóre modele i tak ją skopiują.
 - **Tylko szyfrowane połączenia**, także na Androidzie 7 i 8.
-- Zadziała dopiero w nowym pliku APK (1.2.0). Na obecnych telefonach nic się nie zmienia, a zwykłe aktualizacje nadal można wysyłać.
-- Technicznie: `src/crash-reports.ts`, `src/error-screen.tsx`, profil `clients` w `eas.json`, `expo-observe` i `expo-build-properties`, test `tests/release.test.mjs` 14 ok (przed zmianą 12 FAIL). Polityka prywatności dopisana w `site/`, nieopublikowana.
+- Polski ekran błędu dojdzie na obecne telefony z najbliższą zwykłą aktualizacją. Reszta zadziała dopiero w nowym pliku APK (1.2.0). Zwykłe aktualizacje nadal można wysyłać; po pierwszej sprawdzić, że wersja 1.1.0 startuje.
+- Cztery poprawki przejrzało niezależnie trzech sprawdzających i czwarty, który próbował obalić ich uwagi. Potwierdzone uwagi są poprawione, w tym kolejność wydania: najpierw próba na telefonie budującego, potem strona dla klientów.
+- Technicznie: `src/crash-reports.ts`, `src/error-screen.tsx`, profil `clients` w `eas.json`, `expo-observe` i `expo-build-properties`, workflow `update-clients.yml`, test `tests/release.test.mjs` 18 ok. Polityka prywatności dopisana w `site/`, nieopublikowana.
 
 ## 18.12.2026 — Poprawki po audycie (włączone)
 

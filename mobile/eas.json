@@ -11,6 +11,7 @@
       "android": {
         "buildType": "apk",
         "image": "latest",
+        "uploadDebugSymbols": true,
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
         }
@@ -27,6 +28,7 @@
       "android": {
         "buildType": "apk",
         "image": "latest",
+        "uploadDebugSymbols": true,
         "env": {
           "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a,armeabi-v7a"
         }
@@ -41,7 +43,8 @@
       "channel": "production",
       "uploadSourceMaps": true,
       "android": {
-        "image": "latest"
+        "image": "latest",
+        "uploadDebugSymbols": true
       },
       "ios": {
         "image": "latest"

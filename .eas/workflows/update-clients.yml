@@ -1,0 +1,19 @@
+# Over-the-air app update (EAS Update) for CLIENTS: the "production" channel (APK 1.2.0 and newer, build profile "clients").
+# Run only after update.yml published the SAME commit to "preview" and it was checked on the builder's phone.
+# Runs only on demand — Claude starts it via the Expo connector after the builder agrees.
+name: App update for clients
+
+jobs:
+  publish_update:
+    name: Publish update (production)
+    # Najnowszy obraz (Node 22+). Domyślny „auto” nie widzi projektu w ./mobile i brał Node 18 —
+    # Expo SDK 58 wymaga Node >= 22.13 (aktualizacja 10.12.2026 padła: „configs.toReversed is not a function”).
+    image: latest
+    steps:
+      - uses: eas/checkout
+      - name: Install dependencies
+        run: node -v && npm ci --no-audit --no-fund
+        working_directory: ./mobile
+      - name: Publish update to the production channel
+        run: npx -y eas-cli@latest update --channel production --environment production --upload-source-maps --message "$(git log -1 --pretty=%s)" --non-interactive
+        working_directory: ./mobile
