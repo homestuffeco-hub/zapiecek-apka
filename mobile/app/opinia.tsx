@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { loadReviewInfo, submitReview, type ReviewInfo } from '@/src/reviews';
-import { useSession } from '@/src/session';
+import { refreshBookings, useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
 
@@ -32,6 +32,7 @@ export default function ReviewScreen() {
     try {
       await submitReview(info?.booking ? info.booking.id : null, rating, comment.trim());
       setSent(true);
+      refreshBookings(); // oceniona wizyta znika z „Moich wizyt”
     } catch (e) {
       notify('Nie udało się wysłać', (e as Error).message);
     } finally {

@@ -29,6 +29,14 @@ export async function loadReviewInfo(bookingId: string | null): Promise<ReviewIn
   };
 }
 
+// Uwaga Pawła nr 28: zakończona wizyta znika z „Moich wizyt”, gdy klient ją ocenił.
+// Pytamy tylko o zakończone (baza oddaje je najwyżej z ostatniej doby). Gdy sprawdzenie się nie uda, wizyta zostaje.
+export async function hideReviewed<T extends { id: string }>(list: T[], isOver: (b: T) => boolean,
+  isReviewed: (id: string) => Promise<boolean> = async (id) => !!(await loadReviewInfo(id)).mine): Promise<T[]> {
+  const hide = await Promise.all(list.map((b) => (isOver(b) ? isReviewed(b.id).catch(() => false) : false)));
+  return list.filter((_, i) => !hide[i]);
+}
+
 export async function submitReview(bookingId: string | null, rating: number, comment: string) {
   if (getMode() === 'preview') throw new ApiError('W podglądzie ocena jest wyłączona — klient ocenia w aplikacji po zalogowaniu.');
   if (getMode() === 'demo') { demoItems.unshift({ id: `d${Date.now()}`, rating, comment: comment || null, at: new Date().toISOString(), name: 'Ty', phone: null, email: null, service: null }); return; }

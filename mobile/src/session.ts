@@ -16,6 +16,7 @@ import { loadMySettings } from './settings';
 import { loadMyVouchers, loadShop } from './vouchers';
 import { loadMyPasses, loadPassShop } from './passes';
 import { loadWallet } from './loyalty';
+import { hideReviewed } from './reviews';
 
 export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
@@ -64,6 +65,8 @@ export const getSessionState = () => state;
 // Właściciel: w podglądzie (connector właściciela) i w trybie przykładowym zawsze; w aplikacji — konto z rolą admin.
 const ownerFor = (mode: Mode, me: Me | null) => mode !== 'live' || me?.role === 'admin';
 
+const loadBookings = async () => hideReviewed((await call<MyBooking[]>('app_my_bookings')) ?? [], (b) => !notOver(b));
+
 export async function refreshSession() {
   const mode = getMode();
   let me: Me | null = null;
@@ -71,7 +74,7 @@ export async function refreshSession() {
   let error: string | null = null;
   try {
     me = await fetchMe();
-    if (me) bookings = (await call<MyBooking[]>('app_my_bookings')) ?? [];
+    if (me) bookings = await loadBookings();
   } catch (e) {
     error = (e as Error).message;
   }
@@ -139,5 +142,5 @@ export async function refreshIfStale(maxAgeMs = 60_000) {
 
 export async function refreshBookings() {
   if (!state.me) return;
-  try { set({ bookings: (await call<MyBooking[]>('app_my_bookings')) ?? [] }); } catch {}
+  try { set({ bookings: await loadBookings() }); } catch {}
 }
