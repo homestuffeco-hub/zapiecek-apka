@@ -3,10 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 19.12.2026 — „Nie tym razem” przy ocenie wizyty (przygotowane, jeszcze nie wysłane)
+## 19.12.2026 — Napis „Panel” w dolnym pasku (przygotowane, jeszcze nie wysłane)
+
+- Na zrzucie Pawła zakładka „Panel” była ucięta do „Pa…”. Wcześniejsze poprawki paska objęły wszystkie zakładki oprócz niej. Teraz ma tyle miejsca, ile potrzebuje, a przy dużej czcionce napis się zmniejsza zamiast ucinać.
+- Technicznie: tylko `app/(tabs)/_layout.tsx`.
+
+## 19.12.2026 — Ocena wizyty: „Nie tym razem” i znikanie ocenionych (włączone)
 
 - **Uwaga Pawła:** na ekranie „Oceń wizytę” jest przycisk „Nie tym razem”, który zamyka ekran bez oceny. Zastąpił „Wróć”, bo robi to samo. Po wysłaniu oceny przycisk znów nazywa się „Wróć”.
-- Technicznie: tylko `app/opinia.tsx`, bez zmian w bazie.
+- **Uwaga Pawła:** zakończona wizyta znika z „Moich wizyt”, gdy klient ją oceni. Nieoceniona zostaje jak dotąd, najwyżej dobę od rozpoczęcia.
+- Technicznie: `app/opinia.tsx`, `hideReviewed` w `src/reviews.ts`, `src/session.ts`, test `reviews.test.mjs` 3 ok, bez zmian w bazie. Aktualizacja na telefony: grupa e2dd6c9d-8289-432f-a8be-764cbcc17c3b (powrót: 7dcae135-2be0-4c40-84ca-1acaf29e512f).
 
 ## 19.12.2026 — Przerwa między masażami i własne czasy (włączone)
 

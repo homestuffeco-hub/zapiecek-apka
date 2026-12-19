@@ -4,7 +4,7 @@ import { formatPrice } from './catalog';
 import { CoverImage } from './photo-gallery';
 import { periodText, type Promotion } from './promotions';
 import { C } from './theme';
-import { Button, Card, st } from './ui';
+import { Button, Card, st, TextLink } from './ui';
 
 // „250 zł” albo „od 250 zł”, gdy promocja ma kilka cen
 export const promoPrice = (p: Promotion) => (p.options.some((o) => o.price !== p.price) ? `od ${formatPrice(p.price)}` : formatPrice(p.price));
@@ -23,7 +23,9 @@ export function PromoCard({ p, onPress }: { p: Promotion; onPress?: () => void }
       <Text style={[st.label, { color: C.text }]}>PROMOCJA</Text>
       <Text style={st.h2}>{p.title}</Text>
       <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(p)}{p.therapistName ? ` · u: ${p.therapistName}` : ''}</Text>
-      {p.body ? <Text style={st.muted}>{p.body}</Text> : null}
+      {/* uwaga Pawła nr 29: na karcie tylko początek opisu, całość po wejściu w promocję */}
+      {p.body ? <Text style={st.muted} numberOfLines={2}>{p.body.replace(/\s+/g, ' ')}</Text> : null}
+      {p.body && onPress ? <TextLink label="Czytaj więcej" onPress={onPress} /> : null}
       <Text style={[st.h2, { color: C.text }]}>{promoPrice(p)}</Text>
       {p.options.length ? <Text style={st.body}>{p.options.map((o) => `${o.label}: ${formatPrice(o.price)}`).join(' · ')}</Text> : null}
       {period || p.left != null ? (

@@ -55,12 +55,13 @@ export default function TabLayout() {
         // Ukryty tylko przycisk, nie trasa: `href: null` blokował wejście adresem /panel (odświeżenie strony,
         // link z powiadomienia), bo uprawnienia wczytują się chwilę po starcie.
         title: 'Panel', tabBarButton: staff ? undefined : () => null,
-        tabBarItemStyle: staff ? undefined : { display: 'none' },
+        // `undefined` kasowało tu wspólne zerowe marginesy i „Panel” ucinał się do „Pa…” (zrzut Pawła 19.12.2026)
+        tabBarItemStyle: staff ? { ...item, flexGrow: 1.1 } : { display: 'none' },
         // kolory napisów pasek bierze z aktywnej zakładki — dlatego Panel ma własną „pigułkę”, zawsze wyraźną
         tabBarLabel: ({ focused }) => (
-          <View style={{ backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: small ? 6 : 10, paddingVertical: 4,
+          <View style={{ backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: small ? 4 : 10, paddingVertical: 4,
             borderWidth: 2, borderColor: focused ? C.text : C.accent }}>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.15} style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>Panel</Text>
           </View>
         ),
         tabBarAccessibilityLabel: s.isOwner ? 'Panel właściciela' : 'Panel masażysty',
