@@ -120,7 +120,7 @@ export default function EventsScreen() {
             <View key={e.id} onLayout={(ev) => { tops.current[e.id] = ev.nativeEvent.layout.y; }}>
             <Card>
               <View style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ width: 52, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ minWidth: 52, minHeight: 56, padding: 6, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{d.num}</Text>
                   <Text style={[st.muted, { fontSize: 11, textTransform: 'uppercase' }]}>{d.mon}</Text>
                 </View>

@@ -3,9 +3,10 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, AdminSwitch, as, Btn, Card, Field, ModeBadge, Row, Stepper } from '@/src/admin-ui';
+import { A, AdminSwitch, as, Btn, Card, Field, ModeBadge, Row } from '@/src/admin-ui';
 import { badgeLabel, formatPrice, isBookable, offersVariant, ownServices, setTherapistPrice, setTherapistService, therapistDoes, useCatalog, type Service, type Therapist, type Variant } from '@/src/catalog';
 import { useSession } from '@/src/session';
+import { MinutesInput } from '@/src/time-input';
 import { confirmAsk, notify } from '@/src/ui';
 
 type Run = (p: Promise<unknown>) => Promise<boolean>;
@@ -65,6 +66,7 @@ export default function PriceListScreen() {
           </Card>
         ))}
         {canEdit ? <Btn label="+ Dodaj swój masaż" onPress={() => open('new')} /> : null}
+        <Btn label="Przerwy między masażami ›" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: who ? { id: who } : {} })} />
         {archived.length ? (
           <Card>
             <Text style={as.body}>Archiwum</Text>
@@ -99,6 +101,7 @@ export default function PriceListScreen() {
 }
 
 const toPrice = (text: string) => { const raw = text.trim().replace(',', '.'); return raw === '' ? null : Number(raw); };
+const badMinutes = (m: number) => m < 5 || m > 480;
 const badPrice = (p: number | null) => p != null && (!Number.isFinite(p) || p < 0 || p > 5000);
 
 function VariantRow({ t, v, who, run }: { t: Therapist; v: Variant; who?: string; run: Run }) {
@@ -131,20 +134,25 @@ function VariantRow({ t, v, who, run }: { t: Therapist; v: Variant; who?: string
 // Czas dodany przez masażystę do wspólnego masażu — tylko u niego
 function OwnVariantRow({ sv, v, who, run }: { sv: Service; v: Variant; who?: string; run: Run }) {
   const [text, setText] = useState(v.price == null ? '' : String(v.price));
-  const save = () => {
+  const [minutes, setMinutes] = useState(v.minutes);
+  const changed = minutes !== v.minutes || toPrice(text) !== v.price;
+  const save = async () => {
     const price = toPrice(text);
     if (price == null || badPrice(price)) { notify('Cena', 'Wpisz cenę od 0 do 5000 zł.'); return; }
-    if (price !== v.price) run(ownServices.saveVariant(who, { serviceId: sv.id, variantId: v.id, minutes: v.minutes, price }));
+    if (badMinutes(minutes)) { notify('Czas', 'Wpisz czas od 5 do 480 minut.'); return; }
+    if (await run(ownServices.saveVariant(who, { serviceId: sv.id, variantId: v.id, minutes, price }))) notify('Zapisano', 'Umówione wizyty zostają bez zmian.');
   };
   return (
     <View style={{ borderTopWidth: 1, borderColor: A.line, paddingTop: 8, gap: 6 }}>
       <Row right={<Btn label="Usuń" kind="link" onPress={() => confirmAsk('Usunąć ten czas?', `${sv.name}, ${v.minutes} min. Umówione wizyty zostają.`, 'Usuń', () => run(ownServices.removeVariant(who, sv.id, v.id)))} />}>
-        <Text style={as.body}>{v.minutes} min · mój czas</Text>
+        <Text style={as.body}>Mój czas</Text>
       </Row>
+      <MinutesInput value={minutes} label="Mój czas" inputStyle={as.input} textStyle={as.body} onChange={setMinutes} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <TextInput value={text} onChangeText={setText} onBlur={save} onSubmitEditing={save} keyboardType="decimal-pad" accessibilityLabel={`Cena mojego czasu: ${v.minutes} min`} style={[as.input, { flex: 1 }]} />
+        <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" accessibilityLabel={`Cena mojego czasu: ${v.minutes} min`} style={[as.input, { flex: 1 }]} />
         <Text style={as.body}>zł</Text>
       </View>
+      {changed ? <Btn label="Zapisz czas i cenę" kind="secondary" onPress={save} /> : null}
     </View>
   );
 }
@@ -160,6 +168,7 @@ function SharedExtras({ sv, t, who, run }: { sv: Service; t: Therapist; who?: st
   const saveText = async () => { if (await run(ownServices.saveText(who, { serviceId: sv.id, short, description: desc }))) { setOpen(null); notify('Zapisano', short.trim() || desc.trim() ? 'Klienci zobaczą Twój opis, gdy wybiorą Ciebie.' : 'Wrócił opis Zapiecka.'); } };
   const addTime = async () => {
     const p = toPrice(price);
+    if (badMinutes(minutes)) return notify('Czas', 'Wpisz czas od 5 do 480 minut.');
     if (p == null || badPrice(p)) return notify('Cena', 'Wpisz cenę od 0 do 5000 zł.');
     if (await run(ownServices.saveVariant(who, { serviceId: sv.id, minutes, price: p }))) { setPrice(''); setOpen(null); }
   };
@@ -178,7 +187,8 @@ function SharedExtras({ sv, t, who, run }: { sv: Service; t: Therapist; who?: st
       ) : null}
       {open === 'time' ? (
         <>
-          <Row right={<Stepper label="Mój czas" value={minutes} step={5} min={10} max={240} format={(m) => `${m} min`} onChange={setMinutes} />}><Text style={as.body}>Ile trwa</Text></Row>
+          <Text style={as.body}>Ile trwa</Text>
+          <MinutesInput value={minutes} label="Mój czas" inputStyle={as.input} textStyle={as.body} onChange={setMinutes} />
           <Field label="Cena (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={7} placeholder="np. 190" />
           <Btn label="Dodaj czas" onPress={addTime} />
         </>

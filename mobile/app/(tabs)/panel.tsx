@@ -48,6 +48,7 @@ function TherapistPanel({ name }: { name: string }) {
   const items = [
     { label: 'Mój plan dnia', sub: 'moi klienci: zmień, odwołaj albo wpisz wizytę', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
+    { label: 'Moje przerwy', sub: 'ile czasu potrzebujesz po masażu, także po wybranym zabiegu', to: '/przerwy' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor i tło — tak widzą Cię klienci', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
@@ -81,7 +82,7 @@ function OwnerPanel() {
   useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
-  const { busy, shifts } = useAvailability();
+  const { busy, shifts, rules } = useAvailability();
   const { sauna, events } = useSauna();
   const tonight = sauna?.evenings[0];
   const upcomingEvent = nextEvent(events);
@@ -96,6 +97,7 @@ function OwnerPanel() {
     { label: 'Masaże', sub: `${cat.services.filter((x) => !x.archived && x.visible !== false).length} w ofercie`, to: '/admin/masaze' },
     { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
     { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
+    { label: 'Przerwy i godziny', sub: rules.breakMin ? `${rules.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
   ] as const;
   const tiles0 = [
     { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },

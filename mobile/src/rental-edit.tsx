@@ -35,7 +35,7 @@ export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Ter
           const on = iso === value.day;
           return (
             <Pressable key={iso} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Wynajem ${dayLabel(d)}`} onPress={() => onChange({ ...value, day: iso })}
-              style={{ width: 54, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
+              style={{ minWidth: 54, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1,
                 borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
               <Text style={{ fontSize: 11, color: on ? '#fff' : A.muted }}>{d.dow}</Text>
               <Text style={{ fontSize: 17, fontWeight: '800', color: on ? '#fff' : A.text }}>{d.num}</Text>

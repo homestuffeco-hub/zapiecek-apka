@@ -1,15 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, OwnerGate, Pill, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { catalog, getCatalog, newId, useCatalog, type Therapist } from '@/src/catalog';
+import { TimeInput } from '@/src/time-input';
 import { confirmAsk, notify } from '@/src/ui';
 
 const COLORS = ['#B5712E', '#557366', '#4F6A8F', '#8F4F6A', '#6A8F4F', '#8F7A4F', '#4F8F8A', '#7A4F8F'];
 const WEEK: [number, string][] = [[1, 'Poniedziałek'], [2, 'Wtorek'], [3, 'Środa'], [4, 'Czwartek'], [5, 'Piątek'], [6, 'Sobota'], [0, 'Niedziela']];
 const toMin = (s: string) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
-const pad = (n: number) => String(n).padStart(2, '0');
-const toHM = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 
 const blank = (): Therapist => ({
   id: newId('t'), name: '', bio: '', external: true, active: true, allServices: true, serviceIds: [],
@@ -104,11 +103,11 @@ function AdminTherapistEdit() {
               <View key={d} style={{ gap: 6, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
                 <ToggleRow label={label} hint={h ? `${h[0]}–${h[1]}` : 'wolne'} value={!!h} onChange={(on) => setDay(d, on ? ['10:00', '18:00'] : null)} />
                 {h ? (
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
                     <View style={{ gap: 2 }}><Text style={as.hint}>od</Text>
-                      <Stepper value={toMin(h[0])} step={30} min={360} max={toMin(h[1]) - 30} format={toHM} onChange={(v) => setDay(d, [toHM(v), h[1]])} /></View>
+                      <TimeInput value={h[0]} label={`${label} od`} inputStyle={as.input} onChange={(v) => setDay(d, [v, h[1]])} /></View>
                     <View style={{ gap: 2 }}><Text style={as.hint}>do</Text>
-                      <Stepper value={toMin(h[1])} step={30} min={toMin(h[0]) + 30} max={1380} format={toHM} onChange={(v) => setDay(d, [h[0], toHM(v)])} /></View>
+                      <TimeInput value={h[1]} label={`${label} do`} inputStyle={as.input} onChange={(v) => setDay(d, [h[0], v])} /></View>
                   </View>
                 ) : null}
               </View>
@@ -136,6 +135,7 @@ function AdminTherapistEdit() {
             <Label hint="Zdjęcie, zdjęcie w tle, opis „o mnie” i kolor. Masażysta z kontem zmienia to sam w swoim panelu.">Profil dla klientów</Label>
             <Btn label="Otwórz profil" kind="secondary" onPress={() => router.push({ pathname: '/profil', params: { id: t.id } })} />
             <Btn label="Masaże i ceny tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/cennik', params: { id: t.id } })} />
+            <Btn label="Przerwy tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: { id: t.id } })} />
             <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
               onChange={(v) => { set({ selfManage: v }); catalog.setTherapistSelf(t.id, v).catch((e) => { set({ selfManage: !v }); notify('Nie udało się zapisać', (e as Error).message); }); }} />
             <Btn label="Program dukatów tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })} />

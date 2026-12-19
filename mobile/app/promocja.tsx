@@ -2,7 +2,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { fetchAvailability, reloadAvailability } from '@/src/availability';
+import { fetchAvailability, reloadAvailability, withBreak } from '@/src/availability';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays, useToday } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
@@ -67,7 +67,8 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
   const needEvent = promo.eventMode !== 'none';
   useEffect(() => { if (needEvent) reloadEvents().catch(() => {}).finally(() => setEventsReady(true)); }, [needEvent]);
 
-  const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who).map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
+  const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who).map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }))
+    .map((t) => (avail ? withBreak(t, avail.rules, variant?.id) : t));
   useEffect(() => {
     if (!withMassage) return;
     let on = true;
@@ -100,7 +101,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
 
   // dni wyznaczone przez właściciela, w których jest choć jedna wolna godzina
   const slotsOn = (d: DayItem) => (service && variant && avail && massageDayAllowed(promo, isoDate(d.date))
-    ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts: avail.shifts, busy: avail.busy }) : []);
+    ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts: avail.shifts, busy: avail.busy, stepMin: avail.rules.stepMin, leadMin: avail.rules.leadMin }) : []);
   const byDay = useMemo(() => new Map(DAYS.map((d) => [isoDate(d.date), slotsOn(d)] as const)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [DAYS, service, variant, who, avail, cat, promo]);

@@ -34,3 +34,28 @@ assert.ok(times(run({ th: [gosc], shifts: [rano, popo] })).includes('13:30')); o
 assert.ok(!times(run({ th: [gosc], shifts: [rano, { ...popo, start: t(15) }] })).includes('13:30')); ok('13 przerwa między dyżurami: 13:30 dalej niedostępne');
 assert.ok(times(run({ th: [{ ...staly, id: 'go' }], shifts: [{ id: 'x', therapistId: 'go', start: t(14), end: t(16) }] })).includes('13:30')); ok('14 stałe godziny 10–14 + dyżur 14–16: 13:30 wolne');
 assert.equal(times(run({ th: [gosc], shifts: [{ id: 'n', therapistId: 'go', start: t(20), end: new Date(2026, 11, 6, 0, 0) }] })).split(' ').pop(), '23:00'); ok('15 dyżur do północy: ostatni masaż 60 min o 23:00');
+
+// --- 19.12.2026: przerwa między masażami (0065), przykłady Pawła
+import { breakFor, cancelText, missingBreak, nextAfter, OLD_RULES, readRules } from '../src/massage-rules.ts';
+import { parseHM } from '../src/slots.ts';
+const all = { id: 'st', name: 'Stały', external: false, hours: { 6: ['10:00', '20:00'] }, breakMin: 30 };
+const visit = (from, to, breakMin = 30, id = 'st') => ({ roomId: 'g1', therapistId: id, start: from, end: to, breakMin });
+const after = (list, from) => times(list).split(' ').filter((x) => x >= from)[0];
+assert.equal(after(run({ th: [all], busy: [visit(t(12), t(13, 30))] }), '12:00'), '14:00'); ok('16 masaż 90 min o 12:00 → następny o 14:00');
+assert.equal(after(run({ th: [all], busy: [visit(t(12), t(13))] }), '12:00'), '13:30'); ok('17 masaż 60 min o 12:00 → następny o 13:30');
+assert.ok(!times(run({ th: [all], busy: [visit(t(12), t(13))] })).includes('11:00')); assert.ok(times(run({ th: [all], busy: [visit(t(12), t(13))] })).includes('10:30')); ok('18 przerwa także przed już umówioną wizytą');
+const reiki = { ...all, id: 'ts', hours: { 6: ['10:00', '22:00'] }, breakMin: 60 };
+assert.equal(after(run({ th: [{ ...reiki, breakMin: 30 }], busy: [visit(t(12), t(15), 60, 'ts')] }), '12:00'), '16:00'); ok('19 reiki 3 h i godzina przerwy u innej osoby → następny o 16:00');
+assert.equal(times(run({ th: [reiki], dur: 180, busy: [visit(t(16), t(17), 30, 'ts')] })).split(' ').filter((x) => x < '16:00').pop(), '12:00'); ok('20 reiki przed umówioną wizytą zostawia własną godzinę przerwy');
+assert.ok(times(run({ th: [all], busy: [{ roomId: null, therapistId: 'st', start: t(12), end: t(13) }] })).includes('13:00')); ok('21 urlop i zajęty kalendarz: bez dodatkowej przerwy');
+assert.ok(times(run({ th: [{ ...all, breakMin: 0 }], busy: [visit(t(12), t(13), 0)] })).includes('13:00')); ok('22 przerwa 0 = jeden po drugim (drugi gabinet)');
+assert.equal(times(freeSlots({ day, serviceId: 'x', durationMin: 60, rooms, therapists: [staly], shifts: [], busy: [], now, stepMin: 45 })), '10:00 10:45 11:30 12:15 13:00'); ok('23 własny krok godzin');
+const rules = readRules({ breakMin: 30, stepMin: 30, leadMin: 120, cancelHours: 24, breaks: [{ therapistId: 'a', variantId: null, minutes: 45 }, { therapistId: 'a', variantId: 'v', minutes: 0 }] });
+assert.deepEqual([breakFor(rules, 'a', 'v'), breakFor(rules, 'a', 'x'), breakFor(rules, 'b', 'v')], [0, 45, 30]); ok('24 zabieg → osoba → ogólna; zero też jest ustawieniem');
+assert.deepEqual(readRules(undefined), OLD_RULES); assert.equal(readRules({ stepMin: 0 }).stepMin, 30); ok('25 stara baza: dotychczasowe zachowanie; krok 0 nie zawiesi listy');
+assert.equal(cancelText(rules), 'Bezpłatna zmiana lub odwołanie do 24 h przed wizytą.'); assert.equal(cancelText(OLD_RULES), ''); ok('26 odwołanie: liczba właściciela albo nic');
+assert.equal(nextAfter('12:00', 90, 30), '14:00'); ok('27 przykład przy ustawieniach');
+const dayBusy = [visit(t(12), t(13))];
+assert.deepEqual([missingBreak(dayBusy, 'st', t(13), t(14), 30), missingBreak(dayBusy, 'st', t(11), t(12), 30), missingBreak(dayBusy, 'st', t(13, 30), t(14, 30), 30), missingBreak(dayBusy, 'st', t(12), t(13), 30, t(12)), missingBreak(dayBusy, 'go', t(13), t(14), 30)],
+  ['before', 'after', null, null, null]); ok('28 wpis ręczny: kiedy zapytać o brak przerwy');
+assert.deepEqual(['9:15', '9.15', '915', '9', '24:00', '24:30', '12:60', 'abc', '14:3'].map(parseHM), ['09:15', '09:15', '09:15', '09:00', '24:00', null, null, null, null]); ok('29 godzina wpisana ręcznie');

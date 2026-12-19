@@ -4,9 +4,10 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill, ToggleRow } from '@/src/admin-ui';
-import { fetchAvailability } from '@/src/availability';
+import { fetchAvailability, withBreak } from '@/src/availability';
 import { formatPrice, isBookable, offersVariant, priceFor, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays } from '@/src/clock';
+import { breakFor, missingBreak } from '@/src/massage-rules';
 import { useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -62,8 +63,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const hasAccount = !isNew && p.walkIn !== '1';
   const days = DAYS.some((d) => isoDate(d.date) === day) ? DAYS : [dayOf(day), ...DAYS];
   // podpowiedzi wolnych godzin; każdą inną można wpisać ręcznie
-  const slots = t && minutes && avail ? freeSlots({ day: dayOf(day).date, serviceId: service?.id ?? '', durationMin: minutes, rooms, leadMin: 0, shifts: avail.shifts, busy: avail.busy,
-    therapists: [{ id: t.id, name: t.name, external: t.external, hours: t.hours }] }) : [];
+  const slots = t && minutes && avail ? freeSlots({ day: dayOf(day).date, serviceId: service?.id ?? '', durationMin: minutes, rooms, leadMin: 0, stepMin: avail.rules.stepMin, shifts: avail.shifts, busy: avail.busy,
+    therapists: [withBreak({ id: t.id, name: t.name, external: t.external, hours: t.hours }, avail.rules, variant?.id)] }) : [];
 
   const pickService = (id: string) => {
     const s = services.find((x) => x.id === id);
@@ -88,12 +89,17 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
     const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm.h, hm.m);
     const cost = price.trim() === '' ? null : Number(price.replace(',', '.'));
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 10000)) return notify('Cena', 'Wpisz kwotę od 0 do 10 000 zł.');
+    // przerwa jest dla klientów; tutaj tylko pytamy
+    const ownRow = old ? avail?.busy.find((b) => b.roomId && b.therapistId === t?.id && +b.start === +old) : null;
+    const gap = t && minutes && avail ? missingBreak(avail.busy, t.id, start, new Date(+start + minutes * 60_000), variant || !ownRow ? breakFor(avail.rules, t.id, variant?.id) : ownRow.breakMin ?? 0, old) : null;
+    const gapText = gap === 'before' ? 'Ta wizyta zaczyna się w trakcie przerwy po poprzednim kliencie.' : gap === 'after' ? 'Po tej wizycie zabraknie pełnej przerwy przed następnym klientem.' : '';
     if (isNew) {
       if (!t) return notify('Wybierz masażystę');
       if (!service || !variant) return notify('Wybierz masaż i czas');
       if (name.trim().length < 2) return notify('Wpisz imię klienta');
-      return void run((outside) => addVisit({ therapistId: owner ? t.id : undefined, serviceId: service.id, variantId: variant.id, start, resourceId: room, name: name.trim(), phone: phone.trim(), note: note.trim(),
+      const add = () => void run((outside) => addVisit({ therapistId: owner ? t.id : undefined, serviceId: service.id, variantId: variant.id, start, resourceId: room, name: name.trim(), phone: phone.trim(), note: note.trim(),
         ...(cost == null ? {} : { price: cost }) }, outside), ['Wizyta zapisana', `${name.trim()} · ${formatDateTime(start)}`]);
+      return gap ? confirmAsk('Bez pełnej przerwy', `${gapText}\n\nZapisać mimo to?`, 'Zapisz mimo to', add) : add();
     }
     const oldPrice = p.price ? Number(p.price) : null;
     const e: VisitEdit = {
@@ -108,7 +114,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
     const lines = [e.start ? `Nowy termin: ${formatDateTime(start)}` : null, service && variant ? `Masaż: ${service.name}, ${variant.minutes} min` : null, e.price !== undefined ? `Cena: ${formatPrice(e.price)}` : null,
       e.resourceId ? `Gabinet: ${rooms.find((r) => r.id === room)?.name ?? ''}` : null, e.forName !== undefined ? `Klient: ${e.forName || '—'}` : null, e.phone !== undefined ? `Telefon: ${e.phone || '—'}` : null, e.note !== undefined ? 'Notatka zmieniona' : null].filter(Boolean).join('\n');
     const info = !visible ? '' : !hasAccount ? '\n\nTen klient nie ma konta, więc zadzwoń do niego.' : tell ? '\n\nKlient od razu dostanie wiadomość.' : '\n\nKlient NIE dostanie wiadomości.';
-    confirmAsk('Zapisać zmiany?', lines + info, 'Zapisz', () => run((outside) => editVisit(p.bookingId!, e, { clientNote: tell ? clientNote : '', notify: tell }, outside), ['Zapisano']));
+    const warn = gap && (e.start || e.serviceId) ? `\n\nUwaga: ${gapText}` : '';
+    confirmAsk('Zapisać zmiany?', lines + warn + info, 'Zapisz', () => run((outside) => editVisit(p.bookingId!, e, { clientNote: tell ? clientNote : '', notify: tell }, outside), ['Zapisano']));
   };
   const cancel = () => confirmAsk('Odwołać wizytę?', `${p.what ?? ''}\n\nTermin będzie znowu wolny. ${!hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.'}`, 'Odwołaj wizytę',
     () => run(() => cancelVisit(p.bookingId!, { clientNote: tell ? clientNote : '', notify: tell }), ['Wizyta odwołana']));
@@ -156,7 +163,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
                 const iso = isoDate(d.date), on = iso === day;
                 return (
                   <Pressable key={iso} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={dayLabel(d)} onPress={() => setDay(iso)}
-                    style={{ width: 54, height: 60, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
+                    style={{ minWidth: 54, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? A.accent : A.line, backgroundColor: on ? A.accent : A.card }}>
                     <Text style={{ fontSize: 11, color: on ? '#fff' : A.muted }}>{d.dow}</Text>
                     <Text style={{ fontSize: 17, fontWeight: '800', color: on ? '#fff' : A.text }}>{d.num}</Text>
                     <Text style={{ fontSize: 10, color: on ? '#fff' : A.muted }}>{d.mon}</Text>

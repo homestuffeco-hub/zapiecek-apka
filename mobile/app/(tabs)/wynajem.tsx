@@ -133,7 +133,7 @@ export default function PrivateSaunaScreen() {
                 return (
                   <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}`} accessibilityState={{ selected: on, disabled: none }}
                     disabled={none} onPress={() => { setDayKey(d.key); setTime(null); }}
-                    style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: none ? 0.35 : 1 }}>
+                    style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: none ? 0.35 : 1 }}>
                     <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                     <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
                     <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{none ? 'zajęte' : d.mon}</Text>

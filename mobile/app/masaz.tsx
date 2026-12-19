@@ -1,10 +1,10 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { bookMassage, useAvailability } from '@/src/availability';
+import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
-import { cancelPolicy } from '@/src/mock';
+import { cancelText } from '@/src/massage-rules';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
@@ -22,7 +22,7 @@ export default function MassageScreen() {
   const cat = useCatalog();
   // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
-  const { busy, shifts } = useAvailability();
+  const { busy, shifts, rules } = useAvailability();
   const session = useSession();
   const rooms = roomsOf(cat);
   const [saving, setSaving] = useState(false);
@@ -54,17 +54,17 @@ export default function MassageScreen() {
   const able = doers.filter((t) => !variant || offersVariant(t, variant));
   const pricedBy = who === 'any' ? able : able.filter((t) => t.id === who);
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
-    .map((t) => ({ id: t.id, name: t.name, external: t.external, hours: t.hours }));
+    .map((t) => withBreak({ id: t.id, name: t.name, external: t.external, hours: t.hours }, rules, variant?.id));
   const slotsOn = (d: DayItem) =>
-    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy }) : []);
+    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin }) : []);
   // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
   const autoDay = useMemo(() => DAYS.find((d) => slotsOn(d).length > 0) ?? DAYS[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [DAYS, service, variant, who, shifts, busy, cat]);
+    [DAYS, service, variant, who, shifts, busy, rules, cat]);
   // wybrany dzień mógł wypaść z listy po północy — wtedy znowu pierwszy wolny
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? autoDay;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, cat]);
+  const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, rules, cat]);
   const slot = slots.find((s) => s.time === time) ?? null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
@@ -159,7 +159,7 @@ export default function MassageScreen() {
             const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
             return (
               <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} accessibilityState={{ selected: on, disabled: closed }} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
-                style={{ width: 58, height: 64, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+                style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
                   backgroundColor: on ? C.accent : C.surface, opacity: closed ? 0.35 : 1 }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
@@ -206,7 +206,7 @@ export default function MassageScreen() {
           </View>
         ) : null}
 
-        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelPolicy}</Text>
+        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules)}</Text>
         <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || !healthOk || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>

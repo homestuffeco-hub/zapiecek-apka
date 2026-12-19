@@ -7,6 +7,7 @@ import { useSession } from '@/src/session';
 import { dayLabel, nextDays, worksOn } from '@/src/slots';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
+import { TimeInput } from '@/src/time-input';
 import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
 // „Mój grafik” — dochodzący masażysta sam otwiera dyżury, a klienci od razu widzą te godziny w rezerwacji.
@@ -66,7 +67,7 @@ export default function ScheduleScreen() {
   };
   const add = (f = from, e = to) => run(() => addShift(t.id, at(f), at(e)), 'Nie można dodać dyżuru');
   const remove = (id: string) => run(() => removeShift(id), 'Nie można usunąć dyżuru');
-  const step = (v: number, d: number) => Math.min(23 * 60, Math.max(7 * 60, v + d));
+  const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
   return (
     <View style={st.screen}>
@@ -89,7 +90,7 @@ export default function ScheduleScreen() {
             const works = worksOn(t, d.date, shifts);
             return (
               <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}${works ? ', pracujesz' : ''}`} onPress={() => setIdx(i)}
-                style={{ width: 58, height: 70, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.accent : C.surface }}>
+                style={{ minWidth: 58, minHeight: 70, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: on ? C.accent : C.surface }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: works ? (on ? C.onAccent : C.accent) : 'transparent' }} />
@@ -128,11 +129,8 @@ export default function ScheduleScreen() {
           {([['Od', from, setFrom], ['Do', to, setTo]] as const).map(([label, v, set]) => (
             <View key={label} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ color: C.text, fontWeight: '700', width: 40 }}>{label}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                <Button label="−" variant="ghost" onPress={() => set(step(v, -30))} />
-                <Text style={{ color: C.text, fontSize: 18, fontWeight: '800', width: 60, textAlign: 'center' }}>{fmt(v)}</Text>
-                <Button label="+" variant="ghost" onPress={() => set(step(v, 30))} />
-              </View>
+              <TimeInput value={fmt(v)} label={label} onChange={(t) => set(toMin(t))}
+                inputStyle={{ minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, fontSize: 18, fontWeight: '800', color: C.text, backgroundColor: C.bg }} />
             </View>
           ))}
           <Button label={saving ? 'Zapisuję…' : `Otwórz ${fmt(from)}–${fmt(to)}`} onPress={() => add()} />

@@ -119,7 +119,7 @@ export default function StartScreen() {
             <Text style={st.h2}>Najbliższe wydarzenie</Text>
             <Pressable accessibilityRole="button" onPress={() => router.push(nearestEventHref())}>
               <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <View style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ minWidth: 56, minHeight: 56, padding: 6, borderRadius: 12, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
                   <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>{dayOf(isoDate(next.start)).num}</Text>
                   <Text style={[st.muted, { textTransform: 'uppercase' }]}>{dayOf(isoDate(next.start)).mon}</Text>
                 </View>

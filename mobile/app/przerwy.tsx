@@ -69,7 +69,7 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
         const patch: Partial<Pick<MassageRules, 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours'>> = {};
         for (const k of ruleKeys) { if (k === 'cancelHours') patch.cancelHours = edits[k] === '' ? null : Number(edits[k]); else patch[k] = Number(edits[k]); }
         await saveMassageRules({ ...patch, ...(roomKeys.length ? { rooms: roomKeys.map((r) => ({ id: r.id, bufferMin: Number(edits[`room:${r.id}`]) })) } : {}) });
-        if (roomKeys.length) await reloadCatalog().catch(() => {});
+        if (roomKeys.length) await reloadCatalog(true).catch(() => {});
         done([...ruleKeys, ...roomKeys.map((r) => `room:${r.id}`)]);
       }
       for (const [key, text] of Object.entries(edits).filter(([k]) => k.includes('|'))) {

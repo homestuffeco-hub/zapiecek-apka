@@ -1,17 +1,17 @@
 // Formularz masażu — ten sam u właściciela (Panel → Masaże) i u masażysty („Dodaj swój masaż”, 0058).
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, Pill, Stepper, ToggleRow } from './admin-ui';
+import { A, as, Btn, Card, Field, Label, Pill, ToggleRow } from './admin-ui';
 import { BADGES, newId, useCatalog, type Service } from './catalog';
 import { ServiceCard } from './components';
 import { PhotoEditor } from './photo-editor';
 import { C } from './theme';
+import { MinutesInput } from './time-input';
 
 export const blankService = (categoryId: string | null): Service => ({
   id: newId('s'), categoryId, name: '', short: '', description: '', badge: null, visible: true, photos: [],
   variants: [{ id: newId('v'), minutes: 60, price: null }],
 });
-const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
 
 export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
   s: Service; set: (patch: Partial<Service>) => void; isNew: boolean; onBusy: (busy: boolean) => void;
@@ -36,10 +36,10 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
       </Card>
 
       <Card>
-        <Label hint="Ten sam masaż może mieć kilka czasów, każdy z własną ceną">Czas i cena</Label>
+        <Label hint="Wpisz dowolny czas, od 5 do 480 minut. Ten sam masaż może mieć kilka czasów, każdy z własną ceną">Czas i cena</Label>
         {s.variants.map((v) => (
           <View key={v.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <Stepper value={v.minutes} step={15} min={15} max={240} format={fmtMin} onChange={(minutes) => setVariant(v.id, { minutes })} />
+            <MinutesInput value={v.minutes} label="Czas masażu" inputStyle={as.input} textStyle={as.body} onChange={(minutes) => setVariant(v.id, { minutes })} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 120 }}>
               <TextInput value={priceText[v.id] ?? ''} keyboardType="decimal-pad" placeholder="cena" placeholderTextColor="#A99A8C"
                 accessibilityLabel={`Cena za ${v.minutes} minut`}
@@ -60,7 +60,7 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
         ))}
         <Btn label="+ Dodaj inny czas" kind="link" onPress={() => {
           const last = s.variants[s.variants.length - 1];
-          set({ variants: [...s.variants, { id: newId('v'), minutes: Math.min(240, (last?.minutes ?? 30) + 30), price: null }] });
+          set({ variants: [...s.variants, { id: newId('v'), minutes: Math.min(480, (last?.minutes ?? 30) + 30), price: null }] });
         }} />
         <Text style={as.hint}>Puste pole ceny = klient zobaczy „cena do ustalenia”.</Text>
       </Card>

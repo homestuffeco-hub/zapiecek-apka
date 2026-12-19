@@ -33,7 +33,6 @@ export const initialShifts: Shift[] = [
   { id: 'sh3', therapistId: 't-siergiej', start: at(4, 16, 0), end: at(4, 21, 0) },
 ];
 
-export const cancelPolicy = 'Bezpłatna zmiana lub odwołanie do [X] h przed wizytą.'; // [DO POTWIERDZENIA]
 
 // ---------- SAUNA I WYDARZENIA (tylko tryb przykładowy; prawdziwe dane: src/sauna.ts → baza) ----------
 // Jedno wejście na cały wieczór 17:00–23:00 z dostępem do wszystkiego. Cenę, limit i dni ustawia właściciel w panelu.

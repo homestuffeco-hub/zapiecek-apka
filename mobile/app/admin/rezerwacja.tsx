@@ -6,7 +6,9 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
 import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
+import { useAvailability } from '@/src/availability';
 import { useDays } from '@/src/clock';
+import { missingBreak } from '@/src/massage-rules';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -40,6 +42,8 @@ function EditBooking() {
   const [price, setPrice] = useState(p.price ?? '');
   const rooms = roomsOf(cat);
   const therapists = cat.therapists.filter((t) => t.active);
+  const { busy: taken } = useAvailability();
+  const ownRow = startDate ? taken.find((b) => b.roomId && b.therapistId === p.therapistId && +b.start === +startDate) : undefined;
   const days = massage && !DAYS.some((d) => isoDate(d.date) === day) ? [...DAYS, dayOf(day)] : DAYS;
 
   const save = () => {
@@ -58,6 +62,10 @@ function EditBooking() {
       if (room) edit.resourceId = room;
     } else if (seats !== Number(p.seats ?? 1)) edit.seats = seats;
     if (!Object.keys(edit).length) return notify('Nic nie zmieniono');
+    // przerwa obowiązuje klientów, właściciel dostaje tylko uwagę (dla najbliższych 15 dni, tyle zna aplikacja)
+    const to = edit.providerId ?? p.therapistId;
+    const gap = when && to && ownRow && (edit.start || edit.providerId)
+      ? missingBreak(taken, to, when, new Date(+when + (+ownRow.end - +ownRow.start)), ownRow.breakMin ?? 0, to === p.therapistId ? startDate : null) : null;
     const lines = [
       edit.start ? `Nowy termin: ${formatDateTime(when!)}` : null,
       edit.providerId ? `Masażysta: ${therapists.find((t) => t.id === edit.providerId)?.name ?? ''}` : null,
@@ -65,6 +73,7 @@ function EditBooking() {
       edit.seats ? `Liczba osób: ${edit.seats}` : null,
       edit.forName !== undefined ? `Imię: ${edit.forName || '—'}` : null,
       edit.note !== undefined ? 'Notatka zmieniona' : null,
+      gap ? 'Uwaga: między masażami zabraknie pełnej przerwy.' : null,
     ].filter(Boolean).join('\n');
     confirmAsk('Zapisać zmiany?', `${lines}${p.what ? `\n\n${p.what}` : ''}\n\nKlient dostanie powiadomienie o zmianie terminu lub liczby osób.`, 'Zapisz', async () => {
       setBusy(true);

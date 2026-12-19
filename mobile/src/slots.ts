@@ -1,6 +1,6 @@
 // Liczenie wolnych terminów masażu. Ta sama zasada co w bazie (book_appointment):
 // - gabinet jest zajęty przez czas masażu + czas sprzątania (bufor) po nim,
-// - masażysta jest zajęty tylko przez czas masażu i pracuje w swoich godzinach (availability_rules),
+// - masażysta pracuje w swoich godzinach (availability_rules) i po każdym masażu ma przerwę (0065, src/massage-rules.ts),
 // - termin jest wolny, gdy jest JEDNOCZEŚNIE wolny masażysta (w pracy, robi ten masaż) i wolny gabinet.
 // Baza i tak pilnuje podwójnych rezerwacji — ta funkcja tylko pokazuje klientowi realne wolne godziny.
 
@@ -12,6 +12,7 @@ export type Therapist = {
   external: boolean; // dochodzący
   hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe (stały masażysta); brak dnia = nie pracuje
   services?: string[]; // brak = robi wszystkie masaże
+  breakMin?: number; // przerwa po liczonym teraz masażu
 };
 // Dyżur otwarty przez masażystę na konkretny dzień (tabela provider_shifts).
 export type Shift = { id: string; therapistId: string; start: Date; end: Date };
@@ -19,7 +20,8 @@ export type Shift = { id: string; therapistId: string; start: Date; end: Date };
 //  * masaż: roomId + therapistId (koniec masażu, bez sprzątania — sprzątanie dolicza bufor gabinetu),
 //  * blokada gabinetu: therapistId = null (sprzątanie, wynajem obiektu) — dokładnie ten czas,
 //  * urlop / nieobecność masażysty: roomId = null.
-export type Busy = { roomId: string | null; therapistId: string | null; start: Date; end: Date };
+//  * breakMin: przerwa masażysty po tej wizycie (przy blokadach i urlopach brak).
+export type Busy = { roomId: string | null; therapistId: string | null; start: Date; end: Date; breakMin?: number };
 export type Slot = { time: string; start: Date; roomId: string; therapistId: string };
 
 const toMin = (hhmm: string) => {
@@ -27,6 +29,13 @@ const toMin = (hhmm: string) => {
   return h * 60 + m;
 };
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Godzina wpisana ręcznie: „9:15”, „9.15”, „915”, „9” → „09:15” / „09:00”; niepoprawna → null. 24:00 = koniec dnia. */
+export function parseHM(text: string): string | null {
+  const m = /^(\d{1,2})(?:\s*[:. ]\s*(\d{2}))?$/.exec(text.trim()) ?? /^(\d{1,2})(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2] ?? 0);
+  return min < 60 && (h < 24 || (h === 24 && min === 0)) ? `${pad(h)}:${pad(min)}` : null;
+}
 const addMin = (d: Date, min: number) => new Date(d.getTime() + min * 60_000);
 
 export const doesService = (t: Therapist, serviceId: string) => !t.services || t.services.includes(serviceId);
@@ -87,7 +96,8 @@ export function freeSlots(opts: {
 
     const therapist = staff.find(({ t, windows }) => {
       if (!windows.some(([from, to]) => m >= from && m + durationMin <= to)) return false; // poza jego godzinami
-      return !busy.some((b) => b.therapistId === t.id && b.start < end && start < b.end);
+      // przerwa liczy się między dwoma masażami, w obie strony; urlop i blokada (bez gabinetu) kończą się równo
+      return !busy.some((b) => b.therapistId === t.id && b.start < addMin(end, b.roomId ? t.breakMin ?? 0 : 0) && start < addMin(b.end, b.roomId ? b.breakMin ?? 0 : 0));
     })?.t;
     if (!therapist) continue;
 
