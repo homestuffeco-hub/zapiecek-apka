@@ -3,14 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 19.12.2026 — Przerwa między masażami i własne czasy (przygotowane, jeszcze nie włączone)
+## 19.12.2026 — Przerwa między masażami i własne czasy (włączone)
 
 - **Uwaga Pawła:** po każdym masażu masażysta ma 30 minut przerwy. Masaż 60 min o 12:00 → następny od 13:30, 90 min o 12:00 → następny od 14:00.
 - **Wszystko edytowalne:** Panel → Przerwy i godziny. Paweł ustawia przerwę ogólną, co ile minut pokazywać godziny, wyprzedzenie, sprzątanie gabinetów i godziny bezpłatnego odwołania. Każdy masażysta ma własną przerwę i osobną po wybranym zabiegu (np. reiki 3 h).
 - **Bez szablonów:** długość masażu i godziny pracy wpisuje się z klawiatury (masaż 5–480 minut).
 - Przerwa dotyczy rezerwacji klientów. Paweł i masażysta mogą wpisać wizytę bliżej, aplikacja tylko zapyta.
 - Poprawione przy okazji: ucięte dni w kalendarzu przy dużej czcionce i niewypełnione „[X] h” przy rezerwacji.
-- Technicznie: migracja `0065_massage_breaks.sql`, test `massage_breaks.sql`, ekran `app/przerwy.tsx`, `src/massage-rules.ts`, `src/time-input.tsx`. Najpierw migracja, potem aktualizacja OTA.
+- Technicznie: migracja `0065_massage_breaks.sql`, test `massage_breaks.sql`, ekran `app/przerwy.tsx`, `src/massage-rules.ts`, `src/time-input.tsx`. Migracja na żywo 19.12, aktualizacja na telefony: grupa 7dcae135-2be0-4c40-84ca-1acaf29e512f (powrót: 093d4e36-d390-478d-a46e-1746a7b4fe7f).
 
 ## 19.12.2026 — Cztery poprawki do następnego APK (przygotowane, jeszcze nie wysłane)
 
