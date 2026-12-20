@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 20.12.2026 — Zamknięty dzień blokuje wynajem na wyłączność (migracja 0067, czeka na włączenie)
+
+- **Uwaga Pawła:** 24.12 sauna jest zamknięta w Panelu, a wynajem na wyłączność był dostępny. Teraz dzień zamknięty ręcznie jest w Wynajmie niedostępny przez całą dobę, a prośba na taki dzień jest odrzucana.
+- Dni wolne tylko według stałego grafiku tygodniowego działają jak dotąd. Potwierdzone wynajmy zostają, a Paweł może przyjąć wcześniejszą prośbę mimo zamknięcia.
+- Technicznie: `0067_rental_closed_days.sql`, test `rental_events.sql` 24 ok (bez migracji 3 FAIL), pozostałe testy wynajmu bez błędów. Bez aktualizacji na telefony.
+
 ## 19.12.2026 — Kolory z mandali (migracja 0066 na żywo, aktualizacja na telefony jeszcze niewysłana)
 
 - **Uwaga Pawła:** kolory aplikacji według mandali. W Wyglądzie dochodzą dwie palety: „Mandala” (złoto i błękit na czerni) i „Mandala jasna”. Obecne kolory nikomu się same nie zmienią, Paweł wybiera w Panel → Wygląd.

@@ -34,11 +34,6 @@ select pg_temp.expect_error($q$select rental_quote('{dry,dry}', 4, 0)$q$, 'raz',
 
 \c - tester
 \ir _helpers.sql
--- właściciel zamyka wieczór tego dnia (do prośby o wynajem niepotrzebne od 0055; niżej sprawdzamy zapis na taki wieczór)
-set role authenticated;
-set test.uid = :'OWNER';
-select admin_set_sauna_evening(:'d'::date, false) as closed \gset
-reset role; reset test.uid;
 -- ---------- klient bez logowania ----------
 set role anon;
 select pg_temp.check(jsonb_array_length(app_rental()->'packages') = 3 and app_rental()->>'openFrom' = '10:00', 'cennik widoczny bez logowania (3 pozycje)');
@@ -92,6 +87,11 @@ select pg_temp.check(not (app_rental()->'busy'->0 ? 'name'), 'zajęty termin bez
 select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["jacuzzi"], "people": 2, "date": "%s", "time": "20:00", "name": "Ewa", "phone": "600100300"}')$q$, :'d'),
   'zajęty', 'nakładający się termin — odrzucony');
 reset role;
+-- właściciel zamyka wieczór dopiero teraz: zamknięty dzień nie przyjmuje próśb o wynajem (0067)
+set role authenticated;
+set test.uid = :'OWNER';
+select admin_set_sauna_evening(:'d'::date, false) as closed \gset
+reset role; reset test.uid;
 
 -- wieczór w saunie w czasie wynajmu: zapis niemożliwy
 set role authenticated;
