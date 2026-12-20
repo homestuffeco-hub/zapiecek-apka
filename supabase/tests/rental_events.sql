@@ -57,3 +57,24 @@ select pg_temp.check(t_busy(pg_temp.at(:'d12'::date, '16:00'), pg_temp.at(:'d12'
 select admin_remove_event(:'ev');
 select pg_temp.check(not t_busy(pg_temp.at(:'d5'::date, '16:00'), pg_temp.at(:'d5'::date, '22:00')), 'usunięte wydarzenie zwalnia godziny');
 reset role; reset test.uid;
+
+-- ---------- dzień zamknięty ręcznie w Panelu (0067) ----------
+select ((now() at time zone 'Europe/Warsaw')::date + 8)::text as d8 \gset
+set role authenticated;
+set test.uid = :'OWNER';
+select t_req('dry', :'d8', '11:00')->>'id' as r8 \gset
+select admin_set_sauna_evening(:'d8'::date, false) as closed \gset
+reset role; reset test.uid;
+set role anon;
+select pg_temp.check(t_busy(pg_temp.at(:'d8'::date, '00:00'), pg_temp.at(:'d8'::date + 1, '00:00')), 'zamknięty dzień jest zajęty w całości');
+select pg_temp.expect_error(format('select t_req(%L, %L, %L)', 'dry', :'d8', '18:00'), 'sauna jest zamknięta', 'prośba w godzinach zamkniętego wieczoru - odrzucona');
+select pg_temp.expect_error(format('select t_req(%L, %L, %L)', 'jacuzzi', :'d8', '11:00'), 'sauna jest zamknięta', 'prośba rano w zamkniętym dniu - odrzucona');
+reset role;
+set role authenticated;
+set test.uid = :'OWNER';
+select pg_temp.check(admin_accept_inquiry(:'r8', pg_temp.at(:'d8'::date, '11:00'), pg_temp.at(:'d8'::date, '14:00')) is not null, 'właściciel może przyjąć wcześniejszą prośbę mimo zamknięcia');
+select admin_set_sauna_evening(:'d8'::date, true) as opened \gset
+reset role; reset test.uid;
+set role anon;
+select pg_temp.check((t_req('dry', :'d8', '18:00')->>'id') is not null, 'po otwarciu dnia prośba przechodzi');
+reset role;
