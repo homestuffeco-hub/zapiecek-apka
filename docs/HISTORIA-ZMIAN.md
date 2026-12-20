@@ -3,6 +3,10 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 20.12.2026 — Aktualizacja OTA 1.1.0 wysłana na telefony
+
+- Poszła zmiana z zamkniętym dniem w Wynajmie i palety Mandala (kanał preview, wersja 1.1.0, bez nowego APK, stare logo bez zmian). Grupa OTA: 6acb0fcc-6d7c-479a-9c90-350f275779f1. Poprzednia grupa do wycofania: 5f3464a2-2926-4f26-b0dd-e0d1abb95c80.
+
 ## 20.12.2026 — Zamknięty dzień blokuje wynajem na wyłączność (migracja 0067, włączone)
 
 - **Uwaga Pawła:** 24.12 sauna jest zamknięta w Panelu, a wynajem na wyłączność był dostępny. Teraz dzień zamknięty ręcznie jest w Wynajmie niedostępny przez całą dobę, a prośba na taki dzień jest odrzucana.
