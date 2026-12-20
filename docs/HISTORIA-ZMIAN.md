@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 20.12.2026 — Zamknięty dzień blokuje wynajem na wyłączność (migracja 0067, czeka na włączenie)
+## 20.12.2026 — Zamknięty dzień blokuje wynajem na wyłączność (migracja 0067, włączone)
 
 - **Uwaga Pawła:** 24.12 sauna jest zamknięta w Panelu, a wynajem na wyłączność był dostępny. Teraz dzień zamknięty ręcznie jest w Wynajmie niedostępny przez całą dobę, a prośba na taki dzień jest odrzucana.
 - Dni wolne tylko według stałego grafiku tygodniowego działają jak dotąd. Potwierdzone wynajmy zostają, a Paweł może przyjąć wcześniejszą prośbę mimo zamknięcia.
