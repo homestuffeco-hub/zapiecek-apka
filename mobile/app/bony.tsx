@@ -1,4 +1,5 @@
 import { router, Stack } from 'expo-router';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSession } from '@/src/session';
@@ -11,6 +12,11 @@ const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius
 
 // Bony podarunkowe: oferta (kwota albo usługa), „Moje bony” i dodanie otrzymanego bonu kodem.
 export default function VouchersScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast sklepu, także z linku i powiadomienia
+  return useFeatureOn('bony') ? <VouchersBody /> : <FeatureOff label="Bony podarunkowe" />;
+}
+
+function VouchersBody() {
   const s = useSession();
   const { offers, shop, mine } = useVouchers();
   const [code, setCode] = useState('');

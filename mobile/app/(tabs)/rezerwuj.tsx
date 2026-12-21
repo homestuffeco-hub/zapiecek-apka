@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { routeOn, textOf, useConfig } from '@/src/app-config';
 import { useCatalog } from '@/src/catalog';
 import { Avatar } from '@/src/profile-ui';
 import { C } from '@/src/theme';
@@ -19,14 +20,19 @@ const more = [
 
 export default function BookScreen() {
   const team = useCatalog().therapists.filter((t) => t.active);
+  // nagłówki od właściciela i tylko włączone części (0071): wyłączone karnety, bony, wydarzenia albo wynajem znikają z listy
+  const cfg = useConfig();
+  const T = (key: string) => textOf(cfg, key);
+  const optionsOn = options.filter((o) => routeOn(cfg.features, o.to));
+  const moreOn = more.filter((o) => routeOn(cfg.features, o.to));
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
-        <Text style={st.h1}>Masaż</Text>
+        <Text style={st.h1}>{T('masaz.title')}</Text>
         <Pressable accessibilityRole="button" onPress={() => router.push('/masaz')}
           style={({ pressed }) => [st.card, { backgroundColor: C.accent, borderColor: C.accent }, pressed && { opacity: 0.85 }]}>
-          <Text style={[st.h2, { color: C.onAccent }]}>Zarezerwuj masaż ›</Text>
-          <Text style={{ color: C.onAccent }}>2 gabinety · wybierz masaż, osobę, dzień i godzinę</Text>
+          <Text style={[st.h2, { color: C.onAccent }]}>{T('masaz.cta')}</Text>
+          <Text style={{ color: C.onAccent }}>{T('masaz.ctaHint')}</Text>
         </Pressable>
         {team.length ? (
           <>
@@ -44,15 +50,15 @@ export default function BookScreen() {
             </ScrollView>
           </>
         ) : null}
-        {options.map((o) => (
+        {optionsOn.map((o) => (
           <Pressable key={o.title} accessibilityRole="button" onPress={() => router.push(o.to)}
             style={({ pressed }) => [st.card, pressed && { borderColor: C.accent }]}>
             <Text style={st.h2}>{o.title}</Text>
             <Text style={st.muted}>{o.desc}</Text>
           </Pressable>
         ))}
-        <Text style={[st.h2, { marginTop: 8 }]}>Także w Zapiecku</Text>
-        {more.map((o) => (
+        {moreOn.length ? <Text style={[st.h2, { marginTop: 8 }]}>Także w Zapiecku</Text> : null}
+        {moreOn.map((o) => (
           <Pressable key={o.title} accessibilityRole="button" onPress={() => router.push(o.to)}
             style={({ pressed }) => [st.card, pressed && { borderColor: C.accent }]}>
             <Text style={st.h2}>{o.title}</Text>

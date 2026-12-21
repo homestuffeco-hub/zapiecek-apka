@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
+import { textOf, useConfig } from '@/src/app-config';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -159,6 +160,10 @@ export default function AccountScreen() {
   const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
+  // nagłówek od właściciela i tylko włączone części (0071): wyłączone dukaty, karnety albo bony znikają z Konta
+  const cfg = useConfig();
+  const f = cfg.features;
+  const T = (key: string) => textOf(cfg, key);
   const canSchedule = s.isOwner || !!s.me?.therapistId;
   const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
   const { mine } = useVouchers();
@@ -170,7 +175,7 @@ export default function AccountScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
-        <Text style={st.h1}>Konto</Text>
+        <Text style={st.h1}>{T('konto.title')}</Text>
 
         {live && !s.ready && !s.me ? <Card><Text style={st.muted}>Wczytuję konto…</Text></Card> : null}
         {live && s.ready && !s.me && s.error ? (
@@ -238,7 +243,7 @@ export default function AccountScreen() {
           </Card>
         ) : null}
 
-        {(!live || s.me) && wallet?.rules.enabled ? (
+        {f.dukaty && (!live || s.me) && wallet?.rules.enabled ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Mój portfel — dukaty i karta wizyt" onPress={() => router.push('/portfel')}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
@@ -250,7 +255,7 @@ export default function AccountScreen() {
             </Card>
           </Pressable>
         ) : null}
-        {!live || s.me ? (
+        {f.karnety && (!live || s.me) ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Moje karnety" onPress={() => router.push('/karnety')}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
@@ -261,7 +266,7 @@ export default function AccountScreen() {
             </Card>
           </Pressable>
         ) : null}
-        {!live || s.me ? (
+        {f.bony && (!live || s.me) ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Moje bony" onPress={() => router.push('/bony')}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>

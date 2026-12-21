@@ -1,5 +1,6 @@
 // Ławka (0029): forum gości Zapiecka — działy, najnowsze tematy, zasady, nowy temat.
 import { router, Stack, useFocusEffect } from 'expo-router';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { loadForum, loadTopics, mute, useForum } from '@/src/forum';
@@ -10,6 +11,11 @@ import { C } from '@/src/theme';
 import { Button, Card, Chip, notify, st, TextLink } from '@/src/ui';
 
 export default function ForumScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast forum, także z linku i powiadomienia
+  return useFeatureOn('forum') ? <ForumBody /> : <FeatureOff label="Forum" />;
+}
+
+function ForumBody() {
   const s = useSession();
   const { home, topics, section } = useForum();
   const [rules, setRules] = useState(false);

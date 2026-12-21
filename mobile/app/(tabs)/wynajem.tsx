@@ -1,6 +1,8 @@
 // Sauna na wyłączność (0028): cennik z kartki właściciela, kalkulator ceny na żywo, prośba o termin, „Moje prośby”.
 // Termin potwierdza właściciel (Panel → Zapytania o wynajem) — wtedy baza blokuje strefę saun.
 import { router, useFocusEffect } from 'expo-router';
+import { textOf, useConfig } from '@/src/app-config';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,7 +21,14 @@ const zl = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.',
 const plDay = (d: Date) => d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
 
 export default function PrivateSaunaScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast cennika, także z linku i powiadomienia
+  return useFeatureOn('wynajem') ? <PrivateSaunaBody /> : <FeatureOff label="Sauna na wyłączność" />;
+}
+
+function PrivateSaunaBody() {
   const s = useSession();
+  const cfg = useConfig();
+  const T = (key: string) => textOf(cfg, key);
   const { settings, busy, mine } = useRental();
   const DAYS = useDays(60);
   const [keys, setKeys] = useState<string[]>([]);
@@ -92,7 +101,7 @@ export default function PrivateSaunaScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
-        <Text style={st.h1}>Sauna na wyłączność</Text>
+        <Text style={st.h1}>{T('wynajem.title')}</Text>
         {!settings ? <Text style={st.muted}>Wczytuję cennik…</Text> : !settings.enabled ? (
           <Card><Text style={st.body}>Wynajem sauny na wyłączność jest teraz niedostępny w aplikacji — zadzwoń do nas, chętnie pomożemy.</Text></Card>
         ) : (

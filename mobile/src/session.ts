@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { afterLogin } from './login-memory';
 import { syncTheme } from './appearance';
+import { syncConfig } from './app-config';
 import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
@@ -107,6 +108,7 @@ export async function bootstrap() {
   set({ mode: getMode(), isOwner: ownerFor(getMode(), null) });
   if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); clearContent(); }
   syncTheme().catch(() => {}); // kolory właściciela z bazy (src/appearance.ts)
+  syncConfig().catch(() => {}); // teksty, marka i przełączniki funkcji od właściciela (src/app-config.ts, 0071)
   load = async () => {
     const { isOwner } = await refreshSession();
     try {

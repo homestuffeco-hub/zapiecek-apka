@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { Fragment, useCallback } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { loadHomeLayout, useHomeLayout, type Panel } from '@/src/home';
+import { loadHomeLayout, panelOn, useHomeLayout, type Panel } from '@/src/home';
 import { mediaUrl } from '@/src/media';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isBookable, useCatalog } from '@/src/catalog';
@@ -18,7 +18,8 @@ import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
 import { useWallet } from '@/src/loyalty';
 import { WalletCard } from '@/src/loyalty-ui';
-import { BrandBanner } from '@/src/brand-ui';
+import { BrandBanner, BrandHero } from '@/src/brand-ui';
+import { routeOn, textOf, useConfig } from '@/src/app-config';
 
 const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
@@ -51,6 +52,10 @@ export default function StartScreen() {
   const visit = session.bookings.find((b) => notOver(b));
   const offer = cat.services.filter(isBookable).length;
   const { panels } = useHomeLayout();
+  // teksty i przełączniki funkcji od właściciela (0071): wyłączona funkcja znika ze Startu razem ze skrótami i panelami
+  const cfg = useConfig();
+  const f = cfg.features;
+  const T = (key: string) => textOf(cfg, key);
   // wejście na ekran: świeży układ od właściciela
   useFocusEffect(useCallback(() => { loadHomeLayout(); reloadPromotions(); }, []));
 
@@ -94,7 +99,7 @@ export default function StartScreen() {
       case 'skroty':
         return (
           <View style={st.row}>
-            {shortcuts.map((s) => (
+            {shortcuts.filter((s) => routeOn(f, s.to)).map((s) => (
               <Pressable key={s.label} accessibilityRole="button" onPress={() => router.push(s.to)}
                 style={{ flex: 1, minHeight: 48, backgroundColor: C.surface, borderRadius: 14, paddingVertical: 16, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: C.text, fontSize: 12, fontWeight: '600' }}>{s.label}</Text>
@@ -105,7 +110,7 @@ export default function StartScreen() {
       case 'promocje':
         return (
           <>
-            {promos.list.map((pr) => <PromoCard key={pr.id} p={pr} onPress={() => router.push({ pathname: '/promocja', params: { id: pr.id } })} />)}
+            {(f.promocje ? promos.list : []).map((pr) => <PromoCard key={pr.id} p={pr} onPress={() => router.push({ pathname: '/promocja', params: { id: pr.id } })} />)}
             {posts.slice(0, 3).map((post) => {
               // dotknięcie karty albo przycisku otwiera kartę ze szczegółami; dopiero stamtąd przycisk prowadzi do rezerwacji
               const open = () => router.push({ pathname: '/aktualnosc', params: { id: post.id } });
@@ -150,7 +155,7 @@ export default function StartScreen() {
             {uri ? <Image source={{ uri }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12 }} /> : null}
             <Text style={st.h2}>{p.title}</Text>
             {p.text ? <Text style={st.muted}>{p.text}</Text> : null}
-            {p.button && p.to ? <Button label={p.button} onPress={() => router.push(p.to as '/masaz')} /> : null}
+            {p.button && p.to && routeOn(f, p.to) ? <Button label={p.button} onPress={() => router.push(p.to as '/masaz')} /> : null}
           </Card>
         );
       }
@@ -161,11 +166,12 @@ export default function StartScreen() {
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content}>
         <BrandBanner />
+        <BrandHero />
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View style={{ gap: 2, flex: 1 }}>
-            <Text style={st.muted}>Dzień dobry</Text>
-            <Text style={st.h1}>Witaj w Zapiecku</Text>
-            <Text style={st.muted}>Studzianki · ul. Podgórna 11</Text>
+            <Text style={st.muted}>{T('home.hello')}</Text>
+            <Text style={st.h1}>{T('home.greeting')}</Text>
+            <Text style={st.muted}>{T('home.subtitle')}</Text>
           </View>
           {session.mode === 'demo' || session.me ? (
             <Pressable accessibilityRole="button" accessibilityLabel={unread ? `Wiadomości: ${unread} nowe` : 'Wiadomości'} onPress={() => router.push('/wiadomosci')}
@@ -188,7 +194,7 @@ export default function StartScreen() {
           </Card>
         ) : null}
 
-        {panels.filter((p) => !p.hidden).map((p) => <Fragment key={p.id}>{renderPanel(p)}</Fragment>)}
+        {panels.filter((p) => !p.hidden && panelOn(f, p.id)).map((p) => <Fragment key={p.id}>{renderPanel(p)}</Fragment>)}
       </ScrollView>
     </SafeAreaView>
   );

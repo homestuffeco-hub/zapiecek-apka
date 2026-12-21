@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LayoutAnimation, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { A, as, Btn, Card, Field, ModeBadge, TileGrid } from '@/src/admin-ui';
+import { routeOn, useConfig } from '@/src/app-config';
 import { applyLayout, EMPTY_LAYOUT, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, ownerTiles, PANEL_LAYOUT_KEY, PANEL_STORE_KEY, parseLayout, parseSaved, togglePin, waitingLabel, type GroupId, type OpenState, type PanelLayout, type PanelTile } from '@/src/panel-layout';
 import { useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
@@ -90,6 +91,8 @@ function OwnerPanel() {
   // własny układ kafelków (przypięte na górze, kolejność w grupie) — też zapamiętany na tym telefonie; `editing` = tryb „Ułóż”
   const [layout, setLayout] = useState<PanelLayout>(EMPTY_LAYOUT);
   const [editing, setEditing] = useState(false);
+  // wyłączone funkcje (0071) chowają też swoje kafelki; włączyć je z powrotem można w „Funkcje aplikacji”
+  const cfg = useConfig();
   // przy każdym wejściu w Panel: świeże liczniki, a grupa, w której coś czeka, znowu otwiera się sama
   useFocusEffect(useCallback(() => {
     setTouched(new Set());
@@ -127,7 +130,7 @@ function OwnerPanel() {
     passes: po ? { pending: po.pending, active: po.active } : null,
     sauna: sauna ? { price: sauna.price, capacity: sauna.capacity } : null,
     events: events.length, posts: posts.length, articles: articles.length,
-  }), layout);
+  }).filter((x) => routeOn(cfg.features, x.to)), layout);
   const searching = query.trim().length > 0;
   const groups = groupTiles(searching ? filterTiles(tiles, query) : tiles);
   const toggle = (id: GroupId, open: boolean) => {

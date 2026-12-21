@@ -1,5 +1,6 @@
 // Mój portfel: dukaty (saldo, ważność, historia), karta wizyt, trwające kampanie, polecanie znajomych, urodziny, zasady programu.
 import { router, Stack } from 'expo-router';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { ScrollView, Share, Text, TextInput, View } from 'react-native';
 import { claimReferral, dukaty, ENTRY_LABEL, KIND_LABEL, loadWallet, mult, plDate, referralShareText, setBirthDate, useWallet, zl, type WalletEntry } from '@/src/loyalty';
@@ -28,6 +29,11 @@ function EntryRow({ e }: { e: WalletEntry }) {
 }
 
 export default function WalletScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast portfela, także z linku i powiadomienia
+  return useFeatureOn('dukaty') ? <WalletBody /> : <FeatureOff label="Mój portfel" />;
+}
+
+function WalletBody() {
   const s = useSession();
   const w = useWallet();
   const [code, setCode] = useState('');

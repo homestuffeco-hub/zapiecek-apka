@@ -1,6 +1,7 @@
 // Układ ekranu Start ustawiany przez właściciela (app_home_layout / admin_save_home_layout, migracja 0037).
 // Gdy baza nie odpowiada albo nie ma jeszcze układu — kolejność domyślna.
 import { useSyncExternalStore } from 'react';
+import type { FeatureKey, Features } from './app-config';
 import { call, getMode } from './backend';
 
 export const PANEL_TARGETS = [
@@ -38,6 +39,10 @@ export const BUILTIN = [
 ] as const;
 
 export const isCustom = (id: string) => id.startsWith('wlasny-');
+
+// Panele wbudowane należące do funkcji, które właściciel może wyłączyć (0071): wyłączona = panel znika ze Startu.
+const PANEL_FEATURE: Record<string, FeatureKey> = { wydarzenia: 'wydarzenia', wylacznosc: 'wynajem', portfel: 'dukaty' };
+export const panelOn = (features: Features, id: string): boolean => { const k = PANEL_FEATURE[id]; return k ? features[k] : true; };
 export const panelName = (p: Panel) => BUILTIN.find((b) => b.id === p.id)?.name ?? (p.title?.trim() || 'Nowy panel');
 export const newPanel = (): Panel => ({ id: `wlasny-${Date.now().toString(36)}`, title: '', text: '', button: '', image: null, to: null });
 

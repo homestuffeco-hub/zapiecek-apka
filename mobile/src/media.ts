@@ -9,18 +9,22 @@ import { SUPABASE_URL } from './config';
 export const mediaUrl = (path?: string | null) => (path ? `${SUPABASE_URL}/storage/v1/object/public/media/${path}` : null);
 export const canUpload = () => getMode() === 'live' && !!getSupabase();
 
-type Kind = 'photo' | 'cover';
-const SIZE: Record<Kind, number> = { photo: 600, cover: 1400 };
+// photo = kwadrat (avatar), cover = 16:9 (tło, zdjęcie na Start), logo = szerokie 8:3 (baner logo, 0071)
+type Kind = 'photo' | 'cover' | 'logo';
+const SIZE: Record<Kind, number> = { photo: 600, cover: 1400, logo: 1200 };
+const ASPECT: Record<Kind, [number, number]> = { photo: [1, 1], cover: [16, 9], logo: [8, 3] };
 
 // Wybór zdjęcia z galerii (z kadrowaniem), zmniejszenie do rozsądnego rozmiaru i wysyłka.
 // Zwraca ścieżkę pliku albo null, gdy ktoś zrezygnował.
 export const pickAndUploadProviderImage = (providerId: string, kind: Kind) => pickAndUpload(`providers/${providerId}`, kind);
 // Zdjęcia właściciela na ekrany aplikacji (kosz „media”, folder site/ — zapis tylko dla właściciela).
 export const pickAndUploadSiteImage = (folder: string) => pickAndUpload(`site/${folder}`, 'cover');
+// Marka (Panel → Marka i logo): własne logo (szerokie) albo zdjęcie na Start (16:9) — folder site/marka.
+export const pickAndUploadBrandImage = (kind: 'logo' | 'cover') => pickAndUpload('site/marka', kind);
 
 async function pickAndUpload(dir: string, kind: Kind): Promise<string | null> {
   if (!canUpload()) throw new ApiError('Zdjęcia dodasz w aplikacji na telefonie (po zalogowaniu).', 'demo');
-  const res = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: kind === 'photo' ? [1, 1] : [16, 9], quality: 1 });
+  const res = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: ASPECT[kind], quality: 1 });
   if (res.canceled || !res.assets?.[0]) return null;
   const ctx = ImageManipulator.manipulate(res.assets[0].uri);
   if ((res.assets[0].width ?? 0) > SIZE[kind]) ctx.resize({ width: SIZE[kind] });

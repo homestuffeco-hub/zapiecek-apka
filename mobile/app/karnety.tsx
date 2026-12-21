@@ -1,4 +1,5 @@
 import { router, Stack } from 'expo-router';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PassRow } from '@/src/pass-ui';
@@ -10,6 +11,11 @@ import { money } from '@/src/vouchers';
 
 // Karnety: płacisz z góry za kilka wejść (taniej), potem rezerwujesz w aplikacji jednym dotknięciem „Zapłać karnetem”.
 export default function PassesScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast sklepu, także z linku i powiadomienia
+  return useFeatureOn('karnety') ? <PassesBody /> : <FeatureOff label="Karnety" />;
+}
+
+function PassesBody() {
   const s = useSession();
   const { offers, orderable, transfer, mine } = usePasses();
   const [open, setOpen] = useState<string | null>(null);

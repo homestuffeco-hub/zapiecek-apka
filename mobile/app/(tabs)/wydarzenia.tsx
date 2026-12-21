@@ -1,4 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { textOf, useConfig } from '@/src/app-config';
+import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +23,14 @@ const leftText = (e: SaunaEvent) =>
     : seatsNote(e) ?? `${plural(e.left, 'Został', 'Zostały', 'Zostało')} ${e.left} z ${e.capacity} ${plural(e.capacity, 'biletu', 'biletów', 'biletów')}`;
 
 export default function EventsScreen() {
+  // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast listy, także z linku i powiadomienia
+  return useFeatureOn('wydarzenia') ? <EventsBody /> : <FeatureOff label="Wydarzenia saunowe" />;
+}
+
+function EventsBody() {
   const { events, types, loaded } = useSauna();
+  const cfg = useConfig();
+  const T = (key: string) => textOf(cfg, key);
   const session = useSession();
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -96,8 +105,8 @@ export default function EventsScreen() {
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView ref={scroll} contentContainerStyle={st.content}>
-        <Text style={st.h1}>Wydarzenia saunowe</Text>
-        <Text style={st.muted}>Noce saunowe, ceremonie, warsztaty — zarezerwuj miejsce</Text>
+        <Text style={st.h1}>{T('wydarzenia.title')}</Text>
+        <Text style={st.muted}>{T('wydarzenia.intro')}</Text>
         {usedTypes.length > 1 ? (
           <View style={st.wrap}>
             <Chip label="Wszystkie" selected={filter === 'all'} onPress={() => setFilter('all')} />

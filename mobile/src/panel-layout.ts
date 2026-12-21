@@ -58,6 +58,9 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'tresci', label: 'Ekran główny', sub: 'kolejność i własne panele', to: '/admin/panele' },
     { group: 'tresci', label: 'Opis sauny', sub: 'tekst i zdjęcia', to: '/admin/o-saunie' },
     { group: 'tresci', label: 'Wygląd', sub: 'kolory aplikacji', to: '/admin/wyglad' },
+    { group: 'tresci', label: 'Marka i logo', sub: 'nazwa, logo, zdjęcie Startu', to: '/admin/marka' },
+    { group: 'tresci', label: 'Teksty aplikacji', sub: 'zakładki, powitanie, napisy', to: '/admin/teksty' },
+    { group: 'tresci', label: 'Funkcje aplikacji', sub: 'włącz albo wyłącz części', to: '/admin/funkcje' },
   ];
 }
 
