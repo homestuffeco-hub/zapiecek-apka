@@ -4,6 +4,9 @@
 //   node tools/gate.mjs          pełna bramka: typecheck, testy, zgodność bibliotek, eksport na Androida
 //   node tools/gate.mjs --fast   szybka pętla: tylko typecheck i testy
 //   node tools/gate.mjs --json   wynik jako JSON na stdout (dla innych narzędzi)
+//   --strict-deps                niezgodne wersje bibliotek (expo install --check) blokują zamiast ostrzegać;
+//                                używaj przed nowym APK, bo aktualizacja bibliotek zmienia kod natywny
+//   --strict-lint                ostrzeżenia lintu blokują (gdy jest eslint.config.*)
 //
 // Działa z dowolnego folderu (ścieżki liczy od mobile/). Bez bash, bez npx: woła node i lokalne binarki.
 // Wynik zapisuje w mobile/.expo/gate-pass.json; strażnik wysyłki (hook-release-guard.mjs) wymaga
@@ -17,6 +20,7 @@ const args = new Set(process.argv.slice(2));
 const fast = args.has('--fast');
 const asJson = args.has('--json');
 const strictLint = args.has('--strict-lint');
+const strictDeps = args.has('--strict-deps');
 const mode = fast ? 'fast' : 'full';
 const steps = [];
 const say = (s) => { if (!asJson) process.stdout.write(s + '\n'); };
@@ -71,11 +75,12 @@ if (hasEslint) {
 }
 
 if (!fast) {
-  // 4. Biblioteki zgodne z Expo SDK
+  // 4. Biblioteki zgodne z Expo SDK. Domyślnie ostrzeżenie: łatki React Native i expo-updates zmieniają
+  //    kod natywny, więc aktualizujemy je razem z nowym APK (`npx expo install --fix`), nie przed OTA.
   step('biblioteki: expo install --check', () => {
     const r = exec([expoCli, 'install', '--check']);
-    return { ok: r.status === 0, detail: tail(r.out, 25) };
-  });
+    return { ok: r.status === 0, detail: tail(r.out, 25) + (strictDeps ? '' : '\n  (ostrzeżenie: aktualizacja przy następnym APK; blokada przez --strict-deps)') };
+  }, { soft: !strictDeps });
 
   // 5. Paczka na Androida kompiluje się w całości (to, co dostają telefony przez OTA)
   step('eksport: expo export --platform android', () => {
@@ -95,7 +100,9 @@ writeMarker(summary);
 if (asJson) {
   process.stdout.write(JSON.stringify({ ...summary, failed: failed.map((s) => ({ name: s.name, detail: s.detail })) }, null, 2) + '\n');
 } else {
+  const warned = steps.filter((s) => s.state === 'UWAGA');
   say(`\nRESULT: ${result}${failed.length ? ` (${failed.length} ${failed.length === 1 ? 'krok padł' : 'kroki padły'}: ${failed.map((s) => s.name).join('; ')})` : ''} [${mode}]`);
+  if (warned.length) say(`UWAGA: ${warned.map((s) => s.name).join('; ')}. Nie blokuje, ale wraca przy każdym przebiegu.`);
   if (result === 'PASS' && fast) say('Uwaga: to była szybka bramka. Przed wysyłką na telefony uruchom pełną: node tools/gate.mjs');
 }
 process.exit(failed.length ? 1 : 0);

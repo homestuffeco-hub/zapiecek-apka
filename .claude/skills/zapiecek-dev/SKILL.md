@@ -35,7 +35,7 @@ Wynik bramki leży w `mobile/.expo/gate-pass.json` (poza gitem). Hooki są w `.c
 - **Wyścig efektów:** `useEffect` z `await` bez flagi `cancelled` nadpisuje nowszy stan starszym. Każdy taki efekt ma sprzątanie w `return`.
 - **Cisza zamiast błędu:** obietnica bez `catch`; użytkownik czeka bez końca. Każde `call()` do bazy ma `try/catch` i `notify('Nie udało się…', e.message)`.
 - **Timer albo subskrypcja bez sprzątania** w `return` efektu: wycieki i podwójne zapisy.
-- **`expo install --check` czerwony:** biblioteki niezgodne z SDK 58. Naprawa `npx expo install --fix`, nie ręcznie w `package.json`.
+- **`expo install --check` z uwagą:** biblioteki mają nowsze wersje w SDK 58. W bramce to tylko ostrzeżenie, bo łatki React Native i expo-updates zmieniają kod natywny. Aktualizuj je razem z nowym APK: `npx expo install --fix`, potem bramka `node tools/gate.mjs --strict-deps`, build, próba na telefonie budującego. Nigdy ręcznie w `package.json` i nigdy przed samą OTA.
 - **Komponent z `TextInput` zdefiniowany w środku innego komponentu** gubi klawiaturę po każdej literze.
 - **`await import(…)`** psuje podgląd na claude.ai; importuj na górze pliku.
 - **Kolor wpisany na sztywno** zamiast tokenu `C` (klient) albo `A` (Panel).
