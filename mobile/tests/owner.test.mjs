@@ -46,3 +46,25 @@ assert.equal(agenda.owner, true); assert.ok(agenda.tasks.length >= 1); ok('15 pl
 const tomorrow = isoDate(new Date(Date.now() + 86_400_000));
 const a2 = await o.loadAgenda(tomorrow);
 assert.ok(a2.massages.length >= 1 && a2.massages[0].client === 'Przykładowy klient'); ok('16 plan dnia: przykładowe masaże jutro');
+
+// 0068: usuwanie starych zapytań (uwaga Pawła nr 33) — zamknięte i minione znikają z listy, aktywne zostają
+await o.reloadInquiries();
+const anna = st().inquiries.find((x) => x.status === 'new');
+assert.equal(o.canHideInquiry(anna), false); assert.equal(o.canHideInquiry(st().inquiries.find((x) => x.id === q.id)), true);
+ok('17 usunąć można odwołane, nowego nie');
+await assert.rejects(o.hideInquiry(anna.id), /Najpierw odrzuć albo odwołaj/); ok('18 aktywnego nie usuniesz');
+await o.hideInquiry(q.id);
+assert.ok(!st().inquiries.some((x) => x.id === q.id) && st().inquiries.some((x) => x.id === anna.id)); ok('19 usunięte znika z listy, reszta zostaje');
+for (const name of ['Odrzucony Klient', 'Miniony Wynajem', 'Nowy Klient']) {
+  await o.submitInquiry({ name, company: '', phone: '600 100 200', email: '', people: '', when: '', message: '' });
+}
+await o.reloadInquiries();
+const byName = (n) => st().inquiries.find((x) => x.name === n);
+await o.updateInquiry(byName('Odrzucony Klient').id, { status: 'rejected' });
+const past = new Date(Date.now() - 2 * 86_400_000);
+await o.acceptInquiry(byName('Miniony Wynajem').id, past, new Date(+past + 3 * 3_600_000), null);
+assert.equal(o.canHideInquiry(byName('Miniony Wynajem')), true); assert.equal(o.canHideInquiry(byName('Nowy Klient')), false);
+ok('20 przyjęty wynajem z minionym terminem można usunąć');
+assert.equal(await o.hideClosedInquiries(), 2);
+assert.deepEqual(st().inquiries.map((x) => x.name).sort(), ['Anna Nowak', 'Nowy Klient']); ok('21 „Usuń wszystkie zamknięte”: liczba i lista');
+assert.equal(await o.hideClosedInquiries(), 0); ok('22 drugi raz nic do usunięcia');

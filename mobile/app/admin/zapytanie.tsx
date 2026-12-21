@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
-import { acceptInquiry, cancelRental, editRental, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus, type RentalEdit } from '@/src/owner';
+import { acceptInquiry, canHideInquiry, cancelRental, editRental, hideInquiry, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus, type RentalEdit } from '@/src/owner';
 import { RentalEditForm, TermPicker, termDates, termOf, type Term } from '@/src/rental-edit';
 import { loadRentalMessages, type RentalMessageKey, type RentalMessages } from '@/src/rental-messages';
 import { dayLabel, dayOf, formatDateTime, isoDate, timeRange } from '@/src/slots';
@@ -98,6 +98,11 @@ function AdminInquiry() {
     confirmAsk('Zmienić wynajem?', `Nowe dane zobaczysz od razu w planie dnia.${visible ? tells('changed') : ''}`, 'Zmień',
       () => run(async () => { await editRental(q.id, patch, choice); clearChoice(); setEditing(false); }, ['Wynajem zmieniony', visible ? told('changed') : undefined]));
   };
+  // po usunięciu zapytania nie ma już na liście, więc wracamy do listy
+  const remove = () => confirmAsk('Usunąć zapytanie?', 'Zniknie z listy w Panelu. Nie da się tego cofnąć w aplikacji.', 'Usuń', async () => {
+    setBusy(true);
+    try { await hideInquiry(q.id); router.back(); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); setBusy(false); }
+  });
 
   return (
     <View style={as.screen}>
@@ -170,6 +175,8 @@ function AdminInquiry() {
           </Card>
         ) : null}
 
+        {/* 0068: zamknięte i minione można usunąć z listy; aktywne najpierw odrzuć albo odwołaj */}
+        {canHideInquiry(q) ? <Btn label={busy ? 'Chwileczkę…' : 'Usuń zapytanie'} kind="danger" onPress={remove} disabled={busy} /> : null}
         <Btn label="Wróć do listy" kind="secondary" onPress={() => router.back()} />
       </ScrollView>
     </View>

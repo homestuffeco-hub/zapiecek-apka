@@ -191,7 +191,7 @@ export async function submitInquiry(f: InquiryForm) {
   if (isDemo()) {
     if (f.name.trim().length < 2) throw new ApiError('Wpisz imię i nazwisko.');
     if (!f.phone.trim() && !f.email.trim()) throw new ApiError('Podaj telefon albo e-mail — inaczej nie odpowiemy.');
-    demoInquiries().unshift({ id: `q-${Date.now().toString(36)}`, status: 'new', name: f.name.trim(), company: f.company.trim() || null,
+    demoInquiries().unshift({ id: `q-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, status: 'new', name: f.name.trim(), company: f.company.trim() || null,
       phone: f.phone.trim() || null, email: f.email.trim().toLowerCase() || null, people: f.people.trim() ? Number(f.people) : null,
       when: f.when.trim() || null, message: f.message.trim() || null, ownerNote: null, price: null, start: null, end: null, bookingId: null,
       createdAt: new Date().toISOString(), kind: 'venue', packages: [], quote: null, whisks: null, hasAccount: false });
@@ -258,6 +258,40 @@ export async function cancelRental(id: string, tell: ClientTell = {}) {
     await call('admin_cancel_rental', { p_id: id, ...tellArgs(tell) });
   }
   await reloadInquiries();
+}
+
+// 0068 (uwaga Pawła nr 33): „Usuń” chowa zapytanie z listy w Panelu, wiersz zostaje w bazie (kalendarz, wiadomości).
+// Można usunąć odrzucone, odwołane i przyjęte, których termin już minął; aktywne trzeba najpierw odrzucić albo odwołać.
+export const canHideInquiry = (q: Inquiry, now = new Date()) =>
+  q.status === 'rejected' || q.status === 'cancelled' || (q.status === 'accepted' && q.end != null && +q.end <= +now);
+const dropInquiries = (gone: (q: Inquiry) => boolean) => set({ inquiries: state.inquiries.filter((x) => !gone(x)) });
+
+export async function hideInquiry(id: string) {
+  if (isDemo()) {
+    const q = demoInquiries().find((x) => x.id === id);
+    if (!q) throw new ApiError('Nie ma takiego zapytania.');
+    if (!canHideInquiry(q)) throw new ApiError('Najpierw odrzuć albo odwołaj to zapytanie.');
+    demoInquiryList = demoInquiries().filter((x) => x.id !== id);
+  } else {
+    await call('admin_hide_inquiry', { p_id: id });
+  }
+  dropInquiries((x) => x.id === id); // karta znika od razu, lista z bazy zaraz potem
+  await reloadInquiries();
+}
+
+// „Usuń wszystkie zamknięte”: zwraca, ile zapytań zniknęło z listy.
+export async function hideClosedInquiries(): Promise<number> {
+  let n: number;
+  if (isDemo()) {
+    const now = new Date();
+    n = demoInquiries().filter((x) => canHideInquiry(x, now)).length;
+    demoInquiryList = demoInquiries().filter((x) => !canHideInquiry(x, now));
+  } else {
+    n = Number((await call<number>('admin_hide_closed_inquiries')) ?? 0);
+  }
+  if (n > 0) dropInquiries((x) => canHideInquiry(x));
+  await reloadInquiries();
+  return n;
 }
 
 // ---------- tryb przykładowy ----------

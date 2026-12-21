@@ -1,14 +1,20 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
-import { INQUIRY_STATUS, reloadInquiries, useOwner, type Inquiry } from '@/src/owner';
+import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { canHideInquiry, hideClosedInquiries, hideInquiry, INQUIRY_STATUS, reloadInquiries, useOwner, type Inquiry } from '@/src/owner';
+import { plural } from '@/src/plural';
 import { formatDateTime, timeRange } from '@/src/slots';
+import { confirmAsk, notify } from '@/src/ui';
 
 type Filter = 'all' | 'new' | 'offer_sent' | 'accepted' | 'closed';
 const FILTERS: [Filter, string][] = [['all', 'Wszystkie'], ['new', 'Nowe'], ['offer_sent', 'Oferta wysłana'], ['accepted', 'Przyjęte'], ['closed', 'Zamknięte']];
-const statusColor = (q: Inquiry) =>
-  q.status === 'new' ? A.danger : q.status === 'accepted' ? A.ok : q.status === 'offer_sent' ? A.accent : A.muted;
+// przyjęty wynajem, który już się odbył, jest też „zamknięty” i można go usunąć (0068)
+const over = (q: Inquiry, now: Date) => q.status === 'accepted' && canHideInquiry(q, now);
+const statusColor = (q: Inquiry, now: Date) =>
+  q.status === 'new' ? A.danger : over(q, now) ? A.muted : q.status === 'accepted' ? A.ok : q.status === 'offer_sent' ? A.accent : A.muted;
+const statusText = (q: Inquiry, now: Date) => (over(q, now) ? 'Przyjęte — termin minął' : INQUIRY_STATUS[q.status]);
+const count = (n: number) => `${n} ${plural(n, 'zapytanie', 'zapytania', 'zapytań')}`;
 
 // Zapytania o wynajem całego obiektu.
 export default function AdminInquiriesScreen() {
@@ -19,8 +25,20 @@ function AdminInquiries() {
   const { inquiries, inquiriesLoaded } = useOwner();
   const [filter, setFilter] = useState<Filter>('all');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => { reloadInquiries().catch((e) => setError((e as Error).message)); }, []);
-  const shown = inquiries.filter((q) => filter === 'all' || (filter === 'closed' ? q.status === 'rejected' || q.status === 'cancelled' : q.status === filter));
+  const now = new Date();
+  const shown = inquiries.filter((q) => filter === 'all' || (filter === 'closed' ? canHideInquiry(q, now) : q.status === filter));
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); } finally { setBusy(false); }
+  };
+  const remove = (q: Inquiry) =>
+    confirmAsk('Usunąć zapytanie?', 'Zniknie z listy w Panelu. Nie da się tego cofnąć w aplikacji.', 'Usuń', () => run(() => hideInquiry(q.id)));
+  const removeAll = () =>
+    confirmAsk(`Usunąć ${count(shown.length)}?`, 'Znikną z listy w Panelu odrzucone, odwołane i wynajmy, które już się odbyły. Nie da się tego cofnąć w aplikacji.',
+      'Usuń wszystkie', () => run(hideClosedInquiries));
 
   return (
     <View style={as.screen}>
@@ -34,20 +52,29 @@ function AdminInquiries() {
         </View>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!inquiriesLoaded && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
+        {filter === 'closed' && shown.length ? (
+          <Btn kind="danger" label={busy ? 'Usuwam…' : `Usuń wszystkie zamknięte (${shown.length})`} onPress={removeAll} disabled={busy}
+            accessibilityLabel={`Usuń wszystkie zamknięte: ${count(shown.length)}`} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: A.danger }} />
+        ) : null}
         {inquiriesLoaded && !shown.length ? <Text style={as.hint}>Brak zapytań{filter === 'all' ? ' — gdy ktoś wyśle formularz, zobaczysz je tutaj.' : ' w tej grupie.'}</Text> : null}
         {shown.map((q) => (
-          <Pressable key={q.id} accessibilityRole="button" accessibilityLabel={`Zapytanie: ${q.company ?? q.name}`}
-            onPress={() => router.push({ pathname: '/admin/zapytanie', params: { id: q.id } })}>
-            <Card style={{ gap: 4, paddingVertical: 10 }}>
-              <Text style={[as.hint, { color: statusColor(q), fontWeight: '700' }]}>{INQUIRY_STATUS[q.status]}</Text>
+          <Card key={q.id} style={{ gap: 4, paddingVertical: 10 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Zapytanie: ${q.company ?? q.name}`} style={{ gap: 4 }}
+              onPress={() => router.push({ pathname: '/admin/zapytanie', params: { id: q.id } })}>
+              <Text style={[as.hint, { color: statusColor(q, now), fontWeight: '700' }]}>{statusText(q, now)}</Text>
               {q.kind === 'sauna' ? <Text style={[as.hint, { color: A.accent, fontWeight: '800' }]}>🔥 Sauna na wyłączność{q.quote != null ? ` · ${q.quote} zł` : ''}</Text> : null}
               <Text style={[as.body, { fontWeight: '700' }]}>{q.company ? `${q.company} · ${q.name}` : q.name}</Text>
               <Text style={as.hint}>
                 {[q.people ? `${q.people} os.` : null, q.status === 'accepted' && q.start && q.end ? `${formatDateTime(q.start)} (${timeRange(q.start, q.end)})` : q.when,
                   q.createdAt ? `wysłane ${formatDateTime(new Date(q.createdAt))}` : null].filter(Boolean).join(' · ')}
               </Text>
-            </Card>
-          </Pressable>
+            </Pressable>
+            {/* aktywne (nowe, z ofertą, przyjęte z przyszłym terminem) trzeba najpierw odrzucić albo odwołać, więc bez „Usuń” */}
+            {canHideInquiry(q, now) ? (
+              <Btn kind="danger" label="Usuń" onPress={() => remove(q)} disabled={busy} accessibilityLabel={`Usuń zapytanie: ${q.company ?? q.name}`}
+                style={{ alignSelf: 'flex-start', minHeight: 48, minWidth: 48, paddingHorizontal: 4 }} />
+            ) : null}
+          </Card>
         ))}
         <View style={{ height: 8 }} />
       </ScrollView>

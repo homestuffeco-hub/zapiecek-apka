@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Usuwanie starych zapytań o wynajem (w kodzie, migracja 0068 jeszcze nie na żywo)
+
+- **Uwaga Pawła nr 33:** w Panelu → Zapytania o wynajem przy odrzuconych, odwołanych i przyjętych, które już się odbyły, jest czerwone „Usuń” (z pytaniem przed usunięciem). W filtrze „Zamknięte” nad listą jest „Usuń wszystkie zamknięte (liczba)”; ten filtr pokazuje teraz też wynajmy, których termin minął („Przyjęte — termin minął”). To samo „Usuń zapytanie” jest na dole ekranu jednego zapytania.
+- Nowych, z wysłaną ofertą i przyjętych na przyszły termin nie da się usunąć: najpierw trzeba je odrzucić albo odwołać.
+- „Usuń” tylko chowa zapytanie z listy właściciela. Wiersz zostaje w bazie, bo do wynajmu są podpięte kalendarz Google, wiadomości do klienta i blokada terminu; klient dalej widzi swoje wynajmy.
+- Technicznie: migracja `0068_inquiries_hide.sql` (kolumna `venue_inquiries.hidden_at`, `admin_hide_inquiry`, `admin_hide_closed_inquiries` w oknie 180 dni jak lista, `admin_inquiries` bez ukrytych, pomocnicza `inquiry_hideable` bez dostępu z aplikacji); `canHideInquiry`, `hideInquiry`, `hideClosedInquiries` w `src/owner.ts` (tryb przykładowy dostał też niepowtarzalne numery zapytań); ekrany `app/admin/zapytania.tsx` i `app/admin/zapytanie.tsx`. Testy: `supabase/tests/inquiries_hide.sql` 22 ok (bez 0068: 14 FAIL), `inquiries.sql`, `private_sauna.sql`, `rental_options.sql`, `rental_notices.sql` bez błędów z 0068, `tests/owner.test.mjs` 22 OK; bramka szybka i pełna PASS.
+- Do zrobienia: wgrać 0068 na żywą bazę (po zgodzie budującego), potem aktualizacja na telefony.
+
 ## 21.12.2026 — Odwołanie masażu z powodem także u właściciela (w kodzie, jeszcze nie na telefonach)
 
 - **Uwaga Pawła nr 32:** masażysta od 18.12 może odwołać wizytę i napisać klientowi powód. Teraz to samo może właściciel: Plan dnia → „Zmień termin / dane” → na dole „Odwołanie wizyty”. Jest tam przełącznik „Powiadom klienta” (domyślnie włączony), pole „Powód dla klienta” (do 300 znaków, klient zobaczy go w wiadomości) i przycisk „Odwołaj wizytę”. Przed odwołaniem aplikacja pyta jeszcze raz.
