@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Logo mandali w aplikacji: baner na Start i przy logowaniu (w kodzie, nie na telefonach)
+
+- Na prośbę budującego („użyj tego logo, zobaczymy jak wygląda na telefonie”): baner u góry Startu i na karcie logowania pokazuje logo mandali „Sauna Zapiecek · Para z Serca” — mandala po lewej, napisy po prawej, na kremowym tle logo. Ramka banera ma kolor tła logo (nie zależy od palety), z cienką linią z palety.
+- Ikona aplikacji i ekran startowy zostają stare: to pliki w `app.json`, czyli nowy APK (po 1.2.0).
+- Technicznie: `grafiki/zrodla/baner-logo-mandala.py` (poza repo) składa `mobile/assets/images/logo-banner.png` (900 × 337) z `grafiki/logo-mandala-2026-12-21/logo-kremowe.png` (ten sam plik, który przysłał budujący); `BRAND.cream` w `src/theme.ts`, `src/brand-ui.tsx`. Inne logo = podmiana pliku i koloru `BRAND.cream`. Bramka pełna PASS, podgląd Startu i logowania sprawdzony w przeglądarce.
+
 ## 21.12.2026 — Edycja na maxa, partia 1: układanie kafelków Panelu i link masażysty „u Ani” (w kodzie, nie na telefonach)
 
 Plan całej listy „edycja na maxa” (co właściciel i masażyści ustawiają sami) z kolejnością partii: `docs/21-edycja-na-maxa.md`.

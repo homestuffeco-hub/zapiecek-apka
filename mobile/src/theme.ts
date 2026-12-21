@@ -114,8 +114,9 @@ export function applyTheme(choice: ThemeChoice | null | undefined) {
   Object.assign(C, tokens(p), { palette: p.id });
 }
 
-// Kolory MARKI (nie palety): logo jest jasne, więc zawsze stoi na ciemnym brązie Zapiecka — w każdej palecie tak samo.
-export const BRAND = { dark: '#1C1714' };
+// Kolory MARKI (nie palety): baner logo stoi na kremie tła logo mandali — w każdej palecie tak samo (od 21.12.2026;
+// `dark` = ciemny brąz starego logo, zostaje dla ekranu startowego i ikony do czasu nowego APK).
+export const BRAND = { dark: '#1C1714', cream: '#FBF7EE' };
 
 export const R = { sm: 10, md: 14, lg: 18 };
 export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 };
