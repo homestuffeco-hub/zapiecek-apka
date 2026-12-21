@@ -17,12 +17,14 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
 
 /** Kafelki w siatce, która sama dobiera liczbę kolumn do szerokości ekranu i wielkości czcionki w telefonie.
  *  `min` — najmniejsza szerokość kafelka przy zwykłej czcionce; przy powiększonej rośnie razem z nią,
- *  więc słowa („Powiadomienia”, „lojalnościowy”) nie łamią się w pół — zamiast tego jest mniej kolumn. */
-export function TileGrid({ children, min = 150, max = 4 }: { children: React.ReactNode; min?: number; max?: number }) {
+ *  więc słowa („Powiadomienia”, „lojalnościowy”) nie łamią się w pół — zamiast tego jest mniej kolumn.
+ *  `maxScale` — do liczenia kolumn bierze najwyżej taki mnożnik czcionki (sam tekst rośnie dalej);
+ *  Panel właściciela: dwie kolumny także przy dużej czcionce (uwaga Pawła nr 35). */
+export function TileGrid({ children, min = 150, max = 4, maxScale = 99 }: { children: React.ReactNode; min?: number; max?: number; maxScale?: number }) {
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
   const gap = 8;
-  const need = min * Math.max(1, fontScale || 1);
+  const need = min * Math.min(maxScale, Math.max(1, fontScale || 1));
   const cols = width ? Math.max(1, Math.min(max, Math.floor((width + gap) / (need + gap)))) : 2;
   const items = Children.toArray(children);
   // ostatni, niepełny rząd rozciąga się na całą szerokość (bez pustej dziury po prawej)
