@@ -100,13 +100,13 @@ export function Pill({ label, selected, onPress, tone }: { label: string; select
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', style, disabled }: {
-  label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'link'; style?: ViewStyle; disabled?: boolean;
+export function Btn({ label, onPress, kind = 'primary', style, disabled, accessibilityLabel }: {
+  label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'danger' | 'link'; style?: ViewStyle; disabled?: boolean; accessibilityLabel?: string;
 }) {
   const bg = kind === 'primary' ? A.accent : kind === 'secondary' ? A.card : 'transparent';
   const color = kind === 'primary' ? '#fff' : kind === 'danger' ? A.danger : A.accent;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} disabled={disabled}
       style={({ pressed }) => [as.btn, { backgroundColor: bg }, kind === 'secondary' && { borderWidth: 1, borderColor: A.line },
         kind === 'link' && { minHeight: 48, minWidth: 48, paddingHorizontal: 4 }, (pressed || disabled) && { opacity: 0.6 }, style]}>
       <Text style={{ color, fontSize: 15, fontWeight: '700' }}>{label}</Text>

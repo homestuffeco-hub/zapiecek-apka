@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Odwołanie masażu z powodem także u właściciela (w kodzie, jeszcze nie na telefonach)
+
+- **Uwaga Pawła nr 32:** masażysta od 18.12 może odwołać wizytę i napisać klientowi powód. Teraz to samo może właściciel: Plan dnia → „Zmień termin / dane” → na dole „Odwołanie wizyty”. Jest tam przełącznik „Powiadom klienta” (domyślnie włączony), pole „Powód dla klienta” (do 300 znaków, klient zobaczy go w wiadomości) i przycisk „Odwołaj wizytę”. Przed odwołaniem aplikacja pyta jeszcze raz.
+- Przy kliencie bez konta zamiast przełącznika jest przypomnienie, żeby do niego zadzwonić. Przy wizycie z pakietu promocji okienko mówi, co odwoła się razem z nią.
+- Technicznie: `app/admin/rezerwacja.tsx` woła istniejące `cancelVisit` z `src/visits.ts` (funkcja bazy `therapist_cancel_visit`, bez migracji); `app/plan.tsx` przekazuje `walkIn`; `Btn` w `src/admin-ui.tsx` przyjmuje `accessibilityLabel`; nowy test `tests/visits.test.mjs`.
+
 ## 21.12.2026 — Bramka przed wysyłką i hooki (na komputerze, bez zmian na telefonach)
 
 - **Dlaczego:** przez trzy tygodnie poprawki trafiały na telefony bez automatycznego sprawdzenia, więc błędy wychodziły dopiero u Pawła. Od teraz nic nie idzie na telefony bez „RESULT: PASS”.

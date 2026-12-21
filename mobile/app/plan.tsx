@@ -125,7 +125,7 @@ function DayPlan() {
                 {a.owner && !m.settle?.settled ? (
                   <Btn kind="link" label="Zmień termin / dane" style={{ alignSelf: 'flex-start' }}
                     onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
-                      note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price),
+                      note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0',
                       what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist} · ${m.room}` } })} />
                 ) : null}
                 {!a.owner && canVisits && !m.settle?.settled ? (

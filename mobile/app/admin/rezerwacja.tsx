@@ -1,23 +1,26 @@
 // Zmiana istniejącej rezerwacji przez właściciela (0041, 0042): masaż — termin, masażysta, gabinet;
 // wieczór — liczba osób i przeniesienie na inny dzień; wydarzenie — liczba osób; każda — imię i notatka.
 // Klient dostaje powiadomienie o zmianie terminu albo liczby osób.
+// Masaż można tu też odwołać, tak jak masażysta w wizyta.tsx: cancelVisit, powiadomienie i powód dla klienta (uwaga 32).
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
 import { useAvailability } from '@/src/availability';
 import { useDays } from '@/src/clock';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
+import { saunaAdmin } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
+import { cancelVisit } from '@/src/visits';
 
 export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
 }
 
-type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string };
+type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string; walkIn?: string }; // walkIn '1' = klient bez konta (z planu dnia)
 
 function EditBooking() {
   const p = useLocalSearchParams<P>();
@@ -35,6 +38,11 @@ function EditBooking() {
   const [room, setRoom] = useState<string | null>(null);
   const [moveDay, setMoveDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // odwołanie masażu (jak u masażysty): powiadomienie domyślnie włączone, powód opcjonalny
+  const hasAccount = p.walkIn !== '1';
+  const [tell, setTell] = useState(true);
+  const [reason, setReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
   // masaż i cena (0043): domyślnie bieżący masaż (po nazwie z planu dnia), czas wybierasz sam
   const services = cat.services.filter((s) => s.visible !== false && !s.archived && s.variants.length);
   const [svc, setSvc] = useState<string | null>(services.find((s) => s.name === p.service)?.id ?? null);
@@ -116,6 +124,20 @@ function EditBooking() {
     });
   };
 
+  const cancel = async () => {
+    if (!p.bookingId) return;
+    // pakiet z promocji: baza odwoła też drugą część (wieczór w saunie), więc mówimy o tym wprost
+    const pack = await saunaAdmin.packageInfo(p.bookingId).catch(() => null);
+    const extra = pack ? `\n\nTo część promocji „${pack.promotion}” — razem z nią odwoła się: ${pack.other}, ${formatDateTime(new Date(pack.start))}.` : '';
+    const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
+    confirmAsk('Odwołać wizytę?', `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}${extra}`, 'Odwołaj wizytę', async () => {
+      setBusy(true); setCancelling(true);
+      try { await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }); notify('Wizyta odwołana'); router.back(); }
+      catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+      finally { setBusy(false); setCancelling(false); }
+    });
+  };
+
   return (
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Zmień rezerwację', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
@@ -162,6 +184,21 @@ function EditBooking() {
             <Field label="Cena tej wizyty (zł)" hint="Po zmianie masażu cena idzie za cennikiem — wpisz własną kwotę, żeby ją nadpisać" value={price}
               onChangeText={setPrice} keyboardType="decimal-pad" max={8} />
             <Btn label={busy ? 'Zapisuję…' : 'Zapisz masaż i cenę'} kind="secondary" onPress={busy ? undefined : saveMassage} disabled={busy} />
+          </Card>
+        ) : null}
+
+        {massage ? (
+          <Card>
+            <Label hint="Termin od razu będzie znowu wolny">Odwołanie wizyty</Label>
+            {hasAccount ? (
+              <>
+                <ToggleRow label="Powiadom klienta" hint="Wiadomość w aplikacji o odwołaniu" value={tell} onChange={setTell} />
+                {tell ? <Field label="Powód dla klienta (do 300 znaków, opcjonalnie)" hint="Klient zobaczy ten tekst w wiadomości o odwołaniu" value={reason}
+                  onChangeText={setReason} multiline max={300} placeholder="np. choroba masażysty, zapraszamy w innym terminie" /> : null}
+              </>
+            ) : <Text style={as.hint}>Ten klient nie ma konta w aplikacji, więc o odwołaniu powiedz mu przez telefon.</Text>}
+            <Btn label={cancelling ? 'Odwołuję…' : 'Odwołaj wizytę'} kind="danger" onPress={busy ? undefined : cancel} disabled={busy}
+              accessibilityLabel={cancelling ? 'Odwołuję wizytę' : 'Odwołaj tę wizytę'} />
           </Card>
         ) : null}
 
