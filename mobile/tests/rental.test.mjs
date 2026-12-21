@@ -49,6 +49,16 @@ assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (de
   assert.equal(r.rentalLabel(off), 'Odwołane przez Zapiecek'); assert.equal(r.rentalLabel(list[3]), 'Wycofane'); assert.ok(!r.canWithdraw(off));
   ok('19 wynajmy w Moich wizytach');
 }
+// Wynajem → Moje prośby (uwaga nr 36): tylko aktywne — czekające i potwierdzone, dopóki termin się nie skończył
+{
+  const at = (day, h) => new Date(2027, 0, day, h), now = at(5, 13);
+  const one = (id, status, day) => ({ id, status, items: [], quote: 240, price: null, start: at(day, 12), end: at(day, 15), people: 4, whisks: null, createdAt: '' });
+  const list = [one('nowa', 'new', 9), one('odpowiedz', 'offer_sent', 8), one('przyjeta', 'accepted', 7), one('trwa', 'accepted', 5), one('po-terminie', 'accepted', 4),
+    one('odmowa', 'rejected', 7), one('wycofana', 'cancelled', 8), { ...one('odwolana', 'cancelled', 6), cancelledByOwner: true }, one('czekala-po-terminie', 'new', 3)];
+  assert.deepEqual(r.activeRentals(list, now).map((x) => x.id), ['nowa', 'odpowiedz', 'przyjeta', 'trwa']);
+  assert.deepEqual(r.activeRentals([], now), []);
+  ok('20 Moje prośby w Wynajmie: bez odmów, wycofanych, odwołanych i minionych');
+}
 // wydarzenie zajmuje saunę i jacuzzi (0055)
 const { getSaunaState } = await import('../src/sauna.ts');
 const ev = getSaunaState().events[0];

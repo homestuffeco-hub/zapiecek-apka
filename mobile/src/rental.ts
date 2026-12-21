@@ -35,6 +35,10 @@ export const RENTAL_STATUS: Record<RentalStatus, string> = {
 export const upcomingRentals = (list: MyRental[], now: Date) => list
   .filter((r) => (r.status !== 'cancelled' || !!r.cancelledByOwner) && !!r.end && r.end > now)
   .sort((a, b) => +(a.start ?? 0) - +(b.start ?? 0));
+// Wynajem → „Moje prośby” (uwaga nr 36): tylko sprawy w toku — czekające na odpowiedź i potwierdzone, dopóki termin się nie skończył.
+// Odmowy, wycofane, odwołane i minione znikają z zakładki (odmowy i odwołania do dnia terminu są w Konto → Moje wizyty).
+export const activeRentals = (list: MyRental[], now: Date) => list
+  .filter((r) => (r.status === 'new' || r.status === 'offer_sent' || r.status === 'accepted') && (!r.end || r.end > now));
 export const rentalLabel = (r: MyRental) => (r.status === 'cancelled' && r.cancelledByOwner ? 'Odwołane przez Zapiecek' : RENTAL_STATUS[r.status]);
 export const canWithdraw = (r: MyRental) => r.status === 'new' || r.status === 'offer_sent';
 export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłączone — klient wysyła je w aplikacji. Prośby widzisz w Panelu → Zapytania o wynajem.';

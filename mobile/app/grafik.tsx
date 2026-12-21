@@ -1,4 +1,4 @@
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { addShift, removeShift, useAvailability } from '@/src/availability';
@@ -12,6 +12,7 @@ import { Button, Chip, SectionTitle, notify, st } from '@/src/ui';
 
 // „Mój grafik” — dochodzący masażysta sam otwiera dyżury, a klienci od razu widzą te godziny w rezerwacji.
 // Masażysta zmienia tylko swój grafik, właściciel — grafik każdego (pilnuje baza: shift_add / shift_remove).
+// Właściciel z karty masażysty (Panel → Masażyści → „Grafik tej osoby”, `?id=`) widzi od razu tę osobę.
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmt = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
 const hm = (d: Date) => fmt(d.getHours() * 60 + d.getMinutes());
@@ -27,8 +28,10 @@ export default function ScheduleScreen() {
   const therapists = cat.therapists.filter((x) => x.active);
   const rooms = roomsOf(cat);
   const own = session.me?.therapistId ?? null;
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const linked = therapists.find((x) => x.id === id)?.id ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  const me = session.isOwner ? (picked ?? therapists.find((t) => t.external)?.id ?? therapists[0]?.id ?? null) : own;
+  const me = session.isOwner ? (picked ?? linked ?? therapists.find((t) => t.external)?.id ?? therapists[0]?.id ?? null) : own;
   const [idx, setIdx] = useState(1);
   const [from, setFrom] = useState(14 * 60);
   const [to, setTo] = useState(20 * 60);

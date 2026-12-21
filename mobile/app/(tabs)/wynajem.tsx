@@ -8,7 +8,7 @@ import { useDays } from '@/src/clock';
 import { plural } from '@/src/plural';
 import { isoDate, timeRange } from '@/src/slots';
 import {
-  cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalLabel, startOf, startTimes, submitRental, useRental,
+  activeRentals, cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalLabel, startOf, startTimes, submitRental, useRental,
   type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
@@ -67,6 +67,9 @@ export default function PrivateSaunaScreen() {
     setKeys(next); setTime(null);
   };
   const contactName = name || s.me?.fullName || '';
+  // Uwaga nr 36: w zakładce tylko prośby w toku; odmowy, wycofane, odwołane i minione — w Koncie.
+  const active = activeRentals(mine, new Date());
+  const hidden = mine.length - active.length;
 
   const send = async () => {
     if (!q) return notify('Wybierz, co chcesz wynająć', qError ?? 'Zaznacz saunę albo jacuzzi.');
@@ -174,10 +177,10 @@ export default function PrivateSaunaScreen() {
           </>
         )}
 
-        {mine.length ? (
+        {active.length ? (
           <>
             <SectionTitle>Moje prośby</SectionTitle>
-            {mine.map((r) => (
+            {active.map((r) => (
               <Card key={r.id} style={r.status === 'accepted' ? { borderColor: C.accent } : undefined}>
                 <Text style={[st.body, { fontWeight: '800', color: r.status === 'accepted' ? C.accent : C.text }]}>{rentalLabel(r)}</Text>
                 <Text style={st.body}>{r.items.map((i) => i.name).join(' + ')}</Text>
@@ -190,6 +193,7 @@ export default function PrivateSaunaScreen() {
             ))}
           </>
         ) : null}
+        {hidden > 0 ? <TextLink label="Historia Twoich próśb: Konto → Moje wizyty ›" onPress={() => router.push('/konto')} /> : null}
 
         <Card>
           <Text style={st.h2}>Cały Zapiecek dla firmy lub dużej grupy?</Text>

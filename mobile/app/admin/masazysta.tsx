@@ -136,6 +136,10 @@ function AdminTherapistEdit() {
             <Btn label="Otwórz profil" kind="secondary" onPress={() => router.push({ pathname: '/profil', params: { id: t.id } })} />
             <Btn label="Masaże i ceny tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/cennik', params: { id: t.id } })} />
             <Btn label="Przerwy tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: { id: t.id } })} />
+            {cat.therapists.find((x) => x.id === t.id)?.active ? ( // grafik pokazuje tylko osoby, które przyjmują klientów
+              <Btn label="Grafik tej osoby" kind="secondary" accessibilityLabel={`Grafik dyżurów: ${t.name}`}
+                onPress={() => router.push({ pathname: '/grafik', params: { id: t.id } })} />
+            ) : null}
             <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
               onChange={(v) => { set({ selfManage: v }); catalog.setTherapistSelf(t.id, v).catch((e) => { set({ selfManage: !v }); notify('Nie udało się zapisać', (e as Error).message); }); }} />
             <Btn label="Program dukatów tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })} />

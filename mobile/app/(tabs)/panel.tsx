@@ -98,6 +98,7 @@ function OwnerPanel() {
     { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
     { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
     { label: 'Przerwy i godziny', sub: rules.breakMin ? `${rules.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
+    { label: 'Grafik masażystów', sub: 'dyżury dochodzących, godziny pracy', to: '/grafik' },
   ] as const;
   const tiles0 = [
     { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
@@ -184,11 +185,6 @@ function OwnerPanel() {
             <Text style={{ color: '#6B5A4C', fontSize: 12 }}>sprzedane {upcomingEvent.taken} z {upcomingEvent.capacity}{upcomingEvent.waiting ? ` · czeka ${upcomingEvent.waiting}` : ''}</Text>
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" onPress={() => router.push('/grafik')}
-          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Grafik masażystów</Text>
-          <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Otwieraj i zamykaj dyżury dochodzących</Text>
-        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Kalendarz Google" onPress={() => router.push('/admin/kalendarz')}
           style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
           <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Kalendarz Google</Text>

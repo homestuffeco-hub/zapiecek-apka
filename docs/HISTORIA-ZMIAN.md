@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Wynajem: tylko aktywne prośby w zakładce; grafik masażysty z karty i z Panelu (w kodzie, nie na telefonach)
+
+- **Uwaga Pawła nr 36:** w zakładce Wynajem „Moje prośby” pokazują tylko prośby w toku: czekające na odpowiedź i potwierdzone, dopóki termin się nie skończył. Odrzucone, wycofane, odwołane i minione znikają z zakładki. Gdy nic nie jest w toku, sekcji nie ma; gdy coś ukryto, pod spodem jest linijka „Historia Twoich próśb: Konto → Moje wizyty ›”, która otwiera Konto.
+- **Uwaga Pawła nr 38:** na karcie masażysty (Panel → Masażyści → osoba) jest przycisk „Grafik tej osoby”: otwiera grafik od razu z tą osobą (u osób, które przyjmują klientów). W Panelu kafelek „Grafik masażystów” obok „Przerwy i godziny”; osobna karta o tej nazwie niżej w Panelu zniknęła, żeby nie było dwóch takich samych wpisów.
+- Technicznie: `activeRentals` w `src/rental.ts` (test `tests/rental.test.mjs` 20 OK), `app/(tabs)/wynajem.tsx`; `app/admin/masazysta.tsx`, `app/grafik.tsx` (parametr `id` wybiera osobę na starcie), `app/(tabs)/panel.tsx`. Bez zmian w bazie. Bramka szybka i pełna PASS; oba miejsca przeklikane w trybie przykładowym (rozmiar Pixel 7).
+- Do zrobienia: aktualizacja na telefony.
+
 ## 21.12.2026 — Usuwanie starych wydarzeń z listy w Panelu (w kodzie, migracja 0069 jeszcze nie na żywo)
 
 - **Uwaga Pawła nr 34:** w Panelu → Wydarzenia, w części „Minione i odwołane (30 dni)”, przy każdej karcie jest czerwone „Usuń z listy” (z pytaniem przed usunięciem), a nad tą częścią „Usuń wszystkie minione (liczba)”. Po usunięciu aplikacja mówi „Usunięto”, a karta znika. Nadchodzące wydarzenia wyglądają jak dotąd.
