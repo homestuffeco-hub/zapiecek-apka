@@ -11,6 +11,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Skill `zapiecek-dev`**: pętla pracy nad jednym zadaniem, znane pułapki, definicja „gotowe”. `zapiecek-wydanie` odsyła do bramki.
 - Technicznie: `tools/gate-lib.mjs`, `hook-typecheck.mjs`, `hook-release-guard.mjs`; znacznik `.expo/gate-pass.json` poza gitem. Bez zmian w bazie i bez OTA.
 - **GitHub Actions** (`.github/workflows/bramka.yml`): ta sama bramka uruchamia się na GitHubie po każdym pushu na `main`. Czerwony znaczek przy commicie znaczy, że coś poszło bez sprawdzenia. Niezgodne wersje bibliotek tylko ostrzegają (`--strict-deps` włączymy przy APK 1.2.0).
+- **Nowe skille Claude** (sama wiedza dla Claude w `.claude/skills`, aplikacja bez zmian): z `expo/skills` (wersja 1.17.11, commit 759923e) 10 brakujących: `expo-overview`, `expo-project-structure`, `expo-native-ui`, `expo-design-system`, `expo-data-fetching`, `expo-animation`, `expo-dev-client`, `eas-update-insights`, `eas-simulator`, `eas-hosting`; z `callstackincubator/agent-device` (9394a5f) `agent-device` i `dogfood`; z `software-mansion-labs/skills` (c957b4e) `react-native-best-practices-swm`; z `vercel-labs/agent-skills` (18e8440) `vercel-react-native-skills` (w ich README „react-native-guidelines”).
 
 ## 20.12.2026 — Aktualizacja OTA 1.1.0 wysłana na telefony
 
