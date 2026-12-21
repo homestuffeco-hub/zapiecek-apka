@@ -93,3 +93,14 @@ const oid = await s.saunaAdmin.saveEvent(dr, true);
 assert.equal(st().ownerEvents.find((e) => e.id === oid)?.withRental, true); assert.equal(st().events.find((e) => e.id === oid)?.status, 'open'); ok('36 ze zgodą: wydarzenie otwarte, z dopiskiem dla właściciela');
 await s.saunaAdmin.saveEvent({ ...dr, id: oid, title: 'Nowa nazwa' }); ok('37 zmiana nazwy bez ponownego pytania');
 s.demoRentals.clear();
+// 0069: minione i odwołane można usunąć z listy właściciela (bilety zostają w bazie)
+await assert.rejects(s.hideEvent(e3.id), /Najpierw odwołaj/); ok('38 nadchodzącego nie da się usunąć z listy');
+await s.hideEvent(e1.id);
+await s.reloadOwnerEvents();
+assert.ok(!st().ownerEvents.some((e) => e.id === e1.id) && st().ownerEvents.some((e) => e.id === e3.id)); ok('39 odwołane znika z listy (także po odświeżeniu), nadchodzące zostaje');
+const e2 = st().ownerEvents.find((e) => e.id === 'e2'), ago = new Date(Date.now() - 2 * 86_400_000);
+await s.saunaAdmin.saveEvent({ id: e2.id, typeId: e2.typeId, title: e2.title, description: e2.description, start: ago, end: new Date(+ago + 3_600_000), capacity: e2.capacity, price: e2.price });
+assert.equal(st().ownerEvents.find((e) => e.id === 'e2')?.status, 'past');
+assert.equal(await s.hideOldEvents(), 1);
+assert.ok(!st().ownerEvents.some((e) => e.id === 'e2') && st().ownerEvents.some((e) => e.id === e3.id)); ok('40 „Usuń wszystkie minione”: liczba i lista');
+assert.equal(await s.hideOldEvents(), 0); ok('41 drugi raz nic do usunięcia');

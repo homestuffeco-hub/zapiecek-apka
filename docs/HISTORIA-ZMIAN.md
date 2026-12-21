@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Usuwanie starych wydarzeń z listy w Panelu (w kodzie, migracja 0069 jeszcze nie na żywo)
+
+- **Uwaga Pawła nr 34:** w Panelu → Wydarzenia, w części „Minione i odwołane (30 dni)”, przy każdej karcie jest czerwone „Usuń z listy” (z pytaniem przed usunięciem), a nad tą częścią „Usuń wszystkie minione (liczba)”. Po usunięciu aplikacja mówi „Usunięto”, a karta znika. Nadchodzące wydarzenia wyglądają jak dotąd.
+- Nadchodzącego wydarzenia nie da się usunąć z listy: najpierw trzeba je odwołać (bez biletów znika od razu, z biletami zostaje jako odwołane).
+- „Usuń z listy” tylko chowa wydarzenie w Panelu. Wiersz zostaje w bazie, bo są do niego podpięte bilety, utarg i dukaty; klienci minionych i odwołanych i tak nie widzą.
+- Technicznie: migracja `0069_events_hide.sql` (kolumna `sessions.hidden_at`, `admin_hide_event`, `admin_hide_old_events` w oknie 30 dni jak lista, `app_events` bez ukrytych: wersja z 0064 i jeden warunek więcej); `hideEvent`, `hideOldEvents` w `src/sauna.ts` (też w trybie przykładowym); ekran `app/admin/wydarzenia.tsx`. Testy: `supabase/tests/events_hide.sql` 20 ok (bez 0069: 11 FAIL), `sauna_events.sql` 117 ok, `event_types.sql` 33 ok, `event_photos.sql` 20 ok, `tests/sauna.test.mjs` 41 OK; bramka szybka i pełna PASS; ekran przeklikany w trybie przykładowym.
+- Do zrobienia: wgrać 0069 na żywą bazę (po zgodzie budującego), potem aktualizacja na telefony.
+
 ## 21.12.2026 — Usuwanie starych zapytań o wynajem (w kodzie, migracja 0068 jeszcze nie na żywo)
 
 - **Uwaga Pawła nr 33:** w Panelu → Zapytania o wynajem przy odrzuconych, odwołanych i przyjętych, które już się odbyły, jest czerwone „Usuń” (z pytaniem przed usunięciem). W filtrze „Zamknięte” nad listą jest „Usuń wszystkie zamknięte (liczba)”; ten filtr pokazuje teraz też wynajmy, których termin minął („Przyjęte — termin minął”). To samo „Usuń zapytanie” jest na dole ekranu jednego zapytania.

@@ -113,15 +113,49 @@ export async function reloadEvents() {
   set({ types: r?.types ?? [], events: (r?.events ?? []).map(parseEvent), loaded: true });
 }
 
-// Widok właściciela: także odwołane i minione (30 dni wstecz).
+// Widok właściciela: także odwołane i minione (30 dni wstecz), bez usuniętych z listy (0069).
 export async function reloadOwnerEvents() {
   if (getMode() === 'demo') {
     const since = Date.now() - 30 * 86_400_000;
-    set({ types: eventTypesDemo, ownerEvents: demoEvents().filter((e) => +e.end > since).map((e) => finishDemoEvent(e)) });
+    set({ types: eventTypesDemo, ownerEvents: demoEvents().filter((e) => !e.hidden && +e.end > since).map((e) => finishDemoEvent(e)) });
     return;
   }
   const r = await call<{ types?: EventType[]; events?: Raw[] }>('app_events', { p_all: true });
   set({ types: r?.types ?? [], ownerEvents: (r?.events ?? []).map(parseEvent) });
+}
+
+// „Usuń z listy” (0069): minione albo odwołane znika tylko z Panelu; bilety, utarg i dukaty zostają w bazie.
+// Nadchodzące trzeba najpierw odwołać (saunaAdmin.removeEvent). Ta sama zasada co w bazie.
+const hideable = (e: { cancelled: boolean; end: Date }, now = Date.now()) => e.cancelled || +e.end <= now;
+const dropOwnerEvents = (gone: (e: SaunaEvent) => boolean) => set({ ownerEvents: state.ownerEvents.filter((x) => !gone(x)) });
+
+export async function hideEvent(id: string) {
+  if (getMode() === 'demo') {
+    const e = demoEvents().find((x) => x.id === id);
+    if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
+    if (!hideable(e)) throw new ApiError('Najpierw odwołaj to wydarzenie.');
+    e.hidden = true;
+  } else {
+    await call('admin_hide_event', { p_id: id });
+  }
+  dropOwnerEvents((x) => x.id === id); // karta znika od razu, lista z bazy zaraz potem
+  await reloadOwnerEvents();
+}
+
+// „Usuń wszystkie minione”: zwraca, ile wydarzeń zniknęło z listy (te, które lista pokazuje: 30 dni wstecz).
+export async function hideOldEvents(): Promise<number> {
+  let n: number;
+  if (getMode() === 'demo') {
+    const now = Date.now(), since = now - 30 * 86_400_000;
+    const gone = demoEvents().filter((e) => !e.hidden && +e.end > since && hideable(e, now));
+    gone.forEach((e) => { e.hidden = true; });
+    n = gone.length;
+  } else {
+    n = Number((await call<number>('admin_hide_old_events')) ?? 0);
+  }
+  if (n > 0) dropOwnerEvents((x) => x.status === 'past' || x.status === 'cancelled');
+  await reloadOwnerEvents();
+  return n;
 }
 
 const reloadAll = () => Promise.all([reloadSauna(), reloadEvents(), state.ownerEvents.length ? reloadOwnerEvents() : null]);
@@ -387,7 +421,7 @@ export const saunaAdmin = {
 // ---------- tryb przykładowy (bez połączenia z bazą) ----------
 type DemoTarget = { taken: number; mine: number; waiting: number; meWaiting: boolean; guests: Guest[] };
 type DemoEvening = DemoTarget & { open?: boolean; capacity?: number; override?: boolean; price?: number | null };
-type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type' | 'photos'> & { guests: Guest[] };
+type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type' | 'photos'> & { guests: Guest[]; hidden?: boolean };
 const demo = {
   price: null as number | null,
   capacity: saunaDemo.capacity,
@@ -465,6 +499,6 @@ function demoEvents(): DemoEvent[] {
 }
 function finishDemoEvent(e: DemoEvent, now = new Date()): SaunaEvent {
   const status: EventStatus = e.cancelled ? 'cancelled' : now >= e.end ? 'past' : now >= e.start ? 'started' : e.taken >= e.capacity ? 'full' : 'open';
-  const { guests: _g, ...rest } = e;
+  const { guests: _g, hidden: _h, ...rest } = e;
   return { ...rest, type: eventTypesDemo.find((x) => x.id === e.typeId)?.name ?? '', left: Math.max(e.capacity - e.taken, 0), status, photos: [], withRental: !!demoRented(e.start, e.end) };
 }
