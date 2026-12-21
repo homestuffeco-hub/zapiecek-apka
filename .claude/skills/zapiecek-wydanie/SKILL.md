@@ -29,14 +29,13 @@ Porównaj `supabase/migrations/` z żywą bazą (`list_migrations`). Jeśli nowe
 
 ## 3. Testy
 
-W `mobile/`:
+W `mobile/` pełna bramka (od 21.12.2026 obowiązkowa; strażnik w hookach blokuje `eas update`, `eas build`, `build_run` i `workflow_run` bez jej świeżego PASS):
 
 ```powershell
-npx tsc --noEmit
-Get-ChildItem tests\*.test.mjs | ForEach-Object { node --experimental-strip-types --import ./tests/register.mjs "tests/$($_.Name)"; if ($LASTEXITCODE) { "PADŁ: $($_.Name)" } }
-npx expo install --check
-npx expo export --platform android
+node tools/gate.mjs
 ```
+
+Robi po kolei `tsc --noEmit`, każdy plik `tests/*.test.mjs`, `expo install --check` i `expo export --platform android`, a na końcu pisze `RESULT: PASS` albo `FAIL` z powodem. W trakcie pracy wystarczy szybka pętla `node tools/gate.mjs --fast`. Opis i pułapki: skill `zapiecek-dev`.
 
 Potem przeklikaj zmienione ekrany w przeglądarce (`tests/e2e.cjs`, opis w nagłówku pliku). Gotowe, gdy wszystko przechodzi; inaczej pokaż błąd i zatrzymaj się.
 
