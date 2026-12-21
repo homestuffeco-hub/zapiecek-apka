@@ -1,4 +1,5 @@
 import { router, Stack } from 'expo-router';
+import { useConfig } from '@/src/app-config';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -21,6 +22,9 @@ function PassesBody() {
   const [open, setOpen] = useState<string | null>(null);
   const [pay, setPay] = useState<'onsite' | 'transfer'>('onsite');
   const [busy, setBusy] = useState(false);
+  // regulamin karnetu od właściciela (0071): rozwijany pod nagłówkiem sklepu, gdy jest wpisany
+  const { documents } = useConfig();
+  const [showRules, setShowRules] = useState(false);
   useEffect(() => { loadPassShop().catch(() => {}); }, []);
   useEffect(() => { loadMyPasses(!!s.me).catch(() => {}); }, [s.me?.id, s.mode]);
   const current = mine.filter((p) => p.state === 'active' || p.state === 'pending');
@@ -66,6 +70,12 @@ function PassesBody() {
         ) : null}
 
         <Text style={st.section}>Kup karnet</Text>
+        {documents.passRules ? (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showRules }} onPress={() => setShowRules(!showRules)} style={{ minHeight: 48, justifyContent: 'center' }}>
+            <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{showRules ? 'Ukryj regulamin karnetu' : 'Regulamin karnetu'}</Text>
+            {showRules ? <Text style={[st.muted, { marginTop: 6 }]}>{documents.passRules}</Text> : null}
+          </Pressable>
+        ) : null}
         {offers.map((o) => {
           const save = saving(o);
           const isOpen = open === o.id;

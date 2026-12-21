@@ -71,7 +71,7 @@ function EventsBody() {
   const book = async (e: SaunaEvent) => {
     const n = Math.min(seats, maxTickets(e));
     const tooMany = () => notify('Nie ma już tylu miejsc', 'Wybierz mniej biletów albo zadzwoń do nas.');
-    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (cfg.bookingForm.eventHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
     if (needLogin()) return;
     if (n > e.left) return tooMany();
     setSaving(true);
@@ -152,12 +152,12 @@ function EventsBody() {
               {e.status === 'open' && open ? (
                 <View style={{ gap: 8 }}>
                   <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
-                  <CheckRow label="Nie mam przeciwwskazań do korzystania z sauny" checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                  {cfg.bookingForm.eventHealthOn ? <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
                   <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} />
                   <View style={st.row}>
                     <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => setOpenId(null)} />
                     <Button label={saving ? 'Rezerwuję…' : `Potwierdź${evPass && payPass ? ' · karnet' : e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
-                      style={{ flex: 2, ...(!healthOk || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
+                      style={{ flex: 2, ...((cfg.bookingForm.eventHealthOn && !healthOk) || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
                   </View>
                 </View>
               ) : null}

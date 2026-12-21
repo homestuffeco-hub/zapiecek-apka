@@ -41,6 +41,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Masażyści', sub: `${c.therapists} przyjmuje`, to: '/admin/masazysci' },
     { group: 'oferta', label: 'Kategorie', sub: count(c.categories, 'grupa', 'grupy', 'grup'), to: '/admin/kategorie' },
     { group: 'oferta', label: 'Przerwy i godziny', sub: c.breakMin ? `${c.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
+    { group: 'oferta', label: 'Formularz rezerwacji', sub: 'oświadczenie, własne pytania', to: '/admin/formularz' },
     { group: 'oferta', label: 'Grafik masażystów', sub: 'dyżury i godziny pracy', to: '/grafik' },
     { group: 'oferta', label: 'Kalendarz Google', sub: 'wizyty w Twoim kalendarzu', to: '/admin/kalendarz' },
     { group: 'oferta', label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna', warn: !!sauna && sauna.price == null },

@@ -1,6 +1,7 @@
 // Rezerwacja promocji (0044): masaż i/lub wieczór w saunie w jednej cenie pakietu. Cenę, daty i limit ustawia właściciel.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { fetchAvailability, reloadAvailability, withBreak } from '@/src/availability';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
@@ -92,6 +93,10 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
       : (!promo.validFrom || e.date >= promo.validFrom) && (!promo.validTo || e.date <= promo.validTo)));
   const evening = evenings.find((e) => e.date === eveningDate) ?? null;
   const needEvening = promo.eveningMode !== 'none';
+  // oświadczenie zdrowotne wg ustawień właściciela (0071): masaż → tekst masażu, sam wieczór / wydarzenie → tekst sauny, oba → oba zdania
+  const form = useConfig().bookingForm;
+  const healthOn = withMassage ? form.massageHealthOn : form.eventHealthOn;
+  const healthLabel = withMassage && (needEvening || needEvent) ? `${form.massageHealthText}. ${form.eventHealthText}` : withMassage ? form.massageHealthText : form.eventHealthText;
   // wydarzenia z promocji, na które starczy miejsc; masaż tego samego dnia da się umówić tylko w zakresie kalendarza
   const tied = withMassage && (needEvening || needEvent) && promo.massageTiming !== 'any'; // masaż zależy od wybranego wydarzenia/wieczoru
   const lastDay = isoDate(DAYS[DAYS.length - 1].date);
@@ -120,7 +125,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
     if (needEvent && !event) return notify('Wybierz wydarzenie');
     if (withMassage && !slot) return notify('Wybierz godzinę masażu');
     if (needEvening && !evening) return notify('Wybierz wieczór w saunie');
-    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (healthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
     if (session.mode === 'live' && !session.me) {
       notify('Zaloguj się', 'Żeby zarezerwować promocję, zaloguj się albo załóż konto — zajmie to minutę.');
       return router.push('/konto');
@@ -229,12 +234,16 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
 
         {sections}
 
-        <CheckRow label={`Nie mam przeciwwskazań do ${withMassage && (needEvening || needEvent) ? 'masażu i sauny' : withMassage ? 'masażu' : 'korzystania z sauny'}`} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
-        <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
+        {healthOn ? (
+          <>
+            <CheckRow label={healthLabel} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+            <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
+          </>
+        ) : null}
 
         <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
         <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm}
-          style={!healthOk || !ready || saving ? { opacity: 0.5 } : undefined} />
+          style={(healthOn && !healthOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

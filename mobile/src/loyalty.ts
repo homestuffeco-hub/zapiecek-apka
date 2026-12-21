@@ -2,6 +2,7 @@
 // właściciel: rozliczenie wizyty (kwota + sposób płatności), utarg, zasady programu, kampanie, portfel klienta z korektą.
 // Reguły i uprawnienia pilnuje baza. Tryb przykładowy — wszystko w pamięci telefonu. Bez .tsx (testy w Node).
 import { useSyncExternalStore } from 'react';
+import { getConfig, textOf } from './app-config';
 import { ApiError, call, getMode } from './backend';
 import { plural } from './plural';
 
@@ -85,8 +86,11 @@ export const DEFAULT_SETTINGS: LoyaltySettings = {
 };
 
 // ---------- czyste funkcje (testy: tests/loyalty.test.mjs) ----------
-// „1 dukat”, „2 dukaty”, „5 dukatów”, „1 200 dukatów”
-export const dukaty = (n: number) => `${fmtInt(n)} ${plural(Math.abs(n), 'dukat', 'dukaty', 'dukatów')}`;
+// „1 dukat”, „2 dukaty”, „5 dukatów”, „1 200 dukatów” — nazwę punktów właściciel może zmienić (Panel → Teksty aplikacji, 0071)
+export const dukaty = (n: number) => {
+  const cfg = getConfig();
+  return `${fmtInt(n)} ${plural(Math.abs(n), textOf(cfg, 'dukaty.one'), textOf(cfg, 'dukaty.few'), textOf(cfg, 'dukaty.many'))}`;
+};
 const fmtInt = (n: number) => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 // Ile złotych są warte dukaty (100 dukatów = valuePer100 zł).
 export const dukatValue = (points: number, valuePer100: number) => Math.round(points * valuePer100) / 100;

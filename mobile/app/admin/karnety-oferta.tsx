@@ -1,11 +1,14 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, Field, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
+import { saveConfig, useSavedConfig } from '@/src/app-config';
 import { entriesText, passAdmin, saving, usePasses } from '@/src/passes';
+import { notify } from '@/src/ui';
 import { money } from '@/src/vouchers';
 
 // Karnety w ofercie: co klient może kupić. Przełącznik chowa karnet, strzałki zmieniają kolejność.
+// Od 0071 także regulamin karnetu (ustawienia aplikacji, documents.passRules) — klient widzi go w sklepie z karnetami.
 export default function PassOffersScreen() {
   return <OwnerGate title="Karnety w ofercie"><PassOffers /></OwnerGate>;
 }
@@ -15,6 +18,24 @@ function PassOffers() {
   const [error, setError] = useState<string | null>(null);
   useFocusEffect(useCallback(() => { passAdmin.offers().catch((e) => setError((e as Error).message)); }, []));
   const edit = (id: string) => router.push({ pathname: '/admin/karnet-rodzaj', params: { id } });
+  // regulamin karnetu: puste = klient nie widzi regulaminu
+  const { saved } = useSavedConfig();
+  const [rules, setRules] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rulesDraft = rules ?? (saved.documents.passRules ?? '');
+  const saveRules = async () => {
+    if (rulesDraft.trim().length > 2000) return notify('Regulamin: najwyżej 2000 znaków');
+    setBusy(true);
+    try {
+      await saveConfig('documents', { passRules: rulesDraft.trim() || null });
+      setRules(null);
+      notify('Zapisano', rulesDraft.trim() ? 'Klient widzi regulamin w sklepie z karnetami.' : 'Regulamin usunięty — klient nie zobaczy go w sklepie.');
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <View style={as.screen}>
@@ -42,6 +63,12 @@ function PassOffers() {
             </Card>
           );
         })}
+        <Card>
+          <Text style={as.h2}>Regulamin karnetu</Text>
+          <Field label="Treść" hint="Klient rozwija go w sklepie z karnetami. Puste = bez regulaminu." value={rulesDraft} max={2000} multiline
+            placeholder="np. Karnet jest imienny i ważny przez podany czas od dnia zakupu…" placeholderTextColor={A.muted} onChangeText={setRules} />
+          <Btn label={busy ? 'Zapisuję…' : 'Zapisz regulamin'} kind="secondary" disabled={busy || rules === null} onPress={busy || rules === null ? undefined : saveRules} />
+        </Card>
       </ScrollView>
       <BottomBar>
         <Btn label="+ Dodaj karnet" onPress={() => edit('new')} style={{ flex: 1 }} />

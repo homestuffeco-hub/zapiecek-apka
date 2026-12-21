@@ -33,7 +33,7 @@ t('odczyt odporny na śmieci: złe typy i nieznane klucze pomijane', () => {
     brand: { name: 'x'.repeat(61), tagline: 7, logoPath: 'https://zly/logo.png', heroPath: 'site/../x.png', logoBg: 'rozowe', logoOn: 'tak' },
     features: { forum: 'nie', sauna: false, blog: false },
   });
-  assert.deepEqual(saved, { texts: { 'home.greeting': 'Hej' }, brand: {}, features: { blog: false } });
+  assert.deepEqual({ texts: saved.texts, brand: saved.brand, features: saved.features }, { texts: { 'home.greeting': 'Hej' }, brand: {}, features: { blog: false } });
   assert.deepEqual(parseSaved('nie obiekt'), EMPTY_SAVED);
   assert.deepEqual(parseSaved([1, 2]), EMPTY_SAVED);
 });
@@ -78,6 +78,23 @@ t('każda funkcja z listy ma opis, każdy tekst ma domyślną wartość i limit'
   for (const x of TEXTS) { assert.ok(x.def.length > 0 && x.def.length <= x.max, x.key); assert.equal(TEXT_DEFAULTS[x.key], x.def); }
   assert.equal(new Set(TEXTS.map((x) => x.key)).size, TEXTS.length, 'klucze tekstów bez powtórzeń');
   for (const x of TEXTS.filter((x) => x.group === 'zakladki')) assert.ok(x.max <= 14, `${x.key}: zakładka krótka`);
+});
+t('formularz i dokumenty: domyślne, zapis właściciela, śmieci pomijane', () => {
+  const cfg = resolveConfig(parseSaved(null));
+  assert.equal(cfg.bookingForm.massageHealthOn, true);
+  assert.equal(cfg.bookingForm.questions.length, 0);
+  assert.equal(cfg.documents.voucherHeadline, 'BON PODARUNKOWY');
+  assert.equal(cfg.documents.passRules, '');
+  const saved = parseSaved({ bookingForm: { eventHealthOn: false, questions: [{ id: 'olejek', label: 'Olejek?' }] },
+    documents: { voucherLogoOn: false, voucherAccent: '#ab12ef', voucherHeadline: 'x'.repeat(41), passRules: ' Imienny ', kolor: 'zly' } });
+  assert.deepEqual(saved.documents, { voucherLogoOn: false, voucherAccent: '#AB12EF', passRules: 'Imienny' });
+  const r = resolveConfig(saved);
+  assert.equal(r.bookingForm.eventHealthOn, false);
+  assert.equal(r.bookingForm.questions[0].label, 'Olejek?');
+  assert.equal(r.documents.voucherHeadline, 'BON PODARUNKOWY', 'za długi nagłówek = domyślny');
+  assert.equal(r.documents.voucherAccent, '#AB12EF');
+  assert.deepEqual(mergeSaved(saved, 'documents', { passRules: '' }).documents, { voucherLogoOn: false, voucherAccent: '#AB12EF' });
+  assert.equal(mergeSaved(saved, 'bookingForm', { questions: [] }).bookingForm.questions.length, 0);
 });
 t('tryb przykładowy: nakładanie zmian jak w bazie (pusty tekst i null usuwają)', () => {
   let s = mergeSaved(EMPTY_SAVED, 'texts', { 'tab.start': 'Dom', 'home.hello': 'Cześć' });

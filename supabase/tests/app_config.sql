@@ -21,7 +21,7 @@ end $$;
 
 -- ===== Bez logowania: czytanie tak, zapis nie =====
 set role anon;
-select pg_temp.check(app_config() = '{"texts": {}, "brand": {}, "features": {}}'::jsonb, 'bez logowania app_config daje trzy puste części (wszystko domyślne)');
+select pg_temp.check(app_config() = '{"texts": {}, "brand": {}, "features": {}, "bookingForm": {}, "documents": {}}'::jsonb, 'bez logowania app_config daje pięć pustych części (wszystko domyślne)');
 select pg_temp.check(pg_temp.state_of($q$select admin_save_config('texts', '{"tab.start": "Dom"}')$q$) = '42501', 'niezalogowany nie zapisze ustawień (42501)');
 reset role;
 set role authenticated;
@@ -72,6 +72,31 @@ select pg_temp.expect_error($q$select admin_save_config('features', '{"sauna": f
 select pg_temp.expect_error($q$select admin_save_config('features', '{"forum": "nie"}')$q$, 'włączona albo wyłączona', 'tekst zamiast tak/nie odrzucony');
 select pg_temp.expect_error($q$select admin_save_config('inne', '{}')$q$, 'Nieznana część ustawień', 'nieznana część ustawień odrzucona');
 select pg_temp.check(app_config()->'brand'->>'tagline' = 'Para z serca', 'zapis funkcji nie rusza marki');
+
+-- ===== Formularz rezerwacji =====
+select pg_temp.check(admin_save_config('bookingForm', '{"massageHealthOn": false, "eventHealthText": " Znam zasady sauny ", "questions": [{"id": "olejek", "label": " Ulubiony olejek ", "kind": "text", "required": true, "where": "masaz"}, {"id": "ciaza", "label": "Ciąża?", "kind": "yesno"}]}')->'bookingForm'
+  = '{"massageHealthOn": false, "eventHealthText": "Znam zasady sauny", "questions": [{"id": "olejek", "label": "Ulubiony olejek", "kind": "text", "required": true, "where": "masaz"}, {"id": "ciaza", "label": "Ciąża?", "kind": "yesno", "required": false, "where": "masaz"}]}'::jsonb,
+  'formularz: przełącznik, tekst, dwa pytania (brakujące pola domyślne)');
+select pg_temp.check(admin_save_config('bookingForm', '{"questions": []}')->'bookingForm'->'questions' = '[]'::jsonb, 'pusta lista pytań');
+select pg_temp.check((admin_save_config('bookingForm', '{"questions": null, "massageHealthOn": null}')->'bookingForm') = '{"eventHealthText": "Znam zasady sauny"}'::jsonb, 'null usuwa pytania i przełącznik');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "Zle", "label": "x"}]}')$q$, 'poprawnego id', 'złe id pytania odrzucone');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "a", "label": "x"}, {"id": "a", "label": "y"}]}')$q$, 'powtórzone id', 'powtórzone id odrzucone');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "a", "label": "  "}]}')$q$, 'od 1 do 120', 'puste pytanie odrzucone');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "a", "label": "x", "kind": "lista"}]}')$q$, 'Nieznany rodzaj', 'nieznany rodzaj pytania odrzucony');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "a", "label": "x", "where": "sauna"}]}')$q$, 'Nieznane miejsce', 'nieznane miejsce pytania odrzucone');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"questions": [{"id": "a", "label": "x", "required": "tak"}]}')$q$, 'tak albo nie', 'pole wymagane jako tekst odrzucone');
+select pg_temp.expect_error(format($q$select admin_save_config('bookingForm', '{"questions": %s}')$q$, (select jsonb_agg(jsonb_build_object('id', 'q' || i, 'label', 'P' || i)) from generate_series(1, 11) i)), 'Najwyżej 10', 'więcej niż 10 pytań odrzucone');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"massageHealthOn": "tak"}')$q$, 'tak albo nie', 'przełącznik oświadczenia jako tekst odrzucony');
+select pg_temp.expect_error($q$select admin_save_config('bookingForm', '{"inne": 1}')$q$, 'Nieznane pole formularza', 'nieznane pole formularza odrzucone');
+
+-- ===== Dokumenty: PDF bonu i regulamin karnetu =====
+select pg_temp.check(admin_save_config('documents', '{"voucherLogoOn": false, "voucherHeadline": "Bon prezentowy", "voucherAccent": "#9a5f24", "passRules": "Karnet jest imienny."}')->'documents'
+  = '{"voucherLogoOn": false, "voucherHeadline": "Bon prezentowy", "voucherAccent": "#9A5F24", "passRules": "Karnet jest imienny."}'::jsonb, 'dokumenty: logo, nagłówek, kolor (wielkimi literami), regulamin karnetu');
+select pg_temp.check((admin_save_config('documents', '{"voucherAccent": "", "voucherLogoOn": null}')->'documents') = '{"voucherHeadline": "Bon prezentowy", "passRules": "Karnet jest imienny."}'::jsonb, 'pusty kolor i null = domyślne');
+select pg_temp.expect_error($q$select admin_save_config('documents', '{"voucherAccent": "czerwony"}')$q$, '#RRGGBB', 'kolor bez zapisu #RRGGBB odrzucony');
+select pg_temp.expect_error(format($q$select admin_save_config('documents', '{"passRules": "%s"}')$q$, repeat('a', 2001)), 'najwyżej 2000', 'regulamin dłuższy niż 2000 odrzucony');
+select pg_temp.expect_error($q$select admin_save_config('documents', '{"kolor": 1}')$q$, 'Nieznane pole dokumentów', 'nieznane pole dokumentów odrzucone');
+select pg_temp.check(app_config()->'bookingForm'->>'eventHealthText' = 'Znam zasady sauny' and app_config()->'features' = '{"forum": false}'::jsonb, 'dokumenty nie ruszają formularza ani funkcji');
 
 -- ===== Bez logowania widać wynik =====
 reset role;

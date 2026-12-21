@@ -1,7 +1,9 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
+import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
 import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { cancelText } from '@/src/massage-rules';
@@ -14,7 +16,7 @@ import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as 
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
-import { Button, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
+import { Button, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
 
 export default function MassageScreen() {
@@ -42,6 +44,10 @@ export default function MassageScreen() {
   const [time, setTime] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
   const [note, setNote] = useState('');
+  // formularz od właściciela (0071): oświadczenie włączone albo nie, własna treść, dodatkowe pytania (odpowiedzi idą do uwag)
+  const form = useConfig().bookingForm;
+  const questions = questionsFor(form, 'masaz');
+  const [answers, setAnswers] = useState<Answers>({});
   const passes = usePasses();
   const [payPass, setPayPass] = useState(true);
 
@@ -94,7 +100,9 @@ export default function MassageScreen() {
 
   const confirm = async () => {
     if (!slot) return notify('Wybierz godzinę');
-    if (!healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
+    if (form.massageHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
+    const missing = missingAnswer(questions, answers);
+    if (missing) return notify(missing);
     if (session.mode === 'live' && !session.me) {
       notify('Zaloguj się', 'Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.');
       return router.push('/konto');
@@ -105,10 +113,12 @@ export default function MassageScreen() {
       const bookingId = await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null });
       if (usePass) await loadMyPasses(true).catch(() => {});
-      if (note.trim()) await setMyBookingNote(bookingId, note).catch(() => {});
+      const fullNote = noteWithAnswers(note, questions, answers);
+      if (fullNote) await setMyBookingNote(bookingId, fullNote).catch(() => {});
       await refreshBookings();
       setTime(null);
       setNote('');
+      setAnswers({});
       notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
         ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}Przypomnienie wyślemy dzień wcześniej.`);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date) });
@@ -182,15 +192,30 @@ export default function MassageScreen() {
         )}
 
         <SectionTitle>5. Przed masażem</SectionTitle>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel="Nie mam przeciwwskazań do masażu" onPress={() => setHealthOk(!healthOk)}
-          style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
-          <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
-          <Text style={[st.body, { flex: 1 }]}>Nie mam przeciwwskazań do masażu</Text>
-        </Pressable>
-        <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
+        {form.massageHealthOn ? (
+          <>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel={form.massageHealthText} onPress={() => setHealthOk(!healthOk)}
+              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
+              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
+              <Text style={[st.body, { flex: 1 }]}>{form.massageHealthText}</Text>
+            </Pressable>
+            <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
+          </>
+        ) : null}
         <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
+        {/* własne pytania właściciela: tekstowe albo do zaznaczenia; wymagane oznaczone gwiazdką */}
+        {questions.map((q) => q.kind === 'yesno' ? (
+          <CheckRow key={q.id} label={`${q.label}${q.required ? ' *' : ''}`} checked={answers[q.id] === true} onToggle={() => setAnswers((cur) => ({ ...cur, [q.id]: cur[q.id] !== true }))} />
+        ) : (
+          <View key={q.id} style={{ gap: 4 }}>
+            <Text style={st.label}>{q.label}{q.required ? ' *' : ''}</Text>
+            <TextInput value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''} onChangeText={(v) => setAnswers((cur) => ({ ...cur, [q.id]: v }))}
+              accessibilityLabel={q.label} placeholder={q.required ? 'Odpowiedź (wymagana)' : 'Odpowiedź — opcjonalnie'} placeholderTextColor="#8A7B6E"
+              style={{ minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface }} />
+          </View>
+        ))}
 
         <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} />
         {passElsewhere ? (
@@ -207,7 +232,7 @@ export default function MassageScreen() {
         ) : null}
 
         <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules)}</Text>
-        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || !healthOk || saving ? { opacity: 0.5 } : undefined} />
+        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

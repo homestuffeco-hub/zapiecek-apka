@@ -1,6 +1,7 @@
 // Elementy programu lojalnościowego wspólne dla ekranów: kropki karty wizyt, karta portfela na Start, pasek kampanii.
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
+import { textOf, useConfig } from './app-config';
 import { campaignText, dukaty, visitsLeft, zl, type Campaign, type Wallet } from './loyalty';
 import { plural } from './plural';
 import { C } from './theme';
@@ -43,14 +44,15 @@ export function CampaignBanner({ c }: { c: Campaign }) {
 
 // Karta na ekranie Start: saldo, karta wizyt, trwająca kampania. Niezalogowany — zaproszenie do programu.
 export function WalletCard({ w, loggedIn }: { w: Wallet | null; loggedIn: boolean }) {
+  const cfg = useConfig(); // nazwa programu i punktów od właściciela (0071)
   if (!w || !w.rules.enabled) return null;
   const now = w.campaigns.filter((c) => c.status === 'now');
   if (!loggedIn) {
     return (
       <Pressable accessibilityRole="button" accessibilityLabel="Program Dukaty — załóż konto" onPress={() => router.push('/portfel')}>
         <Card>
-          <Text style={st.label}>Program Dukaty</Text>
-          <Text style={st.h2}>Za każdą złotówkę — dukat</Text>
+          <Text style={st.label}>Program {textOf(cfg, 'dukaty.program')}</Text>
+          <Text style={st.h2}>Za każdą złotówkę — {textOf(cfg, 'dukaty.one')}</Text>
           <Text style={st.muted}>{dukaty(100)} = {zl(w.rules.valuePer100)} rabatu{w.rules.stampsEnabled ? ` · co ${w.rules.cardSize}. wizyta: ${w.rules.rewardTitle.toLowerCase()}` : ''}
             {w.rules.welcomeEnabled && w.rules.welcomePoints > 0 ? ` · na start ${dukaty(w.rules.welcomePoints)}` : ''}</Text>
           {now[0] ? <CampaignBanner c={now[0]} /> : null}

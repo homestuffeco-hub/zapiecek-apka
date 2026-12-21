@@ -1,7 +1,11 @@
 // Bon podarunkowy na ekranie (jak karta w kopercie), do druku i jako PDF do wysłania (WhatsApp, Messenger, e-mail).
+// Wygląd PDF ustawia właściciel (Panel → Oferta bonów → Wygląd bonu, 0071): logo, nagłówek, stopka, kolor.
+import { Asset } from 'expo-asset';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Linking, Platform, Text, View } from 'react-native';
+import { getConfig } from './app-config';
+import { mediaUrl } from './media';
 import { money, plDate, shareText, STATE_LABEL, type Voucher, type VoucherState } from './vouchers';
 
 const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
@@ -67,21 +71,53 @@ export function StateBadge({ state, light }: { state: VoucherState; light?: bool
 // ---------- druk i PDF ----------
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** Wygląd bonu z ustawień właściciela: nazwa, logo (własne z kosza media albo baner z aplikacji), nagłówek, stopka, kolor. */
+export type VoucherLook = { brand: string; logoSrc: string | null; headline: string; footer: string; accent: string };
+const lookFromConfig = (logoSrc: string | null): VoucherLook => {
+  const { brand, documents } = getConfig();
+  return { brand: brand.name, logoSrc: documents.voucherLogoOn ? logoSrc : null, headline: documents.voucherHeadline, footer: documents.voucherFooter, accent: documents.voucherAccent };
+};
+/** Bez logo (do podglądu i testów, synchronicznie). */
+export const plainLook = (): VoucherLook => lookFromConfig(null);
+let defaultLogo: Promise<string | null> | null = null;
+// Baner z aplikacji: na webie adres pliku, na telefonie dane w base64 (drukarka PDF nie czyta plików z paczki aplikacji).
+function bundledLogoSrc(): Promise<string | null> {
+  defaultLogo ??= (async () => {
+    try {
+      const asset = Asset.fromModule(require('../assets/images/logo-banner.png'));
+      if (Platform.OS === 'web') return asset.uri;
+      await asset.downloadAsync();
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { File } = require('expo-file-system') as typeof import('expo-file-system');
+      return `data:image/png;base64,${await new File(asset.localUri ?? asset.uri).base64()}`;
+    } catch { return null; }
+  })();
+  return defaultLogo;
+}
+/** Pełny wygląd z logo: własne logo właściciela (adres w sieci) albo baner z aplikacji. */
+export async function voucherLook(): Promise<VoucherLook> {
+  const { brand, documents } = getConfig();
+  if (!documents.voucherLogoOn) return lookFromConfig(null);
+  return lookFromConfig(mediaUrl(brand.logoPath) ?? await bundledLogoSrc());
+}
+
 // Jasna wersja do druku (oszczędza tusz), A4 z linią cięcia wokół bonu.
-export function voucherHtml(v: Voucher): string {
+export function voucherHtml(v: Voucher, look: VoucherLook = plainLook()): string {
   const partial = v.kind === 'amount' && v.balance != null && v.balance !== v.value;
   const who = [v.recipientName ? `<div><span class="l">Dla:</span> ${esc(v.recipientName)}</div>` : '', v.fromName ? `<div><span class="l">Od:</span> ${esc(v.fromName)}</div>` : ''].join('');
+  const accent = /^#[0-9A-Fa-f]{6}$/.test(look.accent) ? look.accent : '#9A5F24';
   return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Bon ${esc(v.title)}</title><style>
 @page { size: A4; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; color: #1C1714; font-family: Georgia, 'Times New Roman', serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page { width: 210mm; height: 297mm; display: flex; align-items: center; justify-content: center; }
 .cut { padding: 6mm; border: 0.3mm dashed #BFB2A3; border-radius: 9mm; }
-.card { width: 168mm; min-height: 104mm; border: 0.7mm solid #B8803F; border-radius: 6mm; padding: 10mm 12mm; background: #FBF6EF; }
-.brand { font-family: Helvetica, Arial, sans-serif; letter-spacing: 1.4mm; font-size: 3.6mm; color: #9A5F24; font-weight: 700; display: flex; justify-content: space-between; }
+.card { width: 168mm; min-height: 104mm; border: 0.7mm solid ${accent}; border-radius: 6mm; padding: 10mm 12mm; background: #FBF6EF; }
+.logo { display: block; max-height: 18mm; max-width: 72mm; margin: 0 0 4mm; }
+.brand { font-family: Helvetica, Arial, sans-serif; letter-spacing: 1.4mm; font-size: 3.6mm; color: ${accent}; font-weight: 700; display: flex; justify-content: space-between; }
 .kick { font-family: Helvetica, Arial, sans-serif; letter-spacing: 0.9mm; font-size: 3mm; color: #6B5A4C; margin-top: 1.5mm; }
 h1 { font-size: 10mm; margin: 6mm 0 2mm; line-height: 1.1; }
-.sub { font-size: 4.6mm; color: #9A5F24; margin-bottom: 2mm; }
+.sub { font-size: 4.6mm; color: ${accent}; margin-bottom: 2mm; }
 .who { display: flex; gap: 10mm; font-size: 4.4mm; margin-top: 3mm; }
 .l { color: #6B5A4C; }
 .msg { font-style: italic; font-size: 4.8mm; margin-top: 4mm; }
@@ -91,8 +127,9 @@ h1 { font-size: 10mm; margin: 6mm 0 2mm; line-height: 1.1; }
 .date { font-size: 4.6mm; font-weight: 700; }
 .addr { font-family: Helvetica, Arial, sans-serif; font-size: 3mm; color: #6B5A4C; margin-top: 4mm; }
 </style></head><body><div class="page"><div class="cut"><div class="card">
-<div class="brand"><span>SAUNA ZAPIECEK</span><span>nr ${v.number}</span></div>
-<div class="kick">BON PODARUNKOWY</div>
+${look.logoSrc ? `<img class="logo" src="${look.logoSrc.replace(/"/g, '&quot;')}" alt="">` : ''}
+<div class="brand"><span>${esc(look.brand.toUpperCase())}</span><span>nr ${v.number}</span></div>
+<div class="kick">${esc(look.headline.toUpperCase())}</div>
 <h1>${esc(v.title)}</h1>
 ${partial ? `<div class="sub">Zostało ${esc(money(v.balance))} z ${esc(money(v.value))}</div>` : ''}
 ${v.people > 1 ? `<div class="sub">dla ${v.people} osób</div>` : ''}
@@ -100,7 +137,7 @@ ${who ? `<div class="who">${who}</div>` : ''}
 ${v.message ? `<div class="msg">„${esc(v.message)}”</div>` : ''}
 <div class="foot"><div><div class="lab">KOD</div><div class="code">${esc(v.code ?? '')}</div></div>
 <div style="text-align:right"><div class="lab">WAŻNY DO</div><div class="date">${esc(plDate(v.validUntil))}</div></div></div>
-<div class="addr">Sauna Zapiecek · ul. Podgórna 11, 16-010 Studzianki · termin zarezerwujesz w aplikacji Zapiecek albo telefonicznie</div>
+<div class="addr">${esc(look.brand)} · ${esc(look.footer)}</div>
 </div></div></div></body></html>`;
 }
 
@@ -118,7 +155,7 @@ function printHtmlOnWeb(html: string) {
 
 // Drukuj (w telefonie: systemowe okno drukowania, można też „Zapisz jako PDF”).
 export async function printVoucher(v: Voucher) {
-  const html = voucherHtml(v);
+  const html = voucherHtml(v, await voucherLook());
   if (Platform.OS === 'web') printHtmlOnWeb(html);
   else await Print.printAsync({ html });
 }
@@ -126,7 +163,7 @@ export async function printVoucher(v: Voucher) {
 // Wyślij jako PDF (telefon: arkusz udostępniania — WhatsApp, Messenger, e-mail). W przeglądarce — okno drukowania (zapis do PDF).
 export async function shareVoucherPdf(v: Voucher) {
   if (Platform.OS === 'web') return printVoucher(v);
-  const { uri } = await Print.printToFileAsync({ html: voucherHtml(v), width: 595, height: 842 });
+  const { uri } = await Print.printToFileAsync({ html: voucherHtml(v, await voucherLook()), width: 595, height: 842 });
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Wyślij bon' });
   else await Print.printAsync({ uri });
 }
