@@ -30,7 +30,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
   const vo = c.vouchers, po = c.passes, sauna = c.sauna;
   return [
     { group: 'dzis', label: 'Plan dnia', sub: 'masaże, sauna, zadania', to: '/plan' },
-    { group: 'dzis', label: 'Powiadomienia', sub: 'wyślij wiadomość, automaty', to: '/admin/push' },
+    { group: 'dzis', label: 'Powiadomienia', sub: 'wiadomości i automaty', to: '/admin/push' },
     { group: 'dzis', label: 'Zapytania o wynajem', sub: c.newInquiries ? count(c.newInquiries, 'nowe', 'nowe', 'nowych') : 'sauna i cały obiekt', to: '/admin/zapytania', alert: c.newInquiries },
     { group: 'dzis', label: 'Bony 🎁', sub: vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${count(vo.active, 'aktywny', 'aktywne', 'aktywnych')} · sprawdź kod` : 'sprzedaj, sprawdź kod', to: '/admin/bony', alert: vo?.pending ?? 0 },
     { group: 'dzis', label: 'Karnety 🎟️', sub: po?.pending ? `${po.pending} do opłacenia` : po ? `${count(po.active, 'aktywny', 'aktywne', 'aktywnych')} · odbij wejście` : 'sprzedaj, odbij wejście', to: '/admin/karnety', alert: po?.pending ?? 0 },

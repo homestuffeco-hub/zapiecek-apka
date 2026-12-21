@@ -17,7 +17,6 @@ import { TasksCard } from '@/src/tasks';
 import { useDays } from '@/src/clock';
 import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { passAdmin, usePasses } from '@/src/passes';
-import { C } from '@/src/theme';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
 const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
@@ -81,7 +80,22 @@ function OwnerPanel() {
   const { posts, articles } = useContent();
   const { overview: vo } = useVouchers();
   const { overview: po } = usePasses();
-  useEffect(() => { reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); }, []);
+  const [query, setQuery] = useState('');
+  // zwinięcie grup zapamiętane na tym telefonie; `touched` — grupy dotknięte w tej wizycie (te nie otwierają się same)
+  const [saved, setSaved] = useState<OpenState | null>(null);
+  const [touched, setTouched] = useState<ReadonlySet<GroupId>>(() => new Set());
+  // przy każdym wejściu w Panel: świeże liczniki, a grupa, w której coś czeka, znowu otwiera się sama
+  useFocusEffect(useCallback(() => {
+    setTouched(new Set());
+    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {});
+  }, []));
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(PANEL_STORE_KEY)
+      .then((raw) => { if (!cancelled) setSaved((cur) => cur ?? parseSaved(raw)); })
+      .catch(() => { if (!cancelled) setSaved((cur) => cur ?? {}); });
+    return () => { cancelled = true; };
+  }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
   const cat = useCatalog();
   const { busy, shifts, rules } = useAvailability();
@@ -95,110 +109,84 @@ function OwnerPanel() {
   const today = busy.filter((b) => b.start.toDateString() === day.key);
   const massages = today.filter((b) => b.roomId && b.therapistId);
   const dayShifts = shifts.filter((s) => s.start.toDateString() === day.key);
-  const tiles = [
-    { label: 'Masaże', sub: `${cat.services.filter((x) => !x.archived && x.visible !== false).length} w ofercie`, to: '/admin/masaze' },
-    { label: 'Masażyści', sub: `${cat.therapists.filter((x) => x.active).length} przyjmuje`, to: '/admin/masazysci' },
-    { label: 'Kategorie', sub: `${cat.categories.length} grup`, to: '/admin/kategorie' },
-    { label: 'Przerwy i godziny', sub: rules.breakMin ? `${rules.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
-    { label: 'Grafik masażystów', sub: 'dyżury dochodzących, godziny pracy', to: '/grafik' },
-  ] as const;
-  const tiles0 = [
-    { label: 'Plan dnia', sub: 'masaże, sauna, wydarzenia, zadania', to: '/plan' },
-    { label: 'Powiadomienia', sub: 'wyślij wiadomość, automaty', to: '/admin/push' },
-    { label: 'Zapytania o wynajem', sub: newInquiries ? `${newInquiries} ${plural(newInquiries, 'nowe', 'nowe', 'nowych')}` : 'sauna na wyłączność, cały obiekt', to: '/admin/zapytania' },
-  ] as const;
-  const tiles2 = [
-    { label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna' },
-    { label: 'Sauna na wyłączność', sub: 'cennik wynajmu, kalkulator', to: '/admin/wylacznosc' },
-    { label: 'Wydarzenia', sub: `${events.length} ${plural(events.length, 'nadchodzące', 'nadchodzące', 'nadchodzących')}`, to: '/admin/wydarzenia' },
-    { label: 'Rodzaje wydarzeń', sub: 'dodaj, zmień, ukryj, ułóż', to: '/admin/rodzaje-wydarzen' },
-    { label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
-    { label: 'Program lojalnościowy', sub: 'dukaty, karta wizyt, kampanie, utarg', to: '/admin/lojalnosc' },
-  ] as const;
-  const tiles3 = [
-    { label: 'Aktualności', sub: posts.length ? `${posts.length} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },
-    { label: 'Promocje', sub: 'pakiety, ceny, daty, limity', to: '/admin/promocje' },
-    { label: 'Forum', sub: 'zgłoszenia, działy, zasady', to: '/admin/lawka' },
-    { label: 'Blog — wiedza', sub: `${articles.length} ${plural(articles.length, 'artykuł', 'artykuły', 'artykułów')}`, to: '/admin/wiedza' },
-    { label: 'Ekran główny', sub: 'kolejność i własne panele', to: '/admin/panele' },
-    { label: 'Opis sauny', sub: 'tekst i zdjęcia', to: '/admin/o-saunie' },
-    { label: 'Wygląd', sub: 'kolory aplikacji', to: '/admin/wyglad' },
-  ] as const;
-  const vouchersWarn = !!vo?.pending;
-  const vouchersSub = vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${vo.active} aktywnych · sprzedaj, sprawdź kod` : 'sprzedaj, sprawdź kod';
+  const tiles = ownerTiles({
+    services: cat.services.filter((x) => !x.archived && x.visible !== false).length,
+    therapists: cat.therapists.filter((x) => x.active).length,
+    categories: cat.categories.length, breakMin: rules.breakMin || 0, newInquiries,
+    vouchers: vo ? { pending: vo.pending, active: vo.active } : null,
+    passes: po ? { pending: po.pending, active: po.active } : null,
+    sauna: sauna ? { price: sauna.price, capacity: sauna.capacity } : null,
+    events: events.length, posts: posts.length, articles: articles.length,
+  });
+  const searching = query.trim().length > 0;
+  const groups = groupTiles(searching ? filterTiles(tiles, query) : tiles);
+  const toggle = (id: GroupId, open: boolean) => {
+    const next: OpenState = { ...(saved ?? {}), [id]: !open };
+    setSaved(next);
+    setTouched((cur) => new Set(cur).add(id));
+    AsyncStorage.setItem(PANEL_STORE_KEY, JSON.stringify(next)).catch(() => {});
+  };
   const saunaToday = tonight && tonight.status !== 'closed' && tonight.date === isoDate(new Date()) ? `${tonight.taken}/${tonight.capacity}` : '—';
-  const t = { color: C.panelText };
+  const t = { color: A.text };
   const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
+  const counters = (
+    <TileGrid min={110} max={3} maxScale={1.2}>
+      {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
+        <View key={l} style={{ flex: 1, backgroundColor: A.card, borderRadius: 14, padding: 12 }}>
+          <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
+          <Text style={{ color: A.muted, fontSize: 12 }}>{l}</Text>
+        </View>
+      ))}
+    </TileGrid>
+  );
+  const nextEventCard = upcomingEvent ? (
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: upcomingEvent.id } })}
+      style={({ pressed }) => ({ backgroundColor: A.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? A.accent : A.line })}>
+      <Text style={{ color: A.muted, fontSize: 12 }}>Najbliższe wydarzenie · {dayLabel(dayOf(isoDate(upcomingEvent.start)))}</Text>
+      <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{upcomingEvent.title}</Text>
+      <Text style={{ color: A.muted, fontSize: 12 }}>sprzedane {upcomingEvent.taken} z {upcomingEvent.capacity}{upcomingEvent.waiting ? ` · czeka ${upcomingEvent.waiting}` : ''}</Text>
+    </Pressable>
+  ) : null;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.panelBg }} edges={['top']}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
-        <Text style={[t, { fontSize: 26, fontWeight: '800' }]}>Panel właściciela</Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: A.bg }} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={[t, { fontSize: 26, fontWeight: '800' }]}>Panel właściciela</Text>
         <ModeBadge />
-        <TileGrid min={110} max={3}>
-          {[[String(massages.length), `masaży ${dayIdx === 0 ? 'dziś' : dayLabel(day)}`], [saunaToday, 'os. w saunie dziś'], [String(dayShifts.length), 'dyżurów dochodzących']].map(([n, l]) => (
-            <View key={l} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12 }}>
-              <Text style={[t, { fontSize: 22, fontWeight: '800' }]}>{n}</Text>
-              <Text style={{ color: '#6B5A4C', fontSize: 12 }}>{l}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Field label="Szukaj w Panelu" value={query} onChangeText={setQuery} placeholder="np. bony, grafik, ceny"
+              autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
+          </View>
+          {query ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Wyczyść szukanie" onPress={() => setQuery('')}
+              style={({ pressed }) => ({ width: 48, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? A.accentSoft : A.card })}>
+              <Text style={{ color: A.accent, fontSize: 24, fontWeight: '700' }}>×</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {searching && !groups.length ? <Text style={as.body}>Nic nie pasuje do „{query.trim()}”.</Text> : null}
+        {groups.map((g) => {
+          // przy szukaniu widać wszystkie dopasowania, także ze zwiniętych grup
+          const open = searching || isOpen(g.id, saved, g.waiting, touched.has(g.id));
+          return (
+            <View key={g.id} style={{ gap: 8 }}>
+              <GroupHeader title={g.title} count={g.tiles.length} waiting={g.waiting} open={open} onToggle={searching ? undefined : () => toggle(g.id, open)} />
+              {open && !searching && g.id === 'dzis' ? counters : null}
+              {open ? <PanelTiles tiles={g.tiles} /> : null}
+              {open && !searching && g.id === 'dzis' ? nextEventCard : null}
             </View>
-          ))}
-        </TileGrid>
+          );
+        })}
 
-        <TileGrid>
-          {tiles0.map((x) => (
-            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
-              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
-              <Text style={{ color: x.label.startsWith('Zapytania') && newInquiries ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: x.label.startsWith('Zapytania') && newInquiries ? '700' : '400' }}>{x.sub}</Text>
-            </Pressable>
-          ))}
-        </TileGrid>
-
-        <TileGrid>
-          <Pressable accessibilityRole="button" accessibilityLabel="Bony podarunkowe" onPress={() => router.push('/admin/bony')}
-            style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || vouchersWarn ? (vouchersWarn ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
-            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Bony 🎁</Text>
-            <Text style={{ color: vouchersWarn ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: vouchersWarn ? '700' : '400' }}>{vouchersSub}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Karnety" onPress={() => router.push('/admin/karnety')}
-            style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed || po?.pending ? (po?.pending ? '#B3261E' : '#9A5F24') : '#E6DCCF' })}>
-            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Karnety 🎟️</Text>
-            <Text style={{ color: po?.pending ? '#B3261E' : '#6B5A4C', fontSize: 12, fontWeight: po?.pending ? '700' : '400' }}>
-              {po?.pending ? `${po.pending} do opłacenia` : po ? `${po.active} aktywnych · odbij wejście` : 'sprzedaj, odbij wejście'}
-            </Text>
-          </Pressable>
-        </TileGrid>
-
-        <Text style={[t, { fontWeight: '800' }]}>Zarządzaj ofertą</Text>
-        <TileGrid>
-          {[...tiles, ...tiles2, ...tiles3].map((x) => (
-            <Pressable key={x.label} accessibilityRole="button" onPress={() => router.push(x.to)}
-              style={({ pressed }) => ({ flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 2, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-              <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{x.label}</Text>
-              <Text style={{ color: x.label === 'Sauna' && sauna?.price == null ? '#B3261E' : '#6B5A4C', fontSize: 12 }}>{x.sub}</Text>
-            </Pressable>
-          ))}
-        </TileGrid>
-        {upcomingEvent ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: upcomingEvent.id } })}
-            style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-            <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Najbliższe wydarzenie · {dayLabel(dayOf(isoDate(upcomingEvent.start)))}</Text>
-            <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>{upcomingEvent.title}</Text>
-            <Text style={{ color: '#6B5A4C', fontSize: 12 }}>sprzedane {upcomingEvent.taken} z {upcomingEvent.capacity}{upcomingEvent.waiting ? ` · czeka ${upcomingEvent.waiting}` : ''}</Text>
-          </Pressable>
-        ) : null}
-        <Pressable accessibilityRole="button" accessibilityLabel="Kalendarz Google" onPress={() => router.push('/admin/kalendarz')}
-          style={({ pressed }) => ({ backgroundColor: '#fff', borderRadius: 14, padding: 12, borderWidth: 1, borderColor: pressed ? '#9A5F24' : '#E6DCCF' })}>
-          <Text style={[t, { fontSize: 15, fontWeight: '800' }]}>Kalendarz Google</Text>
-          <Text style={{ color: '#6B5A4C', fontSize: 12 }}>Wizyty w Twoim kalendarzu i u masażystów; ich zajęte godziny blokują rezerwacje</Text>
-        </Pressable>
-
+        {searching ? null : <>
         <Text style={[t, { fontWeight: '800' }]}>Gabinety</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {DAYS.map((d, i) => (
             <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} onPress={() => setDayIdx(i)}
               style={{ paddingHorizontal: 12, minHeight: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: i === dayIdx ? '#9A5F24' : '#fff', borderWidth: 1, borderColor: '#E6DCCF' }}>
-              <Text style={{ color: i === dayIdx ? '#fff' : C.panelText, fontWeight: '600', fontSize: 13 }}>{i === 0 ? 'Dziś' : `${d.dow} ${d.num}`}</Text>
+              <Text style={{ color: i === dayIdx ? '#fff' : A.text, fontWeight: '600', fontSize: 13 }}>{i === 0 ? 'Dziś' : `${d.dow} ${d.num}`}</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -229,7 +217,55 @@ function OwnerPanel() {
 
         <Text style={[t, { fontWeight: '800' }]}>Do zrobienia</Text>
         <TasksCard />
+        </>}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// Nagłówek grupy: nazwa, liczba kafelków, czerwona etykieta „2 nowe”; dotknięcie zwija albo rozwija (przy szukaniu — sam napis).
+function GroupHeader({ title, count, waiting, open, onToggle }: { title: string; count: number; waiting: number; open: boolean; onToggle?: () => void }) {
+  const badge = waitingLabel(waiting);
+  const label = `${title}, ${count} ${plural(count, 'kafelek', 'kafelki', 'kafelków')}${badge ? `, ${badge}` : ''}`;
+  const body = (
+    <>
+      <Text style={{ flex: 1, color: A.text, fontSize: 18, fontWeight: '800' }}>
+        {title} <Text style={{ color: A.muted, fontWeight: '600' }}>· {count}</Text>
+      </Text>
+      {badge ? (
+        <View style={{ backgroundColor: A.danger, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Text style={{ color: A.card, fontSize: 13, fontWeight: '800' }}>{badge}</Text>
+        </View>
+      ) : null}
+      {onToggle ? <Text style={{ color: A.accent, fontSize: 16, fontWeight: '800' }}>{open ? '▲' : '▼'}</Text> : null}
+    </>
+  );
+  if (!onToggle) return <View accessibilityRole="header" accessibilityLabel={label} style={[groupRow, { minHeight: 40 }]}>{body}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }} aria-expanded={open} onPress={onToggle}
+      style={({ pressed }) => [groupRow, { minHeight: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: A.line, backgroundColor: pressed ? A.line : A.accentSoft }]}>
+      {body}
+    </Pressable>
+  );
+}
+const groupRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
+
+// Kafelki Panelu: dwie kolumny także przy dużej czcionce (do liczenia kolumn najwyżej ×1,2), podpis najwyżej w 2 liniach.
+function PanelTiles({ tiles }: { tiles: PanelTile[] }) {
+  return (
+    <TileGrid min={124} max={3} maxScale={1.2}>
+      {tiles.map((x) => {
+        const red = !!x.alert || !!x.warn;
+        return (
+          <Pressable key={x.to} accessibilityRole="button" accessibilityLabel={`${x.label}: ${x.sub}`} onPress={() => router.push(x.to as Href)}
+            style={({ pressed }) => ({ flex: 1, minHeight: 72, backgroundColor: A.card, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, gap: 2,
+              borderWidth: 1, borderColor: x.alert ? A.danger : pressed ? A.accent : A.line })}>
+            {/* jedno długie słowo („Powiadomienia”) raczej się zmniejszy, niż złamie w pół */}
+            <Text numberOfLines={/\s/.test(x.label) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: A.text, fontSize: 15, fontWeight: '800' }}>{x.label}</Text>
+            <Text numberOfLines={2} style={{ color: red ? A.danger : A.muted, fontSize: 12, fontWeight: red ? '700' : '400' }}>{x.sub}</Text>
+          </Pressable>
+        );
+      })}
+    </TileGrid>
   );
 }

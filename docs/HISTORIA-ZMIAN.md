@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Panel właściciela: grupy z nagłówkami, zwijanie, szukanie, dwie kolumny (w kodzie, nie na telefonach)
+
+- **Uwaga Pawła nr 35** („uporządkować panel właściciela, żeby był łatwiejszy w obsłudze, bardziej przejrzysty”): kafelki są w czterech grupach z nagłówkami: „Dziś” (liczniki dnia, Plan dnia, Powiadomienia, Zapytania o wynajem, Bony, Karnety, najbliższe wydarzenie), „Oferta i ceny”, „Klienci”, „Treści i wygląd”. Kalendarz Google stał się kafelkiem w „Oferta i ceny”. Gabinety i „Do zrobienia” zostają pod grupami.
+- Nagłówek pokazuje liczbę kafelków i czerwoną etykietę, gdy coś czeka (np. „2 nowe”: nowe zapytania, bony i karnety do opłacenia). Dotknięcie nagłówka zwija albo rozwija grupę, a telefon to zapamiętuje. Na początek otwarta jest tylko „Dziś”; grupa, w której coś czeka, sama otwiera się przy wejściu w Panel.
+- Na górze pole „Szukaj w Panelu” (z × do wyczyszczenia): szuka w nazwach i podpisach kafelków ze wszystkich grup, bez względu na wielkie litery i polskie znaki.
+- Dwie kolumny kafelków także przy dużej czcionce w telefonie; podpisy krótsze, najwyżej 2 linie; kafelki w rzędzie równej wysokości.
+- Technicznie: `src/panel-layout.ts` (grupy, szukanie, stan zwinięcia; test `tests/panel.test.mjs` 21 OK), `app/(tabs)/panel.tsx`, `TileGrid` w `src/admin-ui.tsx` (opcja `maxScale`: mnożnik czcionki w liczeniu kolumn najwyżej ×1,2, tekst rośnie dalej). Zapis zwinięcia: AsyncStorage, klucz `zapiecek.panel.v1`. Bez zmian w bazie. Bramka szybka i pełna PASS; przeklikane w trybie przykładowym (Pixel 7). Prawdziwa duża czcionka systemowa sprawdzona tylko przybliżeniem w przeglądarce (tekst ×1,5 na 360 dp).
+- Do zrobienia: aktualizacja na telefony i próba u Pawła z jego dużą czcionką.
+
 ## 21.12.2026 — Wynajem: tylko aktywne prośby w zakładce; grafik masażysty z karty i z Panelu (w kodzie, nie na telefonach)
 
 - **Uwaga Pawła nr 36:** w zakładce Wynajem „Moje prośby” pokazują tylko prośby w toku: czekające na odpowiedź i potwierdzone, dopóki termin się nie skończył. Odrzucone, wycofane, odwołane i minione znikają z zakładki. Gdy nic nie jest w toku, sekcji nie ma; gdy coś ukryto, pod spodem jest linijka „Historia Twoich próśb: Konto → Moje wizyty ›”, która otwiera Konto.
