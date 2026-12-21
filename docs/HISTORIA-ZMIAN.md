@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Edycja na maxa, partia 1: układanie kafelków Panelu i link masażysty „u Ani” (w kodzie, nie na telefonach)
+
+Plan całej listy „edycja na maxa” (co właściciel i masażyści ustawiają sami) z kolejnością partii: `docs/21-edycja-na-maxa.md`.
+
+- **Panel właściciela → „Ułóż”** (obok „Szukaj w Panelu”): każdy kafelek dostaje strzałki ◀ ▶, które przesuwają go w jego grupie, i „Przypnij”, które daje go na górę do nowej grupy „Przypięte” (tam „Odepnij” wraca na miejsce). „Przywróć domyślny układ” cofa wszystko po pytaniu, „Gotowe” kończy. Układ zapamiętuje ten telefon, tak jak zwinięcie grup. Czerwona etykieta „1 nowe” liczy się w grupie, w której kafelek jest teraz; gdy wszystkie kafelki „Dziś” są przypięte, liczniki dnia i najbliższe wydarzenie zostają na górze. Przy szukaniu układanie jest wyłączone.
+- **Masażysta → Mój profil → „Mój link do rezerwacji”:** link `https://sauna-zapiecek.expo.app/u/?t=…&n=Ania` z przyciskami „Udostępnij link” (WhatsApp, Instagram, SMS; w przeglądarce okienko z linkiem do skopiowania) i „Otwórz stronę”. Właściciel ma to samo na profilu każdej osoby (Panel → Masażyści → osoba → profil). Klient z aplikacją trafia od razu na kartę tej osoby w Masażu; bez aplikacji widzi stronę z „Pobierz na Androida”. Otwieranie linku https prosto w aplikacji bez pytania (App Links) będzie dopiero w APK 1.2.0 (wpis w `app.json`).
+- Technicznie: `src/panel-layout.ts` (`applyLayout`, `togglePin`, `moveTile`, `parseLayout`, klucz `zapiecek.panel.layout.v1`), `app/(tabs)/panel.tsx` (tryb „Ułóż” z animacją `LayoutAnimation`, w nim kafelek jest zwykłym pudełkiem bez przycisku), `src/booking-link.ts`, `app/profil.tsx`, nowa strona `site/u/index.html` (Android: `intent://` z powrotem na `/pobierz/`, inne telefony: `saunazapiecek://masaz?t=…`; parametry wstawiane jako tekst, id tylko gdy wygląda jak uuid). Testy `tests/panel.test.mjs` 30 OK, `tests/booking-link.test.mjs` 5 OK; bramka szybka i pełna PASS. Przeklikane w trybie przykładowym (412 × 915): Ułóż → przypnij „Bony” → przesuń „Powiadomienia” → Gotowe → odświeżenie zachowuje układ → Przywróć domyślny; profil Ani z linkiem i okienkiem „Twój link”; strona `/u/` z przeglądarką Androida daje `intent://…`, a złe id i HTML w imieniu są nieszkodliwe. Bez zmian w bazie.
+- Do zrobienia: push, aktualizacja na telefony (po pytaniu, czy nie koliduje z buildem 1.2.0) i publikacja strony (workflow `site.yml`) — bez niej link `/u/` daje 404.
+
 ## 21.12.2026 — Aktualizacja OTA z uwagami 32–38 wysłana na telefony
 
 - **Uwaga 32:** właściciel może odwołać masaż w Planie dnia („Zmień termin / dane” → „Odwołaj wizytę”) i napisać klientowi powód.

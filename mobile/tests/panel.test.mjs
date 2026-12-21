@@ -1,7 +1,7 @@
 // node --experimental-strip-types --import ./tests/register.mjs tests/panel.test.mjs
 // Panel właściciela (uwaga Pawła nr 35): grupy, szukanie, zapamiętane zwinięcie.
 import assert from 'node:assert/strict';
-import { PANEL_GROUPS, defaultOpen, filterTiles, groupTiles, isOpen, norm, ownerTiles, parseSaved, waitingLabel } from '../src/panel-layout.ts';
+import { EMPTY_LAYOUT, PANEL_GROUPS, applyLayout, defaultOpen, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, norm, ownerTiles, parseLayout, parseSaved, togglePin, waitingLabel } from '../src/panel-layout.ts';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
@@ -21,9 +21,10 @@ t('każdy kafelek w dokładnie jednej grupie', () => {
   assert.equal(new Set(all).size, tiles.length);
   for (const x of tiles) assert.equal(groups.filter((g) => g.tiles.includes(x)).length, 1, x.label);
 });
-t('grupy w ustalonej kolejności, żadna pusta', () => {
+t('grupy w ustalonej kolejności, żadna pusta („Przypięte” bez przypiętych znika)', () => {
   assert.deepEqual(groups.map((g) => g.title), ['Dziś', 'Oferta i ceny', 'Klienci', 'Treści i wygląd']);
-  assert.deepEqual(groups.map((g) => g.id), PANEL_GROUPS.map((g) => g.id));
+  assert.deepEqual(groups.map((g) => g.id), PANEL_GROUPS.map((g) => g.id).filter((id) => id !== 'moje'));
+  assert.equal(PANEL_GROUPS[0].id, 'moje');
 });
 t('każdy ekran ma jeden kafelek', () => assert.equal(new Set(tiles.map((x) => x.to)).size, tiles.length));
 t('kafelki trafiają tam, gdzie ustalono', () => {
@@ -118,6 +119,72 @@ t('zapis odporny na śmieci', () => {
   assert.deepEqual(parseSaved('nie json'), {});
   assert.deepEqual(parseSaved('[1,2]'), {});
   assert.deepEqual(parseSaved('{"dzis":false,"oferta":"tak","inne":true,"klienci":true}'), { dzis: false, klienci: true });
+});
+
+// ===== własny układ: przypinanie i kolejność (edycja na maxa, W3a)
+const tos = (list, group) => list.filter((x) => x.group === group).map((x) => x.to);
+t('bez zapisu układ jest domyślny i nic się nie zmienia', () => {
+  assert.equal(isDefaultLayout(EMPTY_LAYOUT), true);
+  assert.deepEqual(applyLayout(tiles, EMPTY_LAYOUT), tiles);
+  assert.equal(isDefaultLayout(parseLayout(null)), true);
+});
+t('przypięty kafelek idzie do „Przypięte” i znika ze swojej grupy', () => {
+  const l = togglePin(EMPTY_LAYOUT, '/admin/bony');
+  assert.equal(isDefaultLayout(l), false);
+  const out = applyLayout(tiles, l);
+  assert.deepEqual(tos(out, 'moje'), ['/admin/bony']);
+  assert.ok(!tos(out, 'dzis').includes('/admin/bony'));
+  assert.equal(out.length, tiles.length);
+  assert.equal(groupTiles(out)[0].title, 'Przypięte');
+  assert.equal(groupTiles(out)[0].waiting, 1, 'czekające bony liczą się w grupie, w której kafelek jest teraz');
+});
+t('odpięcie wraca na swoje miejsce w grupie', () => {
+  const l = togglePin(togglePin(EMPTY_LAYOUT, '/admin/bony'), '/admin/bony');
+  assert.deepEqual(applyLayout(tiles, l), tiles);
+  assert.equal(isDefaultLayout(l), true);
+});
+t('kilka przypiętych w kolejności przypinania; strzałki zmieniają kolejność przypiętych', () => {
+  let l = togglePin(togglePin(EMPTY_LAYOUT, '/admin/wyglad'), '/plan');
+  assert.deepEqual(tos(applyLayout(tiles, l), 'moje'), ['/admin/wyglad', '/plan']);
+  l = moveTile(l, applyLayout(tiles, l), '/plan', -1);
+  assert.deepEqual(tos(applyLayout(tiles, l), 'moje'), ['/plan', '/admin/wyglad']);
+  assert.equal(moveTile(l, applyLayout(tiles, l), '/plan', -1), l, 'na krawędzi nic');
+});
+t('przesunięcie w zwykłej grupie: dalej i wcześniej, krawędzie bez zmian', () => {
+  const before = tos(tiles, 'oferta');
+  let l = moveTile(EMPTY_LAYOUT, tiles, before[0], 1);
+  assert.deepEqual(tos(applyLayout(tiles, l), 'oferta'), [before[1], before[0], ...before.slice(2)]);
+  l = moveTile(l, applyLayout(tiles, l), before[0], -1);
+  assert.deepEqual(tos(applyLayout(tiles, l), 'oferta'), before);
+  assert.equal(moveTile(EMPTY_LAYOUT, tiles, before[0], -1), EMPTY_LAYOUT);
+  assert.equal(moveTile(EMPTY_LAYOUT, tiles, before.at(-1), 1), EMPTY_LAYOUT);
+  assert.equal(moveTile(EMPTY_LAYOUT, tiles, '/nie-ma', 1), EMPTY_LAYOUT);
+  assert.deepEqual(tos(applyLayout(tiles, l), 'dzis'), tos(tiles, 'dzis'), 'inne grupy nietknięte');
+});
+t('zapisana kolejność przeżywa nowe i usunięte kafelki', () => {
+  const l = { pinned: ['/admin/bony', '/stary-kafelek'], order: { oferta: ['/admin/promocje', '/stary', '/admin/masaze'] } };
+  const out = applyLayout(tiles, l);
+  assert.deepEqual(tos(out, 'moje'), ['/admin/bony']);
+  const oferta = tos(out, 'oferta');
+  assert.deepEqual(oferta.slice(0, 2), ['/admin/promocje', '/admin/masaze']);
+  assert.equal(oferta.length, tos(tiles, 'oferta').length, 'brakujące w zapisie dochodzą na końcu');
+  assert.deepEqual(oferta.slice(2), tos(tiles, 'oferta').filter((x) => !['/admin/promocje', '/admin/masaze'].includes(x)));
+});
+t('zapis układu odporny na śmieci', () => {
+  assert.deepEqual(parseLayout(null), EMPTY_LAYOUT);
+  assert.deepEqual(parseLayout('nie json'), EMPTY_LAYOUT);
+  assert.deepEqual(parseLayout('{"pinned":"x","order":[1]}'), EMPTY_LAYOUT);
+  assert.deepEqual(parseLayout('{"pinned":["/plan",3,null],"order":{"oferta":["/admin/masaze",7],"moje":["/x"],"inne":["/y"]}}'),
+    { pinned: ['/plan'], order: { oferta: ['/admin/masaze'] } });
+  assert.deepEqual(parseLayout(JSON.stringify(togglePin(EMPTY_LAYOUT, '/plan'))), { pinned: ['/plan'], order: {} });
+});
+t('szukanie działa na kafelkach po nałożeniu układu', () => {
+  const out = applyLayout(tiles, togglePin(EMPTY_LAYOUT, '/admin/bony'));
+  assert.deepEqual(groupTiles(filterTiles(out, 'bony')).map((g) => g.id), ['moje']);
+});
+t('„Przypięte” domyślnie otwarte', () => {
+  assert.equal(defaultOpen('moje'), true);
+  assert.equal(isOpen('moje', null, 0, false), true);
 });
 
 console.log(`${ok}/${ok} OK`);

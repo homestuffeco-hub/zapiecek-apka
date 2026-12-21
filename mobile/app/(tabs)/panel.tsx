@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { LayoutAnimation, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { A, as, Btn, Card, Field, ModeBadge, TileGrid } from '@/src/admin-ui';
-import { filterTiles, groupTiles, isOpen, ownerTiles, PANEL_STORE_KEY, parseSaved, waitingLabel, type GroupId, type OpenState, type PanelTile } from '@/src/panel-layout';
+import { applyLayout, EMPTY_LAYOUT, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, ownerTiles, PANEL_LAYOUT_KEY, PANEL_STORE_KEY, parseLayout, parseSaved, togglePin, waitingLabel, type GroupId, type OpenState, type PanelLayout, type PanelTile } from '@/src/panel-layout';
 import { useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
@@ -17,10 +17,13 @@ import { TasksCard } from '@/src/tasks';
 import { useDays } from '@/src/clock';
 import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { passAdmin, usePasses } from '@/src/passes';
+import { confirmAsk, notify } from '@/src/ui';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
 const DAY_START = 8, DAY_LEN = 15; // 8:00–23:00
 const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
+// Płynne przesunięcie kafelków przy układaniu (Android i iPhone; na webie bez animacji, bez błędu).
+const animateLayout = () => LayoutAnimation?.configureNext?.(LayoutAnimation.create(220, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
 
 // Zakładka „Panel” — widać ją tylko u właściciela i masażystów (app/(tabs)/_layout.tsx).
 // Wejście wprost z adresu /panel bez uprawnień pokazuje prośbę o zalogowanie.
@@ -50,7 +53,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Mój plan dnia', sub: 'moi klienci: zmień, odwołaj albo wpisz wizytę', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
     { label: 'Moje przerwy', sub: 'ile czasu potrzebujesz po masażu, także po wybranym zabiegu', to: '/przerwy' },
-    { label: 'Mój profil', sub: 'zdjęcie, opis, kolor i tło — tak widzą Cię klienci', to: '/profil' },
+    { label: 'Mój profil', sub: 'zdjęcie, opis, kolor, tło i Twój link do rezerwacji', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
@@ -84,6 +87,9 @@ function OwnerPanel() {
   // zwinięcie grup zapamiętane na tym telefonie; `touched` — grupy dotknięte w tej wizycie (te nie otwierają się same)
   const [saved, setSaved] = useState<OpenState | null>(null);
   const [touched, setTouched] = useState<ReadonlySet<GroupId>>(() => new Set());
+  // własny układ kafelków (przypięte na górze, kolejność w grupie) — też zapamiętany na tym telefonie; `editing` = tryb „Ułóż”
+  const [layout, setLayout] = useState<PanelLayout>(EMPTY_LAYOUT);
+  const [editing, setEditing] = useState(false);
   // przy każdym wejściu w Panel: świeże liczniki, a grupa, w której coś czeka, znowu otwiera się sama
   useFocusEffect(useCallback(() => {
     setTouched(new Set());
@@ -94,6 +100,10 @@ function OwnerPanel() {
     AsyncStorage.getItem(PANEL_STORE_KEY)
       .then((raw) => { if (!cancelled) setSaved((cur) => cur ?? parseSaved(raw)); })
       .catch(() => { if (!cancelled) setSaved((cur) => cur ?? {}); });
+    // gdy właściciel zdążył coś przypiąć przed odczytem, jego ruch wygrywa z zapisem
+    AsyncStorage.getItem(PANEL_LAYOUT_KEY)
+      .then((raw) => { if (!cancelled) setLayout((cur) => (isDefaultLayout(cur) ? parseLayout(raw) : cur)); })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
   const newInquiries = inquiries.filter((q) => q.status === 'new').length;
@@ -109,7 +119,7 @@ function OwnerPanel() {
   const today = busy.filter((b) => b.start.toDateString() === day.key);
   const massages = today.filter((b) => b.roomId && b.therapistId);
   const dayShifts = shifts.filter((s) => s.start.toDateString() === day.key);
-  const tiles = ownerTiles({
+  const tiles = applyLayout(ownerTiles({
     services: cat.services.filter((x) => !x.archived && x.visible !== false).length,
     therapists: cat.therapists.filter((x) => x.active).length,
     categories: cat.categories.length, breakMin: rules.breakMin || 0, newInquiries,
@@ -117,7 +127,7 @@ function OwnerPanel() {
     passes: po ? { pending: po.pending, active: po.active } : null,
     sauna: sauna ? { price: sauna.price, capacity: sauna.capacity } : null,
     events: events.length, posts: posts.length, articles: articles.length,
-  });
+  }), layout);
   const searching = query.trim().length > 0;
   const groups = groupTiles(searching ? filterTiles(tiles, query) : tiles);
   const toggle = (id: GroupId, open: boolean) => {
@@ -126,6 +136,18 @@ function OwnerPanel() {
     setTouched((cur) => new Set(cur).add(id));
     AsyncStorage.setItem(PANEL_STORE_KEY, JSON.stringify(next)).catch(() => {});
   };
+  // układ kafelków: każda zmiana od razu na ekranie (z animacją) i do pamięci telefonu
+  const saveLayout = (next: PanelLayout) => {
+    if (next === layout) return;
+    animateLayout();
+    setLayout(next);
+    AsyncStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(next))
+      .catch(() => notify('Nie udało się zapamiętać układu', 'Zmiana zostanie do zamknięcia aplikacji. Spróbuj jeszcze raz za chwilę.'));
+  };
+  const pin = (to: string) => saveLayout(togglePin(layout, to));
+  const move = (to: string, step: -1 | 1) => saveLayout(moveTile(layout, tiles, to, step));
+  const resetLayout = () => confirmAsk('Przywrócić domyślny układ?', 'Wszystkie kafelki wrócą na swoje miejsca, a „Przypięte” zniknie.', 'Przywróć', () => saveLayout(EMPTY_LAYOUT));
+  const setEditMode = (on: boolean) => { animateLayout(); setEditing(on); };
   const saunaToday = tonight && tonight.status !== 'closed' && tonight.date === isoDate(new Date()) ? `${tonight.taken}/${tonight.capacity}` : '—';
   const t = { color: A.text };
   const clamp = (h: number) => Math.min(Math.max(h, DAY_START), DAY_START + DAY_LEN);
@@ -163,18 +185,36 @@ function OwnerPanel() {
               style={({ pressed }) => ({ width: 48, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? A.accentSoft : A.card })}>
               <Text style={{ color: A.accent, fontSize: 24, fontWeight: '700' }}>×</Text>
             </Pressable>
-          ) : null}
+          ) : (
+            // „Ułóż” — kolejność i przypinanie kafelków (edycja na maxa, W3a); w trakcie układania ten sam przycisk to „Gotowe”
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: editing }}
+              accessibilityLabel={editing ? 'Zakończ układanie kafelków' : 'Ułóż kafelki: kolejność i przypinanie'} onPress={() => setEditMode(!editing)}
+              style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: A.accent, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: editing ? A.accent : pressed ? A.accentSoft : A.card })}>
+              <Text style={{ color: editing ? A.card : A.accent, fontSize: 14, fontWeight: '800' }}>{editing ? 'Gotowe' : 'Ułóż'}</Text>
+            </Pressable>
+          )}
         </View>
+        {editing && !searching ? (
+          <View style={{ backgroundColor: A.accentSoft, borderRadius: 14, padding: 12, gap: 6 }}>
+            <Text style={{ color: A.text, fontSize: 14, lineHeight: 20 }}>
+              <Text style={{ fontWeight: '800' }}>Układasz Panel.</Text> ◀ ▶ przesuwają kafelek w jego grupie, „Przypnij” daje go na górę, do „Przypięte”. Układ zapamiętuje ten telefon.
+            </Text>
+            {!isDefaultLayout(layout) ? <Btn label="Przywróć domyślny układ" kind="link" onPress={resetLayout} /> : null}
+          </View>
+        ) : null}
 
         {searching && !groups.length ? <Text style={as.body}>Nic nie pasuje do „{query.trim()}”.</Text> : null}
+        {/* gdy wszystkie kafelki „Dziś” są przypięte, liczniki dnia i najbliższe wydarzenie zostają na górze */}
+        {!searching && !groups.some((g) => g.id === 'dzis') ? <>{counters}{nextEventCard}</> : null}
         {groups.map((g) => {
-          // przy szukaniu widać wszystkie dopasowania, także ze zwiniętych grup
-          const open = searching || isOpen(g.id, saved, g.waiting, touched.has(g.id));
+          // przy szukaniu i układaniu widać wszystkie grupy, także zwinięte
+          const open = searching || editing || isOpen(g.id, saved, g.waiting, touched.has(g.id));
           return (
             <View key={g.id} style={{ gap: 8 }}>
-              <GroupHeader title={g.title} count={g.tiles.length} waiting={g.waiting} open={open} onToggle={searching ? undefined : () => toggle(g.id, open)} />
+              <GroupHeader title={g.title} count={g.tiles.length} waiting={g.waiting} open={open} onToggle={searching || editing ? undefined : () => toggle(g.id, open)} />
               {open && !searching && g.id === 'dzis' ? counters : null}
-              {open ? <PanelTiles tiles={g.tiles} /> : null}
+              {open ? <PanelTiles tiles={g.tiles} editing={editing && !searching} pinned={layout.pinned} onMove={move} onPin={pin} /> : null}
               {open && !searching && g.id === 'dzis' ? nextEventCard : null}
             </View>
           );
@@ -251,21 +291,52 @@ function GroupHeader({ title, count, waiting, open, onToggle }: { title: string;
 const groupRow = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const;
 
 // Kafelki Panelu: dwie kolumny także przy dużej czcionce (do liczenia kolumn najwyżej ×1,2), podpis najwyżej w 2 liniach.
-function PanelTiles({ tiles }: { tiles: PanelTile[] }) {
+// W trybie „Ułóż” kafelek nie otwiera ekranu, a pod podpisem ma strzałki ◀ ▶ i „Przypnij” / „Odepnij”.
+function PanelTiles({ tiles, editing, pinned, onMove, onPin }: {
+  tiles: PanelTile[]; editing: boolean; pinned: readonly string[]; onMove: (to: string, step: -1 | 1) => void; onPin: (to: string) => void;
+}) {
   return (
     <TileGrid min={124} max={3} maxScale={1.2}>
-      {tiles.map((x) => {
+      {tiles.map((x, i) => {
         const red = !!x.alert || !!x.warn;
-        return (
-          <Pressable key={x.to} accessibilityRole="button" accessibilityLabel={`${x.label}: ${x.sub}`} onPress={() => router.push(x.to as Href)}
-            style={({ pressed }) => ({ flex: 1, minHeight: 72, backgroundColor: A.card, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, gap: 2,
-              borderWidth: 1, borderColor: x.alert ? A.danger : pressed ? A.accent : A.line })}>
+        const isPinned = pinned.includes(x.to);
+        const box = (pressed: boolean) => ({ flex: 1, minHeight: 72, backgroundColor: A.card, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 10, gap: 2,
+          borderWidth: 1, borderColor: x.alert ? A.danger : pressed || editing ? A.accent : A.line } as const);
+        const body = (
+          <>
             {/* jedno długie słowo („Powiadomienia”) raczej się zmniejszy, niż złamie w pół */}
             <Text numberOfLines={/\s/.test(x.label) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: A.text, fontSize: 15, fontWeight: '800' }}>{x.label}</Text>
             <Text numberOfLines={2} style={{ color: red ? A.danger : A.muted, fontSize: 12, fontWeight: red ? '700' : '400' }}>{x.sub}</Text>
+            {editing ? (
+              <View style={{ gap: 6, marginTop: 8 }}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <TileControl label="◀" accessibilityLabel={`Przesuń wcześniej: ${x.label}`} disabled={i === 0} onPress={() => onMove(x.to, -1)} />
+                  <TileControl label="▶" accessibilityLabel={`Przesuń dalej: ${x.label}`} disabled={i === tiles.length - 1} onPress={() => onMove(x.to, 1)} />
+                </View>
+                <TileControl label={isPinned ? 'Odepnij' : 'Przypnij'} accessibilityLabel={isPinned ? `Odepnij: ${x.label}` : `Przypnij na górę: ${x.label}`} onPress={() => onPin(x.to)} />
+              </View>
+            ) : null}
+          </>
+        );
+        // w trybie układania kafelek jest zwykłym pudełkiem: nic nie otwiera i czytnik ekranu nie mówi „przycisk”
+        if (editing) return <View key={x.to} style={box(false)}>{body}</View>;
+        return (
+          <Pressable key={x.to} accessibilityRole="button" accessibilityLabel={`${x.label}: ${x.sub}`} onPress={() => router.push(x.to as Href)} style={({ pressed }) => box(pressed)}>
+            {body}
           </Pressable>
         );
       })}
     </TileGrid>
+  );
+}
+
+// Mały przycisk w kafelku przy układaniu: wysokość 48 (pole dotyku), wyłączony na krawędzi grupy.
+function TileControl({ label, accessibilityLabel, onPress, disabled }: { label: string; accessibilityLabel: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, minHeight: 48, paddingHorizontal: 8, borderRadius: 10, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: pressed ? A.accentSoft : A.bg, opacity: disabled ? 0.35 : 1 })}>
+      <Text style={{ color: A.accent, fontSize: 14, fontWeight: '800' }}>{label}</Text>
+    </Pressable>
   );
 }

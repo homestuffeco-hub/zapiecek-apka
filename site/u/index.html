@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Umów się na masaż — Sauna Zapiecek</title>
+<meta name="description" content="Rezerwacja masażu w Saunie Zapiecek: otwórz aplikację od razu na wybranym masażyście albo pobierz ją na Androida.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="34" height="34">Sauna <span>Zapiecek</span></a>
+  <nav class="small"><a href="/">Strona główna</a><a href="/pobierz/">Aplikacja</a></nav>
+</div></header>
+
+<main class="wrap doc">
+  <h1 id="title">Umów się na masaż</h1>
+  <p class="date" id="sub">Sauna Zapiecek · Studzianki k. Białegostoku</p>
+
+  <p><a class="btn" id="open" href="/pobierz/">Otwórz w aplikacji</a></p>
+  <p class="note" id="hint">Aplikacja otworzy się od razu na karcie tej osoby: wybierzesz masaż, dzień i godzinę.</p>
+
+  <h2>Nie masz jeszcze aplikacji?</h2>
+  <p><a class="btn" id="get" href="/pobierz/">Pobierz na Androida</a></p>
+  <p class="note">Po instalacji dotknij linku jeszcze raz albo wejdź w zakładkę <strong>Masaż</strong> i wybierz osobę z listy.
+  iPhone: wersja w drodze; do tego czasu zarezerwujesz telefonicznie albo na miejscu.</p>
+</main>
+
+<footer><div class="wrap">
+  <span>© Sauna Zapiecek · ul. Podgórna 11, 16-010 Studzianki</span>
+  <span><a href="/polityka-prywatnosci/">Polityka prywatności</a> · <a href="/usuwanie-danych/">Usuwanie danych</a></span>
+</div></footer>
+
+<script>
+(function () {
+  // Parametry linku masażysty (mobile/src/booking-link.ts): t = id masażysty (uuid), n = imię do napisu. Wszystko wstawiane
+  // jako tekst (textContent), nigdy jako HTML, a id tylko wtedy, gdy wygląda jak uuid.
+  var q = new URLSearchParams(location.search);
+  var id = (q.get('t') || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) id = '';
+  var name = (q.get('n') || '').trim().slice(0, 40);
+
+  if (name) {
+    document.getElementById('title').textContent = 'Umów się na masaż u: ' + name;
+    document.title = 'Masaż u: ' + name + ' — Sauna Zapiecek';
+  }
+  if (!id) document.getElementById('hint').textContent = 'Aplikacja otworzy się na ekranie Masaż: wybierzesz osobę, masaż, dzień i godzinę.';
+
+  var path = 'masaz' + (id ? '?t=' + encodeURIComponent(id) : '');
+  var scheme = 'saunazapiecek://' + path;
+  var fallback = location.origin + '/pobierz/';
+  var android = /Android/i.test(navigator.userAgent);
+  // Android (Chrome): intent otwiera aplikację, a bez niej przechodzi na stronę pobierania. Inne telefony: sam schemat.
+  var href = android
+    ? 'intent://' + path + '#Intent;scheme=saunazapiecek;package=pl.saunazapiecek.app;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end'
+    : scheme;
+  document.getElementById('open').setAttribute('href', href);
+})();
+</script>
+</body>
+</html>

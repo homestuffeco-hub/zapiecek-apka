@@ -2,8 +2,9 @@
 // Właściciel otwiera ten sam ekran z ?id= i może poprawić każdy profil.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge } from '@/src/admin-ui';
+import { bookingLink, shareText } from '@/src/booking-link';
 import { saveTherapistProfile, useCatalog, type ProfileBg } from '@/src/catalog';
 import { canUpload, mediaUrl, pickAndUploadProviderImage, removeMedia } from '@/src/media';
 import { Avatar, profileColors } from '@/src/profile-ui';
@@ -59,6 +60,11 @@ export default function ProfileEditScreen() {
     } catch (e) { notify('Nie udało się', (e as Error).message); }
   };
   const cover = mediaUrl(t.cover);
+  // link „u Ani” (edycja na maxa, M7): z zapisanego imienia, więc po zmianie imienia zmieni się po „Zapisz profil”
+  const link = bookingLink({ id: t.id, name: t.name });
+  const shareLink = () => Share.share({ message: shareText({ id: t.id, name: t.name }), title: 'Link do rezerwacji' })
+    .catch(() => notify('Twój link do rezerwacji', `${link}\n\nSkopiuj go i wklej tam, gdzie chcesz.`));
+  const openLink = () => Linking.openURL(link).catch(() => notify('Nie udało się otworzyć strony', link));
 
   return (
     <View style={as.screen}>
@@ -131,6 +137,19 @@ export default function ProfileEditScreen() {
 
         <Btn label={busy === 'save' ? 'Zapisuję…' : changed ? 'Zapisz profil' : 'Zapisane'} disabled={!changed || !!busy} onPress={save} />
         <Btn label="Zobacz, jak widzą mnie klienci" kind="secondary" onPress={() => router.push({ pathname: '/masazysta', params: { id: t.id } })} />
+
+        <Card>
+          <Text style={as.h2}>{s.isOwner && id ? `Link do rezerwacji u: ${t.name}` : 'Mój link do rezerwacji'}</Text>
+          <Text style={as.hint}>
+            Wklej na Instagram albo Facebook, wyślij klientowi. Kto ma aplikację, trafi od razu na Twoją kartę w Masażu;
+            kto nie ma, zobaczy stronę z przyciskiem „Pobierz aplikację”.
+          </Text>
+          <Text selectable accessibilityLabel={`Link: ${link}`} style={{ color: A.accent, fontSize: 14, fontWeight: '700', lineHeight: 20 }}>{link}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Btn label="Udostępnij link" style={{ flex: 1 }} onPress={shareLink} />
+            <Btn label="Otwórz stronę" kind="secondary" style={{ flex: 1 }} onPress={openLink} />
+          </View>
+        </Card>
       </ScrollView>
     </View>
   );
