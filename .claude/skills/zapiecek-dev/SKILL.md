@@ -16,6 +16,8 @@ Cel: błąd zatrzymuje się na komputerze, nie na telefonie Pawła. Od 21.12.202
 | hook po edycji | sam | po Edit/Write pliku `.ts`/`.tsx` w `app`, `src`, `components`, `constants` uruchamia `tsc`; błędy wracają do Claude'a |
 | strażnik wysyłki | sam | `eas update`, `eas build`, `build_run`, `workflow_run` są zablokowane bez świeżego PASS (do 90 min, ten sam kod) |
 
+W PowerShell nie zmieniaj folderu sesji (`cd`, `Set-Location`): folder zostaje na kolejne polecenia, a hooki z ustawień folderu nadrzędnego mają wtedy złe ścieżki i blokują wszystko. Bramka i git działają z dowolnego miejsca: `node apkaPawelClaude/mobile/tools/gate.mjs`, `git.exe -C apkaPawelClaude …`; gdy coś musi iść w `mobile/`, użyj `Push-Location …; try { … } finally { Pop-Location }`.
+
 Wynik bramki leży w `mobile/.expo/gate-pass.json` (poza gitem). Hooki są w `.claude/settings.json` w repo i w `apka_główny_folder` (sesje startują z folderu nadrzędnego). Skrypty: `mobile/tools/gate.mjs`, `gate-lib.mjs`, `hook-typecheck.mjs`, `hook-release-guard.mjs`. Zmiana hooków wymaga nowej sesji.
 
 ## Jedno zadanie, jedna pętla
