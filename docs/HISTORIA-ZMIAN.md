@@ -3,7 +3,20 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 21.12.2026 — Wynajem wpisany z telefonu przez właściciela (w kodzie, migracja 0070 jeszcze nie na żywo)
+## 21.12.2026 — Aktualizacja OTA z uwagami 32–38 wysłana na telefony
+
+- **Uwaga 32:** właściciel może odwołać masaż w Planie dnia („Zmień termin / dane” → „Odwołaj wizytę”) i napisać klientowi powód.
+- **Uwaga 33:** w Panelu → Zapytania o wynajem można usuwać z listy stare zapytania (odrzucone, odwołane, minione), pojedynczo albo wszystkie zamknięte naraz.
+- **Uwaga 34:** w Panelu → Wydarzenia można usuwać z listy minione i odwołane wydarzenia, pojedynczo albo wszystkie naraz; bilety, utarg i dukaty zostają.
+- **Uwaga 35:** Panel właściciela ma zwijane grupy z nagłówkami, pole „Szukaj w Panelu” i dwie kolumny kafelków także przy dużej czcionce.
+- **Uwaga 36:** w zakładce Wynajem „Moje prośby” pokazują tylko prośby w toku, bez odrzuconych, odwołanych i minionych.
+- **Uwaga 37:** Paweł wpisuje z telefonu wynajem sauny na wyłączność dla klienta, który zadzwonił („+ Wpisz wynajem”), a termin od razu się blokuje.
+- **Uwaga 38:** na karcie masażysty jest przycisk „Grafik tej osoby”, a w Panelu kafelek „Grafik masażystów”.
+- Migracje 0068, 0069 i 0070 wgrane na żywą bazę o ok. 22:00 po świeżej kopii bazy (kosz `backups`, plik `zapiecek-baza-2026-12-21.json.gz`, 21:57).
+- Grupa OTA: 6ffea86a-4414-4c14-a336-b6bfd11139db, poprzednia do wycofania: 6acb0fcc-6d7c-479a-9c90-350f275779f1 (wysłana ok. 22:10 na kanał `preview`, wersja 1.1.0, commit `2176a33`).
+- Na prawdziwym telefonie jeszcze nie sprawdzone.
+
+## 21.12.2026 — Wynajem wpisany z telefonu przez właściciela (w kodzie, migracja 0070 jeszcze nie na żywo) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 37** („dodać możliwość zablokowania sauny klientowi, który zadzwonił i zarezerwował saunę”): w Panel → Zapytania o wynajem na górze przycisk „+ Wpisz wynajem”. Paweł wpisuje dzień i godziny, co jest wynajęte (z jego cennika), liczbę osób, witki, imię, telefon i notatkę; cena podpowiada się z cennika i można wpisać inną. „Zablokuj termin” od razu zajmuje strefę saun, a wynajem jest w planie dnia i na liście „Przyjęte” z dopiskiem „wpisane przez Zapiecek”.
 - Dalej działa jak każdy przyjęty wynajem: zmiana, odwołanie, plan dnia, kalendarz Google. Klient nie ma konta, więc wiadomość z aplikacji do niego nie idzie; Paweł dzwoni.
@@ -11,7 +24,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Technicznie: migracja `0070_owner_rental.sql` (`admin_add_rental(p jsonb)`: wiersz w `venue_inquiries` ze statusem `accepted` i `source_key = 'owner'`, rezerwacja `confirmed`, `rental_take_term`, `rental_booking_sync`; `admin_inquiries` + `byOwner`), `addRental` w `src/owner.ts`, ekran `app/admin/wynajem-nowy.tsx`. Testy: `supabase/tests/rental_owner_add.sql` 37 ok (bez 0070 pada), sześć starych testów wynajmu 0 FAIL, `owner.test.mjs` 27 OK, `rental.test.mjs` 21 OK. Bramka szybka i pełna PASS; przeklikane w trybie przykładowym (Pixel 7): lista → „+ Wpisz wynajem” → formularz (błąd telefonu, cena z cennika i własna) → „Przyjęte”, szczegóły, plan dnia.
 - Do zrobienia: wgrać migrację 0070 (po zgodzie budującego), potem aktualizacja na telefony. Bez 0070 przycisk na telefonie da błąd „nie ma funkcji”, więc najpierw baza, potem OTA.
 
-## 21.12.2026 — Panel właściciela: grupy z nagłówkami, zwijanie, szukanie, dwie kolumny (w kodzie, nie na telefonach)
+## 21.12.2026 — Panel właściciela: grupy z nagłówkami, zwijanie, szukanie, dwie kolumny (w kodzie, nie na telefonach) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 35** („uporządkować panel właściciela, żeby był łatwiejszy w obsłudze, bardziej przejrzysty”): kafelki są w czterech grupach z nagłówkami: „Dziś” (liczniki dnia, Plan dnia, Powiadomienia, Zapytania o wynajem, Bony, Karnety, najbliższe wydarzenie), „Oferta i ceny”, „Klienci”, „Treści i wygląd”. Kalendarz Google stał się kafelkiem w „Oferta i ceny”. Gabinety i „Do zrobienia” zostają pod grupami.
 - Nagłówek pokazuje liczbę kafelków i czerwoną etykietę, gdy coś czeka (np. „2 nowe”: nowe zapytania, bony i karnety do opłacenia). Dotknięcie nagłówka zwija albo rozwija grupę, a telefon to zapamiętuje. Na początek otwarta jest tylko „Dziś”; grupa, w której coś czeka, sama otwiera się przy wejściu w Panel.
@@ -20,14 +33,14 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Technicznie: `src/panel-layout.ts` (grupy, szukanie, stan zwinięcia; test `tests/panel.test.mjs` 21 OK), `app/(tabs)/panel.tsx`, `TileGrid` w `src/admin-ui.tsx` (opcja `maxScale`: mnożnik czcionki w liczeniu kolumn najwyżej ×1,2, tekst rośnie dalej). Zapis zwinięcia: AsyncStorage, klucz `zapiecek.panel.v1`. Bez zmian w bazie. Bramka szybka i pełna PASS; przeklikane w trybie przykładowym (Pixel 7). Prawdziwa duża czcionka systemowa sprawdzona tylko przybliżeniem w przeglądarce (tekst ×1,5 na 360 dp).
 - Do zrobienia: aktualizacja na telefony i próba u Pawła z jego dużą czcionką.
 
-## 21.12.2026 — Wynajem: tylko aktywne prośby w zakładce; grafik masażysty z karty i z Panelu (w kodzie, nie na telefonach)
+## 21.12.2026 — Wynajem: tylko aktywne prośby w zakładce; grafik masażysty z karty i z Panelu (w kodzie, nie na telefonach) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 36:** w zakładce Wynajem „Moje prośby” pokazują tylko prośby w toku: czekające na odpowiedź i potwierdzone, dopóki termin się nie skończył. Odrzucone, wycofane, odwołane i minione znikają z zakładki. Gdy nic nie jest w toku, sekcji nie ma; gdy coś ukryto, pod spodem jest linijka „Historia Twoich próśb: Konto → Moje wizyty ›”, która otwiera Konto.
 - **Uwaga Pawła nr 38:** na karcie masażysty (Panel → Masażyści → osoba) jest przycisk „Grafik tej osoby”: otwiera grafik od razu z tą osobą (u osób, które przyjmują klientów). W Panelu kafelek „Grafik masażystów” obok „Przerwy i godziny”; osobna karta o tej nazwie niżej w Panelu zniknęła, żeby nie było dwóch takich samych wpisów.
 - Technicznie: `activeRentals` w `src/rental.ts` (test `tests/rental.test.mjs` 20 OK), `app/(tabs)/wynajem.tsx`; `app/admin/masazysta.tsx`, `app/grafik.tsx` (parametr `id` wybiera osobę na starcie), `app/(tabs)/panel.tsx`. Bez zmian w bazie. Bramka szybka i pełna PASS; oba miejsca przeklikane w trybie przykładowym (rozmiar Pixel 7).
 - Do zrobienia: aktualizacja na telefony.
 
-## 21.12.2026 — Usuwanie starych wydarzeń z listy w Panelu (w kodzie, migracja 0069 jeszcze nie na żywo)
+## 21.12.2026 — Usuwanie starych wydarzeń z listy w Panelu (w kodzie, migracja 0069 jeszcze nie na żywo) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 34:** w Panelu → Wydarzenia, w części „Minione i odwołane (30 dni)”, przy każdej karcie jest czerwone „Usuń z listy” (z pytaniem przed usunięciem), a nad tą częścią „Usuń wszystkie minione (liczba)”. Po usunięciu aplikacja mówi „Usunięto”, a karta znika. Nadchodzące wydarzenia wyglądają jak dotąd.
 - Nadchodzącego wydarzenia nie da się usunąć z listy: najpierw trzeba je odwołać (bez biletów znika od razu, z biletami zostaje jako odwołane).
@@ -35,7 +48,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Technicznie: migracja `0069_events_hide.sql` (kolumna `sessions.hidden_at`, `admin_hide_event`, `admin_hide_old_events` w oknie 30 dni jak lista, `app_events` bez ukrytych: wersja z 0064 i jeden warunek więcej); `hideEvent`, `hideOldEvents` w `src/sauna.ts` (też w trybie przykładowym); ekran `app/admin/wydarzenia.tsx`. Testy: `supabase/tests/events_hide.sql` 20 ok (bez 0069: 11 FAIL), `sauna_events.sql` 117 ok, `event_types.sql` 33 ok, `event_photos.sql` 20 ok, `tests/sauna.test.mjs` 41 OK; bramka szybka i pełna PASS; ekran przeklikany w trybie przykładowym.
 - Do zrobienia: wgrać 0069 na żywą bazę (po zgodzie budującego), potem aktualizacja na telefony.
 
-## 21.12.2026 — Usuwanie starych zapytań o wynajem (w kodzie, migracja 0068 jeszcze nie na żywo)
+## 21.12.2026 — Usuwanie starych zapytań o wynajem (w kodzie, migracja 0068 jeszcze nie na żywo) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 33:** w Panelu → Zapytania o wynajem przy odrzuconych, odwołanych i przyjętych, które już się odbyły, jest czerwone „Usuń” (z pytaniem przed usunięciem). W filtrze „Zamknięte” nad listą jest „Usuń wszystkie zamknięte (liczba)”; ten filtr pokazuje teraz też wynajmy, których termin minął („Przyjęte — termin minął”). To samo „Usuń zapytanie” jest na dole ekranu jednego zapytania.
 - Nowych, z wysłaną ofertą i przyjętych na przyszły termin nie da się usunąć: najpierw trzeba je odrzucić albo odwołać.
@@ -43,7 +56,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Technicznie: migracja `0068_inquiries_hide.sql` (kolumna `venue_inquiries.hidden_at`, `admin_hide_inquiry`, `admin_hide_closed_inquiries` w oknie 180 dni jak lista, `admin_inquiries` bez ukrytych, pomocnicza `inquiry_hideable` bez dostępu z aplikacji); `canHideInquiry`, `hideInquiry`, `hideClosedInquiries` w `src/owner.ts` (tryb przykładowy dostał też niepowtarzalne numery zapytań); ekrany `app/admin/zapytania.tsx` i `app/admin/zapytanie.tsx`. Testy: `supabase/tests/inquiries_hide.sql` 22 ok (bez 0068: 14 FAIL), `inquiries.sql`, `private_sauna.sql`, `rental_options.sql`, `rental_notices.sql` bez błędów z 0068, `tests/owner.test.mjs` 22 OK; bramka szybka i pełna PASS.
 - Do zrobienia: wgrać 0068 na żywą bazę (po zgodzie budującego), potem aktualizacja na telefony.
 
-## 21.12.2026 — Odwołanie masażu z powodem także u właściciela (w kodzie, jeszcze nie na telefonach)
+## 21.12.2026 — Odwołanie masażu z powodem także u właściciela (w kodzie, jeszcze nie na telefonach) (wysłane 21.12 ok. 22:10, zob. wpis wyżej)
 
 - **Uwaga Pawła nr 32:** masażysta od 18.12 może odwołać wizytę i napisać klientowi powód. Teraz to samo może właściciel: Plan dnia → „Zmień termin / dane” → na dole „Odwołanie wizyty”. Jest tam przełącznik „Powiadom klienta” (domyślnie włączony), pole „Powód dla klienta” (do 300 znaków, klient zobaczy go w wiadomości) i przycisk „Odwołaj wizytę”. Przed odwołaniem aplikacja pyta jeszcze raz.
 - Przy kliencie bez konta zamiast przełącznika jest przypomnienie, żeby do niego zadzwonić. Przy wizycie z pakietu promocji okienko mówi, co odwoła się razem z nią.
