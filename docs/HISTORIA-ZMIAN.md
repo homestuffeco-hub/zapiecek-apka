@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Aktualizacja OTA: układanie kafelków Panelu, link masażysty, logo mandali — wysłana na telefony
+
+- Za zgodą budującego ok. 23:20 wysłana na kanał `preview` (wersja 1.1.0, commit `8743ba4`): partia 1 „edycji na maxa” (Panel → „Ułóż”, Mój profil → „Mój link do rezerwacji”) i baner z logo mandali na Start i przy logowaniu. Bez zmian w bazie.
+- Grupa OTA: 772b11d5-cabc-4964-b601-3bf5bb7e3d9b; poprzednia (do wycofania): 6ffea86a-4414-4c14-a336-b6bfd11139db. Awaria = Start albo Panel nie otwiera się lub kafelki nie reagują → `npx eas-cli@latest update:rollback 772b11d5-cabc-4964-b601-3bf5bb7e3d9b`.
+- Do sprawdzenia na telefonie: zamknąć aplikację całkiem i otworzyć (najwyżej 2 razy); na dole Konta „Wersja 1.1.0 · aktualizacja 21.12.2026 23:…”; nowe logo na Start; Panel → „Ułóż” → przypnij i przesuń kafelek, zamknij i otwórz aplikację — układ zostaje; masażysta: Mój profil → „Udostępnij link” otwiera okno udostępniania.
+- Strona `/u/` (cel linku masażysty) będzie działać po pushu i publikacji strony (workflow `site.yml`).
+
 ## 21.12.2026 — Logo mandali w aplikacji: baner na Start i przy logowaniu (w kodzie, nie na telefonach)
 
 - Na prośbę budującego („użyj tego logo, zobaczymy jak wygląda na telefonie”): baner u góry Startu i na karcie logowania pokazuje logo mandali „Sauna Zapiecek · Para z Serca” — mandala po lewej, napisy po prawej, na kremowym tle logo. Ramka banera ma kolor tła logo (nie zależy od palety), z cienką linią z palety.
