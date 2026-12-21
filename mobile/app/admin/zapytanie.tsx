@@ -124,7 +124,7 @@ function AdminInquiry() {
             </View>
           ) : null}
           {q.message ? <Text style={as.body}>„{q.message}”</Text> : null}
-          <Text style={as.hint}>Wysłane {formatDateTime(new Date(q.createdAt))}</Text>
+          <Text style={as.hint}>{q.byOwner ? 'Wpisane przez Zapiecek (rezerwacja telefoniczna)' : 'Wysłane'} {formatDateTime(new Date(q.createdAt))}</Text>
         </Card>
 
         {!accepted ? (

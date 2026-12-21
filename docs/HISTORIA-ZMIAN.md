@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 21.12.2026 — Wynajem wpisany z telefonu przez właściciela (w kodzie, migracja 0070 jeszcze nie na żywo)
+
+- **Uwaga Pawła nr 37** („dodać możliwość zablokowania sauny klientowi, który zadzwonił i zarezerwował saunę”): w Panel → Zapytania o wynajem na górze przycisk „+ Wpisz wynajem”. Paweł wpisuje dzień i godziny, co jest wynajęte (z jego cennika), liczbę osób, witki, imię, telefon i notatkę; cena podpowiada się z cennika i można wpisać inną. „Zablokuj termin” od razu zajmuje strefę saun, a wynajem jest w planie dnia i na liście „Przyjęte” z dopiskiem „wpisane przez Zapiecek”.
+- Dalej działa jak każdy przyjęty wynajem: zmiana, odwołanie, plan dnia, kalendarz Google. Klient nie ma konta, więc wiadomość z aplikacji do niego nie idzie; Paweł dzwoni.
+- Lista zapytań przy saunie na wyłączność pokazuje cenę ustaloną z klientem (gdy jest), a bez niej cenę wg cennika.
+- Technicznie: migracja `0070_owner_rental.sql` (`admin_add_rental(p jsonb)`: wiersz w `venue_inquiries` ze statusem `accepted` i `source_key = 'owner'`, rezerwacja `confirmed`, `rental_take_term`, `rental_booking_sync`; `admin_inquiries` + `byOwner`), `addRental` w `src/owner.ts`, ekran `app/admin/wynajem-nowy.tsx`. Testy: `supabase/tests/rental_owner_add.sql` 37 ok (bez 0070 pada), sześć starych testów wynajmu 0 FAIL, `owner.test.mjs` 27 OK, `rental.test.mjs` 21 OK. Bramka szybka i pełna PASS; przeklikane w trybie przykładowym (Pixel 7): lista → „+ Wpisz wynajem” → formularz (błąd telefonu, cena z cennika i własna) → „Przyjęte”, szczegóły, plan dnia.
+- Do zrobienia: wgrać migrację 0070 (po zgodzie budującego), potem aktualizacja na telefony. Bez 0070 przycisk na telefonie da błąd „nie ma funkcji”, więc najpierw baza, potem OTA.
+
 ## 21.12.2026 — Panel właściciela: grupy z nagłówkami, zwijanie, szukanie, dwie kolumny (w kodzie, nie na telefonach)
 
 - **Uwaga Pawła nr 35** („uporządkować panel właściciela, żeby był łatwiejszy w obsłudze, bardziej przejrzysty”): kafelki są w czterech grupach z nagłówkami: „Dziś” (liczniki dnia, Plan dnia, Powiadomienia, Zapytania o wynajem, Bony, Karnety, najbliższe wydarzenie), „Oferta i ceny”, „Klienci”, „Treści i wygląd”. Kalendarz Google stał się kafelkiem w „Oferta i ceny”. Gabinety i „Do zrobienia” zostają pod grupami.

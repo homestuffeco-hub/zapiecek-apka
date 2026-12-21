@@ -8,6 +8,7 @@ import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from
 import { isoDate } from './slots';
 import { shiftStore } from './store';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import type { Quote } from './rental'; // tylko typ: rental.ts sam importuje owner.ts
 
 export type Task = { id: string; title: string; dueDate: string | null; important: boolean; done: boolean; doneAt: string | null };
 export type AgendaMassage = {
@@ -34,7 +35,10 @@ export type Inquiry = {
   // 0028: sauna na wyłączność — wybrane pozycje cennika, cena z kalkulatora, witki
   kind: 'venue' | 'sauna'; packages: { key: string; name: string; price: number; hours: number }[]; quote: number | null; whisks: number | null;
   hasAccount: boolean; // 0059: klient z kontem dostaje wiadomość o odmowie i odwołaniu, do reszty trzeba zadzwonić
+  byOwner?: boolean; // 0070: wynajem wpisany przez właściciela z telefonu (bez prośby klienta)
 };
+// 0070 (uwaga Pawła nr 37): wynajem wpisany z telefonu. price pusta albo brak = cena z cennika (rental_quote w bazie).
+export type NewRental = { start: string; end: string; name: string; phone: string; people: number; packages: string[]; whisks: number; price?: string; note?: string };
 export type InquiryForm = { name: string; company: string; phone: string; email: string; people: string; when: string; message: string };
 
 // 0060: przy jednej sprawie dopisek i wybór, czy wysłać wiadomość (null = jak w ustawieniach wiadomości)
@@ -182,7 +186,7 @@ const parseInquiry = (r: Raw): Inquiry => ({
   id: String(r.id), status: (r.status as InquiryStatus) ?? 'new', name: String(r.name ?? ''), company: str(r.company), phone: str(r.phone),
   email: str(r.email), people: r.people == null ? null : Number(r.people), when: str(r.when), message: str(r.message), ownerNote: str(r.ownerNote),
   price: r.price == null ? null : Number(r.price), start: d(r.start), end: d(r.end), bookingId: str(r.bookingId), createdAt: String(r.createdAt ?? ''),
-  kind: r.kind === 'sauna' ? 'sauna' : 'venue', hasAccount: r.hasAccount === true,
+  kind: r.kind === 'sauna' ? 'sauna' : 'venue', hasAccount: r.hasAccount === true, byOwner: r.byOwner === true,
   packages: ((r.packages as Raw[]) ?? []).map((i) => ({ key: String(i.key ?? ''), name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
   quote: r.quote == null ? null : Number(r.quote), whisks: r.whisks == null ? null : Number(r.whisks),
 });
@@ -231,6 +235,38 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
     await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price, ...tellArgs(tell) });
   }
   await reloadInquiries();
+}
+
+// Klient zadzwonił i zarezerwował saunę: wynajem od razu przyjęty, strefa saun zablokowana (admin_add_rental, 0070).
+// calc = wyliczenie z cennika na ekranie; w trybie przykładowym daje pozycje i cenę, na żywo liczy baza. Zwraca id wynajmu.
+export async function addRental(p: NewRental, calc: Quote | null = null): Promise<string> {
+  if (!isDemo()) {
+    const id = await call<string>('admin_add_rental', { p });
+    await reloadInquiries().catch(() => {}); // wynajem już zapisany; lista odświeży się też przy wejściu
+    return String(id);
+  }
+  const name = p.name.trim(), phone = p.phone.trim(), start = new Date(p.start), end = new Date(p.end);
+  if (name.length < 2 || name.length > 80) throw new ApiError('Imię i nazwisko: od 2 do 80 znaków.');
+  if (!phone) throw new ApiError('Wpisz telefon klienta — to jedyny kontakt z nim.');
+  if (!/^\+?[0-9 ()-]{7,20}$/.test(phone)) throw new ApiError('Sprawdź numer telefonu.');
+  if (!(+end > +start)) throw new ApiError('Koniec wynajmu musi być później niż początek.');
+  if (+end - +start > 3 * 86_400_000) throw new ApiError('Wynajem może trwać najwyżej 3 dni.');
+  if (+start < Date.now()) throw new ApiError('Termin wynajmu musi być w przyszłości.');
+  if (!calc || !p.packages.length) throw new ApiError('Wybierz, co jest wynajęte.');
+  const price = p.price?.trim() ? Number(p.price.trim().replace(',', '.')) : calc.total;
+  if (!Number.isFinite(price)) throw new ApiError('Cena musi być liczbą.');
+  if (price < 0) throw new ApiError('Cena nie może być ujemna.');
+  if ([...demoRentals.values()].some((r) => +r.start < +end && +start < +r.end)) throw new ApiError('W tym czasie strefa saun jest już wynajęta — najpierw odwołaj tamten wynajem.');
+  const ev = getSaunaState().events.find((e) => +e.start < +end && +start < +e.end);
+  if (ev) throw new ApiError(`W tym czasie jest wydarzenie „${ev.title}” — wybierz inny termin albo najpierw przenieś wydarzenie.`);
+  const id = `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  demoInquiries().unshift({ id, status: 'accepted', kind: 'sauna', name, company: null, phone, email: null, people: p.people, when: null, message: null,
+    ownerNote: p.note?.trim() || null, price, start, end, bookingId: 'demo', createdAt: new Date().toISOString(),
+    packages: calc.items.map((i) => ({ key: i.key, name: i.name, price: i.price, hours: i.hours })), quote: calc.total, whisks: calc.whisks || null,
+    hasAccount: false, byOwner: true });
+  demoRentals.set(id, { start, end });
+  await reloadInquiries();
+  return id;
 }
 
 export async function editRental(id: string, patch: RentalEdit, tell: ClientTell = {}) {

@@ -47,6 +47,8 @@ function AdminInquiries() {
         <ModeBadge />
         <Text style={as.h1}>Zapytania o wynajem</Text>
         <Text style={as.hint}>Formularz „Wynajem dla grupy” z aplikacji. Odpowiedz, a po zgodzie klienta zablokuj termin — sauna i gabinety będą wtedy niedostępne dla innych.</Text>
+        {/* 0070 (uwaga nr 37): klient zadzwonił i zarezerwował saunę — wpis od razu blokuje termin */}
+        <Btn label="+ Wpisz wynajem" kind="secondary" onPress={() => router.push('/admin/wynajem-nowy')} accessibilityLabel="Wpisz wynajem sauny z telefonu" />
         <View style={as.wrap}>
           {FILTERS.map(([id, label]) => <Pill key={id} label={label} selected={filter === id} onPress={() => setFilter(id)} />)}
         </View>
@@ -62,11 +64,12 @@ function AdminInquiries() {
             <Pressable accessibilityRole="button" accessibilityLabel={`Zapytanie: ${q.company ?? q.name}`} style={{ gap: 4 }}
               onPress={() => router.push({ pathname: '/admin/zapytanie', params: { id: q.id } })}>
               <Text style={[as.hint, { color: statusColor(q, now), fontWeight: '700' }]}>{statusText(q, now)}</Text>
-              {q.kind === 'sauna' ? <Text style={[as.hint, { color: A.accent, fontWeight: '800' }]}>🔥 Sauna na wyłączność{q.quote != null ? ` · ${q.quote} zł` : ''}</Text> : null}
+              {/* cena ustalona z klientem (wpisana przez właściciela), a bez niej wg cennika */}
+              {q.kind === 'sauna' ? <Text style={[as.hint, { color: A.accent, fontWeight: '800' }]}>🔥 Sauna na wyłączność{(q.price ?? q.quote) != null ? ` · ${q.price ?? q.quote} zł` : ''}</Text> : null}
               <Text style={[as.body, { fontWeight: '700' }]}>{q.company ? `${q.company} · ${q.name}` : q.name}</Text>
               <Text style={as.hint}>
                 {[q.people ? `${q.people} os.` : null, q.status === 'accepted' && q.start && q.end ? `${formatDateTime(q.start)} (${timeRange(q.start, q.end)})` : q.when,
-                  q.createdAt ? `wysłane ${formatDateTime(new Date(q.createdAt))}` : null].filter(Boolean).join(' · ')}
+                  q.createdAt ? `${q.byOwner ? 'wpisane przez Zapiecek' : 'wysłane'} ${formatDateTime(new Date(q.createdAt))}` : null].filter(Boolean).join(' · ')}
               </Text>
             </Pressable>
             {/* aktywne (nowe, z ofertą, przyjęte z przyszłym terminem) trzeba najpierw odrzucić albo odwołać, więc bez „Usuń” */}

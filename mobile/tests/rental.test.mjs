@@ -21,6 +21,8 @@ assert.equal(t(['jacuzzi'], 1), 300); assert.equal(t(['jacuzzi'], 30), 300); ok(
 assert.equal(t(['dry', 'jacuzzi'], 8), 780); assert.equal(r.quote(S, ['dry', 'wet'], 6, 0).hours, 4); ok('9 kilka pozycji: suma, czas najdłuższej');
 assert.equal(t(['wet', 'jacuzzi'], 4, 3), 610); ok('10 jak w teście bazy: mokra + 3 witki + jacuzzi = 610 zł');
 assert.throws(() => t([], 4), /Wybierz/); assert.throws(() => t(['dry', 'dry'], 4), /raz/); ok('11 błędy: nic nie wybrane, ta sama pozycja dwa razy');
+assert.equal(t(['wet'], 4, 3), 310); assert.equal(t(['dry'], 5), 300); assert.equal(t(['jacuzzi'], 2), 300);
+ok('21 wynajem wpisany z telefonu (uwaga nr 37): podpowiedź ceny jak w teście bazy rental_owner_add.sql');
 assert.deepEqual(r.startTimes(S, 3).slice(0, 2), ['10:00', '11:00']); assert.equal(r.startTimes(S, 3).at(-1), '20:00'); assert.equal(r.startTimes(S, 4).at(-1), '19:00');
 ok('12 godziny początku: 10:00–20:00 (przy 4 h do 19:00)');
 assert.match(r.packageSummary(S.packages[0]), /240 zł · 3 h · do 4 os., każda kolejna \+60 zł · 11. osoba gratis · najwyżej 15 os. · witki gratis/);
