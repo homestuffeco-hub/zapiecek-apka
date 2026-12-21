@@ -1,0 +1,26 @@
+# Bramka Zapiecka na GitHubie: po każdym pushu na main (i przy pull requeście) uruchamia
+# mobile/tools/gate.mjs: typecheck, testy, zgodność bibliotek (ostrzeżenie), eksport paczki na Androida.
+# Czerwony znaczek przy commicie = coś poszło na GitHub bez bramki. Nic nie wysyła na telefony.
+name: Bramka
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  bramka:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: node tools/gate.mjs

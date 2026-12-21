@@ -10,6 +10,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Hooki Claude Code** (`.claude/settings.json` w repo i w folderze nadrzędnym): po każdej edycji pliku `.ts`/`.tsx` typecheck z błędami zwracanymi od razu; `eas update`, `eas build`, `build_run` i `workflow_run` zablokowane bez świeżego PASS z pełnej bramki (do 90 minut, ten sam kod).
 - **Skill `zapiecek-dev`**: pętla pracy nad jednym zadaniem, znane pułapki, definicja „gotowe”. `zapiecek-wydanie` odsyła do bramki.
 - Technicznie: `tools/gate-lib.mjs`, `hook-typecheck.mjs`, `hook-release-guard.mjs`; znacznik `.expo/gate-pass.json` poza gitem. Bez zmian w bazie i bez OTA.
+- **GitHub Actions** (`.github/workflows/bramka.yml`): ta sama bramka uruchamia się na GitHubie po każdym pushu na `main`. Czerwony znaczek przy commicie znaczy, że coś poszło bez sprawdzenia. Niezgodne wersje bibliotek tylko ostrzegają (`--strict-deps` włączymy przy APK 1.2.0).
 
 ## 20.12.2026 — Aktualizacja OTA 1.1.0 wysłana na telefony
 
