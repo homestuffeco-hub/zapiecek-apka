@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { demoSpendPass } from './passes';
 import { busy as demoBusy } from './mock';
-import { breakFor, DEMO_RULES, OLD_RULES, readRules, type MassageRules } from './massage-rules';
+import { breakFor, DEMO_RULES, OLD_RULES, readRules, type MassageRules, type TherapistRule } from './massage-rules';
 import type { Busy, Shift } from './slots';
 import { shiftStore } from './store';
 
@@ -14,16 +14,24 @@ const listeners = new Set<() => void>();
 const set = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAvailability = () => useSyncExternalStore(subscribe, () => state, () => state);
+export const getRules = () => state.rules;
 shiftStore.subscribe(() => { if (getMode() === 'demo') set({ ...state, shifts: shiftStore.get() }); });
 
 type Row = { roomId: string | null; therapistId: string | null; start: string; end: string; id?: string; breakMin?: number };
 const DAYS_AHEAD = 15;
 
+// Tryb przykładowy (0072): wolne i własne zasady masażystów tylko w pamięci, do zamknięcia aplikacji.
+export type TimeOff = { id: string; start: Date; end: Date; reason: string | null; source: 'own' | 'google' };
+let demoTimeOffs: (TimeOff & { therapistId: string })[] = [];
+const demoTherapistRules: Record<string, TherapistRule> = {};
+const demoAll = (): Busy[] => [...withBreaks(demoBusy), ...demoTimeOffs.map((t) => ({ roomId: null, therapistId: t.therapistId, start: t.start, end: t.end }))];
+const demoRules = (): MassageRules => ({ ...DEMO_RULES, therapists: { ...demoTherapistRules } });
+
 export function clearAvailability() { set({ busy: [], shifts: [], rules: OLD_RULES, loadedAt: 0 }); }
 
 // Zajętość na dłuższy okres (kalendarz promocji) — bez zmieniania stanu ekranu Masaż.
 export async function fetchAvailability(days: number): Promise<{ busy: Busy[]; shifts: Shift[]; rules: MassageRules }> {
-  if (getMode() === 'demo') return { busy: withBreaks(demoBusy), shifts: shiftStore.get(), rules: DEMO_RULES };
+  if (getMode() === 'demo') return { busy: demoAll(), shifts: shiftStore.get(), rules: demoRules() };
   const from = new Date(); from.setHours(0, 0, 0, 0);
   const to = new Date(from.getTime() + days * 86_400_000);
   const r = await call<{ busy: Row[]; shifts: Row[]; rules?: Partial<MassageRules> }>('app_availability', { p_from: from.toISOString(), p_to: to.toISOString() });
@@ -68,10 +76,45 @@ export async function removeShift(id: string): Promise<string | null> {
 }
 
 // Przerwy i godziny (0065): zasady ogólne i gabinety — właściciel; przerwa osoby albo po zabiegu — masażysta swoją, właściciel każdą (id).
-export type RulesPatch = Partial<Pick<MassageRules, 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours'>> & { rooms?: { id: string; bufferMin: number }[] };
+export type RulesPatch = Partial<Pick<MassageRules, 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours' | 'maxAheadDays' | 'maxOpen' | 'eventMaxSeats' | 'anyPerson' | 'cancelEnforce'>>
+  & { rooms?: { id: string; bufferMin: number }[] };
 const noDemo = () => { if (getMode() === 'demo') throw new ApiError('W trybie przykładowym nie da się zmieniać przerw.'); };
 export async function saveMassageRules(p: RulesPatch) { noDemo(); await call('admin_save_massage_rules', { p }); await reloadAvailability(); }
 export async function saveBreak(p: { id?: string; variantId: string | null; minutes: number | null }) { noDemo(); await call('therapist_save_break', { p }); await reloadAvailability(); }
+
+// ===== Własne zasady i wolne masażysty (0072): masażysta u siebie, właściciel z `id`.
+const demoTarget = (id?: string) => id ?? 'demo';
+type OffRow = { id: string; start: string; end: string; reason: string | null; source?: string };
+const toOff = (r: OffRow): TimeOff => ({ id: r.id, start: new Date(r.start), end: new Date(r.end), reason: r.reason, source: r.source === 'google' ? 'google' : 'own' });
+export async function loadTimeOffs(id?: string): Promise<{ rules: TherapistRule; timeOffs: TimeOff[] }> {
+  if (getMode() === 'demo') {
+    return { rules: demoTherapistRules[demoTarget(id)] ?? { leadMin: null, maxPerDay: null }, timeOffs: demoTimeOffs.filter((t) => t.therapistId === demoTarget(id)) };
+  }
+  const r = await call<{ rules?: TherapistRule; timeOffs?: OffRow[] }>('therapist_time_offs', { p: id ? { id } : {} });
+  return { rules: { leadMin: r?.rules?.leadMin ?? null, maxPerDay: r?.rules?.maxPerDay ?? null }, timeOffs: (r?.timeOffs ?? []).map(toOff) };
+}
+export async function saveTherapistRules(p: { id?: string; leadMin: number | null; maxPerDay: number | null }): Promise<void> {
+  if (getMode() === 'demo') { demoTherapistRules[demoTarget(p.id)] = { leadMin: p.leadMin, maxPerDay: p.maxPerDay }; set({ ...state, rules: demoRules() }); return; }
+  await call('therapist_save_rules', { p });
+  await reloadAvailability();
+}
+export async function addTimeOff(p: { id?: string; start: Date; end: Date; reason: string }): Promise<void> {
+  if (getMode() === 'demo') {
+    if (p.end <= p.start) throw new ApiError('Koniec wolnego musi być po początku.');
+    const tid = demoTarget(p.id);
+    if (demoBusy.some((b) => b.therapistId === tid && b.start < p.end && p.start < b.end)) throw new ApiError('W tym czasie są już umówione wizyty. Najpierw przenieś je albo odwołaj, potem wpisz wolne.');
+    demoTimeOffs = [...demoTimeOffs, { id: `off-${Date.now().toString(36)}`, therapistId: tid, start: p.start, end: p.end, reason: p.reason.trim() || null, source: 'own' }];
+    set({ ...state, busy: demoAll() });
+    return;
+  }
+  await call('therapist_time_off_add', { p: { ...(p.id ? { id: p.id } : {}), start: p.start.toISOString(), end: p.end.toISOString(), reason: p.reason } });
+  await reloadAvailability();
+}
+export async function removeTimeOff(p: { id?: string; timeOffId: string }): Promise<void> {
+  if (getMode() === 'demo') { demoTimeOffs = demoTimeOffs.filter((t) => t.id !== p.timeOffId); set({ ...state, busy: demoAll() }); return; }
+  await call('therapist_time_off_remove', { p });
+  await reloadAvailability();
+}
 /** Osoba dla freeSlots razem z przerwą po wybranym zabiegu. */
 export const withBreak = <T extends { id: string }>(t: T, rules: MassageRules, variantId?: string | null) => ({ ...t, breakMin: breakFor(rules, t.id, variantId) });
 

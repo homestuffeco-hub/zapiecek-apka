@@ -7,7 +7,7 @@ import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
 import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
-import { clearAvailability, reloadAvailability } from './availability';
+import { clearAvailability, getRules, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
@@ -38,6 +38,9 @@ export type MyBooking = {
 // masaż i wydarzenie — do rozpoczęcia, wieczór w saunie — do zamknięcia zapisów (2 h przed końcem).
 export function cancelDeadline(b: MyBooking): Date | null {
   if (b.kind === 'sauna' && b.end) return new Date(new Date(b.end).getTime() - 2 * 3_600_000);
+  // masaż: gdy właściciel włączył pilnowanie okna (0072), klient odwołuje w aplikacji tylko do cancelHours przed wizytą
+  const r = getRules();
+  if (b.kind === 'masaz' && b.start && r.cancelEnforce && r.cancelHours != null) return new Date(new Date(b.start).getTime() - r.cancelHours * 3_600_000);
   return b.start ? new Date(b.start) : null;
 }
 // Wizyta jeszcze przed nami albo trwa (app_my_bookings zwraca też wizyty z ostatniej doby).

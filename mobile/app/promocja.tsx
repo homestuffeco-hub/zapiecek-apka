@@ -106,7 +106,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
 
   // dni wyznaczone przez właściciela, w których jest choć jedna wolna godzina
   const slotsOn = (d: DayItem) => (service && variant && avail && massageDayAllowed(promo, isoDate(d.date))
-    ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts: avail.shifts, busy: avail.busy, stepMin: avail.rules.stepMin, leadMin: avail.rules.leadMin }) : []);
+    ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts: avail.shifts, busy: avail.busy, stepMin: avail.rules.stepMin, leadMin: avail.rules.leadMin, therapistRules: avail.rules.therapists }) : []);
   const byDay = useMemo(() => new Map(DAYS.map((d) => [isoDate(d.date), slotsOn(d)] as const)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [DAYS, service, variant, who, avail, cat, promo]);
@@ -191,7 +191,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
     <View key="massage" style={{ gap: 12 }}>
       {heading('Kto masuje')}
       <View style={st.wrap}>
-        {promo.therapistId ? null : <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />}
+        {promo.therapistId || !(avail?.rules.anyPerson ?? true) && who !== 'any' ? null : <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />}
         {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
       </View>
       <Text style={st.muted}>{service.name} · {variantLabel(variant)}</Text>

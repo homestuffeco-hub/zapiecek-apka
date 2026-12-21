@@ -75,26 +75,29 @@ export function freeSlots(opts: {
   busy: Busy[];
   stepMin?: number; // co ile minut pokazywać godziny startu
   leadMin?: number; // najkrótszy czas od teraz do wizyty
+  // własne zasady masażystów (0072): leadMin zastępuje ogólne, maxPerDay = najwyżej tyle wizyt tego dnia
+  therapistRules?: Record<string, { leadMin?: number | null; maxPerDay?: number | null }>;
   now?: Date;
 }): Slot[] {
-  const { day, serviceId, durationMin, rooms, busy, stepMin = 30, leadMin = 120, now = new Date() } = opts;
+  const { day, serviceId, durationMin, rooms, busy, stepMin = 30, leadMin = 120, therapistRules = {}, now = new Date() } = opts;
+  const visitsOn = (id: string) => busy.filter((b) => b.therapistId === id && b.roomId && sameDay(b.start, day)).length;
   const staff = opts.therapists
     .filter((t) => doesService(t, serviceId))
-    .map((t) => ({ t, windows: workWindows(t, day, opts.shifts) }))
+    .filter((t) => { const max = therapistRules[t.id]?.maxPerDay; return max == null || visitsOn(t.id) < max; }) // komplet wizyt tego dnia
+    .map((t) => ({ t, windows: workWindows(t, day, opts.shifts), earliest: addMin(now, therapistRules[t.id]?.leadMin ?? leadMin) }))
     .filter((x) => x.windows.length);
   if (!staff.length) return [];
   const all = staff.flatMap((x) => x.windows);
   const dayFrom = Math.min(...all.map((r) => r[0]));
   const dayTo = Math.max(...all.map((r) => r[1]));
-  const earliest = addMin(now, leadMin);
   const out: Slot[] = [];
 
   for (let m = dayFrom; m + durationMin <= dayTo; m += stepMin) {
     const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
-    if (start < earliest) continue;
     const end = addMin(start, durationMin);
 
-    const therapist = staff.find(({ t, windows }) => {
+    const therapist = staff.find(({ t, windows, earliest }) => {
+      if (start < earliest) return false; // za blisko „teraz” dla tej osoby (ogólne albo jej własne wyprzedzenie)
       if (!windows.some(([from, to]) => m >= from && m + durationMin <= to)) return false; // poza jego godzinami
       // przerwa liczy się między dwoma masażami, w obie strony; urlop i blokada (bez gabinetu) kończą się równo
       return !busy.some((b) => b.therapistId === t.id && b.start < addMin(end, b.roomId ? t.breakMin ?? 0 : 0) && start < addMin(b.end, b.roomId ? b.breakMin ?? 0 : 0));

@@ -5,7 +5,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, BottomBar, Btn, Card, Label, ModeBadge, Pill } from '@/src/admin-ui';
+import { A, as, BottomBar, Btn, Card, Label, ModeBadge, Pill, ToggleRow } from '@/src/admin-ui';
 import { saveBreak, saveMassageRules, useAvailability } from '@/src/availability';
 import { isBookable, offersVariant, reloadCatalog, roomsOf, useCatalog } from '@/src/catalog';
 import { nextAfter, ownBreak, type MassageRules } from '@/src/massage-rules';
@@ -23,11 +23,21 @@ export default function BreaksScreen() {
   return <View style={as.screen}>{header}<Breaks owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }
 
-const RULES: { key: 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours'; label: string; hint: string; unit: string }[] = [
+type RuleKey = 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours' | 'maxAheadDays' | 'maxOpen' | 'eventMaxSeats';
+const RULES: { key: RuleKey; label: string; hint: string; unit: string }[] = [
   { key: 'breakMin', label: 'Przerwa po każdym masażu', hint: 'Tyle czasu ma masażysta, zanim klient może zarezerwować następny masaż. 0 = bez przerwy', unit: 'min' },
   { key: 'stepMin', label: 'Co ile minut pokazywać godziny', hint: '30 = 12:00, 12:30, 13:00. 15 = częściej', unit: 'min' },
   { key: 'leadMin', label: 'Najpóźniej przed wizytą', hint: 'Bliższych godzin klient nie zobaczy. 120 = dwie godziny', unit: 'min' },
   { key: 'cancelHours', label: 'Bezpłatne odwołanie', hint: 'Do ilu godzin przed wizytą, klient widzi to przy rezerwacji. Puste = nic nie piszemy', unit: 'h' },
+  // zasady rezerwacji jako pola (0072, edycja na maxa W4) — dotąd wpisane na stałe: 180 dni, 8 masaży, 20 miejsc
+  { key: 'maxAheadDays', label: 'Najdalej naprzód', hint: 'Tyle dni do przodu klient może zarezerwować masaż', unit: 'dni' },
+  { key: 'maxOpen', label: 'Zaplanowane masaże na klienta', hint: 'Więcej umówi się tylko telefonicznie (ochrona przed blokowaniem terminów)', unit: 'szt.' },
+  { key: 'eventMaxSeats', label: 'Miejsca w jednej rezerwacji', hint: 'Na wydarzenie albo wieczór w saunie; większa grupa pisze do Was', unit: 'os.' },
+];
+// przełączniki zasad (0072): „Dowolna osoba” przy wyborze masażysty i pilnowanie okna odwołania przez bazę
+const FLAGS: { key: 'anyPerson' | 'cancelEnforce'; label: string; hint: string }[] = [
+  { key: 'anyPerson', label: 'Klient może wybrać „Dowolna osoba”', hint: 'Wyłączone = klient zawsze wskazuje konkretną osobę' },
+  { key: 'cancelEnforce', label: 'Odwołania pilnuje aplikacja', hint: 'Po oknie „Bezpłatne odwołanie” klient nie odwoła sam — zobaczy prośbę o telefon. Wyłączone = klient odwołuje do rozpoczęcia wizyty' },
 ];
 
 function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
@@ -39,11 +49,15 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
   const t = cat.therapists.find((x) => x.id === pickedId) ?? null;
   // tylko zmienione pola; klucz: zasada, „room:<id>” albo „<osoba>|<zabieg>”
   const [edits, setEdits] = useState<Record<string, string>>({});
+  // przełączniki: tylko zmienione (klucz → nowa wartość)
+  const [flags, setFlags] = useState<Partial<Record<'anyPerson' | 'cancelEnforce', boolean>>>({});
   const [busy, setBusy] = useState(false);
   const rooms = roomsOf(cat);
   const canEdit = owner || t?.selfManage !== false;
 
-  const ruleText = (k: (typeof RULES)[number]['key']) => edits[k] ?? (rules[k] == null ? '' : String(rules[k]));
+  const ruleText = (k: RuleKey) => edits[k] ?? (rules[k] == null ? '' : String(rules[k]));
+  const flagOn = (k: 'anyPerson' | 'cancelEnforce') => flags[k] ?? rules[k];
+  const setFlag = (k: 'anyPerson' | 'cancelEnforce', v: boolean) => setFlags((f) => { const next = { ...f }; if (v === rules[k]) delete next[k]; else next[k] = v; return next; });
   const roomText = (r: { id: string; bufferMin: number }) => edits[`room:${r.id}`] ?? String(r.bufferMin);
   const saved = (tid: string, vid: string | null) => { const v = ownBreak(rules, tid, vid); return v == null ? '' : String(v); };
   const breakText = (tid: string, vid: string | null) => edits[`${tid}|${vid ?? ''}`] ?? saved(tid, vid);
@@ -56,10 +70,11 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
   // to, co zobaczy klient po zapisaniu (z wpisanych, jeszcze niezapisanych liczb)
   const general = ruleText('breakMin') === '' ? rules.breakMin : Number(ruleText('breakMin'));
   const personBreak = t ? (breakText(t.id, null) === '' ? general : Number(breakText(t.id, null))) : general;
-  const changed = Object.keys(edits).length;
+  const changed = Object.keys(edits).length + Object.keys(flags).length;
 
   const save = async () => {
     for (const r of RULES) if (r.key !== 'cancelHours' && edits[r.key] === '') return notify(r.label, 'Wpisz liczbę. Zero też jest w porządku.');
+    for (const r of RULES) if (['maxAheadDays', 'maxOpen', 'eventMaxSeats'].includes(r.key) && edits[r.key] !== undefined && Number(edits[r.key]) < 1) return notify(r.label, 'Wpisz liczbę od 1 w górę.');
     if (rooms.some((r) => edits[`room:${r.id}`] === '')) return notify('Sprzątanie gabinetu', 'Wpisz liczbę minut. Zero też jest w porządku.');
     const tooBig = Object.entries(edits).find(([k, v]) => k.includes('|') && Number(v) > 600);
     if (tooBig) {
@@ -72,12 +87,15 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
     const done = (keys: string[]) => setEdits((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))));
     try {
       const ruleKeys = RULES.map((r) => r.key).filter((k) => k in edits), roomKeys = rooms.filter((r) => `room:${r.id}` in edits);
-      if (ruleKeys.length || roomKeys.length) {
-        const patch: Partial<Pick<MassageRules, 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours'>> = {};
+      const flagKeys = FLAGS.map((f) => f.key).filter((k) => k in flags);
+      if (ruleKeys.length || roomKeys.length || flagKeys.length) {
+        const patch: Partial<Pick<MassageRules, RuleKey | 'anyPerson' | 'cancelEnforce'>> = {};
         for (const k of ruleKeys) { if (k === 'cancelHours') patch.cancelHours = edits[k] === '' ? null : Number(edits[k]); else patch[k] = Number(edits[k]); }
+        for (const k of flagKeys) patch[k] = flags[k];
         await saveMassageRules({ ...patch, ...(roomKeys.length ? { rooms: roomKeys.map((r) => ({ id: r.id, bufferMin: Number(edits[`room:${r.id}`]) })) } : {}) });
         if (roomKeys.length) await reloadCatalog(true).catch(() => {});
         done([...ruleKeys, ...roomKeys.map((r) => `room:${r.id}`)]);
+        setFlags({});
       }
       for (const [key, text] of Object.entries(edits).filter(([k]) => k.includes('|'))) {
         const [tid, vid] = key.split('|');
@@ -92,9 +110,9 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
     .map((x) => ({ s: x, variants: x.variants.filter((v) => offersVariant(t, v)) })).filter((x) => x.variants.length) : [];
   const field = (key: string, value: string, was: string, label: string, unit: string, placeholder = '') => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <TextInput value={value} editable={canEdit && !busy} keyboardType="number-pad" maxLength={5} placeholder={placeholder} placeholderTextColor="#A99A8C" accessibilityLabel={`${label}, ${unit === 'h' ? 'godziny' : 'minuty'}`}
+      <TextInput value={value} editable={canEdit && !busy} keyboardType="number-pad" maxLength={5} placeholder={placeholder} placeholderTextColor="#A99A8C" accessibilityLabel={`${label}, ${unit === 'h' ? 'godziny' : unit === 'min' ? 'minuty' : unit === 'dni' ? 'dni' : 'liczba'}`}
         selectTextOnFocus onChangeText={(x) => set(key, x, was)} style={[as.input, { width: 84, textAlign: 'center' }, key in edits && { borderColor: A.accent }]} />
-      <Text style={[as.body, { width: 30 }]}>{unit}</Text>
+      <Text style={[as.body, { width: 34 }]}>{unit}</Text>
     </View>
   );
   const line = { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: A.line, paddingTop: 10 } as const;
@@ -115,6 +133,13 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
                 </View>
               ))}
               <Text style={as.hint}>Przykład: masaż 60 min o 12:00 → następny od {nextAfter('12:00', 60, general)}, masaż 90 min o 12:00 → następny od {nextAfter('12:00', 90, general)}.</Text>
+              {FLAGS.map((f) => (
+                <View key={f.key} style={[line, { paddingTop: 4 }]}>
+                  <View style={{ flex: 1 }}>
+                    <ToggleRow label={f.label} hint={f.hint} value={flagOn(f.key)} onChange={(v) => { if (!busy) setFlag(f.key, v); }} />
+                  </View>
+                </View>
+              ))}
             </Card>
             {rooms.length ? (
               <Card>

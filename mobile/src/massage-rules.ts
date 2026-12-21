@@ -1,27 +1,52 @@
-// Przerwy i godziny masażu (0065) — wszystko ustawiają właściciel i masażyści, tu tylko liczenie.
+// Przerwy i zasady rezerwacji masażu (0065, 0072) — wszystko ustawiają właściciel i masażyści, tu tylko liczenie.
 // Przerwa po wizycie: ten zabieg u tej osoby → ta osoba → ogólna Zapiecka. Tak samo liczy baza (massage_break).
+// Od 0072: limity właściciela jako pola (dni naprzód, masaże na klienta, miejsca na wydarzeniu, „Dowolna osoba”,
+// pilnowane odwołanie) i własne zasady masażysty (wyprzedzenie, wizyty dziennie).
 import type { Busy } from './slots';
 
 export type BreakRow = { therapistId: string; variantId: string | null; minutes: number };
+export type TherapistRule = { leadMin: number | null; maxPerDay: number | null };
 export type MassageRules = {
   breakMin: number;            // przerwa masażysty po każdym masażu
   stepMin: number;             // co ile minut pokazywać godziny
   leadMin: number;             // najpóźniej tyle minut przed wizytą
   cancelHours: number | null;  // do ilu godzin przed wizytą bezpłatne odwołanie; null = nic nie piszemy
   breaks: BreakRow[];
+  maxAheadDays: number;        // najdalej tyle dni naprzód
+  maxOpen: number;             // zaplanowane masaże na klienta
+  eventMaxSeats: number;       // miejsca w jednej rezerwacji na wydarzenie
+  anyPerson: boolean;          // klient może wybrać „Dowolna osoba”
+  cancelEnforce: boolean;      // baza odrzuca odwołanie po oknie cancelHours
+  therapists: Record<string, TherapistRule>; // własne zasady masażystów (id → zasady)
 };
-// Baza sprzed 0065 nie przysyła zasad: zostaje dawne zachowanie, bez przerwy.
-export const OLD_RULES: MassageRules = { breakMin: 0, stepMin: 30, leadMin: 120, cancelHours: null, breaks: [] };
+// Baza sprzed 0065 nie przysyła zasad: zostaje dawne zachowanie, bez przerwy; sprzed 0072 — dotychczasowe limity.
+export const OLD_RULES: MassageRules = {
+  breakMin: 0, stepMin: 30, leadMin: 120, cancelHours: null, breaks: [],
+  maxAheadDays: 180, maxOpen: 8, eventMaxSeats: 20, anyPerson: true, cancelEnforce: false, therapists: {},
+};
 export const DEMO_RULES: MassageRules = { ...OLD_RULES, breakMin: 30 };
 
 const num = (v: unknown, from: number, or: number) => (typeof v === 'number' && Number.isFinite(v) && v >= from ? v : or);
-export function readRules(r: Partial<MassageRules> | null | undefined): MassageRules {
+const bool = (v: unknown, or: boolean) => (typeof v === 'boolean' ? v : or);
+const optNum = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/** Zasady z bazy (app_availability.rules): brakujące klucze = dotychczasowe zachowanie; lista masażystów z tablicy na mapę. */
+export function readRules(r: (Partial<Omit<MassageRules, 'therapists'>> & { therapists?: unknown }) | null | undefined): MassageRules {
   if (!r) return OLD_RULES;
+  const therapists: Record<string, TherapistRule> = {};
+  for (const t of Array.isArray(r.therapists) ? (r.therapists as { id?: unknown; leadMin?: unknown; maxPerDay?: unknown }[]) : []) {
+    if (typeof t?.id === 'string') therapists[t.id] = { leadMin: optNum(t.leadMin), maxPerDay: optNum(t.maxPerDay) };
+  }
   return {
     breakMin: num(r.breakMin, 0, OLD_RULES.breakMin), stepMin: num(r.stepMin, 5, OLD_RULES.stepMin), leadMin: num(r.leadMin, 0, OLD_RULES.leadMin),
     cancelHours: typeof r.cancelHours === 'number' ? r.cancelHours : null, breaks: Array.isArray(r.breaks) ? r.breaks : [],
+    maxAheadDays: num(r.maxAheadDays, 1, OLD_RULES.maxAheadDays), maxOpen: num(r.maxOpen, 1, OLD_RULES.maxOpen), eventMaxSeats: num(r.eventMaxSeats, 1, OLD_RULES.eventMaxSeats),
+    anyPerson: bool(r.anyPerson, true), cancelEnforce: bool(r.cancelEnforce, false), therapists,
   };
 }
+
+/** Wyprzedzenie dla tej osoby: własne masażysty albo ogólne. */
+export const leadFor = (r: MassageRules, therapistId: string): number => r.therapists[therapistId]?.leadMin ?? r.leadMin;
 
 /** Własna przerwa wpisana dokładnie tutaj (bez szukania szerzej); null = nie ustawiono. */
 export const ownBreak = (r: MassageRules, therapistId: string, variantId: string | null): number | null =>

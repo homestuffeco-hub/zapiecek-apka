@@ -38,7 +38,7 @@ export default function MassageScreen() {
   const [catId, setCatId] = useState<string>('all');
   const [serviceId, setServiceId] = useState(startService?.id);
   const [variantId, setVariantId] = useState<string | undefined>(startService?.variants[0]?.id);
-  const [who, setWho] = useState<string>(params.t && staff.some((x) => x.id === params.t) ? params.t : 'any');
+  const [who, setWho] = useState<string>(params.t && staff.some((x) => x.id === params.t) ? params.t : rules.anyPerson ? 'any' : staff[0]?.id ?? 'any');
   // null = sam wybierz pierwszy dzień z wolnymi godzinami (wcześniej zawsze „jutro”, nawet gdy jutro nikt nie pracuje)
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export default function MassageScreen() {
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => withBreak({ id: t.id, name: t.name, external: t.external, hours: t.hours }, rules, variant?.id));
   const slotsOn = (d: DayItem) =>
-    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin }) : []);
+    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin, therapistRules: rules.therapists }) : []);
   // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
   const autoDay = useMemo(() => DAYS.find((d) => slotsOn(d).length > 0) ?? DAYS[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,7 +157,8 @@ export default function MassageScreen() {
 
         <SectionTitle>2. Kto masuje</SectionTitle>
         <View style={st.wrap}>
-          <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} />
+          {/* „Dowolna osoba” właściciel może wyłączyć (0072, Przerwy i godziny): wtedy klient wybiera konkretną osobę */}
+          {rules.anyPerson || who === 'any' ? <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} /> : null}
           {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
         </View>
         {who !== 'any' ? <TextLink label={`Poznaj: ${staff.find((x) => x.id === who)?.name ?? ''} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: who } })} /> : null}
