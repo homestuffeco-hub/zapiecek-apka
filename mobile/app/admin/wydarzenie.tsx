@@ -215,7 +215,7 @@ function EventForm({ id }: { id?: string }) {
             <Label hint={endDate ? `koniec o ${formatTime(endDate)}` : undefined}>Czas trwania</Label>
           </Row>
           {sameDayEvening ? (
-            <Text style={as.hint}>Tego dnia jest też zwykły wieczór w saunie ({timeRange(sameDayEvening.start!, sameDayEvening.end!)}). Jeśli wydarzenie go zastępuje, zamknij ten wieczór w Panel → Sauna.</Text>
+            <Text style={as.hint}>Tego dnia sauna pracuje w godzinach {timeRange(sameDayEvening.start!, sameDayEvening.end!)}. Zmienisz to w Panel → Godziny pracy sauny.</Text>
           ) : null}
         </Card>
 

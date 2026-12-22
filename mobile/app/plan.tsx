@@ -147,10 +147,10 @@ function DayPlan() {
 
         {a?.owner && ev ? (
           <Section label="Sauna">
-            <Pressable accessibilityRole="button" accessibilityLabel="Wieczór w saunie — goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sauna tego dnia: godziny i goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
               <Card style={{ gap: 4 }}>
                 <Text style={[as.body, { fontWeight: '800' }]}>{ev.start && ev.end ? timeRange(ev.start, ev.end) : ''} · {osob(ev.taken)} z {ev.capacity}</Text>
-                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zobaczyć gości</Text>
+                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zmienić godziny</Text>
               </Card>
             </Pressable>
           </Section>

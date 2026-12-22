@@ -46,7 +46,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Wolne masażystów', sub: 'urlopy, wyprzedzenie, limity', to: '/wolne' },
     { group: 'oferta', label: 'Zamknięcia i święta', sub: 'przerwy z komunikatem', to: '/admin/zamkniecia' },
     { group: 'oferta', label: 'Kalendarz Google', sub: 'wizyty w Twoim kalendarzu', to: '/admin/kalendarz' },
-    { group: 'oferta', label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna', warn: !!sauna && sauna.price == null },
+    { group: 'oferta', label: 'Godziny pracy sauny', sub: sauna ? `dni i godziny · limit ${sauna.capacity}` : 'dni i godziny', to: '/admin/sauna' },
     { group: 'oferta', label: 'Sauna na wyłączność', sub: 'cennik wynajmu, kalkulator', to: '/admin/wylacznosc' },
     { group: 'oferta', label: 'Wydarzenia', sub: count(c.events, 'nadchodzące', 'nadchodzące', 'nadchodzących'), to: '/admin/wydarzenia' },
     { group: 'oferta', label: 'Rodzaje wydarzeń', sub: 'dodaj, zmień, ukryj, ułóż', to: '/admin/rodzaje-wydarzen' },

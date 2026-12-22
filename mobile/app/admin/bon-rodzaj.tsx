@@ -84,7 +84,7 @@ function VoucherOffer() {
                 {[1, 2, 4].map((n) => <Pill key={n} label={`Sauna · ${n} os.`} selected={isSauna && d.people === n} onPress={() => pickSauna(n)} />)}
               </View>
             ) : null}
-            {isSauna && sauna?.price == null ? <Text style={[as.hint, { color: A.danger }]}>Wieczór w saunie nie ma jeszcze ceny — ustaw ją w Panel → Sauna albo wpisz cenę bonu niżej.</Text> : null}
+            {isSauna && sauna?.price == null ? <Text style={[as.hint, { color: A.danger }]}>Wejście na saunę nie ma jeszcze ceny — ustaw ją w Panel → Godziny pracy sauny albo wpisz cenę bonu niżej.</Text> : null}
             <View style={as.wrap}>
               {massages.flatMap((s) => s.variants.map((v) => (
                 <Pill key={v.id} label={`${serviceLabel(s)} ${v.minutes} min`} selected={d.variantId === v.id} onPress={() => pickMassage(s.id, v.id)} />

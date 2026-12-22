@@ -46,6 +46,8 @@ export const activeRentals = (list: MyRental[], now: Date) => list
   .filter((r) => (r.status === 'new' || r.status === 'offer_sent' || r.status === 'accepted') && (!r.end || r.end > now));
 export const rentalLabel = (r: MyRental) => (r.status === 'cancelled' && r.cancelledByOwner ? 'Odwołane przez Zapiecek' : RENTAL_STATUS[r.status]);
 export const canWithdraw = (r: MyRental) => r.status === 'new' || r.status === 'offer_sent';
+// „Usuń” w Moich wizytach (uwaga nr 39): odmowa i odwołanie; znika tylko u klienta, właściciel dalej je widzi.
+export const canRemove = (r: Pick<MyRental, 'status'>) => r.status === 'rejected' || r.status === 'cancelled';
 export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłączone — klient wysyła je w aplikacji. Prośby widzisz w Panelu → Zapytania o wynajem.';
 
 // Domyślny cennik = kartka właściciela (08.12.2026) — taki sam jak rental_defaults() w bazie.
@@ -289,6 +291,19 @@ export async function cancelMyRental(id: string) {
     await call('cancel_my_rental_request', { p_id: id });
   }
   await loadMyRentals(true);
+}
+
+export async function hideMyRental(id: string) {
+  if (isDemo()) {
+    const r = demoMine.find((x) => x.id === id);
+    if (!r) throw new ApiError('Nie ma takiego wynajmu.');
+    if (!canRemove(r)) throw new ApiError(r.status === 'accepted' ? 'Ten wynajem jest potwierdzony. Żeby go odwołać, zadzwoń do nas.' : 'Najpierw wycofaj tę prośbę.');
+    demoMine = demoMine.filter((x) => x !== r);
+  } else {
+    await call('hide_my_rental', { p_id: id });
+  }
+  set({ mine: state.mine.filter((x) => x.id !== id) }); // karta znika od razu, lista z bazy zaraz potem
+  await loadMyRentals(true).catch(() => {}); // usunięte już jest; brak sieci przy odświeżaniu to nie błąd usuwania
 }
 
 // ---------- właściciel ----------

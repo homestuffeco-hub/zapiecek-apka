@@ -254,6 +254,10 @@ fresh zapiecek_t54 1
 out=$(psql -d zapiecek_t54 -f tests/booking_rules.sql 2>&1)
 echo "booking_rules.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t57 1
+out=$(psql -d zapiecek_t57 -f tests/sauna_hours.sql 2>&1)
+echo "sauna_hours.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t55 1
 out=$(psql -d zapiecek_t55 -f tests/closures.sql 2>&1)
 echo "closures.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
