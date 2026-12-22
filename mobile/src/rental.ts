@@ -46,6 +46,8 @@ export const activeRentals = (list: MyRental[], now: Date) => list
   .filter((r) => (r.status === 'new' || r.status === 'offer_sent' || r.status === 'accepted') && (!r.end || r.end > now));
 export const rentalLabel = (r: MyRental) => (r.status === 'cancelled' && r.cancelledByOwner ? 'Odwołane przez Zapiecek' : RENTAL_STATUS[r.status]);
 export const canWithdraw = (r: MyRental) => r.status === 'new' || r.status === 'offer_sent';
+// „Usuń” w Moich wizytach (uwaga nr 39): odmowa i odwołanie; znika tylko u klienta, właściciel dalej je widzi.
+export const canRemove = (r: Pick<MyRental, 'status'>) => r.status === 'rejected' || r.status === 'cancelled';
 export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłączone — klient wysyła je w aplikacji. Prośby widzisz w Panelu → Zapytania o wynajem.';
 
 // Domyślny cennik = kartka właściciela (08.12.2026) — taki sam jak rental_defaults() w bazie.
@@ -232,6 +234,7 @@ const parseMine = (r: Raw): MyRental => ({
 
 let demoSettings: RentalSettings = clone(DEFAULT_RENTAL);
 let demoMine: MyRental[] = [];
+let demoSeq = 0;
 
 export async function loadRental() {
   if (isDemo()) {
@@ -265,7 +268,7 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
       throw new ApiError(`W tym dniu wynajem jest możliwy w godzinach ${dayHours[0]}–${dayHours[1]} — wybierz inną godzinę.`);
     }
     if (overlaps(state.busy, start, end)) throw new ApiError('W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.');
-    const id = `r-${Date.now().toString(36)}`;
+    const id = `r-${Date.now().toString(36)}-${++demoSeq}`; // sam zegar dawał ten sam numer dwóm prośbom w jednej milisekundzie
     demoMine.unshift({ id, status: 'new', items: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })), quote: q.total, price: null,
       start, end, people: f.people, whisks: q.whisks || null, createdAt: new Date().toISOString() });
     demoAddInquiry({ id, status: 'new', kind: 'sauna', name: f.name.trim(), company: null, phone: f.phone.trim(), email: f.email.trim() || null,
@@ -289,6 +292,19 @@ export async function cancelMyRental(id: string) {
     await call('cancel_my_rental_request', { p_id: id });
   }
   await loadMyRentals(true);
+}
+
+export async function hideMyRental(id: string) {
+  if (isDemo()) {
+    const r = demoMine.find((x) => x.id === id);
+    if (!r) throw new ApiError('Nie ma takiego wynajmu.');
+    if (!canRemove(r)) throw new ApiError(r.status === 'accepted' ? 'Ten wynajem jest potwierdzony. Żeby go odwołać, zadzwoń do nas.' : 'Najpierw wycofaj tę prośbę.');
+    demoMine = demoMine.filter((x) => x !== r);
+  } else {
+    await call('hide_my_rental', { p_id: id });
+  }
+  set({ mine: state.mine.filter((x) => x.id !== id) }); // karta znika od razu, lista z bazy zaraz potem
+  await loadMyRentals(true).catch(() => {}); // usunięte już jest; brak sieci przy odświeżaniu to nie błąd usuwania
 }
 
 // ---------- właściciel ----------

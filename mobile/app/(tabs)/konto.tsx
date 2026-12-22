@@ -18,7 +18,7 @@ import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
-import { cancelMyRental, canWithdraw, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
+import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
 import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
@@ -132,10 +132,14 @@ function BookingRow({ b }: { b: MyBooking }) {
 }
 
 // Wynajem sauny na wyłączność wśród wizyt (uwaga Pawła nr 24): stan prośby, a przed potwierdzeniem także wycofanie.
+// Odwołane i odrzucone klient może usunąć ze swojej listy (uwaga nr 39).
 function RentalRow({ r }: { r: MyRental }) {
   const price = r.price ?? r.quote;
   const withdraw = () => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj', async () => {
     try { await cancelMyRental(r.id); notify('Prośba wycofana'); } catch (e) { notify('Nie udało się wycofać', (e as Error).message); }
+  });
+  const remove = () => confirmAsk('Usunąć z listy?', 'Ten termin zniknie z Twoich wizyt.', 'Usuń', async () => {
+    try { await hideMyRental(r.id); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); }
   });
   return (
     <View style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
@@ -144,6 +148,7 @@ function RentalRow({ r }: { r: MyRental }) {
       <Text style={st.muted}>{r.start ? formatDateTime(r.start) : ''}{r.end ? `–${formatTime(r.end)}` : ''}{price == null ? '' : ` · ${formatPrice(price)}, płatność na miejscu`}</Text>
       <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' || r.status === 'cancelled' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{rentalLabel(r)}</Text>
       {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" onPress={withdraw} />
+        : canRemove(r) ? <Button label="Usuń" variant="ghost" onPress={remove} />
         : r.status === 'accepted' ? <Text style={st.muted}>Odwołanie: zadzwoń</Text> : null}
     </View>
   );

@@ -1,7 +1,7 @@
 // Pola czasu bez szablonów: dowolna liczba minut i dowolna godzina, wpisywane z klawiatury.
 import { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
-import { parseHM } from './slots';
+import { typedHM } from './slots';
 
 export const fmtMinutes = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
 
@@ -29,7 +29,7 @@ export function TimeInput({ value, onChange, label, inputStyle }: { value: strin
   return (
     <TextInput value={text} keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={`${label}, godzina`} placeholder="np. 9:15" placeholderTextColor="#8A7B6E" selectTextOnFocus
       onFocus={() => { before.current = value; }}
-      onChangeText={(t) => { const leftover = t.length < text.length && t.trim().length < 3; setText(t); onChange((leftover ? null : parseHM(t)) ?? before.current ?? value); }}
+      onChangeText={(t) => { setText(t); onChange(typedHM(text, t) ?? before.current ?? value); }}
       onBlur={() => { before.current = null; setText(value); }} style={[inputStyle, { width: 92, textAlign: 'center' }]} />
   );
 }

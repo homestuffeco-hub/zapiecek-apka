@@ -12,7 +12,7 @@ export type Campaign = {
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
 export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry'
-  | 'staff_massage' | 'staff_sauna' | 'staff_event' | 'staff_therapist';
+  | 'booking_confirm' | 'staff_massage' | 'staff_sauna' | 'staff_event' | 'staff_therapist';
 export type Overview = {
   devices: number; people: number; accounts: number;
   automations: Record<AutomationKey, { enabled: boolean; params: Record<string, number> }>;
@@ -29,6 +29,7 @@ export const ROUTES: { route: string; label: string }[] = [
   { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' }, { route: '/portfel', label: 'Mój portfel' },
 ];
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
+  { key: 'booking_confirm', label: 'Potwierdzenie rezerwacji', hint: 'Od razu po rezerwacji; domyślnie wyłączone' },
   { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż i wydarzenie' },
   { key: 'reminder_2h', label: 'Przypomnienie 2 godziny przed masażem', hint: '„Zjedz coś lekkiego i przyjdź 10 minut wcześniej”' },
   { key: 'waitlist', label: 'Zwolniło się miejsce', hint: 'Do osób z listy oczekujących' },
@@ -190,7 +191,7 @@ const demoOverview: Overview = {
   automations: {
     reminder_24h: { enabled: true, params: {} }, reminder_2h: { enabled: true, params: {} }, waitlist: { enabled: true, params: {} },
     last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
-    pass_expiry: { enabled: true, params: {} },
+    pass_expiry: { enabled: true, params: {} }, booking_confirm: { enabled: false, params: {} },
     staff_massage: { enabled: true, params: {} }, staff_sauna: { enabled: true, params: {} }, staff_event: { enabled: true, params: {} },
     staff_therapist: { enabled: true, params: {} },
   },

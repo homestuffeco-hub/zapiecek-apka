@@ -254,6 +254,10 @@ fresh zapiecek_t54 1
 out=$(psql -d zapiecek_t54 -f tests/booking_rules.sql 2>&1)
 echo "booking_rules.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t57 1
+out=$(psql -d zapiecek_t57 -f tests/sauna_hours.sql 2>&1)
+echo "sauna_hours.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t55 1
 out=$(psql -d zapiecek_t55 -f tests/closures.sql 2>&1)
 echo "closures.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
@@ -261,6 +265,10 @@ grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t56 1
 out=$(psql -d zapiecek_t56 -f tests/therapist_clients.sql 2>&1)
 echo "therapist_clients.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t58 1
+out=$(psql -d zapiecek_t58 -f tests/automation_texts.sql 2>&1)
+echo "automation_texts.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
 fresh zapiecek_t20 1

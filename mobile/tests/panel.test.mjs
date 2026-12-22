@@ -59,10 +59,11 @@ t('podpisy z poprawną odmianą', () => {
 t('podpisy krótkie (2 linie przy dużej czcionce)', () => {
   for (const x of tiles) assert.ok(x.sub.length <= 28, `${x.label}: „${x.sub}”`);
 });
-t('sauna bez ceny: czerwony podpis, ale grupa się sama nie otwiera', () => {
-  const s = tiles.find((x) => x.label === 'Sauna');
-  assert.equal(s.warn, true);
-  assert.ok(!s.alert);
+t('sauna: kafelek „Godziny pracy sauny”, bez czerwonego ponaglania o cenę (uwaga nr 40)', () => {
+  const s = tiles.find((x) => x.to === '/admin/sauna');
+  assert.equal(s.label, 'Godziny pracy sauny');
+  assert.equal(s.sub, 'dni i godziny · limit 23');
+  assert.ok(!s.warn && !s.alert);
 });
 t('bez danych z bazy kafelki i tak są', () => {
   const empty = ownerTiles({ ...counts, vouchers: null, passes: null, sauna: null, newInquiries: 0 });

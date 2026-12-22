@@ -36,6 +36,8 @@ export function parseHM(text: string): string | null {
   const h = Number(m[1]), min = Number(m[2] ?? 0);
   return min < 60 && (h < 24 || (h === 24 && min === 0)) ? `${pad(h)}:${pad(min)}` : null;
 }
+/** Godzina z pola po zmianie tekstu; null = jeszcze nie godzina. Resztka po kasowaniu („1” z „10:00”) się nie liczy, ale „9” wpisane w miejsce „17:00” to 9:00. */
+export const typedHM = (before: string, now: string) => (now.length < before.length && now.trim().length < 3 && before.startsWith(now) ? null : parseHM(now));
 const addMin = (d: Date, min: number) => new Date(d.getTime() + min * 60_000);
 
 export const doesService = (t: Therapist, serviceId: string) => !t.services || t.services.includes(serviceId);

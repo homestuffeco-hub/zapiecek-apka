@@ -2,6 +2,7 @@
 // Limitu miejsc, terminów zapisów i uprawnień pilnuje baza — tu jest odczyt, wywołania i prosta symulacja dla trybu przykładowego.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { warsawAt, warsawHM } from './closures';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
 import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
@@ -13,7 +14,8 @@ export type Evening = {
   sessionId: string | null; // wieczór zapisany w bazie (po pierwszej rezerwacji albo zmianie właściciela)
   start: Date | null; end: Date | null;
   capacity: number; taken: number; left: number; price: number | null;
-  status: EveningStatus; override: boolean; mine: number; waiting: number; meWaiting: boolean;
+  status: EveningStatus; override: boolean; ownHours: boolean; // ownHours: własne godziny tylko tego dnia (0075)
+  mine: number; waiting: number; meWaiting: boolean;
 };
 export type WeekHours = Record<string, [string, string]>; // „0” = niedziela … „6” = sobota; brak dnia = zamknięte
 export type Sauna = {
@@ -68,7 +70,7 @@ export function parseEvening(r: Raw): Evening {
   return {
     date: String(r.date), sessionId: (r.sessionId as string) ?? null, start: date(r.start), end: date(r.end),
     capacity: num(r.capacity), taken: num(r.taken), left: num(r.left), price: price(r.price),
-    status: r.status as EveningStatus, override: !!r.override, mine: num(r.mine), waiting: num(r.waiting), meWaiting: !!r.meWaiting,
+    status: r.status as EveningStatus, override: !!r.override, ownHours: !!r.ownHours, mine: num(r.mine), waiting: num(r.waiting), meWaiting: !!r.meWaiting,
   };
 }
 function parseSauna(r: Raw): Sauna {
@@ -166,6 +168,19 @@ export const eveningOn = (iso: string) => state.sauna?.evenings.find((e) => e.da
 export const nextEvent = (events: SaunaEvent[]) => events.find((e) => e.status === 'open' || e.status === 'full') ?? null;
 // Zakładka Wydarzenia z rozwiniętym najbliższym wydarzeniem (Paweł, 16.12.2026). Nowa wartość = nowe wejście, więc działa za każdym razem.
 export const nearestEventHref = () => ({ pathname: '/wydarzenia' as const, params: { najblizsze: String(Date.now()) } });
+// Godziny pracy sauny wpisywane ręcznie (uwagi nr 40–42). „0:00” na końcu = północ, czyli 24:00; koniec po początku — jak w bazie.
+export type Hours = [string, string];
+const minutes = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + (m || 0); };
+export const endHM = (to: string) => (to === '00:00' ? '24:00' : to);
+export const hoursError = ([from, to]: Hours) => (minutes(endHM(to)) <= minutes(from) ? 'Koniec musi być później niż początek (tego samego dnia).' : null);
+export const hoursOf = (e: Pick<Evening, 'start' | 'end'>): Hours | null => (e.start && e.end ? [warsawHM(e.start), endHM(warsawHM(e.end))] : null);
+/** „10:00–24:00” — północ tak samo jak w polach godzin (nie „00:00”). */
+export const hoursText = (e: Pick<Evening, 'start' | 'end'>) => hoursOf(e)?.join('–') ?? '';
+/** Potwierdzone wynajmy tego dnia, które wystają poza podane godziny pracy. */
+export const rentalsOutside = <T extends { start: Date; end: Date }>(rentals: T[], day: string, [from, to]: Hours): T[] =>
+  rentals.filter((r) => +r.start < +warsawAt(day, from) || +r.end > +warsawAt(day, endHM(to)));
+/** Zwykłe godziny dnia tygodnia, w który wypada ta data; null = w zwykłym tygodniu zamknięte. */
+export const weekHoursOn = (s: Sauna, iso: string): Hours | null => s.hours[String(dateOf(iso).getDay())] ?? null;
 export const eveningStatusLabel = (e: Evening) =>
   ({ open: 'otwarte', full: 'brak miejsc', closed: 'nieczynne', private: 'wynajęte', past: 'zapisy zamknięte' })[e.status];
 export const eventStatusLabel = (e: SaunaEvent) =>
@@ -254,13 +269,16 @@ export async function leaveWaitlist(sessionId: string) {
 
 // ---------- panel właściciela ----------
 export const saunaAdmin = {
-  // Zwraca, ile wieczorów z zapisanymi gośćmi zostało otwartych mimo zamknięcia dnia w grafiku.
-  async saveSettings(p: { price: number | null; capacity: number; description: string; hours: WeekHours }): Promise<number> {
+  // Zapisuje tylko podane pola. Zwraca, ile dni z zapisanymi gośćmi zostało otwartych mimo zamknięcia dnia tygodnia.
+  async saveSettings(p: { price?: number | null; capacity?: number; description?: string; hours?: WeekHours }): Promise<number> {
     if (getMode() === 'demo') {
       let kept = 0;
-      demo.price = p.price; demo.capacity = p.capacity; demo.description = p.description.trim(); demo.hours = { ...p.hours };
+      if (p.price !== undefined) demo.price = p.price;
+      if (p.capacity !== undefined) demo.capacity = p.capacity;
+      if (p.description !== undefined) demo.description = p.description.trim();
+      if (p.hours) demo.hours = { ...p.hours };
       for (const [day, s] of demo.evenings) {
-        if (s.override) continue;
+        if (s.override || s.hours) continue;
         const open = !!demo.hours[String(dateOf(day).getDay())];
         if (!open && s.taken > 0) { s.open = true; kept += 1; } else { delete s.open; }
       }
@@ -275,12 +293,33 @@ export const saunaAdmin = {
   async setEvening(day: string, open: boolean, capacity: number | null = null) {
     if (getMode() === 'demo') {
       const s = demoSession(day);
-      demoCheck(!open && s.taken > 0, `Na ten wieczór zapisało się ${s.taken} os. — najpierw odwołaj ich rezerwacje.`);
+      demoCheck(!open && s.taken > 0, `Na ten dzień zapisało się ${s.taken} os. — najpierw odwołaj ich rezerwacje.`);
       demoCheck(capacity != null && capacity < s.taken, `Zapisanych jest już ${s.taken} os. — limit nie może być mniejszy.`);
       s.open = open; s.override = true;
       if (capacity != null) s.capacity = capacity;
     } else {
       await call('admin_set_sauna_evening', { p_date: day, p_open: open, p_capacity: capacity });
+    }
+    await reloadSauna();
+  },
+
+  // Godziny pracy tylko tego dnia (otwierają dzień); null = z powrotem zwykłe godziny tygodnia (0075).
+  async setHours(day: string, hours: Hours | null) {
+    const bad = hours && hoursError(hours);
+    if (bad) throw new ApiError(bad);
+    if (getMode() === 'demo') {
+      const s = demoSession(day);
+      if (hours) {
+        demoCheck(+warsawAt(day, endHM(hours[1])) <= Date.now(), 'Te godziny już dziś minęły — wpisz późniejszy koniec.');
+        s.hours = [hours[0], endHM(hours[1])]; s.open = true;
+      } else if (s.hours) {
+        const usual = demo.hours[String(dateOf(day).getDay())];
+        demoCheck(!usual && s.taken > 0, `W zwykłym tygodniu ten dzień jest zamknięty, a zapisanych jest już ${s.taken} os. — najpierw odwołaj ich rezerwacje.`);
+        delete s.hours;
+        if (!usual) { delete s.open; delete s.override; }
+      }
+    } else {
+      await call('admin_set_sauna_hours', { p_date: day, p_from: hours?.[0] ?? null, p_to: hours ? endHM(hours[1]) : null });
     }
     await reloadSauna();
   },
@@ -420,7 +459,7 @@ export const saunaAdmin = {
 
 // ---------- tryb przykładowy (bez połączenia z bazą) ----------
 type DemoTarget = { taken: number; mine: number; waiting: number; meWaiting: boolean; guests: Guest[] };
-type DemoEvening = DemoTarget & { open?: boolean; capacity?: number; override?: boolean; price?: number | null };
+type DemoEvening = DemoTarget & { open?: boolean; hours?: Hours; capacity?: number; override?: boolean; price?: number | null };
 type DemoEvent = Omit<SaunaEvent, 'left' | 'status' | 'type' | 'photos'> & { guests: Guest[]; hidden?: boolean };
 const demo = {
   price: null as number | null,
@@ -432,7 +471,6 @@ const demo = {
   events: null as DemoEvent[] | null,
 };
 const dateOf = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-const atTime = (iso: string, hhmm: string) => { const d = dateOf(iso); const [h, mi] = hhmm.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi); };
 function demoCheck(bad: boolean, message: string) { if (bad) throw new ApiError(message); }
 function demoSeats(seats: number, left: number, byOwner: boolean) {
   demoCheck(!Number.isInteger(seats) || seats < 1 || (!byOwner && seats > MAX_SEATS), 'Jedna rezerwacja to od 1 do 20 osób. Większa grupa? Napisz do nas.');
@@ -463,10 +501,10 @@ function demoEvening(day: string, now = new Date()): Evening {
   const s = demo.evenings.get(day);
   const rule = demo.hours[String(dateOf(day).getDay())];
   const open = s?.open ?? !!rule;
-  const [a, b] = rule ?? ['17:00', '23:00'];
-  const known = !!rule || !!s?.override;
-  const start = known ? atTime(day, a) : null;
-  const end = known ? atTime(day, b) : null;
+  const [a, b] = s?.hours ?? rule ?? ['17:00', '23:00'];
+  const known = !!s?.hours || !!rule || !!s?.override;
+  const start = known ? warsawAt(day, a) : null;
+  const end = known ? warsawAt(day, b) : null;
   const capacity = s?.capacity ?? demo.capacity;
   const taken = s?.taken ?? 0;
   const status: EveningStatus = !open ? 'closed'
@@ -474,7 +512,7 @@ function demoEvening(day: string, now = new Date()): Evening {
     : taken >= capacity ? 'full' : 'open';
   return {
     date: day, sessionId: s ? `demo-${day}` : null, start, end, capacity, taken, left: Math.max(capacity - taken, 0),
-    price: s?.price ?? demo.price, status, override: !!s?.override, mine: s?.mine ?? 0, waiting: s?.waiting ?? 0, meWaiting: !!s?.meWaiting,
+    price: s?.price ?? demo.price, status, override: !!s?.override, ownHours: !!s?.hours, mine: s?.mine ?? 0, waiting: s?.waiting ?? 0, meWaiting: !!s?.meWaiting,
   };
 }
 function demoSauna(): Sauna {

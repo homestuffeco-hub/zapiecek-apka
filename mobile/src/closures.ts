@@ -41,6 +41,17 @@ export function warsawDay(d: Date): string {
   const t = new Date(d.getTime() + warsawOffsetMin(d.getTime()) * 60_000);
   return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
 }
+/** Godzina „GG:MM” czasu polskiego, niezależnie od strefy telefonu. */
+export function warsawHM(d: Date): string {
+  const t = new Date(d.getTime() + warsawOffsetMin(d.getTime()) * 60_000);
+  return `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`;
+}
+/** Chwila, w której w Polsce jest ten dzień i godzina („24:00” = północ na końcu dnia). */
+export function warsawAt(day: string, hm: string): Date {
+  const [y, m, d] = day.split('-').map(Number), [h, min] = hm.split(':').map(Number);
+  const utc = Date.UTC(y, m - 1, d, h, min);
+  return new Date(utc - warsawOffsetMin(utc - warsawOffsetMin(utc) * 60_000) * 60_000);
+}
 /** Północ czasu polskiego dnia RRRR-MM-DD (+ `plusDays`) jako chwila UTC. */
 function warsawMidnight(day: string, plusDays = 0): Date {
   const [y, m, d] = day.split('-').map(Number);

@@ -51,6 +51,17 @@ assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (de
   assert.equal(r.rentalLabel(off), 'Odwołane przez Zapiecek'); assert.equal(r.rentalLabel(list[3]), 'Wycofane'); assert.ok(!r.canWithdraw(off));
   ok('19 wynajmy w Moich wizytach');
 }
+// „Usuń” przy odwołanych i odrzuconych (uwaga nr 39): znika tylko u klienta
+{
+  assert.deepEqual(['new', 'offer_sent', 'accepted', 'rejected', 'cancelled'].map((status) => r.canRemove({ status })), [false, false, false, true, true]);
+  await r.submitRental({ packages: ['dry'], people: 4, whisks: 0, date: '2027-01-13', time: '16:00', name: 'Ala', phone: '600700800', email: '', message: '' });
+  const id = r.getRentalState().mine[0].id, before = r.getRentalState().mine.length;
+  await assert.rejects(r.hideMyRental(id), /Najpierw wycofaj/);
+  await r.cancelMyRental(id);
+  await r.hideMyRental(id);
+  assert.ok(!r.getRentalState().mine.some((x) => x.id === id)); assert.equal(r.getRentalState().mine.length, before - 1);
+  ok('29 usunięcie odwołanego wynajmu z Moich wizyt');
+}
 // Wynajem → Moje prośby (uwaga nr 36): tylko aktywne — czekające i potwierdzone, dopóki termin się nie skończył
 {
   const at = (day, h) => new Date(2027, 0, day, h), now = at(5, 13);

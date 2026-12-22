@@ -48,14 +48,15 @@ export function Label({ children, hint }: { children: React.ReactNode; hint?: st
   );
 }
 
-export function Field({ label, hint, max, value, ...rest }: TextInputProps & { label: string; hint?: string; max?: number; value: string }) {
-  const over = max != null && value.length > max;
+/** `count` — own length for the counter, when the limit is not checked with value.length. */
+export function Field({ label, hint, max, value, count = value.length, ...rest }: TextInputProps & { label: string; hint?: string; max?: number; value: string; count?: number }) {
+  const over = max != null && count > max;
   return (
     <View style={{ gap: 6 }}>
       {/* the label block shrinks and wraps (flex: 1), the counter never does — a long hint used to push "x/200" past the card edge */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
         <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
-        {max ? <Text style={[as.hint, { flexShrink: 0 }, over && { color: A.danger, fontWeight: '700' }]}>{value.length}/{max}</Text> : null}
+        {max ? <Text style={[as.hint, { flexShrink: 0 }, over && { color: A.danger, fontWeight: '700' }]}>{count}/{max}</Text> : null}
       </View>
       <TextInput value={value} placeholderTextColor="#A99A8C" accessibilityLabel={label}
         style={[as.input, rest.multiline && { minHeight: 96, textAlignVertical: 'top' }, over && { borderColor: A.danger }]} {...rest} />

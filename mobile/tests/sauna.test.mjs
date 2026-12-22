@@ -42,6 +42,48 @@ assert.equal(ev(10).status, 'closed'); assert.equal(ev(3).status, 'open'); asser
 assert.equal(ev(4).price, 79); assert.deepEqual(s.includedList(s.getSaunaState().sauna), ['Sauna', 'Basen']); ok('16 nowa cena i opis');
 assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
 
+// własne godziny jednego dnia (0075, uwagi nr 40–42)
+{
+  const hm = (e) => s.hoursOf(e).join('–');
+  assert.equal(ev(11).ownHours, false);
+  await s.saunaAdmin.setHours(day(11), ['12:00', '20:00']);
+  assert.equal(hm(ev(11)), '12:00–20:00'); assert.equal(ev(11).ownHours, true); assert.equal(ev(11).status, 'open');
+  assert.notEqual(hm(ev(12)), '12:00–20:00'); ok('42 własne godziny tylko w wybrany dzień');
+  await s.saunaAdmin.setHours(day(11), ['10:00', '24:00']);
+  assert.equal(hm(ev(11)), '10:00–24:00'); assert.equal(s.hoursText(ev(11)), '10:00–24:00'); assert.equal(s.hoursText({ start: null, end: null }), ''); ok('43 czynne do północy');
+  await assert.rejects(s.saunaAdmin.setHours(day(11), ['20:00', '12:00']), /Koniec musi być później/);
+  assert.equal(s.hoursError(['10:00', '00:00']), null); assert.equal(s.endHM('00:00'), '24:00'); assert.match(s.hoursError(['10:00', '10:00']), /później/);
+  ok('44 koniec po początku, „0:00” na końcu = północ');
+  const week = { ...s.getSaunaState().sauna.hours };
+  await s.saunaAdmin.saveSettings({ hours: Object.fromEntries(Object.keys(week).map((k) => [k, ['16:00', '22:00']])) });
+  assert.equal(hm(ev(11)), '10:00–24:00'); assert.equal(ev(4).price, 79); assert.equal(s.getSaunaState().sauna.capacity, 25);
+  ok('45 zapis samych godzin tygodnia: dzień z własnymi zostaje, cena i limit bez zmian');
+  await s.saunaAdmin.setHours(day(11), null);
+  assert.equal(ev(11).ownHours, false); assert.equal(hm(ev(11)), '16:00–22:00'); ok('46 powrót do zwykłych godzin');
+  await s.saunaAdmin.setHours(day(10), ['14:00', '19:00']);
+  assert.equal(ev(10).status, 'open'); assert.equal(hm(ev(10)), '14:00–19:00');
+  await s.saunaAdmin.setHours(day(10), null);
+  assert.equal(ev(10).status, 'closed'); ok('47 dzień zamknięty w tygodniu: własne godziny go otwierają, powrót zamyka');
+  await s.saunaAdmin.saveSettings({ hours: week });
+
+  // potwierdzony wynajem poza nowymi godzinami dnia: ekran uprzedza właściciela
+  const r = (a, b) => ({ start: new Date(a), end: new Date(b) });
+  const list = [r('2026-12-28T09:00:00Z', '2026-12-28T12:00:00Z'), r('2026-12-28T15:00:00Z', '2026-12-28T18:00:00Z'), r('2026-12-28T20:00:00Z', '2026-12-28T23:00:00Z')];
+  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['16:00', '22:00']).map((x) => s.hoursText(x)), ['10:00–13:00', '21:00–24:00']);
+  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['10:00', '24:00']), []); ok('48 wynajem poza nowymi godzinami dnia');
+
+  // telefon w innej strefie: godziny sauny zawsze w czasie polskim (zapis wraca do bazy)
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/London';
+  assert.equal(new Date('2026-12-28T16:00:00Z').getHours(), 16);
+  assert.deepEqual(s.hoursOf(r('2026-12-28T16:00:00Z', '2026-12-28T23:00:00Z')), ['17:00', '24:00']);
+  assert.deepEqual(s.hoursOf(r('2027-07-10T15:00:00Z', '2027-07-10T21:30:00Z')), ['17:00', '23:30']);
+  await s.saunaAdmin.setHours(day(11), ['12:00', '20:00']); assert.equal(hm(ev(11)), '12:00–20:00');
+  await s.saunaAdmin.setHours(day(11), null);
+  if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  await s.reloadSauna(); ok('49 godziny w czasie polskim także na telefonie w innej strefie');
+}
+
 // goście z telefonu
 await s.saunaAdmin.addGuest({ sessionId: null, day: day(5), seats: 3, name: ' Jan Telefon ', phone: '600 100 200' });
 const g = await s.saunaAdmin.guests(null, day(5));

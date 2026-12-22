@@ -4,7 +4,7 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
 import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
 import { plural } from '@/src/plural';
-import { eveningStatusLabel } from '@/src/sauna';
+import { eveningStatusLabel, hoursText } from '@/src/sauna';
 import { useCatalog } from '@/src/catalog';
 import { useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
@@ -147,10 +147,10 @@ function DayPlan() {
 
         {a?.owner && ev ? (
           <Section label="Sauna">
-            <Pressable accessibilityRole="button" accessibilityLabel="Wieczór w saunie — goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sauna tego dnia: godziny i goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
               <Card style={{ gap: 4 }}>
-                <Text style={[as.body, { fontWeight: '800' }]}>{ev.start && ev.end ? timeRange(ev.start, ev.end) : ''} · {osob(ev.taken)} z {ev.capacity}</Text>
-                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zobaczyć gości</Text>
+                <Text style={[as.body, { fontWeight: '800' }]}>{hoursText(ev)} · {osob(ev.taken)} z {ev.capacity}</Text>
+                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zmienić godziny</Text>
               </Card>
             </Pressable>
           </Section>

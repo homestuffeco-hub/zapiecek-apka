@@ -33,6 +33,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
   return [
     { group: 'dzis', label: 'Plan dnia', sub: 'masaże, sauna, zadania', to: '/plan' },
     { group: 'dzis', label: 'Powiadomienia', sub: 'wiadomości i automaty', to: '/admin/push' },
+    { group: 'dzis', label: 'Teksty wiadomości', sub: 'przypomnienia, potwierdzenia', to: '/admin/teksty-automatow' },
     { group: 'dzis', label: 'Zapytania o wynajem', sub: c.newInquiries ? count(c.newInquiries, 'nowe', 'nowe', 'nowych') : 'sauna i cały obiekt', to: '/admin/zapytania', alert: c.newInquiries },
     { group: 'dzis', label: 'Bony 🎁', sub: vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${count(vo.active, 'aktywny', 'aktywne', 'aktywnych')} · sprawdź kod` : 'sprzedaj, sprawdź kod', to: '/admin/bony', alert: vo?.pending ?? 0 },
     { group: 'dzis', label: 'Karnety 🎟️', sub: po?.pending ? `${po.pending} do opłacenia` : po ? `${count(po.active, 'aktywny', 'aktywne', 'aktywnych')} · odbij wejście` : 'sprzedaj, odbij wejście', to: '/admin/karnety', alert: po?.pending ?? 0 },
@@ -46,7 +47,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Wolne masażystów', sub: 'urlopy, wyprzedzenie, limity', to: '/wolne' },
     { group: 'oferta', label: 'Zamknięcia i święta', sub: 'przerwy z komunikatem', to: '/admin/zamkniecia' },
     { group: 'oferta', label: 'Kalendarz Google', sub: 'wizyty w Twoim kalendarzu', to: '/admin/kalendarz' },
-    { group: 'oferta', label: 'Sauna', sub: sauna ? `${sauna.price == null ? 'ustaw cenę' : `${sauna.price} zł`} · limit ${sauna.capacity}` : 'wieczory', to: '/admin/sauna', warn: !!sauna && sauna.price == null },
+    { group: 'oferta', label: 'Godziny pracy sauny', sub: sauna ? `dni i godziny · limit ${sauna.capacity}` : 'dni i godziny', to: '/admin/sauna' },
     { group: 'oferta', label: 'Sauna na wyłączność', sub: 'cennik wynajmu, kalkulator', to: '/admin/wylacznosc' },
     { group: 'oferta', label: 'Wydarzenia', sub: count(c.events, 'nadchodzące', 'nadchodzące', 'nadchodzących'), to: '/admin/wydarzenia' },
     { group: 'oferta', label: 'Rodzaje wydarzeń', sub: 'dodaj, zmień, ukryj, ułóż', to: '/admin/rodzaje-wydarzen' },
