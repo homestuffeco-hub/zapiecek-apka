@@ -8,7 +8,7 @@ import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
 import { clearCatalog, refreshCatalog, reloadCatalog, setCatalogScope } from './catalog';
-import { clearAvailability, getRules, reloadAvailability } from './availability';
+import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
@@ -32,18 +32,10 @@ export type MyBooking = {
   due?: number | null; // do zapłaty na miejscu (cena − bon − dukaty; karnet = 0; null = cena nieustalona)
   promotion?: string | null; // zarezerwowane w promocji (0049)
   package?: boolean; packageMain?: boolean; // pakiet masaż + wieczór: druga część aktualna; cała cena jest przy części głównej
+  packageMassageStart?: string | null; // 0083: początek masażu z drugiej części pakietu (stara baza nie podaje)
   settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)
 };
 
-// Do kiedy klient sam odwoła rezerwację w aplikacji — ta sama zasada co w bazie (cancel_booking):
-// masaż i wydarzenie — do rozpoczęcia, wieczór w saunie — do zamknięcia zapisów (2 h przed końcem).
-export function cancelDeadline(b: MyBooking): Date | null {
-  if (b.kind === 'sauna' && b.end) return new Date(new Date(b.end).getTime() - 2 * 3_600_000);
-  // masaż: gdy właściciel włączył pilnowanie okna (0072), klient odwołuje w aplikacji tylko do cancelHours przed wizytą
-  const r = getRules();
-  if (b.kind === 'masaz' && b.start && r.cancelEnforce && r.cancelHours != null) return new Date(new Date(b.start).getTime() - r.cancelHours * 3_600_000);
-  return b.start ? new Date(b.start) : null;
-}
 // Wizyta jeszcze przed nami albo trwa (app_my_bookings zwraca też wizyty z ostatniej doby).
 export const notOver = (b: MyBooking, now = new Date()) => {
   const end = b.end ? new Date(b.end) : b.start ? new Date(b.start) : null;

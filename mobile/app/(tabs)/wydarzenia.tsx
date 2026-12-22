@@ -4,6 +4,7 @@ import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAvailability } from '@/src/availability';
 import { formatPrice } from '@/src/catalog';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
@@ -31,6 +32,7 @@ export default function EventsScreen() {
 
 function EventsBody() {
   const { events, types, loaded } = useSauna();
+  const { eventMaxSeats } = useAvailability().rules; // miejsca w jednej rezerwacji: Panel, Przerwy i godziny
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   const session = useSession();
@@ -46,7 +48,7 @@ function EventsBody() {
   const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
   const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
   const openEvent = events.find((e) => e.id === openId) ?? null;
-  const openSeats = openEvent ? Math.min(seats, maxTickets(openEvent)) : 1;
+  const openSeats = openEvent ? Math.min(seats, maxTickets(openEvent, eventMaxSeats)) : 1;
   const evPass = useBestPass(openEvent ? { serviceId: openEvent.typeId, entries: openSeats, day: isoDate(openEvent.start) } : null);
 
   // wejście „do najbliższego wydarzenia” (ekran Sauna, karta na Start, starsze linki): rozwiń je i przewiń do niego
@@ -73,7 +75,7 @@ function EventsBody() {
     return false;
   };
   const book = async (e: SaunaEvent) => {
-    const n = Math.min(seats, maxTickets(e));
+    const n = Math.min(seats, maxTickets(e, eventMaxSeats));
     const tooMany = () => notify('Nie ma już tylu miejsc', 'Wybierz mniej biletów albo zadzwoń do nas.');
     if (cfg.bookingForm.eventHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
     if (needLogin()) return;
@@ -129,7 +131,7 @@ function EventsBody() {
         {shown.map((e) => {
           const d = dayOf(isoDate(e.start));
           const open = openId === e.id;
-          const max = maxTickets(e);
+          const max = maxTickets(e, eventMaxSeats);
           return (
             <View key={e.id} onLayout={(ev) => { tops.current[e.id] = ev.nativeEvent.layout.y; }}>
             <Card>

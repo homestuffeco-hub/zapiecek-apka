@@ -4,8 +4,10 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { warsawAt, warsawHM } from './closures';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import { DEMO_RULES } from './massage-rules';
 import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
+import { plural } from './plural';
 import { isoDate } from './slots';
 
 export type EveningStatus = 'open' | 'full' | 'closed' | 'private' | 'past';
@@ -45,7 +47,6 @@ export type Guest = {
 export type Waiting = { name: string; email: string | null; phone: string | null; seats: number; createdAt: string };
 export type GuestList = { guests: Guest[]; waiting: Waiting[] };
 
-export const MAX_SEATS = 20; // jedna rezerwacja klienta (więcej = grupa, na zapytanie) — tak samo w bazie
 export const PREVIEW_NO_BOOKING = 'W podglądzie rezerwacje są wyłączone — klient rezerwuje w aplikacji po zalogowaniu.';
 
 // ---------- stan ----------
@@ -200,8 +201,20 @@ const demoRented = (start: Date, end: Date) => [...demoRentals.values()].find((r
 // Ukryta liczba miejsc (0054): pusta sala zniechęca, więc zamiast „zostało 20 z 25” jest sam fakt. „Ostatnie” tylko, gdy to prawda.
 export const seatsNote = (e: Pick<SaunaEvent, 'hideSeats' | 'left' | 'capacity'>) =>
   !e.hideSeats ? null : e.left <= Math.min(5, Math.ceil(e.capacity * 0.2)) ? 'Ostatnie miejsca' : 'Są wolne miejsca';
-// Ile biletów da się wybrać naraz: przy ukrytej liczbie licznik też jej nie zdradza.
-export const maxTickets = (e: Pick<SaunaEvent, 'hideSeats' | 'left'>) => (e.hideSeats ? MAX_SEATS : Math.max(1, Math.min(MAX_SEATS, e.left)));
+// Ile biletów da się wybrać naraz: tyle, ile właściciel dopuszcza w jednej rezerwacji (zasada eventMaxSeats, 0072).
+// Przy ukrytej liczbie wolnych miejsc licznik jej nie zdradza.
+export const maxTickets = (e: Pick<SaunaEvent, 'hideSeats' | 'left'>, maxSeats: number) => (e.hideSeats ? maxSeats : Math.max(1, Math.min(maxSeats, e.left)));
+
+// Zapis zwykłego tygodnia: dni, które zostają otwarte mimo zamknięcia dnia tygodnia. Nic nie zamyka się samo, decyduje właściciel (0083).
+export type KeptDays = { keptWithGuests: number; keptByHand: number };
+export function weekSavedText({ keptWithGuests: g, keptByHand: h }: KeptDays): string {
+  const stay = (n: number) => plural(n, 'zostaje otwarty', 'zostają otwarte', 'zostaje otwartych');
+  const parts = [
+    g ? `${g} ${plural(g, 'dzień', 'dni', 'dni')} z zapisanymi gośćmi ${stay(g)}. Żeby zamknąć, najpierw odwołaj rezerwacje.` : null,
+    h ? `${h} ${plural(h, 'dzień ustawiony', 'dni ustawione', 'dni ustawionych')} ręcznie ${stay(h)}. Żeby zamknąć, użyj przełącznika przy dniu.` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join('\n\n') : 'Dni z własnymi godzinami i potwierdzone wynajmy zostają bez zmian.';
+}
 
 // Wydarzenie w godzinach wieczoru zajmuje saunę (0038 — baza też nie przyjmie wtedy rezerwacji).
 export const eventDuring = (events: SaunaEvent[], e: Evening) =>
@@ -274,25 +287,26 @@ export async function leaveWaitlist(sessionId: string) {
 
 // ---------- panel właściciela ----------
 export const saunaAdmin = {
-  // Zapisuje tylko podane pola. Zwraca, ile dni z zapisanymi gośćmi zostało otwartych mimo zamknięcia dnia tygodnia.
-  async saveSettings(p: { price?: number | null; capacity?: number; description?: string; hours?: WeekHours }): Promise<number> {
+  // Zapisuje tylko podane pola. Zwraca, ile dni zostało otwartych mimo zamknięcia dnia tygodnia.
+  async saveSettings(p: { price?: number | null; capacity?: number; description?: string; hours?: WeekHours }): Promise<KeptDays> {
     if (getMode() === 'demo') {
-      let kept = 0;
+      const kept: KeptDays = { keptWithGuests: 0, keptByHand: 0 }, before = demo.hours;
       if (p.price !== undefined) demo.price = p.price;
       if (p.capacity !== undefined) demo.capacity = p.capacity;
       if (p.description !== undefined) demo.description = p.description.trim();
       if (p.hours) demo.hours = { ...p.hours };
       for (const [day, s] of demo.evenings) {
-        if (s.override || s.hours) continue;
-        const open = !!demo.hours[String(dateOf(day).getDay())];
-        if (!open && s.taken > 0) { s.open = true; kept += 1; } else { delete s.open; }
+        if (s.hours) continue;
+        const dow = String(dateOf(day).getDay()), open = !!demo.hours[dow];
+        if (s.override) { if (s.open && !open && before[dow]) kept.keptByHand += 1; continue; }
+        if (!open && s.taken > 0) { s.open = true; kept.keptWithGuests += 1; } else { delete s.open; }
       }
       await reloadSauna();
       return kept;
     }
-    const r = await call<{ keptWithGuests?: number }>('admin_save_sauna_settings', { p });
+    const r = await call<Partial<KeptDays> | null>('admin_save_sauna_settings', { p });
     await reloadSauna();
-    return r?.keptWithGuests ?? 0;
+    return { keptWithGuests: r?.keptWithGuests ?? 0, keptByHand: r?.keptByHand ?? 0 }; // baza sprzed 0083 nie liczy dni ustawionych ręcznie
   },
 
   async setEvening(day: string, open: boolean, capacity: number | null = null) {
@@ -478,7 +492,8 @@ const demo = {
 const dateOf = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 function demoCheck(bad: boolean, message: string) { if (bad) throw new ApiError(message); }
 function demoSeats(seats: number, left: number, byOwner: boolean) {
-  demoCheck(!Number.isInteger(seats) || seats < 1 || (!byOwner && seats > MAX_SEATS), 'Jedna rezerwacja to od 1 do 20 osób. Większa grupa? Napisz do nas.');
+  const max = DEMO_RULES.eventMaxSeats;
+  demoCheck(!Number.isInteger(seats) || seats < 1 || (!byOwner && seats > max), `Jedna rezerwacja to od 1 do ${max} osób. Większa grupa? Napisz do nas.`);
   demoCheck(left <= 0, 'Brak wolnych miejsc.');
   demoCheck(seats > left, `Wolnych miejsc: ${left}.`);
 }

@@ -92,6 +92,26 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
   - Przycisk przedłużenia bonu ma napis „+6 miesiące” zamiast „+6 miesięcy” (starszy błąd).
   - Tryb przykładowy liczy nagrodę z karty do sprzedanych bonów i nie chowa bonów na masaże, których osoba już nie robi.
 
+## 22.12.2026 — Dziesięć drobnych poprawek zasad rezerwacji i wynajmu (w kodzie; migracja 0083 jeszcze nie na żywo)
+
+Błędy z przeglądu 22.12. Większość widać dopiero, gdy właściciel zmieni ustawienia w **Panel → Przerwy i godziny**.
+
+- **„Najdalej naprzód”** działa także na liście dni w Masażu i w kalendarzu promocji (dotąd stałe 14 i 61 dni). Aplikacja pokazuje najwyżej 60 dni naprzód, bo tyle baza oddaje za jednym razem; ekran o tym mówi.
+- **„Miejsca w jednej rezerwacji”** ustawia też licznik biletów w Wydarzeniach (dotąd stałe 20).
+- **Promocja dla grupy** większej niż ten limit da się zarezerwować: liczy się liczba osób, którą właściciel wpisał w promocji. Limit dalej pilnuje zwykłych biletów, a jedna osoba nie zbierze promocjami na jeden termin więcej miejsc niż ten limit albo liczba osób z promocji.
+- **Wyłączona „Dowolna osoba”:** Masaż od razu wybiera pierwszą osobę, która robi dany masaż, także po zmianie masażu albo języka. Promocja prosi o wybór i niczego nie zaznacza sama.
+- **„Cofnij zmiany”** w „Przerwach i godzinach” cofa też przełączniki.
+- **Termin odwołania pakietu:** gdy właściciel włączył pilnowanie terminu, odwołanie sauny albo wydarzenia z pakietu nie omija już terminu masażu. Klient widzi wtedy „Odwołanie: zadzwoń” przy obu częściach.
+- **Konto** odświeża „Odwołaj” od razu, gdy z bazy przyjdą zasady (znalezione przy klikaniu: po szybkim wejściu w Konto przycisk mógł zostać, choć baza i tak odmawiała).
+- **Wynajem do 24:00:** „Wynajem do” sięga północy, także w godzinach na dni tygodnia (dotąd 23:30).
+- **Telefon w innej strefie czasowej** pokazuje i wysyła godziny wynajmu w czasie polskim.
+- **Godziny pracy sauny:** po zamknięciu dnia tygodnia komunikat mówi, ile dni ustawionych ręcznie zostaje otwartych i jak je zamknąć. Same się nie zamykają.
+- Technicznie: `0083_rules_followups.sql` podmienia fragmenty aktualnych funkcji (`session_book` z nowym ostatnim parametrem `p_max`, `book_promotion`, `cancel_booking`, `app_my_bookings` + `packageMassageStart`, `admin_save_sauna_settings` zwraca `keptWithGuests` i `keptByHand`) i dodaje wewnętrzną `booking_massage_start`. Nie przepisuje ich w całości, więc nie cofa 0061 ani 0078. Wchodzi czysto i przed 0077–0079, i po nich, z tym samym wynikiem. Starsza aplikacja działa z nową bazą, a nowa aplikacja ze starszą.
+- Testy: `rules_followups.sql` 34 ok (bez 0083: 20 FAIL), cały zestaw bazy razem z 0077–0081: 58 plików, 2661 ok i 1 znany FAIL („duplikat nazwy odrzucony”); trzy próby równoległe w pętli powłoki dają na tym komputerze fałszywe wyniki, jak dotąd, a próba 30 zapisów na 23 miejsca wyszła dobrze. Nowe testy w `rental`, `sauna` i `rules` najpierw padały, teraz przechodzą. Pełna bramka PASS.
+- Klikanie: nowy `mobile/tests/rules-screens.cjs` przechodzi prawdziwą aplikację na lokalnej bazie (klientka, klientka w Nowym Jorku, właściciel): 20 OK, a stara wersja na tej samej bazie 14 FAIL. Punkt o promocji dla grupy naprawia sama baza, więc w tym teście przechodzi w obu wersjach.
+- Gałąź `poprawki-0083` scalona z `main` 22.12 wieczorem (po uwagach 44–45; w Wynajmie powody dni liczą się już w czasie polskim). Do zrobienia: wgrać 0077–0079 i 0081–0084 po zgodzie i po świeżej kopii bazy, potem OTA. Na telefonie sprawdzić: Masaż z wyłączoną „Dowolną osobą” i komunikat po zamknięciu dnia tygodnia.
+- Znane: podgląd wynajmu przy edycji w Panelu i godziny wizyt w Koncie dalej liczą się w strefie telefonu (w Polsce bez różnicy).
+
 ## 22.12.2026 — Edycja na maxa, partia 11: zasoby — gabinety, sauny i jacuzzi w Panelu (w kodzie; migracja 0081 jeszcze nie na żywo)
 
 - **Panel → Oferta i ceny → „Zasoby”** (nowy ekran i kafelek), dwie listy:

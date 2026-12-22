@@ -77,6 +77,7 @@ export function freeSlots(opts: {
   busy: Busy[];
   stepMin?: number; // co ile minut pokazywać godziny startu
   leadMin?: number; // najkrótszy czas od teraz do wizyty
+  maxAheadDays?: number; // najdalej tyle dni od teraz (0072); brak = bez limitu
   // własne zasady masażystów (0072): leadMin zastępuje ogólne, maxPerDay = najwyżej tyle wizyt tego dnia
   therapistRules?: Record<string, { leadMin?: number | null; maxPerDay?: number | null }>;
   now?: Date;
@@ -92,11 +93,13 @@ export function freeSlots(opts: {
   const all = staff.flatMap((x) => x.windows);
   const dayFrom = Math.min(...all.map((r) => r[0]));
   const dayTo = Math.max(...all.map((r) => r[1]));
+  const latest = opts.maxAheadDays == null ? null : addMin(now, opts.maxAheadDays * 24 * 60);
   const out: Slot[] = [];
 
   for (let m = dayFrom; m + durationMin <= dayTo; m += stepMin) {
     const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
     const end = addMin(start, durationMin);
+    if (latest && start > latest) break; // dalej, niż właściciel pozwala rezerwować
 
     const therapist = staff.find(({ t, windows, earliest }) => {
       if (start < earliest) return false; // za blisko „teraz” dla tej osoby (ogólne albo jej własne wyprzedzenie)

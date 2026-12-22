@@ -45,6 +45,17 @@ export function readRules(r: (Partial<Omit<MassageRules, 'therapists'>> & { ther
   };
 }
 
+// Dni masażu na listach klienta: dziś + tyle, na ile naprzód pozwala właściciel. Baza oddaje wolne terminy najwyżej
+// na 62 dni naraz (app_availability), więc dłuższe wyprzedzenie i tak pokazuje dwa miesiące.
+export const DAYS_FETCHED = 62;
+export const daysShown = (r: Pick<MassageRules, 'maxAheadDays'>): number => Math.min(r.maxAheadDays + 1, DAYS_FETCHED - 1);
+
+/** Kto masuje: wskazana osoba, jeśli robi ten masaż; „Dowolna osoba” tylko, gdy właściciel na to pozwala; null = klient ma wybrać. */
+export const pickedWho = (picked: string | null, able: string[], anyPerson: boolean): string | null =>
+  (picked && able.includes(picked) ? picked : anyPerson ? 'any' : null);
+/** To samo, ale bez pytania: przy wyłączonej „Dowolnej osobie” pierwsza, która robi ten masaż; null = nikt go nie robi. */
+export const whoFor = (picked: string | null, able: string[], anyPerson: boolean): string | null => pickedWho(picked, able, anyPerson) ?? able[0] ?? null;
+
 /** Wyprzedzenie dla tej osoby: własne masażysty albo ogólne. */
 export const leadFor = (r: MassageRules, therapistId: string): number => r.therapists[therapistId]?.leadMin ?? r.leadMin;
 
@@ -75,4 +86,15 @@ export function missingBreak(busy: Busy[], therapistId: string, start: Date, end
   if (visits.some((b) => b.end <= start && +start < +b.end + (b.breakMin ?? 0) * MIN)) return 'before';
   if (visits.some((b) => b.start >= end && +b.start < +end + breakMin * MIN)) return 'after';
   return null;
+}
+
+/** Do kiedy klient sam odwoła rezerwację — jak cancel_booking w bazie: masaż i wydarzenie do rozpoczęcia, wieczór w saunie do zamknięcia
+ *  zapisów (2 h przed końcem). Gdy właściciel włączył pilnowanie okna (0072), masaż i cały pakiet z masażem (0083) tylko do `cancelHours` przed masażem. */
+export function cancelUntil(b: { kind: 'masaz' | 'sauna' | 'wydarzenie'; start: string | null; end: string | null; packageMassageStart?: string | null },
+  r: Pick<MassageRules, 'cancelEnforce' | 'cancelHours'>): Date | null {
+  const own = b.kind === 'sauna' && b.end ? Date.parse(b.end) - 2 * 3_600_000 : b.start ? Date.parse(b.start) : null;
+  const massage = b.kind === 'masaz' ? b.start : b.packageMassageStart;
+  const limit = massage && r.cancelEnforce && r.cancelHours != null ? Date.parse(massage) - r.cancelHours * 3_600_000 : null;
+  const until = own == null ? limit : limit == null ? own : Math.min(own, limit);
+  return until == null ? null : new Date(until);
 }

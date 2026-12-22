@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { demoSpendPass } from './passes';
 import { busy as demoBusy } from './mock';
-import { breakFor, DEMO_RULES, OLD_RULES, readRules, type MassageRules, type TherapistRule } from './massage-rules';
+import { breakFor, DAYS_FETCHED, DEMO_RULES, OLD_RULES, readRules, type MassageRules, type TherapistRule } from './massage-rules';
 import type { Busy, Shift } from './slots';
 import { shiftStore } from './store';
 
@@ -14,11 +14,9 @@ const listeners = new Set<() => void>();
 const set = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAvailability = () => useSyncExternalStore(subscribe, () => state, () => state);
-export const getRules = () => state.rules;
 shiftStore.subscribe(() => { if (getMode() === 'demo') set({ ...state, shifts: shiftStore.get() }); });
 
 type Row = { roomId: string | null; therapistId: string | null; start: string; end: string; id?: string; breakMin?: number };
-const DAYS_AHEAD = 15;
 
 // Tryb przykładowy (0072): wolne i własne zasady masażystów tylko w pamięci, do zamknięcia aplikacji.
 export type TimeOff = { id: string; start: Date; end: Date; reason: string | null; source: 'own' | 'google' };
@@ -41,8 +39,9 @@ export async function fetchAvailability(days: number): Promise<{ busy: Busy[]; s
     shifts: (r?.shifts ?? []).map((s) => ({ id: s.id!, therapistId: s.therapistId!, start: new Date(s.start), end: new Date(s.end) })),
   };
 }
+// Zawsze cały zakres: ile dni pokazać, mówią zasady (daysShown), a one przychodzą w tej samej odpowiedzi.
 export async function reloadAvailability() {
-  set({ ...(await fetchAvailability(DAYS_AHEAD)), loadedAt: Date.now() });
+  set({ ...(await fetchAvailability(DAYS_FETCHED)), loadedAt: Date.now() });
 }
 
 // Dyżury: masażysta swoje, właściciel wszystkich (pilnuje baza). Zwraca komunikat błędu albo null.

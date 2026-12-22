@@ -8,7 +8,7 @@ import { formatPrice, hasRulesFor, isBookable, offersVariant, priceForAt, priceT
 import { ServiceCard } from '@/src/components';
 import { closureOn, useClosures } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
-import { cancelText } from '@/src/massage-rules';
+import { cancelText, daysShown, whoFor } from '@/src/massage-rules';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
@@ -36,11 +36,11 @@ function HourChip({ time, price, selected, onPress }: { time: string; price: num
 }
 
 export default function MassageScreen() {
-  const DAYS = useDays(14);
   const cat = useCatalog();
   // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const { busy, shifts, rules } = useAvailability();
+  const DAYS = useDays(daysShown(rules)); // „Najdalej naprzód” z zasad właściciela
   // zamknięcia i święta (0073): dzień objęty zamknięciem gabinetów albo całego obiektu jest „nieczynny” — bez godzin, z komunikatem
   const closures = useClosures();
   const closedDay = (d: DayItem) => closureOn(closures, isoDate(d.date), 'massage');
@@ -57,7 +57,8 @@ export default function MassageScreen() {
   const [catId, setCatId] = useState<string>('all');
   const [serviceId, setServiceId] = useState(startService?.id);
   const [variantId, setVariantId] = useState<string | undefined>(startService?.variants[0]?.id);
-  const [who, setWho] = useState<string>(params.t && staff.some((x) => x.id === params.t) ? params.t : rules.anyPerson ? 'any' : staff[0]?.id ?? 'any');
+  // osoba wskazana przez klienta (null = żadna); kto naprawdę masuje, liczy niżej `who`
+  const [picked, setPicked] = useState<string | null>(params.t && staff.some((x) => x.id === params.t) ? params.t : null);
   // language filter (0074): null = any; the row shows only when somebody on staff listed languages
   const [lang, setLang] = useState<string | null>(null);
   const langs = languagesOf(staff);
@@ -77,15 +78,20 @@ export default function MassageScreen() {
   const service = services.find((s) => s.id === serviceId) ?? services[0];
   // czasy, które robi ktoś z wybranych osób (w tym czasy dodane przez masażystę, 0058); 0074: only people speaking the chosen language
   const doers = service ? staff.filter((t) => therapistDoes(t, service.id) && speaks(t, langOn)) : [];
-  const times = service ? service.variants.filter((v) => doers.some((t) => (who === 'any' || t.id === who) && offersVariant(t, v))) : [];
+  // wskazana osoba zawęża czasy do swoich; bez wskazania widać wszystkie, a wybrany czas decyduje, kto może masować
+  const chosen = picked && doers.some((t) => t.id === picked) ? picked : null;
+  const times = service ? service.variants.filter((v) => doers.some((t) => (!chosen || t.id === chosen) && offersVariant(t, v))) : [];
   const variant = times.find((v) => v.id === variantId) ?? times[0] ?? service?.variants[0];
   // kto robi ten masaż w wybranym czasie (masażysta może nie robić np. 90 min — cennik 0025)
   const able = doers.filter((t) => !variant || offersVariant(t, variant));
+  // „Dowolna osoba” właściciel może wyłączyć (0072): wtedy bez wskazania pierwsza osoba, która robi ten masaż; null = nikt
+  const who = whoFor(chosen, able.map((t) => t.id), rules.anyPerson);
+  const person = who && who !== 'any' ? staff.find((t) => t.id === who) ?? null : null;
   const pricedBy = who === 'any' ? able : able.filter((t) => t.id === who);
   const candidates: SlotTherapist[] = able.filter((t) => who === 'any' || t.id === who)
     .map((t) => withBreak({ id: t.id, name: t.name, external: t.external, hours: t.hours }, rules, variant?.id));
   const slotsOn = (d: DayItem) =>
-    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin, therapistRules: rules.therapists }) : []);
+    (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin, maxAheadDays: rules.maxAheadDays, therapistRules: rules.therapists }) : []);
   // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
   const autoDay = useMemo(() => DAYS.find((d) => !closedDay(d) && slotsOn(d).length > 0) ?? DAYS[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,9 +111,9 @@ export default function MassageScreen() {
   // the lengths show the usual price; when a rule falls within the days on the list, a note says that the price may differ
   const firstDay = isoDate(DAYS[0].date), lastDay = isoDate(DAYS[DAYS.length - 1].date);
   const rulesNow = cat.priceRules.filter((r) => (!r.startsOn || r.startsOn <= lastDay) && (!r.endsOn || r.endsOn >= firstDay));
-  const priceVaries = !!service && doers.some((t) => (who === 'any' || t.id === who) && hasRulesFor(service, rulesNow, t.id));
+  const priceVaries = !!service && doers.some((t) => (!person || t.id === person.id) && hasRulesFor(service, rulesNow, t.id));
   // karnet u masażysty (0027) liczy się tylko u tej osoby: wybrana godzina → jej masażysta, inaczej wybrana osoba
-  const passTherapist = slot?.therapistId ?? (who !== 'any' ? who : null);
+  const passTherapist = slot?.therapistId ?? person?.id ?? null;
   const pass = useBestPass(service && variant ? { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date), therapistId: passTherapist } : null);
   // klient ma karnet u konkretnej osoby, a wybrał „Dowolna osoba” → podpowiedź
   const passElsewhere = !pass && service && variant ? passes.mine.find((p) => p.therapistId && p.therapistId !== passTherapist && able.some((t) => t.id === p.therapistId)
@@ -123,14 +129,14 @@ export default function MassageScreen() {
   }
 
   // masażysta może mieć własny opis wspólnego masażu (0058)
-  const about = serviceText(service, who !== 'any' ? staff.find((t) => t.id === who) : null);
+  const about = serviceText(service, person);
 
   // inny masaż albo osoba → znowu pierwszy dzień z wolnymi godzinami
   const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null); setDayKey(null);
-    if (who !== 'any' && !staff.find((t) => t.id === who && therapistDoes(t, s.id))) setWho('any'); };
-  // other language → day and hour from scratch; a chosen person who does not speak it gives way to „Dowolna osoba”
+    if (picked && !staff.some((t) => t.id === picked && therapistDoes(t, s.id))) setPicked(null); };
+  // other language → day and hour from scratch; a chosen person who does not speak it gives way (to „Dowolna osoba” or to the first one who does)
   const pickLang = (code: string | null) => { setLang(code); setTime(null); setDayKey(null);
-    if (who !== 'any' && !staff.find((t) => t.id === who && speaks(t, code))) setWho('any'); };
+    if (picked && !staff.some((t) => t.id === picked && speaks(t, code))) setPicked(null); };
   const shown = services.filter((s) => catId === 'all' || s.categoryId === catId);
 
   const confirm = async () => {
@@ -183,7 +189,7 @@ export default function MassageScreen() {
           {times.length > 1 ? (
             <View style={st.wrap}>
               {times.map((v) => (
-                <Chip key={v.id} label={`${variantLabel(v)} · ${priceText(doers.filter((t) => who === 'any' || t.id === who), v)}${v.providerId && who === 'any' ? ` · u: ${doers.find((t) => t.id === v.providerId)?.name ?? ''}` : ''}`} selected={v.id === variant.id}
+                <Chip key={v.id} label={`${variantLabel(v)} · ${priceText(doers.filter((t) => !chosen || t.id === chosen), v)}${v.providerId && !chosen ? ` · u: ${doers.find((t) => t.id === v.providerId)?.name ?? ''}` : ''}`} selected={v.id === variant.id}
                   onPress={() => { setVariantId(v.id); setTime(null); }} />
               ))}
             </View>
@@ -204,11 +210,11 @@ export default function MassageScreen() {
         ) : null}
         <SectionTitle>2. Kto masuje</SectionTitle>
         <View style={st.wrap}>
-          {/* „Dowolna osoba” właściciel może wyłączyć (0072, Przerwy i godziny): wtedy klient wybiera konkretną osobę */}
-          {rules.anyPerson || who === 'any' ? <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setWho('any'); setTime(null); setDayKey(null); }} /> : null}
-          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setWho(t.id); setTime(null); setDayKey(null); }} />)}
+          {rules.anyPerson ? <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setPicked(null); setTime(null); setDayKey(null); }} /> : null}
+          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setPicked(t.id); setTime(null); setDayKey(null); }} />)}
         </View>
-        {who !== 'any' ? <TextLink label={`Poznaj: ${staff.find((x) => x.id === who)?.name ?? ''} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: who } })} /> : null}
+        {!able.length && !(langOn && !doers.length) ? <Text style={st.muted}>Teraz nikt nie robi tego masażu — wybierz inny.</Text> : null}
+        {person ? <TextLink label={`Poznaj: ${person.name} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: person.id } })} /> : null}
 
         <SectionTitle>3. Dzień</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -240,7 +246,7 @@ export default function MassageScreen() {
           </View>
         ) : (
           <View style={st.card}>
-            <Text style={st.body}>{who === 'any' ? 'Brak wolnych terminów tego dnia.' : 'Ta osoba nie ma wolnych terminów tego dnia.'}</Text>
+            <Text style={st.body}>{person ? 'Ta osoba nie ma wolnych terminów tego dnia.' : 'Brak wolnych terminów tego dnia.'}</Text>
             <Text style={st.muted}>Wybierz inny dzień albo zapisz się na listę — damy znać, gdy coś się zwolni.</Text>
           </View>
         )}
@@ -274,7 +280,7 @@ export default function MassageScreen() {
         <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} />
         {passElsewhere ? (
           <TextLink label={`Masz karnet ${atTherapist(passElsewhere)} — wybierz tę osobę, żeby nim zapłacić ›`}
-            onPress={() => { setWho(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
+            onPress={() => { setPicked(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
         ) : null}
         {slot ? (
           <View style={[st.card, { gap: 4 }]}>

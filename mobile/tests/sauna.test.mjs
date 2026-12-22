@@ -37,10 +37,28 @@ assert.equal(ev(9).capacity, 30); ok('13 limit na jeden wieczór');
 const hours = { ...s.getSaunaState().sauna.hours };
 delete hours[dow(10)];
 const kept = await s.saunaAdmin.saveSettings({ price: 79, capacity: 25, description: 'Sauna\nBasen', hours });
-assert.equal(kept, 1); ok('14 zamknięcie dnia w grafiku: wieczór z gośćmi zostaje otwarty');
+assert.deepEqual(kept, { keptWithGuests: 1, keptByHand: 0 }); ok('14 zamknięcie dnia w grafiku: wieczór z gośćmi zostaje otwarty');
 assert.equal(ev(10).status, 'closed'); assert.equal(ev(3).status, 'open'); assert.equal(ev(3).capacity, 25); ok('15 pusty dzień zamknięty, nowy limit 25');
 assert.equal(ev(4).price, 79); assert.deepEqual(s.includedList(s.getSaunaState().sauna), ['Sauna', 'Basen']); ok('16 nowa cena i opis');
 assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
+// dzień z ręcznym limitem zostaje otwarty po zamknięciu dnia tygodnia: właściciel dowiaduje się o tym (0083)
+{
+  const was = { ...s.getSaunaState().sauna.hours }, without = { ...was };
+  delete without[dow(9)];
+  assert.equal((await s.saunaAdmin.saveSettings({ capacity: 25 })).keptByHand, 0);
+  assert.equal((await s.saunaAdmin.saveSettings({ hours: without })).keptByHand, 1);
+  assert.equal(ev(9).status, 'open'); // nic nie zamyka się samo
+  assert.equal((await s.saunaAdmin.saveSettings({ hours: without })).keptByHand, 0); // dzień tygodnia był już zamknięty
+  await s.saunaAdmin.saveSettings({ hours: was });
+  const none = s.weekSavedText({ keptWithGuests: 0, keptByHand: 0 });
+  assert.match(none, /^Dni z własnymi godzinami i potwierdzone wynajmy zostają bez zmian\.$/);
+  assert.equal(s.weekSavedText({ keptWithGuests: 0, keptByHand: 1 }), '1 dzień ustawiony ręcznie zostaje otwarty. Żeby zamknąć, użyj przełącznika przy dniu.');
+  assert.match(s.weekSavedText({ keptWithGuests: 0, keptByHand: 3 }), /^3 dni ustawione ręcznie zostają otwarte\./);
+  assert.match(s.weekSavedText({ keptWithGuests: 0, keptByHand: 5 }), /^5 dni ustawionych ręcznie zostaje otwartych\./);
+  const both = s.weekSavedText({ keptWithGuests: 2, keptByHand: 1 });
+  assert.match(both, /^2 dni z zapisanymi gośćmi zostają otwarte\. .*odwołaj rezerwacje\.\n\n1 dzień ustawiony ręcznie/s);
+  ok('17a zamknięty dzień tygodnia: ile dni z ręcznym limitem zostaje otwartych');
+}
 
 // własne godziny jednego dnia (0075, uwagi nr 40–42)
 {
@@ -123,8 +141,11 @@ assert.equal(s.seatsNote({ hideSeats: true, left: 5, capacity: 25 }), 'Ostatnie 
 assert.equal(s.seatsNote({ hideSeats: true, left: 2, capacity: 10 }), 'Ostatnie miejsca');
 assert.equal(s.seatsNote({ hideSeats: true, left: 3, capacity: 10 }), 'Są wolne miejsca');
 assert.equal(s.seatsNote({ hideSeats: false, left: 20, capacity: 25 }), null); ok('32 ukryta liczba: „Są wolne miejsca”, pod koniec „Ostatnie miejsca”');
-assert.equal(s.maxTickets({ hideSeats: true, left: 2 }), s.MAX_SEATS);
-assert.equal(s.maxTickets({ hideSeats: false, left: 2 }), 2); ok('33 przy ukrytej liczbie licznik biletów jej nie zdradza');
+assert.equal(s.maxTickets({ hideSeats: true, left: 2 }, 20), 20);
+assert.equal(s.maxTickets({ hideSeats: false, left: 2 }, 20), 2); ok('33 przy ukrytej liczbie licznik biletów jej nie zdradza');
+assert.equal(s.maxTickets({ hideSeats: true, left: 25 }, 4), 4);
+assert.equal(s.maxTickets({ hideSeats: false, left: 25 }, 30), 25);
+assert.equal(s.maxTickets({ hideSeats: false, left: 0 }, 4), 1); ok('33a licznik kończy się na liczbie z zasad właściciela, a nie na stałych 20');
 assert.ok(st().events.every((e) => e.hideSeats === true)); ok('34 wydarzenia przykładowe: liczba ukryta');
 // 0056: wydarzenie na wynajętym terminie — decyduje właściciel
 const rs = new Date(Date.now() + 40 * 86_400_000), re = new Date(+rs + 3 * 3_600_000);
