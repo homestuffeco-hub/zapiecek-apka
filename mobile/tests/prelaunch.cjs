@@ -26,7 +26,8 @@ const ROUTES = ['/', '/rezerwuj', '/wydarzenia', '/wiedza', '/konto', '/masaz', 
   '/powiadomienia', '/wiadomosci', '/grafik', '/plan', '/panel', '/admin/masaze', '/admin/masaz?id=new', '/admin/masazysci', '/admin/masazysta?id=new',
   '/admin/kategorie', '/admin/sauna', '/admin/wydarzenia', '/admin/wydarzenie', '/admin/zapytania', '/admin/aktualnosci', '/admin/wpis',
   '/admin/wiedza', '/admin/artykul', '/admin/push', '/admin/push-nowa', '/admin/bony', '/admin/bon-nowy', '/admin/bony-oferta', '/admin/bon-rodzaj',
-  '/admin/karnety', '/admin/karnet-nowy', '/admin/karnety-oferta', '/admin/karnet-rodzaj'];
+  '/admin/karnety', '/admin/karnet-nowy', '/admin/karnety-oferta', '/admin/karnet-rodzaj',
+  '/admin/teksty-automatow', '/moje-wiadomosci'];
 const ALL_DEVICES = { small: ['maly-telefon-360', devices['Galaxy S8']], pixel: ['pixel-7', devices['Pixel 7']], tablet: ['tablet', devices['Galaxy Tab S4']] };
 const DEVICES = (process.env.DEVICES || 'small,pixel,tablet').split(',').map((k) => ALL_DEVICES[k]).filter(Boolean);
 const CLICKS = Number(process.env.ROBOT_CLICKS ?? 15);

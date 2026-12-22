@@ -41,3 +41,5 @@ assert.equal((await p.pushAdmin.campaigns())[0].status, 'cancelled'); ok('14 odw
 await p.pushAdmin.setAutomation('last_minute', true, { hour: 14 });
 assert.equal((await p.pushAdmin.overview()).automations.last_minute.params.hour, 14); ok('15 ustawienia automatu');
 assert.ok(p.TEMPLATES.every((t) => t.key === 'custom' || (t.title && t.body.length <= 240 && t.title.length <= 65))); ok('16 szablony mieszczą się w limitach');
+assert.equal((await p.pushAdmin.overview()).automations.booking_confirm.enabled, false);
+assert.ok(p.AUTOMATIONS.some((a) => a.key === 'booking_confirm')); ok('17 potwierdzenie rezerwacji: na liście, domyślnie wyłączone');

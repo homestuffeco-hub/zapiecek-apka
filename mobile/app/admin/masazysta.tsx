@@ -138,6 +138,7 @@ function AdminTherapistEdit() {
             <Btn label="Przerwy tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: { id: t.id } })} />
             <Btn label="Wolne i limity tej osoby" kind="secondary" accessibilityLabel={`Wolne i limity: ${t.name}`} onPress={() => router.push({ pathname: '/wolne', params: { id: t.id } })} />
             <Btn label="Klienci i notatki" kind="secondary" accessibilityLabel={`Klienci i notatki: ${t.name}`} onPress={() => router.push({ pathname: '/moi-klienci', params: { id: t.id } })} />
+            <Btn label="Wiadomości do klientów" kind="secondary" accessibilityLabel={`Wiadomości do klientów: ${t.name}`} onPress={() => router.push({ pathname: '/moje-wiadomosci', params: { id: t.id } })} />
             {cat.therapists.find((x) => x.id === t.id)?.active ? ( // grafik pokazuje tylko osoby, które przyjmują klientów
               <Btn label="Grafik tej osoby" kind="secondary" accessibilityLabel={`Grafik dyżurów: ${t.name}`}
                 onPress={() => router.push({ pathname: '/grafik', params: { id: t.id } })} />
