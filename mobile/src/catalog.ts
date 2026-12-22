@@ -7,6 +7,7 @@ import { rooms as demoRooms } from './mock';
 import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import { seedCatalog } from './seed';
 import type { OpeningHours, Room } from './slots';
+import { cleanCertificates, cleanStrings, type Certificate } from './therapist-extras';
 
 export type Badge = 'new' | 'popular' | 'promo';
 export const BADGES: { id: Badge; label: string }[] = [
@@ -51,6 +52,10 @@ export type Therapist = {
   texts?: Record<string, { short: string; description: string }>; // własne opisy wspólnych masaży (0058)
   selfManage?: boolean; // „Sam zarządza swoją ofertą” — przełącznik właściciela (0058)
   profileBg?: ProfileBg; // tło profilu u klienta (0058)
+  gallery?: string[]; // photo paths for the gallery on the client card (0074)
+  certificates?: Certificate[]; // certificates and trainings (0074)
+  specialties?: string[]; // specialties, 2–40 characters each (0074)
+  languages?: string[]; // language codes pl, en, de… (0074; names in src/therapist-extras.ts)
 };
 export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
 
@@ -102,7 +107,9 @@ export async function reloadCatalog(includeHidden: boolean) {
     categories: c.categories ?? [],
     services: (c.services ?? []).map(parseService),
     therapists: (c.therapists ?? []).map((t) => ({ ...t, serviceIds: t.serviceIds ?? [], hours: t.hours ?? undefined,
-      prices: Object.fromEntries(Object.entries(t.prices ?? {}).map(([k, v]) => [k, { offered: v.offered !== false, price: v.price == null ? null : Number(v.price) }])) })),
+      prices: Object.fromEntries(Object.entries(t.prices ?? {}).map(([k, v]) => [k, { offered: v.offered !== false, price: v.price == null ? null : Number(v.price) }])),
+      // 0074: an older database has no such keys → [] ; malformed entries are dropped
+      gallery: cleanStrings(t.gallery), certificates: cleanCertificates(t.certificates), specialties: cleanStrings(t.specialties), languages: cleanStrings(t.languages) })),
     rooms: c.rooms ?? [],
   });
 }
@@ -354,7 +361,9 @@ export async function setTherapistPrice(therapistId: string | undefined, variant
 
 // Profil masażysty („mały kraj”, migracja 0024): masażysta zapisuje swój, właściciel — każdy (z id).
 // Tylko podane pola; photoPath / coverPath = null usuwa zdjęcie.
-export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null; bg?: ProfileBg };
+// gallery / certificates / specialties / languages (0074): whole lists, a missing key leaves the list unchanged.
+export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null; bg?: ProfileBg;
+  gallery?: string[]; certificates?: Certificate[]; specialties?: string[]; languages?: string[] };
 export async function saveTherapistProfile(p: ProfilePatch) {
   if (live()) { await call('therapist_save_profile', { p }); return refresh(); }
   const id = p.id ?? state.therapists[0]?.id;
@@ -367,5 +376,9 @@ export async function saveTherapistProfile(p: ProfilePatch) {
     ...(p.bg !== undefined ? { profileBg: p.bg } : {}),
     ...(p.photoPath !== undefined ? { photo: p.photoPath } : {}),
     ...(p.coverPath !== undefined ? { cover: p.coverPath } : {}),
+    ...(p.gallery !== undefined ? { gallery: [...p.gallery] } : {}),
+    ...(p.certificates !== undefined ? { certificates: p.certificates.map((c) => ({ ...c, name: c.name.trim() })) } : {}),
+    ...(p.specialties !== undefined ? { specialties: p.specialties.map((s) => s.trim()) } : {}),
+    ...(p.languages !== undefined ? { languages: [...p.languages] } : {}),
   })) });
 }

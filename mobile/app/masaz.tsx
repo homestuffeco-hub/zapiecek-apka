@@ -16,6 +16,7 @@ import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
+import { languageName, languagesOf, speaks } from '@/src/therapist-extras';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { Button, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
@@ -44,6 +45,10 @@ export default function MassageScreen() {
   const [serviceId, setServiceId] = useState(startService?.id);
   const [variantId, setVariantId] = useState<string | undefined>(startService?.variants[0]?.id);
   const [who, setWho] = useState<string>(params.t && staff.some((x) => x.id === params.t) ? params.t : rules.anyPerson ? 'any' : staff[0]?.id ?? 'any');
+  // language filter (0074): null = any; the row shows only when somebody on staff listed languages
+  const [lang, setLang] = useState<string | null>(null);
+  const langs = languagesOf(staff);
+  const langOn = lang && langs.includes(lang) ? lang : null; // a code nobody speaks any more (profile changed meanwhile) filters nothing
   // null = sam wybierz pierwszy dzień z wolnymi godzinami (wcześniej zawsze „jutro”, nawet gdy jutro nikt nie pracuje)
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
@@ -57,8 +62,8 @@ export default function MassageScreen() {
   const [payPass, setPayPass] = useState(true);
 
   const service = services.find((s) => s.id === serviceId) ?? services[0];
-  // czasy, które robi ktoś z wybranych osób (w tym czasy dodane przez masażystę, 0058)
-  const doers = service ? staff.filter((t) => therapistDoes(t, service.id)) : [];
+  // czasy, które robi ktoś z wybranych osób (w tym czasy dodane przez masażystę, 0058); 0074: only people speaking the chosen language
+  const doers = service ? staff.filter((t) => therapistDoes(t, service.id) && speaks(t, langOn)) : [];
   const times = service ? service.variants.filter((v) => doers.some((t) => (who === 'any' || t.id === who) && offersVariant(t, v))) : [];
   const variant = times.find((v) => v.id === variantId) ?? times[0] ?? service?.variants[0];
   // kto robi ten masaż w wybranym czasie (masażysta może nie robić np. 90 min — cennik 0025)
@@ -71,13 +76,13 @@ export default function MassageScreen() {
   // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
   const autoDay = useMemo(() => DAYS.find((d) => !closedDay(d) && slotsOn(d).length > 0) ?? DAYS[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [DAYS, service, variant, who, shifts, busy, rules, cat, closures]);
+    [DAYS, service, variant, who, langOn, shifts, busy, rules, cat, closures]);
   // wybrany dzień mógł wypaść z listy po północy — wtedy znowu pierwszy wolny
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? autoDay;
   // dzień zamknięty: zamiast godzin komunikat właściciela
   const dayClosure = closedDay(day);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const slots = useMemo(() => (dayClosure ? [] : slotsOn(day)), [day, dayClosure, service, variant, who, shifts, busy, rules, cat]);
+  const slots = useMemo(() => (dayClosure ? [] : slotsOn(day)), [day, dayClosure, service, variant, who, langOn, shifts, busy, rules, cat]);
   const slot = slots.find((s) => s.time === time) ?? null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
@@ -103,6 +108,9 @@ export default function MassageScreen() {
   // inny masaż albo osoba → znowu pierwszy dzień z wolnymi godzinami
   const pickService = (s: Service) => { setServiceId(s.id); setVariantId(s.variants[0]?.id); setTime(null); setDayKey(null);
     if (who !== 'any' && !staff.find((t) => t.id === who && therapistDoes(t, s.id))) setWho('any'); };
+  // other language → day and hour from scratch; a chosen person who does not speak it gives way to „Dowolna osoba”
+  const pickLang = (code: string | null) => { setLang(code); setTime(null); setDayKey(null);
+    if (who !== 'any' && !staff.find((t) => t.id === who && speaks(t, code))) setWho('any'); };
   const shown = services.filter((s) => catId === 'all' || s.categoryId === catId);
 
   const confirm = async () => {
@@ -150,7 +158,7 @@ export default function MassageScreen() {
         <View style={[st.card, { gap: 6 }]}>
           <PhotoGallery photos={service.photos ?? []} />
           <Text style={st.h2}>{service.name}</Text>
-          {service.providerId ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>Tylko u: {doers[0]?.name}</Text> : null}
+          {service.providerId ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>Tylko u: {staff.find((t) => t.id === service.providerId)?.name}</Text> : null}
           {about.description ? <Text style={st.muted}>{about.description}</Text> : null}
           {times.length > 1 ? (
             <View style={st.wrap}>
@@ -162,6 +170,17 @@ export default function MassageScreen() {
           ) : <Text style={st.body}>{variantLabel(variant)} · {priceText(pricedBy, variant)}</Text>}
         </View>
 
+        {langs.length ? (
+          <>
+            {/* nominative names ('polski', 'angielski') read right under this title; 'Mówi po…' would need 'po polsku' and fits no 'Dowolny język' chip */}
+            <SectionTitle>Język masażysty</SectionTitle>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <Chip label="Dowolny język" selected={langOn === null} onPress={() => pickLang(null)} />
+              {langs.map((code) => <Chip key={code} label={languageName(code)} selected={langOn === code} onPress={() => pickLang(code)} />)}
+            </ScrollView>
+            {langOn && !doers.length ? <Text style={st.muted}>Nikt, kto robi ten masaż, nie mówi w tym języku — wybierz inny język albo masaż.</Text> : null}
+          </>
+        ) : null}
         <SectionTitle>2. Kto masuje</SectionTitle>
         <View style={st.wrap}>
           {/* „Dowolna osoba” właściciel może wyłączyć (0072, Przerwy i godziny): wtedy klient wybiera konkretną osobę */}
