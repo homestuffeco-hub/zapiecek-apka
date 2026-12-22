@@ -5,7 +5,8 @@ import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, VoucherCard } from '@/src/voucher-ui';
-import { cancelMyOrder, loadMyVouchers, money, plDate, useVouchers } from '@/src/vouchers';
+import { useCatalog } from '@/src/catalog';
+import { cancelMyOrder, loadMyVouchers, massageParams, money, plDate, useVouchers, voucherAt } from '@/src/vouchers';
 
 // Mój bon: karta z kodem, wysyłka (PDF / WhatsApp), druk, historia wykorzystania, dane do przelewu.
 export default function MyVoucherScreen() {
@@ -14,6 +15,9 @@ export default function MyVoucherScreen() {
   const { mine, mineLoaded } = useVouchers();
   const v = mine.find((x) => x.id === id) ?? null;
   const [busy, setBusy] = useState(false);
+  // a voucher for one length of a massage that has several: the booking screen opens on the first length, so say which one to pick
+  const lengths = useCatalog().services.find((x) => x.id === v?.serviceId)?.variants ?? [];
+  const minutes = lengths.length > 1 ? lengths.find((x) => x.id === v?.variantId)?.minutes : undefined;
   useEffect(() => { if (!mineLoaded) loadMyVouchers(!!s.me).catch(() => {}); }, [mineLoaded, s.me?.id]);
   const header = <Stack.Screen options={{ title: 'Bon podarunkowy', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!v) return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{mineLoaded ? 'Nie ma takiego bonu.' : 'Wczytuję…'}</Text></View>;
@@ -43,7 +47,7 @@ export default function MyVoucherScreen() {
                 <Text style={st.muted}>Gdy przelew dotrze, pokażemy tu kod i wyślemy powiadomienie.</Text>
               </>
             ) : (
-              <Text style={st.body}>Zapłać przy wizycie w Zapiecku — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
+              <Text style={st.body}>{v.therapistId ? `Zapłać na miejscu ${voucherAt(v) ?? 'u masażysty'}` : 'Zapłać przy wizycie w Zapiecku'} — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
             )}
             <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Zatwierdź anulowanie',
               () => run(async () => { await cancelMyOrder(v.id); notify('Zamówienie anulowane'); router.back(); }))} />
@@ -61,11 +65,18 @@ export default function MyVoucherScreen() {
             </Card>
             <Card>
               <Text style={st.label}>Wykorzystaj bon</Text>
-              <Text style={st.muted}>Zarezerwuj termin i pokaż kod w recepcji. {v.kind === 'amount' ? 'Bon na kwotę możesz dzielić na kilka wizyt.' : ''}</Text>
-              <View style={st.row}>
-                <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-                <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
-              </View>
+              <Text style={st.muted}>{v.therapistId ? 'Zarezerwuj termin i zapłać bonem w aplikacji albo pokaż kod na miejscu.' : 'Zarezerwuj termin i pokaż kod w recepcji.'} {v.kind === 'amount' ? 'Bon na kwotę możesz dzielić na kilka wizyt.' : ''}</Text>
+              {v.therapistId ? (
+                <>
+                  <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {voucherAt(v) ?? 'u tej osoby'}.{minutes ? ` Przy rezerwacji wybierz czas: ${minutes} min.` : ''}</Text>
+                  <Button label="Wykorzystaj" onPress={() => router.push({ pathname: '/masaz', params: massageParams(v) })} />
+                </>
+              ) : (
+                <View style={st.row}>
+                  <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
+                  <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
+                </View>
+              )}
             </Card>
           </>
         ) : null}

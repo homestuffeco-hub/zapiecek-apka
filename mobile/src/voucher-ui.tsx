@@ -6,7 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { Linking, Platform, Text, View } from 'react-native';
 import { getConfig } from './app-config';
 import { mediaUrl } from './media';
-import { money, plDate, shareText, STATE_LABEL, type Voucher, type VoucherState } from './vouchers';
+import { money, plDate, shareText, STATE_LABEL, voucherAtLine, type Voucher, type VoucherState } from './vouchers';
 
 const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
 import { C } from './theme';
@@ -31,6 +31,7 @@ export function VoucherCard({ v }: { v: Voucher }) {
       </View>
       <Text style={{ color: K.muted, fontSize: 11, letterSpacing: 1.8 }}>BON PODARUNKOWY</Text>
       <Text style={{ color: K.text, fontSize: 26, fontWeight: '800', marginTop: 2 }}>{v.title}</Text>
+      {voucherAtLine(v) ? <Text style={{ color: K.gold, fontSize: 15, fontWeight: '700' }}>{voucherAtLine(v)}</Text> : null}
       {partial ? <Text style={{ color: K.gold, fontSize: 15, fontWeight: '700' }}>Zostało {money(v.balance)} z {money(v.value)}</Text> : null}
       {v.people > 1 ? <Text style={{ color: K.muted, fontSize: 14 }}>dla {v.people} osób</Text> : null}
       {v.recipientName || v.fromName ? (
@@ -131,6 +132,7 @@ ${look.logoSrc ? `<img class="logo" src="${look.logoSrc.replace(/"/g, '&quot;')}
 <div class="brand"><span>${esc(look.brand.toUpperCase())}</span><span>nr ${v.number}</span></div>
 <div class="kick">${esc(look.headline.toUpperCase())}</div>
 <h1>${esc(v.title)}</h1>
+${voucherAtLine(v) ? `<div class="sub">${esc(voucherAtLine(v)!)}</div>` : ''}
 ${partial ? `<div class="sub">Zostało ${esc(money(v.balance))} z ${esc(money(v.value))}</div>` : ''}
 ${v.people > 1 ? `<div class="sub">dla ${v.people} osób</div>` : ''}
 ${who ? `<div class="who">${who}</div>` : ''}

@@ -5,7 +5,7 @@ import { A, act, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate,
 import { DOCUMENTS_DEFAULTS, saveConfig, useSavedConfig } from '@/src/app-config';
 import { SWATCHES } from '@/src/theme-ui';
 import { notify } from '@/src/ui';
-import { money, useVouchers, voucherAdmin, type VoucherSettings } from '@/src/vouchers';
+import { money, useVouchers, voucherAdmin, voucherAt, type VoucherSettings } from '@/src/vouchers';
 
 // Oferta bonów (co klient może kupić) i ustawienia: ważność, dowolna kwota, dane do przelewu, regulamin,
 // a od 0071 także wygląd bonu do druku i PDF (logo, nagłówek, stopka, kolor) — zapis w ustawieniach aplikacji (documents).
@@ -63,7 +63,7 @@ function VoucherOffers() {
         {adminOffers.map((o, i) => (
           <Card key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Edytuj bon ${o.title}`} onPress={() => edit(o.id)} style={{ flex: 1, gap: 2 }}>
-              <Text style={as.hint}>{o.kind === 'amount' ? 'Na kwotę' : 'Na usługę'}{o.people > 1 ? ` · ${o.people} os.` : ''} · ważny {o.validMonths} mies.</Text>
+              <Text style={as.hint}>{o.kind === 'amount' ? 'Na kwotę' : 'Na usługę'}{o.people > 1 ? ` · ${o.people} os.` : ''} · ważny {o.validMonths} mies.{o.therapist ? ` · ${voucherAt(o)}` : ''}</Text>
               <Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text>
               <Text style={as.hint}>{money(o.price)}</Text>
             </Pressable>

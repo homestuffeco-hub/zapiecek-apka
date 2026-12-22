@@ -3,6 +3,44 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026 — Edycja na maxa, partia 12a: własne bony masażysty (w kodzie; migracja 0082 jeszcze nie na żywo)
+
+- **Masażysta: Panel → „Moje bony”** (nowy ekran i kafelek):
+  - **Oferta:** własne bony na kwotę albo na swój masaż, z ceną, opisem i ważnością. Bon można edytować, ukryć, pokazać w sklepie i usunąć.
+  - **„Sprzedaj bon”:** bon z oferty albo **„Inny bon”** (dowolna kwota lub masaż), opłacony od razu albo później.
+  - **„Do opłacenia”:** zamówienia klientów. Masażysta zaznacza, jak klient zapłacił, albo anuluje nieopłacone zamówienie. O zamówieniu z aplikacji dostaje powiadomienie.
+  - **„Znajdź bon po kodzie”:** sprawdzenie kodu, **„Wykorzystaj”** (bon na kwotę także w częściach) i **„Cofnij ostatnie użycie”**.
+  - Niżej listy: aktywne, nagrody z karty wizyt tej osoby oraz wykorzystane i wygasłe.
+- **Klient:** w sklepie i na karcie bonu widzi dopisek **„u: Ania”**. Za taki bon płaci tylko na miejscu, bez przelewu. **„Wykorzystaj”** na karcie bonu otwiera rezerwację masażu u tej osoby. Aplikacja proponuje zapłatę tym bonem tylko przy wizycie u niej.
+- **Właściciel:** ten sam ekran dla każdej osoby otwiera przycisk **„Bony tej osoby”** w karcie masażysty. W ofercie bonów jest wybór **„U kogo”** (Zapiecek albo konkretna osoba). Listy bonów pokazują „u: …” i mają filtr „Czyje”. „Sprzedane bony” w utargu właściciela obejmują też bony masażystów. Baza podaje ich część osobno, ale ekran jeszcze jej nie pokazuje. Masażysta widzi w „Mój utarg” swoje sprzedane bony i karnety, osobno od kwoty za wizyty.
+- **Zasady:**
+  - Bon masażysty działa tylko na masaże u tej osoby, nie na saunę ani wydarzenia.
+  - Dukaty za zakup trafiają do portfela tej osoby.
+  - Opłacony bon anuluje albo przedłuża tylko właściciel.
+  - Gdy właściciel wyłączył samodzielne zmiany, masażysta bony tylko ogląda.
+  - Masażysta z wyłączonym profilem nie sprzedaje, nie zapisuje oferty i nie oznacza zapłaty. Może dalej realizować bony i anulować nieopłacone zamówienia, żeby obsłużyć klientów.
+  - Bon na masaż, którego ta osoba już nie robi, sam znika ze sklepu i wraca, gdy znów go włączy.
+  - Sprzedane bony zostają przypisane do masażysty, także gdy odejdzie. Dopiero całkowite usunięcie osoby z bazy robi z nich bony Zapiecka, a jej oferta idzie do archiwum.
+- Technicznie: migracja `0082_therapist_vouchers.sql`: kolumna `voucher_offers.provider_id`, indeksy `voucher_offers_provider` i `vouchers_provider`; wyzwalacze `vouchers_set_provider` (bon przejmuje osobę z oferty) i `vouchers_notify_provider` (powiadomienie o zamówieniu); wspólne funkcje dla właściciela i masażysty: `voucher_offer_save`, `voucher_sell_core`, `voucher_paid_core`, `voucher_redeem_core`, `voucher_undo_core`; pomocnicze `voucher_offer_open`, `voucher_seller`, `voucher_check_massage`, `voucher_assert_provider`. API masażysty: `therapist_voucher_offers`, `therapist_save_voucher_offer`, `therapist_voucher_offer_action`, `therapist_vouchers`, `therapist_sell_voucher`, `therapist_mark_voucher_paid`, `therapist_find_voucher`, `therapist_redeem_voucher`, `therapist_undo_voucher_redemption`, `therapist_cancel_voucher`. Nowe wersje: `voucher_json`, `voucher_offer_json`, `app_voucher_shop`, `admin_save_voucher_offer`, `admin_sell_voucher`, `admin_mark_voucher_paid`, `admin_redeem_voucher`, `admin_undo_voucher_redemption`, `order_voucher`, `vouchers_loyalty`, `revenue_json` (nowe klucze `vouchersSoldTherapists`, `passesSoldTherapists`), `providers_archive_own`.
+- Testy bazy: `supabase/tests/therapist_vouchers.sql` 175 ok, 0 FAIL (bez 0082: 76 FAIL); przed poprawkami po przeglądzie było 148 ok i 72 FAIL. W `run_local.sh` blok `t63` (sam blok nie był jeszcze uruchamiany). Sąsiednie testy bez FAIL: vouchers 126, voucher_pay_reviews 36, therapist_wallets 32, therapist_passes 18, loyalty 94, owners_reports 85, passes 73; tylko przed poprawkami: automation_texts 98, client_flags 133, resources 102, therapist_stage2 60, privacy_fixes 27 oraz app_api 63 ok i 1 znany FAIL („duplikat nazwy odrzucony”). 10 równoczesnych realizacji po 50 zł z bonu 200 zł: przeszły dokładnie 4 (sprawdzone przed poprawkami).
+- Aplikacja: `src/vouchers.ts` (test `tests/vouchers.test.mjs` 56 OK), `src/voucher-pay.ts` (`tests/voucher-pay.test.mjs` 15 OK), `src/app-config.ts` (`tests/app-config.test.mjs` 9 OK), `src/voucher-ui.tsx`, `src/loyalty.ts`, `src/admin-ui.tsx`, ekrany `moje-bony.tsx` (nowy), `bony.tsx`, `bon-zamow.tsx`, `bon.tsx`, `masaz.tsx`, `utarg.tsx`, `(tabs)/panel.tsx`, `admin/masazysta.tsx`, `admin/bon-rodzaj.tsx`, `admin/bony.tsx`, `admin/bon.tsx`, `admin/bony-oferta.tsx`, `admin/bon-nowy.tsx`, `tests/prelaunch.cjs`. Bramka szybka PASS, pełna uruchomiona przed commitem.
+- Przeklikane w trybie przykładowym jako właściciel, przy szerokości 412 px: dodanie, ukrycie, pokazanie i usunięcie bonu w ofercie, sprzedaż „Innego bonu” bez zapłaty i oznaczenie zapłaty, anulowanie zamówienia, szukanie po kodzie (także cudzy i nieznany kod), wykorzystanie części i całości, cofnięcie, nagroda z karty, zamówienie bonu Ani w sklepie, „Wykorzystaj” → masaż u Ani, „U kogo”, filtr „Czyje”, „Bony tej osoby”. Nieklikane: widok z konta masażysty, sprzedaż opłacona od razu i sprzedaż bonu z oferty, PDF i WhatsApp. Ekranów nie sprawdzano jeszcze razem z prawdziwą bazą.
+- Partia 12a powstała na agentach Opus, tak jak 7–11.
+- Do zrobienia: 0082 w następnym wydaniu, za zgodą budującego, po kolei po 0077, 0078, 0079 i 0081, po `select public.backup_tick()` i przed OTA. Na telefonie sprawdzić: całą drogę z konta masażysty (oferta, sprzedaż, zapłata, kod, realizacja), powiadomienie masażysty o zamówieniu, PDF z „u: Ania”.
+- Znane drobiazgi:
+  - Limit szukania po kodzie to 20 błędnych kodów na godzinę; poprawne się nie liczą. Licznik jest wspólny z „Dostałeś bon?” i kodem polecającym, gdzie limit to 10. Dlatego 10 pomyłek przy szukaniu blokuje tej osobie także tamte dwa pola, najdłużej na godzinę.
+  - Przypomnienie o kończącym się bonie dalej proponuje „masaż albo wieczór w saunie”, także przy bonie masażysty.
+  - Domyślny regulamin bonów mówi o saunie i wydarzeniach. Przy zamówieniu bonu masażysty stoi nad nim zdanie „tylko przy masażu u: Ania”, więc oba teksty sobie przeczą.
+  - „Wykorzystaj” wybiera osobę i masaż, ale nie długość. Karta bonu podpowiada wtedy, który czas wybrać.
+  - Gdy bon na masaż zniknie ze sklepu, bo osoba go już nie robi, w „Moje bony” dalej ma podpis „w sklepie”.
+  - Właściciel nie zapisze bonu na masaż osoby z wyłączonym profilem. Komunikat mówi, że trzeba ją najpierw włączyć.
+  - „Inny bon” w Panel → Bony → sprzedaż jest zawsze bonem Zapiecka. Bon masażysty spoza oferty właściciel sprzedaje przez „Bony tej osoby”.
+  - Kafelek „Moje bony” zostaje u masażysty także wtedy, gdy właściciel wyłączy bony w „Funkcje aplikacji”.
+  - Po anulowaniu zamówienia w „Moje bony” wiersz znika bez komunikatu.
+  - Na liście bonów właściciela nagroda z karty pokazuje „u: Ania” dwa razy.
+  - Przycisk przedłużenia bonu ma napis „+6 miesiące” zamiast „+6 miesięcy” (starszy błąd).
+  - Tryb przykładowy liczy nagrodę z karty do sprzedanych bonów i nie chowa bonów na masaże, których osoba już nie robi.
+
 ## 22.12.2026 — Edycja na maxa, partia 11: zasoby — gabinety, sauny i jacuzzi w Panelu (w kodzie; migracja 0081 jeszcze nie na żywo)
 
 - **Panel → Oferta i ceny → „Zasoby”** (nowy ekran i kafelek), dwie listy:

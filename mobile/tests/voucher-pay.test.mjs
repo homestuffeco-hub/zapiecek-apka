@@ -21,4 +21,10 @@ ok(!voucherFits(svc, { ...need, seats: 2 }), 'bon dla 1 osoby nie pasuje do 2 os
 ok(!voucherFits({ ...svc, serviceId: null }, need), 'bon na usługę bez wskazanej usługi — tylko w recepcji');
 ok(bestVoucher(need, [amount, svc])?.id === 's', 'najpierw bon na usługę');
 ok(bestVoucher({ ...need, serviceId: 'sauna' }, [amount, svc])?.id === 'a', 'sauna: bon na kwotę');
+const ania = { ...amount, id: 't', therapistId: 't-ania', therapist: 'Ania' };
+ok(voucherFits(ania, { ...need, therapistId: 't-ania' }), 'bon u Ani pasuje do wizyty u Ani');
+ok(!voucherFits(ania, { ...need, therapistId: 't-darek' }), 'bon u Ani nie pasuje do wizyty u Darka');
+ok(!voucherFits(ania, need), 'bon u Ani nie pasuje do sauny ani wydarzenia (brak masażysty)');
+ok(voucherFits({ ...amount, therapistId: null }, { ...need, therapistId: 't-darek' }), 'bon Zapiecka pasuje u każdego masażysty');
+ok(bestVoucher({ ...need, therapistId: 't-darek' }, [{ ...svc, therapistId: 't-ania' }, amount])?.id === 'a', 'cudzy bon na usługę ustępuje pasującemu bonowi na kwotę');
 console.log('OK', n, 'najpierw bon na usługę');

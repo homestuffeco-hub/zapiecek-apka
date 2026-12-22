@@ -4,7 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, Chip, notify, st } from '@/src/ui';
-import { loadShop, money, orderVoucher, useVouchers, type Voucher } from '@/src/vouchers';
+import { loadShop, money, orderVoucher, useVouchers, voucherAt, type Voucher } from '@/src/vouchers';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.bg, fontSize: 16 } as const;
 
@@ -15,11 +15,13 @@ export default function OrderVoucherScreen() {
   const { offers, shop } = useVouchers();
   const o = offers.find((x) => x.id === offer) ?? null;
   const custom = offer === 'kwota';
+  const at = (o && voucherAt(o)) ?? 'u masażysty';
   const [amount, setAmount] = useState('');
   const [recipientName, setRecipient] = useState('');
   const [fromName, setFrom] = useState('');
   const [message, setMessage] = useState('');
-  const [payChoice, setPay] = useState<'onsite' | 'transfer'>('onsite');
+  const [chosenPay, setPay] = useState<'onsite' | 'transfer'>('onsite');
+  const payChoice = o?.therapistId ? 'onsite' : chosenPay; // a therapist's voucher is paid on site only
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Voucher | null>(null);
   useEffect(() => { if (!shop) loadShop().catch(() => {}); }, [shop]);
@@ -51,7 +53,7 @@ export default function OrderVoucherScreen() {
             </Card>
           ) : (
             <Card>
-              <Text style={st.body}>Zapłać przy najbliższej wizycie w Zapiecku (gotówka, karta albo BLIK). Od razu po opłaceniu bon z kodem pojawi się w aplikacji.</Text>
+              <Text style={st.body}>{done.therapistId ? `Zapłać na miejscu ${voucherAt(done) ?? 'u masażysty'}` : 'Zapłać przy najbliższej wizycie w Zapiecku'} (gotówka, karta albo BLIK). Od razu po opłaceniu bon z kodem pojawi się w aplikacji.</Text>
             </Card>
           )}
           <Button label="Moje bony" onPress={() => (router.canGoBack() ? router.back() : router.replace('/bony'))} />
@@ -89,6 +91,7 @@ export default function OrderVoucherScreen() {
         <Card>
           <Text style={st.label}>Bon podarunkowy</Text>
           <Text style={st.h2}>{o ? o.title : 'Bon na wybraną kwotę'}</Text>
+          {o?.therapistId ? <Text style={[st.body, { color: C.accent, fontWeight: '700' }]}>{at}</Text> : null}
           {o?.description ? <Text style={st.muted}>{o.description}</Text> : null}
           {custom ? (
             <>
@@ -109,16 +112,20 @@ export default function OrderVoucherScreen() {
           multiline style={[input, { minHeight: 80, paddingTop: 12, textAlignVertical: 'top' }]} accessibilityLabel="Życzenia" />
 
         <Text style={st.section}>Płatność</Text>
-        <View style={st.wrap}>
-          <Chip label="Na miejscu" selected={payChoice === 'onsite'} onPress={() => setPay('onsite')} />
-          {shop?.transfer ? <Chip label="Przelewem" selected={payChoice === 'transfer'} onPress={() => setPay('transfer')} /> : null}
-        </View>
+        {o?.therapistId ? <Text style={st.body}>Płatność na miejscu {at}.</Text> : (
+          <View style={st.wrap}>
+            <Chip label="Na miejscu" selected={payChoice === 'onsite'} onPress={() => setPay('onsite')} />
+            {shop?.transfer ? <Chip label="Przelewem" selected={payChoice === 'transfer'} onPress={() => setPay('transfer')} /> : null}
+          </View>
+        )}
         <Text style={st.muted}>{payChoice === 'transfer'
           ? 'Po zamówieniu pokażemy dane do przelewu. Bon z kodem dostaniesz, gdy przelew dotrze.'
+          : o?.therapistId ? 'Gotówka, karta albo BLIK. Kod dostaniesz od razu po opłaceniu.'
           : 'Zapłacisz w Zapiecku gotówką, kartą albo BLIK-iem. Kod bonu dostaniesz od razu po opłaceniu.'}</Text>
 
         <Button label={busy ? 'Chwileczkę…' : `Zamawiam${price > 0 ? ` · ${money(price)}` : ''}`} onPress={busy ? undefined : submit} />
-        {shop?.terms ? <Text style={st.muted}>{shop.terms}</Text> : null}
+        {o?.therapistId ? <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {at}.{shop?.terms ? ' Poza tym obowiązują zasady bonów Zapiecka:' : ''}</Text> : null}
+        {shop?.terms ?<Text style={st.muted}>{shop.terms}</Text> : null}
       </ScrollView>
     </View>
   );

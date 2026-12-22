@@ -49,4 +49,5 @@ export async function offerVoucherAfterBooking(bookingId: string | null, need: V
 
 export const bookingNeed = (b: MyBooking): VoucherNeed => ({
   serviceId: b.serviceId, variantId: b.variantId, seats: b.kind === 'masaz' ? 1 : b.seats ?? 1, day: b.start ? b.start.slice(0, 10) : null,
+  therapistId: b.therapistId ?? null,
 });

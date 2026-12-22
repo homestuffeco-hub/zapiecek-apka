@@ -146,6 +146,7 @@ function AdminTherapistEdit() {
             ) : null}
             <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
               onChange={(v) => { set({ selfManage: v }); catalog.setTherapistSelf(t.id, v).catch((e) => { set({ selfManage: !v }); notify('Nie udało się zapisać', (e as Error).message); }); }} />
+            <Btn label="Bony tej osoby" kind="secondary" accessibilityLabel={`Bony: ${t.name}`} onPress={() => router.push({ pathname: '/moje-bony', params: { id: t.id } })} />
             <Btn label="Program dukatów tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })} />
           </Card>
         ) : null}

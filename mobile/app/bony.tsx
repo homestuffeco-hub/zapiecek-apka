@@ -6,7 +6,7 @@ import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
-import { claimVoucher, loadMyVouchers, loadShop, money, plDate, useVouchers, voucherWorth, type Voucher } from '@/src/vouchers';
+import { claimVoucher, loadMyVouchers, loadShop, money, plDate, useVouchers, voucherAtLine, voucherWorth, type Voucher } from '@/src/vouchers';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.bg, fontSize: 16 } as const;
 
@@ -67,10 +67,11 @@ function VouchersBody() {
 
         <Text style={st.section}>Wybierz bon</Text>
         {offers.map((o) => (
-          <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={`Wybierz ${o.title}`} onPress={() => order(o.id)}
+          <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={`Wybierz ${[o.title, voucherAtLine(o)].filter(Boolean).join(', ')}`} onPress={() => order(o.id)}
             style={({ pressed }) => [st.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { borderColor: C.accent }]}>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={st.h2}>{o.title}</Text>
+              {voucherAtLine(o) ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{voucherAtLine(o)}</Text> : null}
               {o.description ? <Text style={st.muted}>{o.description}</Text> : null}
               <Text style={st.muted}>Ważny {o.validMonths} mies.{o.people > 1 ? ` · dla ${o.people} osób` : ''}</Text>
             </View>
@@ -91,6 +92,7 @@ function VouchersBody() {
           <Text style={st.body}>1. Wybierasz bon i wpisujesz, dla kogo jest.</Text>
           <Text style={st.body}>2. Płacisz na miejscu w Zapiecku{shop?.transfer ? ' albo przelewem' : ''}.</Text>
           <Text style={st.body}>3. Po opłaceniu dostajesz bon z kodem — wysyłasz go albo drukujesz.</Text>
+          {offers.some((o) => o.therapistId) ? <Text style={st.body}>Bon z dopiskiem „u: …” opłacisz na miejscu i wykorzystasz tylko u tej osoby.</Text> : null}
           <Text style={st.muted}>Obdarowany sam wybiera termin. Bon na kwotę można wykorzystać w częściach.</Text>
         </Card>
 
@@ -122,16 +124,17 @@ function VouchersBody() {
 }
 
 function MyVoucherRow({ v, onPress }: { v: Voucher; onPress: () => void }) {
-  const sub = v.state === 'pending' ? (v.payChoice === 'transfer' ? 'Czekamy na przelew' : 'Zapłać przy wizycie w Zapiecku')
+  const sub = v.state === 'pending' ? (v.payChoice === 'transfer' ? 'Czekamy na przelew' : v.therapistId ? 'Zapłać na miejscu' : 'Zapłać przy wizycie w Zapiecku')
     : v.state === 'active' ? `${voucherWorth(v)} · ważny do ${plDate(v.validUntil)}`
       : v.state === 'expired' ? `Był ważny do ${plDate(v.validUntil)}` : '';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Mój bon: ${v.title}`} onPress={onPress}
+    <Pressable accessibilityRole="button" accessibilityLabel={`Mój bon: ${[v.title, voucherAtLine(v)].filter(Boolean).join(', ')}`} onPress={onPress}
       style={({ pressed }) => [st.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }, pressed && { borderColor: C.accent }]}>
       <Text style={{ fontSize: 26 }}>🎁</Text>
       <View style={{ flex: 1, gap: 2 }}>
         <StateBadge state={v.state} />
         <Text style={[st.body, { fontWeight: '700' }]}>{v.title}{v.recipientName ? ` · dla: ${v.recipientName}` : ''}</Text>
+        {voucherAtLine(v) ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{voucherAtLine(v)}</Text> : null}
         {sub ? <Text style={st.muted}>{sub}</Text> : null}
       </View>
       <Text style={{ color: C.accent, fontWeight: '700' }}>Pokaż</Text>

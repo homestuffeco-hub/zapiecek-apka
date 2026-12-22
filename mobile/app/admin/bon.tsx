@@ -5,7 +5,7 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/sr
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
-import { addMonths, money, PAID_WITH, plDate, voucherAdmin, type PaidWith, type Voucher } from '@/src/vouchers';
+import { addMonths, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
@@ -67,9 +67,11 @@ function AdminVoucher() {
       {header}
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
           <StateBadge state={v.state} light />
-          <Text style={as.hint}>{v.source === 'app' ? 'zamówiony w aplikacji' : 'sprzedany w Zapiecku'} · {plDate(v.createdAt.slice(0, 10))}</Text>
+          <Text style={[as.hint, { flexShrink: 1, textAlign: 'right' }]}>
+            {[v.source === 'app' ? 'zamówiony w aplikacji' : v.source === 'reward' ? 'nagroda z karty wizyt' : 'sprzedany na miejscu', voucherAt(v), plDate(v.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}
+          </Text>
         </View>
         <VoucherCard v={v} />
 

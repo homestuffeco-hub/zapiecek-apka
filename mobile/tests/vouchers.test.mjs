@@ -94,3 +94,74 @@ await v.loadShop();
 assert.ok(!st().shop.transfer); ok('39 bez numeru konta — tylko płatność na miejscu');
 await assert.rejects(v.orderVoucher({ offerId: 'vo-100', amount: '', recipientName: '', fromName: '', message: '', payChoice: 'transfer' }), /przelewem jest chwilowo niedostępna/);
 ok('40 przelew niedostępny bez konta');
+
+// bony masażysty (0082)
+const tv = v.therapistVouchers;
+const offer = (x) => ({ kind: 'amount', title: 'Bon u Ani', description: '', price: '120', serviceId: null, variantId: null, people: 1, validMonths: null, visible: true, ...x });
+const sale = (x) => ({ offerId: null, kind: 'amount', title: '', value: '90', recipientName: '', fromName: '', message: '', buyerName: 'Ola', buyerPhone: '', note: '',
+  paid: true, paidWith: 'cash', validMonths: null, ...x });
+const p1 = v.parseVoucher({ id: 'a', therapistId: 't1', therapist: 'Ania', source: 'reward' });
+assert.deepEqual([p1.therapistId, p1.therapist, p1.source, v.voucherAt(p1)], ['t1', 'Ania', 'reward', 'u: Ania']);
+assert.deepEqual([parsed.therapistId, parsed.therapist, parsed.source, v.voucherAt(parsed)], [null, null, 'admin', null]);
+assert.ok(v.shareText(p1).includes('u: Ania') && !v.shareText(parsed).includes('u:')); ok('41 odczyt masażysty i nagrody, dopisek „u: Ania”');
+const o0 = await tv.offers();
+assert.ok(o0.offers.length === 2 && o0.offers.every((x) => x.therapistId === 't-ania') && o0.settings.minAmount === 50);
+assert.equal((await tv.offers('t-darek')).offers.length, 0); ok('42 oferta masażysty: tylko jego bony');
+await assert.rejects(tv.saveOffer(undefined, offer({ kind: 'service', serviceId: 'nie-ma' })), /nie robi tego masażu/);
+await assert.rejects(tv.saveOffer(undefined, offer({ id: 'vo-100' })), /w Twojej ofercie/);
+await assert.rejects(tv.offerAction('t-darek', 'vo-ania-150', 'hide'), /w Twojej ofercie/); ok('43 obcy masaż i cudza oferta odrzucone');
+const mineId = await tv.saveOffer(undefined, offer({ kind: 'service', serviceId: 's-relaks', variantId: 'v-relaks-60' }));
+assert.equal(st().offers.find((x) => x.id === mineId)?.therapist, 'Ania');
+assert.equal(await tv.offerAction(undefined, mineId, 'hide'), 'hidden'); assert.ok(!st().offers.some((x) => x.id === mineId));
+assert.equal(await tv.offerAction(undefined, mineId, 'show'), 'shown'); assert.ok(st().offers.some((x) => x.id === mineId)); ok('44 bon Ani w sklepie, ukrycie i pokazanie');
+const stored = () => st().adminOffers.find((x) => x.id === mineId);
+await v.voucherAdmin.saveOffer(offer({ id: mineId, price: '130' })); assert.equal(stored().therapistId, 't-ania');
+await v.voucherAdmin.saveOffer(offer({ id: mineId, providerId: null })); assert.equal(stored().therapistId, null);
+await v.voucherAdmin.saveOffer(offer({ id: mineId, providerId: 't-ania' })); assert.equal(stored().therapistId, 't-ania');
+ok('45 właściciel: bez providerId masażysta zostaje, null = Zapiecek');
+const order = (payChoice) => v.orderVoucher({ offerId: mineId, amount: '', recipientName: '', fromName: '', message: '', payChoice });
+await assert.rejects(order('transfer'), /opłacisz na miejscu/);
+const ord = await order('onsite');
+assert.ok(ord.therapistId === 't-ania' && (await tv.list()).pending.some((x) => x.id === ord.id)); ok('46 zamówienie tylko z płatnością na miejscu, trafia do Ani');
+await assert.rejects(tv.markPaid('t-darek', ord.id, 'cash'), /u Ciebie/);
+assert.equal((await tv.markPaid(undefined, ord.id, 'cash')).state, 'active');
+await assert.rejects(tv.cancel(undefined, ord.id, ''), /tylko nieopłacone/); ok('47 opłaca Ania, nie Darek; opłaconego nie anuluje');
+assert.equal(await tv.offerAction(undefined, mineId, 'delete'), 'archived'); assert.equal((await tv.offers()).offers.length, 2); ok('48 sprzedana oferta idzie do archiwum');
+const s1 = await tv.sell(undefined, sale());
+assert.ok(s1.therapistId === 't-ania' && s1.balance === 90 && (await tv.list()).active.some((x) => x.id === s1.id));
+await assert.rejects(tv.sell(undefined, sale({ offerId: 'vo-100' })), /w Twojej ofercie/);
+await assert.rejects(tv.sell(undefined, sale({ kind: 'service', title: 'Masaż' })), /Wybierz masaż/);
+const s2 = await tv.sell(undefined, sale({ kind: 'service', title: 'Masaż', serviceId: 's-relaks', variantId: 'v-relaks-60', paid: false }));
+assert.ok(s2.state === 'pending' && s2.serviceId === 's-relaks');
+assert.equal((await tv.cancel(undefined, s2.id, 'Rezygnacja')).state, 'cancelled'); ok('49 sprzedaż „inny bon” i anulowanie nieopłaconego');
+assert.equal((await tv.find(undefined, s1.code)).id, s1.id);
+await assert.rejects(tv.find('t-darek', s1.code), /u Ciebie/); await assert.rejects(tv.find(undefined, sold.code), /u Ciebie/); ok('50 kod: tylko własne bony');
+await assert.rejects(tv.redeem('t-darek', s1.id, 10), /u: Ania/); await assert.rejects(tv.redeem(undefined, sold.id, 10), /w recepcji/);
+const red = await tv.redeem(undefined, s1.id, 40);
+assert.equal(red.balance, 50);
+await assert.rejects(tv.undo('t-darek', red.redemptions[0].id), /u: Ania/);
+assert.equal((await tv.undo(undefined, red.redemptions[0].id)).balance, 90); ok('51 realizacja i cofnięcie tylko u siebie');
+const lists = await tv.list();
+assert.ok(lists.rewards.length === 1 && lists.rewards[0].source === 'reward' && !lists.active.some((x) => x.source === 'reward'));
+assert.equal((await tv.redeem(undefined, lists.rewards[0].id)).state, 'used');
+assert.ok((await tv.list()).used.some((x) => x.id === lists.rewards[0].id)); ok('52 nagrody z karty osobno, do wykorzystania u Ani');
+// therapist_find_voucher: {ok, voucher} | {ok: false, error}
+assert.equal(v.parseFound({ ok: true, voucher: { id: 'a', therapistId: 't1', therapist: 'Ania' } }).therapist, 'Ania');
+assert.throws(() => v.parseFound({ ok: false, error: 'Za dużo prób. Spróbuj za godzinę.' }), /Za dużo prób/);
+assert.throws(() => v.parseFound(null), /u Ciebie/); ok('53 odpowiedź bazy na kod: bon albo powód');
+assert.deepEqual([v.voucherAtLine({ title: 'Masaż gratis u: Ania', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon 150 zł', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon', therapist: null })],
+  [null, 'u: Ania', null]); ok('54 „u: Ania” tylko raz');
+const { getCatalog, therapistDoes } = await import('../src/catalog.ts');
+assert.deepEqual(v.massageParams({ therapistId: 't-ania', serviceId: 's-relaks' }), { t: 't-ania', s: 's-relaks' });
+const any = v.massageParams({ therapistId: 't-ania', serviceId: null });
+assert.ok(any.t === 't-ania' && any.s && therapistDoes(getCatalog().therapists.find((x) => x.id === 't-ania'), any.s));
+assert.deepEqual(v.massageParams({ therapistId: 'nie-ma', serviceId: null }), { t: 'nie-ma' }); ok('55 „Wykorzystaj” otwiera masaż z bonu albo taki, który ta osoba robi');
+const old = await tv.sell(undefined, sale());
+await v.voucherAdmin.extend(old.id, isoDate(new Date()));
+const realDate = globalThis.Date;
+globalThis.Date = class extends realDate { constructor(...a) { if (a.length) super(...a); else super(realDate.now() + 3 * 864e5); } };
+try {
+  await assert.rejects(tv.redeem(undefined, old.id, 10), /może przedłużyć właściciel/);
+  await assert.rejects(tv.redeem('t-ania', old.id, 10), /najpierw przedłuż ważność/);
+} finally { globalThis.Date = realDate; }
+ok('56 wygasły bon: masażysta i właściciel dostają właściwą wskazówkę');

@@ -94,9 +94,12 @@ export function AdminSwitch({ value, onChange, label }: { value: boolean; onChan
   );
 }
 
-export function Pill({ label, selected, onPress, tone }: { label: string; selected?: boolean; onPress?: () => void; tone?: 'danger' }) {
+export function Pill({ label, selected, onPress, tone, disabled, accessibilityLabel }: {
+  label: string; selected?: boolean; onPress?: () => void; tone?: 'danger'; disabled?: boolean; accessibilityLabel?: string;
+}) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={{ selected, disabled }} onPress={onPress} disabled={disabled}
+      style={[{ minHeight: 48, justifyContent: 'center' }, disabled && { opacity: 0.6 }]}>
       <View style={[as.pill, selected && { backgroundColor: A.accent, borderColor: A.accent }, tone === 'danger' && { borderColor: A.danger }]}>
         <Text style={[as.pillText, selected && { color: '#fff' }, tone === 'danger' && { color: A.danger }]}>{label}</Text>
       </View>

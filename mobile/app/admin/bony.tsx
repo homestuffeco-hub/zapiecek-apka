@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
 import { notify } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
-import { FILTERS, money, plDate, useVouchers, voucherAdmin, voucherWorth, type Voucher, type VoucherFilter } from '@/src/vouchers';
+import { FILTERS, money, plDate, useVouchers, voucherAdmin, voucherAt, voucherWorth, type Voucher, type VoucherFilter } from '@/src/vouchers';
 
 // Bony podarunkowe: podsumowanie, sprawdzenie kodu w recepcji, lista z filtrami, sprzedaż.
 export default function AdminVouchersScreen() {
@@ -14,6 +14,7 @@ export default function AdminVouchersScreen() {
 function AdminVouchers() {
   const { list, overview } = useVouchers();
   const [filter, setFilter] = useState<VoucherFilter>('active');
+  const [whose, setWhose] = useState<string>('all'); // 'all' | 'zapiecek' | therapist id
   const [search, setSearch] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +36,10 @@ function AdminVouchers() {
     }
   };
   const o = overview;
+  // whose vouchers: the choice appears only when the list has a therapist's voucher (0082)
+  const people = [...new Map(list.filter((v) => v.therapistId).map((v) => [v.therapistId!, v.therapist ?? 'masażysta'] as const)).entries()];
+  const who = whose === 'zapiecek' || people.some(([id]) => id === whose) ? whose : 'all';
+  const shown = !people.length || who === 'all' ? list : list.filter((v) => (v.therapistId ?? 'zapiecek') === who);
 
   return (
     <View style={as.screen}>
@@ -69,7 +74,15 @@ function AdminVouchers() {
         </View>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!list.length && !error ? <Text style={as.hint}>{search ? 'Nic nie znaleziono.' : 'Brak bonów w tej grupie.'}</Text> : null}
-        {list.map((v) => (
+        {people.length ? (
+          <View style={as.wrap}>
+            <Pill label="Czyje: wszystkie" selected={who === 'all'} onPress={() => setWhose('all')} />
+            <Pill label="Zapiecka" selected={who === 'zapiecek'} onPress={() => setWhose('zapiecek')} />
+            {people.map(([id, name]) => <Pill key={id} label={`u: ${name}`} selected={who === id} onPress={() => setWhose(id)} />)}
+          </View>
+        ) : null}
+        {list.length && !shown.length ? <Text style={as.hint}>Brak bonów w tej grupie.</Text> : null}
+        {shown.map((v) => (
           <Pressable key={v.id} accessibilityRole="button" accessibilityLabel={`Bon nr ${v.number}: ${v.title}`} onPress={() => open(v)}
             style={({ pressed }) => [as.card, { gap: 3, paddingVertical: 10 }, pressed && { borderColor: A.accent }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -77,7 +90,7 @@ function AdminVouchers() {
               <Text style={as.hint}>nr {v.number}</Text>
             </View>
             <Text style={[as.body, { fontWeight: '700' }]}>{v.title}</Text>
-            <Text style={as.hint}>{[v.recipientName ? `dla: ${v.recipientName}` : null, v.buyerName ? `kupił(a): ${v.buyerName}` : null].filter(Boolean).join(' · ') || 'bez imion'}</Text>
+            <Text style={as.hint}>{[voucherAt(v), v.recipientName ? `dla: ${v.recipientName}` : null, v.buyerName ? `kupił(a): ${v.buyerName}` : null].filter(Boolean).join(' · ') || 'bez imion'}</Text>
             <Text style={as.hint}>{v.state === 'pending' ? `${v.payChoice === 'transfer' ? 'przelew' : 'płatność na miejscu'} · ${money(v.value)}`
               : `${voucherWorth(v)}${v.validUntil ? ` · ważny do ${plDate(v.validUntil)}` : ''}`}</Text>
           </Pressable>

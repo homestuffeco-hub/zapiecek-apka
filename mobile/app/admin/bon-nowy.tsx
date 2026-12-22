@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { notify } from '@/src/ui';
-import { money, PAID_WITH, useVouchers, voucherAdmin, type PaidWith, type VoucherKind } from '@/src/vouchers';
+import { money, PAID_WITH, useVouchers, voucherAdmin, voucherAt, type PaidWith, type VoucherKind } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
@@ -58,11 +58,12 @@ function SellVoucher() {
           <Label>Bon</Label>
           <View style={as.wrap}>
             {offers.map((o) => (
-              <Pill key={o.id} label={`${o.title} · ${money(o.price)}`} selected={offerId === o.id && !custom}
+              <Pill key={o.id} label={[o.title, voucherAt(o), money(o.price)].filter(Boolean).join(' · ')} selected={offerId === o.id && !custom}
                 onPress={() => { setOfferId(o.id); setCustom(false); setMonths(null); }} />
             ))}
             <Pill label="Inny bon" selected={custom} onPress={() => { setCustom(true); setOfferId(null); setMonths(null); }} />
           </View>
+          {offer?.therapist && !custom ? <Text style={as.hint}>Ten bon klient wykorzysta tylko przy masażu {voucherAt(offer)}.</Text> : null}
           {custom ? (
             <>
               <View style={as.wrap}>

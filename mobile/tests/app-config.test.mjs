@@ -51,6 +51,8 @@ t('funkcja dla adresu ekranu', () => {
   assert.equal(featureForRoute('/admin/wynajem-wiadomosci'), 'wynajem');
   assert.equal(featureForRoute('/bony'), 'bony');
   assert.equal(featureForRoute('/admin/bon-nowy'), 'bony');
+  assert.equal(featureForRoute('/moje-bony'), 'bony');
+  assert.equal(featureForRoute('/moje-bony?id=t-ania'), 'bony');
   assert.equal(featureForRoute('/karnety'), 'karnety');
   assert.equal(featureForRoute('/moje-karnety'), 'karnety');
   assert.equal(featureForRoute('/portfel'), 'dukaty');

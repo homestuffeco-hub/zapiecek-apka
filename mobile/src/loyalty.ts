@@ -398,13 +398,13 @@ export async function saveTherapistLoyalty(s: TherapistSettings, id?: string): P
 }
 export async function loadTherapistRevenue(from: string, to: string): Promise<Revenue> {
   if (isDemo()) return { from, to, total: 1_190, count: 7, byMethod: { cash: 510, card: 680, blik: 0, transfer: 0, other: 0 },
-    byKind: { masaz: 1_190, sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 0, passesSold: 0, dukatyRedeemed: 40, unsettled: 1, therapists: null };
+    byKind: { masaz: 1_190, sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 150, passesSold: 0, dukatyRedeemed: 40, unsettled: 1, therapists: null };
   const r = await call<Raw>('therapist_revenue', { p_from: from, p_to: to });
   const m = (r?.byMethod as Raw) ?? {};
   return {
     from, to, total: num(r?.total), count: num(r?.count),
     byMethod: { cash: num(m.cash), card: num(m.card), blik: num(m.blik), transfer: num(m.transfer), other: num(m.other) },
-    byKind: { masaz: num(r?.total), sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 0, passesSold: 0,
+    byKind: { masaz: num(r?.total), sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: num(r?.vouchersSold), passesSold: num(r?.passesSold),
     dukatyRedeemed: num(r?.dukatyRedeemed), unsettled: num(r?.unsettled), therapists: null,
   };
 }
