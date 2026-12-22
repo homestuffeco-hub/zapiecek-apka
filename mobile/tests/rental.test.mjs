@@ -120,6 +120,17 @@ const week = (h) => Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((
   for (const d of free) for (const t of r.startTimes(S, 3)) { const a = r.startOf(d, t), b = new Date(+a + 3 * 3_600_000); assert.equal(r.overlaps(r.busyOn(all, d), a, b), r.overlaps(all, a, b)); }
   ok('30 wynajem tylko w godzinach pracy sauny (tydzień, własne godziny, dzień zamknięty); wydarzenie o dowolnej porze');
 }
+// package linked to a resource (0081): a missing key must stay missing (the database then keeps the stored link), null clears it
+{
+  const raw = { key: 'dry', name: 'Sucha', price: 240 };
+  assert.equal(r.parsePackage({ ...raw, resourceId: 'abc' }).resourceId, 'abc'); assert.equal(r.parsePackage({ ...raw, resourceId: null }).resourceId, null);
+  assert.ok(!('resourceId' in r.parsePackage(raw)));
+  ok('31 pozycja cennika pamięta powiązany zasób');
+  const a = await r.loadRentalAdmin(), total = r.quote(a, ['dry'], 11, 0).total;
+  const saved = await r.saveRentalAdmin({ ...a, packages: a.packages.map((p) => (p.key === 'dry' ? { ...p, resourceId: 'abc' } : p)) });
+  assert.equal(saved.packages.find((p) => p.key === 'dry').resourceId, 'abc'); assert.equal(r.quote(saved, ['dry'], 11, 0).total, total);
+  ok('32 powiązanie zostaje po zapisie i nie zmienia ceny');
+}
 // godziny wynajmu na dni tygodnia (0073): klucz '1'..'7' = ISO, brak = ogólne, null = bez wynajmu
 {
   assert.deepEqual(r.WEEKDAYS.map((w) => w.key), ['1', '2', '3', '4', '5', '6', '7']);

@@ -58,21 +58,31 @@ export type Therapist = {
   specialties?: string[]; // specialties, 2–40 characters each (0074)
   languages?: string[]; // language codes pl, en, de… (0074; names in src/therapist-extras.ts)
 };
-export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[]; priceRules?: PriceRule[] };
-// the catalog in use always has the list of price rules (0077); [] = none, also from an older database
-export type LoadedCatalog = Catalog & { priceRules: PriceRule[] };
+/** A sauna or another place (jacuzzi…) from Panel → Zasoby (0081). */
+export type Sauna = { id: string; name: string; kind: 'sauna' | 'other'; capacity: number };
+export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[]; saunas?: Sauna[]; priceRules?: PriceRule[] };
+// the catalog in use always has the lists of price rules (0077) and saunas (0081); [] = none, also from an older database
+export type LoadedCatalog = Catalog & { priceRules: PriceRule[]; saunas: Sauna[] };
+
+/** Saunas from app_catalog, in the database order; malformed entries are dropped. */
+export function parseSaunas(v: unknown): Sauna[] {
+  if (!Array.isArray(v)) return [];
+  return (v as (Record<string, unknown> | null)[]).flatMap((s) => (s && s.id && s.name && (s.kind === 'sauna' || s.kind === 'other')
+    ? [{ id: String(s.id), name: String(s.name), kind: s.kind, capacity: Number(s.capacity) || 1 }] : []));
+}
 
 // ---------- stan ----------
+export const demoSaunas: Sauna[] = [{ id: 'sauna-sucha', name: 'Sauna sucha', kind: 'sauna', capacity: 15 }];
 const KEY = 'zapiecek.catalog.v1';
 function loadDemo(): LoadedCatalog {
   try {
     const raw = globalThis.localStorage?.getItem(KEY);
     if (raw) {
       const c = JSON.parse(raw) as Catalog;
-      if (c.version === seedCatalog.version) return { ...c, rooms: demoRooms, priceRules: parseRules(c.priceRules) };
+      if (c.version === seedCatalog.version) return { ...c, rooms: demoRooms, saunas: demoSaunas, priceRules: parseRules(c.priceRules) };
     }
   } catch {}
-  return { ...structuredClone(seedCatalog), rooms: demoRooms, priceRules: [] };
+  return { ...structuredClone(seedCatalog), rooms: demoRooms, saunas: demoSaunas, priceRules: [] };
 }
 
 let state: LoadedCatalog = loadDemo();
@@ -81,7 +91,7 @@ const listeners = new Set<() => void>();
 function commit(next: LoadedCatalog) {
   state = next;
   if (getMode() === 'demo') {
-    try { globalThis.localStorage?.setItem(KEY, JSON.stringify({ ...state, rooms: undefined })); } catch {}
+    try { globalThis.localStorage?.setItem(KEY, JSON.stringify({ ...state, rooms: undefined, saunas: undefined })); } catch {}
   }
   listeners.forEach((l) => l());
 }
@@ -94,11 +104,11 @@ export const roomsOf = (c: Catalog) => c.rooms ?? demoRooms;
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // Odczyt z bazy. includeHidden: panel właściciela (ukryte i zarchiwizowane też).
-type ApiCatalog = { categories: Category[]; services: Service[]; therapists: Therapist[]; rooms: Room[]; priceRules?: unknown };
+type ApiCatalog = { categories: Category[]; services: Service[]; therapists: Therapist[]; rooms: Room[]; saunas?: unknown; priceRules?: unknown };
 // Prawdziwa aplikacja nie pokazuje danych przykładowych: do czasu wczytania z bazy lista jest pusta.
 export function clearCatalog() {
   loaded = false;
-  commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [], priceRules: [] });
+  commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [], saunas: [], priceRules: [] });
 }
 export async function reloadCatalog(includeHidden: boolean) {
   if (getMode() === 'demo') { if (!state.services.length || !state.rooms?.length) commit(loadDemo()); return; }
@@ -113,7 +123,8 @@ export async function reloadCatalog(includeHidden: boolean) {
       prices: Object.fromEntries(Object.entries(t.prices ?? {}).map(([k, v]) => [k, { offered: v.offered !== false, price: v.price == null ? null : Number(v.price) }])),
       // 0074: an older database has no such keys → [] ; malformed entries are dropped
       gallery: cleanStrings(t.gallery), certificates: cleanCertificates(t.certificates), specialties: cleanStrings(t.specialties), languages: cleanStrings(t.languages) })),
-    rooms: c.rooms ?? [],
+    rooms: c.rooms ?? [], // the owner's order (0081): do not sort by name
+    saunas: parseSaunas(c.saunas),
     priceRules: parseRules(c.priceRules),
   });
 }
@@ -125,6 +136,8 @@ const refresh = () => reloadCatalog(lastIncludeHidden);
 export const refreshCatalog = refresh;
 /** Demo mode only: the rules saved in src/price-rules-api.ts, so that Masaż shows them at once. */
 export function setDemoPriceRules(priceRules: PriceRule[]) { if (getMode() === 'demo') commit({ ...state, priceRules }); }
+/** Demo mode only: rooms and saunas changed in src/resources.ts, so that Masaż and the rental price list show them at once. */
+export function setDemoResources(rooms: Room[], saunas: Sauna[]) { if (getMode() === 'demo') commit({ ...state, rooms, saunas }); }
 
 // ---------- reguły ----------
 export const isBookable = (s: Service) => !s.archived && s.visible !== false && s.variants.length > 0;
@@ -328,7 +341,7 @@ export const catalog = {
     if (live()) { await call('admin_set_therapist_self', { p_id: id, p_on: on }); return refresh(); }
     commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, selfManage: on } : t)) });
   },
-  resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms, priceRules: [] }); },
+  resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms, saunas: demoSaunas, priceRules: [] }); },
 };
 
 // Własne masaże, opisy i czasy masażysty (0058). `who` = id masażysty tylko wtedy, gdy zmienia je właściciel.
