@@ -22,6 +22,9 @@ for (const capacity of [1, 200, undefined]) assert.equal(R.resourceProblem({ nam
 for (const bufferMin of [-1, 601, 2.5, NaN, null]) assert.equal(R.resourceProblem({ name: 'Balia', bufferMin }), BUF);
 for (const bufferMin of [0, 600, undefined]) assert.equal(R.resourceProblem({ name: 'Balia', bufferMin }), null); ok('4 sprzątanie: 0–600 minut');
 
+for (const [t, v] of [['', null], ['  ', null], ['15', 15], [' 0 ', 0]]) assert.equal(R.numberFromText(t), v);
+for (const t of ['', '1,5', '1.5', 'x', '-3']) assert.equal(R.resourceProblem({ name: 'Balia', capacity: R.numberFromText(t) }), CAP); ok('4a pole liczbowe: puste i ułamek to błąd, nie poprzednia liczba');
+
 let d = await R.loadResources();
 assert.deepEqual(d.items.map((x) => [x.id, x.kind, x.name, x.futureVisits]), [['g1', 'massage_room', 'Gabinet 1', 1], ['g2', 'massage_room', 'Gabinet 2', 0], ['sauna-sucha', 'sauna', 'Sauna sucha', 0]]);
 assert.equal(byName(d, 'Sauna sucha').capacity, 15); assert.deepEqual(byName(d, 'Sauna sucha').packages, ['dry']); ok('5 dane przykładowe: dwa gabinety i sauna z cennika');
@@ -59,6 +62,16 @@ assert.deepEqual(a.unlinkedPackages, ['dry']); assert.equal(byName(a.data, 'Saun
 assert.ok(!getCatalog().saunas.some((s) => s.id === 'sauna-sucha')); ok('12 ukrycie sauny odpina pozycję cennika');
 a = await R.archiveResource('sauna-sucha', true);
 assert.deepEqual(a.unlinkedPackages, []); assert.equal(byName(a.data, 'Sauna sucha').active, true); ok('13 przywrócenie; powiązanie nie wraca samo');
+{
+  const { loadRentalAdmin, saveRentalAdmin } = await import('../src/rental.ts');
+  const linkOf = (s) => s.packages.find((x) => x.key === 'jacuzzi').resourceId;
+  const s = await loadRentalAdmin(), jacuzzi = byName(await R.loadResources(), 'Jacuzzi').id;
+  assert.equal(s.packages.find((x) => x.key === 'dry').resourceId, null); // cleared by hiding the sauna
+  await saveRentalAdmin({ ...s, packages: s.packages.map((x) => (x.key === 'jacuzzi' ? { ...x, resourceId: jacuzzi } : x)) });
+  assert.deepEqual(byName(await R.loadResources(), 'Jacuzzi').packages, ['jacuzzi']);
+  assert.deepEqual((await R.archiveResource(jacuzzi, false)).unlinkedPackages, ['jacuzzi']); assert.equal(linkOf(await loadRentalAdmin()), null);
+  ok('13a przykład: Zasoby i cennik wynajmu pokazują to samo powiązanie');
+}
 
 await R.archiveResource(g3.id, false);
 await R.saveResource({ kind: 'massage_room', name: 'gabinet 3' });

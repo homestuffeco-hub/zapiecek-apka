@@ -65,7 +65,7 @@ export const TEXTS: TextDef[] = [
   { key: 'home.subtitle', label: 'Napis pod powitaniem', def: 'Studzianki · ul. Podgórna 11', max: 80, group: 'start', hint: 'np. adres albo godziny otwarcia' },
   { key: 'masaz.title', label: 'Masaż: nagłówek', def: 'Masaż', max: 30, group: 'ekrany' },
   { key: 'masaz.cta', label: 'Masaż: duży przycisk', def: 'Zarezerwuj masaż ›', max: 40, group: 'ekrany' },
-  { key: 'masaz.ctaHint', label: 'Masaż: podpis pod przyciskiem', def: '2 gabinety · wybierz masaż, osobę, dzień i godzinę', max: 100, group: 'ekrany' },
+  { key: 'masaz.ctaHint', label: 'Masaż: podpis pod przyciskiem', def: 'Wybierz masaż, osobę, dzień i godzinę', max: 100, group: 'ekrany' },
   { key: 'wydarzenia.title', label: 'Wydarzenia: nagłówek', def: 'Wydarzenia saunowe', max: 40, group: 'ekrany' },
   { key: 'wydarzenia.intro', label: 'Wydarzenia: podpis', def: 'Noce saunowe, ceremonie, warsztaty — zarezerwuj miejsce', max: 120, group: 'ekrany' },
   { key: 'wynajem.title', label: 'Wynajem: nagłówek', def: 'Sauna na wyłączność', max: 40, group: 'ekrany' },

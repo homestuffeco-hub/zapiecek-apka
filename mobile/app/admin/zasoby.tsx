@@ -2,18 +2,21 @@
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, NumberField, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
 import { plural } from '@/src/plural';
 import { loadRentalAdmin } from '@/src/rental';
 import {
-  archiveResource, KIND_LABEL, KINDS, loadResources, moveResource, resourceProblem, saveResource,
+  archiveResource, KIND_LABEL, KINDS, loadResources, moveResource, numberFromText, resourceProblem, saveResource,
   type Resource, type ResourceKind, type ResourcesData,
 } from '@/src/resources';
 import { confirmAsk, notify } from '@/src/ui';
 
-type Draft = { id?: string; kind: ResourceKind; name: string; capacity: number; bufferMin: number };
-const NEW: Draft = { kind: 'massage_room', name: '', capacity: 1, bufferMin: 15 };
-const draftOf = (r: Resource): Draft => ({ id: r.id, kind: r.kind, name: r.name, capacity: r.capacity, bufferMin: r.bufferMin });
+// numbers stay as typed text: an emptied or fractional field must be reported, not replaced with the previous number
+type Draft = { id?: string; kind: ResourceKind; name: string; capacity: string; bufferMin: string };
+const startCapacity = (k: ResourceKind) => (k === 'massage_room' ? '1' : ''); // a sauna has no sensible default, the owner types it
+const NEW: Draft = { kind: 'massage_room', name: '', capacity: startCapacity('massage_room'), bufferMin: '15' };
+const draftOf = (r: Resource): Draft => ({ id: r.id, kind: r.kind, name: r.name, capacity: String(r.capacity), bufferMin: String(r.bufferMin) });
+const sameDraft = (a: Draft, b: Draft) => a.id === b.id && a.kind === b.kind && a.name === b.name && a.capacity === b.capacity && a.bufferMin === b.bufferMin;
 
 export default function ResourcesScreen() {
   return <OwnerGate title="Zasoby"><Resources /></OwnerGate>;
@@ -64,15 +67,16 @@ function Editor({ d, busy, onChange, onCancel, onSave }: {
         <>
           <Label>Rodzaj</Label>
           <View style={as.wrap}>
-            {KINDS.map((k) => <Pill key={k} label={KIND_LABEL[k]} selected={d.kind === k} onPress={() => onChange({ kind: k })} />)}
+            {KINDS.map((k) => <Pill key={k} label={KIND_LABEL[k]} selected={d.kind === k}
+              onPress={() => onChange({ kind: k, ...(d.capacity === startCapacity(d.kind) ? { capacity: startCapacity(k) } : {}) })} />)}
           </View>
         </>
       )}
       <Field label="Nazwa" value={d.name} onChangeText={(v) => onChange({ name: v })} max={40} autoFocus
         placeholder={d.kind === 'massage_room' ? 'np. Gabinet 3' : d.kind === 'sauna' ? 'np. Sauna sucha' : 'np. Jacuzzi'} />
-      <NumberField label="Pojemność (osób)" value={d.capacity} integer onChange={(v) => onChange({ capacity: v })} />
+      <Field label="Pojemność (osób)" value={d.capacity} keyboardType="number-pad" onChangeText={(v) => onChange({ capacity: v })} />
       {d.kind === 'massage_room' ? (
-        <NumberField label="Czas sprzątania (min)" value={d.bufferMin} integer onChange={(v) => onChange({ bufferMin: v })} />
+        <Field label="Czas sprzątania (min)" value={d.bufferMin} keyboardType="number-pad" onChangeText={(v) => onChange({ bufferMin: v })} />
       ) : (
         <>
           <Text style={as.hint}>Limit osób na wieczór w saunie ustawisz w Panel → Godziny pracy sauny.</Text>
@@ -114,10 +118,16 @@ function Resources() {
   };
   const packageNames = (keys: string[]) => keys.map((k) => names[k] || k).join(', ');
 
+  // opening another form asks first when the open one has unsaved changes
+  const open = (next: Draft) => {
+    const saved = d?.id ? data?.items.find((r) => r.id === d.id) : undefined;
+    if (!d || sameDraft(d, saved ? draftOf(saved) : NEW)) return setD(next);
+    confirmAsk('Porzucić zmiany?', 'W otwartym formularzu są niezapisane zmiany.', 'Porzuć zmiany', () => setD(next));
+  };
   const save = () => {
     if (!d) return;
     const room = d.kind === 'massage_room';
-    const input = { name: d.name, capacity: d.capacity, ...(room ? { bufferMin: d.bufferMin } : {}) };
+    const input = { name: d.name, capacity: numberFromText(d.capacity), ...(room ? { bufferMin: numberFromText(d.bufferMin) } : {}) };
     const problem = resourceProblem(input);
     if (problem) return notify('Popraw dane', problem);
     run('Nie udało się zapisać', async () => {
@@ -149,7 +159,7 @@ function Resources() {
   // the editor opens in place of the edited row, so it is visible without scrolling; arrows move within one kind
   const renderRow = (r: Resource, i: number, list: Resource[]) => (d?.id === r.id ? <View key={r.id}>{editor}</View> : (
     <ResourceRow key={r.id} r={r} details={details(r)} busy={busy} first={list[i - 1]?.kind !== r.kind} last={list[i + 1]?.kind !== r.kind}
-      onMove={(dir) => run('Nie udało się przesunąć', async () => setData(await moveResource(r.id, dir)))} onEdit={() => setD(draftOf(r))} onToggle={() => toggle(r)} />
+      onMove={(dir) => run('Nie udało się przesunąć', async () => setData(await moveResource(r.id, dir)))} onEdit={() => open(draftOf(r))} onToggle={() => toggle(r)} />
   ));
   const rooms = data?.items.filter((r) => r.kind === 'massage_room') ?? [];
   const others = data?.items.filter((r) => r.kind !== 'massage_room') ?? [];
@@ -170,7 +180,7 @@ function Resources() {
         {!data && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
         {data ? (
           <>
-            {d && !d.id ? editor : <Btn label="Dodaj zasób" disabled={busy} onPress={() => setD({ ...NEW })} />}
+            {d && !d.id ? editor : <Btn label="Dodaj zasób" disabled={busy} onPress={() => open({ ...NEW })} />}
             <Text style={as.h2} accessibilityRole="header">Gabinety masażu</Text>
             {rooms.length ? rooms.map(renderRow) : <Text style={as.hint}>Nie ma jeszcze gabinetów. Dodaj pierwszy, żeby klienci mogli rezerwować masaże.</Text>}
             <Text style={as.h2} accessibilityRole="header">Sauny i inne</Text>

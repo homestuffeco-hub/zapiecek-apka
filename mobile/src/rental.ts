@@ -2,6 +2,7 @@
 // „Moje prośby”, cennik właściciela. Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { getCatalog } from './catalog';
 import { demoAddInquiry } from './owner';
 import { plural } from './plural';
 import { demoOpenHours, getSaunaState, hoursText, reloadEvents, type Raw } from './sauna';
@@ -252,7 +253,16 @@ const parseMine = (r: Raw): MyRental => ({
   cancelledByOwner: r.cancelledByOwner === true,
 });
 
-let demoSettings: RentalSettings = clone(DEFAULT_RENTAL);
+// demo: the dry sauna is linked to the sample resource, so Zasoby and the price list say the same
+let demoSettings: RentalSettings = { ...clone(DEFAULT_RENTAL), packages: clone(DEFAULT_RENTAL.packages).map((p) => (p.key === 'dry' ? { ...p, resourceId: 'sauna-sucha' } : p)) };
+/** Demo only (src/resources.ts): keys of the price list items linked to this resource. */
+export const demoLinkedPackages = (resourceId: string) => demoSettings.packages.filter((p) => p.resourceId === resourceId).map((p) => p.key);
+/** Demo only: a hidden resource loses its links, as in admin_archive_resource. Returns the unlinked keys. */
+export function demoUnlinkPackages(resourceId: string): string[] {
+  const keys = demoLinkedPackages(resourceId);
+  demoSettings = { ...demoSettings, packages: demoSettings.packages.map((p) => (p.resourceId === resourceId ? { ...p, resourceId: null } : p)) };
+  return keys;
+}
 let demoMine: MyRental[] = [];
 let demoSeq = 0;
 
@@ -352,6 +362,7 @@ export async function saveRentalAdmin(s: RentalSettings): Promise<RentalSettings
       if (p.name.trim().length < 2 || p.name.trim().length > 60) throw new ApiError('Nazwa pozycji: od 2 do 60 znaków.');
       if (!(p.price >= 0) || p.price > 20000) throw new ApiError(`${p.name} — cena: od 0 do 20000.`);
       if (!(p.hours >= 1) || p.hours > 12) throw new ApiError(`${p.name} — godziny: od 1 do 12.`);
+      if (p.resourceId && !getCatalog().saunas.some((r) => r.id === p.resourceId)) throw new ApiError('Wybierz saunę albo jacuzzi z listy zasobów.');
     }
     if (s.openTo <= s.openFrom) throw new ApiError('Koniec godzin wynajmu musi być później niż początek.');
     // godziny na dni tygodnia — te same zasady i komunikaty co admin_save_rental_settings (0073)
@@ -363,7 +374,9 @@ export async function saveRentalAdmin(s: RentalSettings): Promise<RentalSettings
         throw new ApiError(`Godziny dla dnia „${w.name}” muszą mieścić się w ogólnych godzinach wynajmu ${s.openFrom}–${s.openTo}.`);
       }
     }
-    demoSettings = clone({ ...s, hoursByDay: parseHoursByDay(s.hoursByDay), packages: s.packages.map((p, i) => ({ ...p, key: p.key || `p${i + 1}` })) });
+    // no resourceId key = the stored link of the same item stays (0081)
+    const kept = (p: RentalPackage) => (p.key && p.resourceId === undefined ? demoSettings.packages.find((o) => o.key === p.key)?.resourceId : p.resourceId);
+    demoSettings = clone({ ...s, hoursByDay: parseHoursByDay(s.hoursByDay), packages: s.packages.map((p, i) => ({ ...p, key: p.key || `p${i + 1}`, resourceId: kept(p) })) });
   } else {
     await call('admin_save_rental_settings', { p: s });
   }

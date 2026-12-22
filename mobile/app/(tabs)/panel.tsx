@@ -242,7 +242,7 @@ function OwnerPanel() {
             const blocks = today.filter((b) => b.roomId === r.id);
             return (
               <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Text style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#4A3D34' }}>{r.name}</Text>
+                <Text numberOfLines={2} accessibilityLabel={r.name} style={{ width: 72, fontSize: 12, fontWeight: '700', color: '#4A3D34' }}>{r.name}</Text>
                 <View style={{ flex: 1, height: 26, borderRadius: 6, backgroundColor: '#F1EAE1', overflow: 'hidden' }}>
                   {blocks.map((b) => {
                     const s = clamp(hours(b.start)), e = clamp(hours(b.end));

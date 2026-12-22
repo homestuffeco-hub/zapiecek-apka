@@ -3,6 +3,7 @@
 import { reloadAvailability } from './availability';
 import { ApiError, call, getMode } from './backend';
 import { demoSaunas, getCatalog, reloadCatalog, roomsOf, setDemoResources } from './catalog';
+import { demoLinkedPackages, demoUnlinkPackages } from './rental';
 
 export type ResourceKind = 'massage_room' | 'sauna' | 'other';
 export type Resource = {
@@ -23,6 +24,8 @@ export const KIND_LABEL: Record<ResourceKind, string> = { massage_room: 'Gabinet
 
 // A missing field keeps the stored / default value; an empty (null) or fractional one is a mistake.
 const outside = (v: number | null | undefined, min: number, max: number) => v !== undefined && (v === null || !Number.isInteger(v) || v < min || v > max);
+/** Text of a number field → value for resourceProblem: empty = null, "1,5" = 1.5, not a number = NaN (the last two are refused, never rounded). */
+export const numberFromText = (t: string): number | null => (t.trim() === '' ? null : Number(t.trim().replace(',', '.')));
 /** The first problem in the form, worded exactly as in the database (admin_save_resource), or null. */
 export function resourceProblem(p: Pick<ResourceInput, 'name' | 'capacity' | 'bufferMin'>): string | null {
   const length = [...p.name.trim()].length;
@@ -59,12 +62,12 @@ const demoItems = (): Resource[] => (demo ??= [
   ...roomsOf(getCatalog()).map((r, i): Resource => ({ id: r.id, kind: 'massage_room', name: r.name, capacity: 1, bufferMin: r.bufferMin, active: true,
     sort: i + 1, parentId: VENUE.id, futureVisits: i === 0 ? 1 : 0, packages: [] })),
   ...demoSaunas.map((s, i): Resource => ({ id: s.id, kind: s.kind, name: s.name, capacity: s.capacity, bufferMin: 0, active: true,
-    sort: i + 1, parentId: ZONE.id, futureVisits: 0, packages: ['dry'] })),
+    sort: i + 1, parentId: ZONE.id, futureVisits: 0, packages: [] })),
 ]);
 const bySort = (a: Resource, b: Resource) => a.sort - b.sort || a.name.localeCompare(b.name, 'pl');
 const demoData = (): ResourcesData => ({
   venue: { ...VENUE }, zone: { ...ZONE },
-  items: KINDS.flatMap((k) => demoItems().filter((r) => r.kind === k).sort(bySort)).map((r) => ({ ...r, packages: [...r.packages] })),
+  items: KINDS.flatMap((k) => demoItems().filter((r) => r.kind === k).sort(bySort)).map((r) => ({ ...r, packages: demoLinkedPackages(r.id) })), // links live in the demo price list
 });
 function demoCommit(next: Resource[]): ResourcesData {
   demo = next;
@@ -114,11 +117,12 @@ function demoArchive(id: string, active: boolean): { data: ResourcesData; unlink
     demoUnique(r.name, r.id);
     return { data: demoCommit(demoItems().map((x) => (x === r ? { ...x, active: true } : x))), unlinkedPackages: [] };
   }
-  if (r.kind === 'massage_room') {
+  if (r.kind === 'massage_room' && r.active) {
     if (r.futureVisits > 0) throw new ApiError(`Na ten gabinet są jeszcze ${r.futureVisits} wizyt. Przenieś je albo odwołaj.`);
     if (!demoItems().some((x) => x.kind === 'massage_room' && x.active && x !== r)) throw new ApiError('Musi zostać przynajmniej jeden gabinet.');
   }
-  return { data: demoCommit(demoItems().map((x) => (x === r ? { ...x, active: false, packages: [] } : x))), unlinkedPackages: r.packages };
+  const unlinkedPackages = demoUnlinkPackages(r.id);
+  return { data: demoCommit(demoItems().map((x) => (x === r ? { ...x, active: false } : x))), unlinkedPackages };
 }
 
 // ---------- API ----------
