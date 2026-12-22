@@ -10,6 +10,8 @@ import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
+import { nearestClosure, useClosures } from '@/src/closures';
+import { ClosureBanner } from '@/src/closure-ui';
 import { bookEvent, joinWaitlist, leaveWaitlist, maxTickets, nextEvent, seatsNote, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { setEventsNotify, useMySettings } from '@/src/settings';
@@ -32,6 +34,8 @@ function EventsBody() {
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   const session = useSession();
+  // zamknięcie sauny albo całego obiektu (0073), trwające albo w ciągu 14 dni — komunikat pod nagłówkiem
+  const closing = nearestClosure(useClosures(), 'sauna', new Date(), 14);
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [seats, setSeats] = useState(1);
@@ -107,6 +111,7 @@ function EventsBody() {
       <ScrollView ref={scroll} contentContainerStyle={st.content}>
         <Text style={st.h1}>{T('wydarzenia.title')}</Text>
         <Text style={st.muted}>{T('wydarzenia.intro')}</Text>
+        {closing ? <ClosureBanner closure={closing} /> : null}
         {usedTypes.length > 1 ? (
           <View style={st.wrap}>
             <Chip label="Wszystkie" selected={filter === 'all'} onPress={() => setFilter('all')} />

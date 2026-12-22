@@ -382,7 +382,7 @@ begin
 end;
 $$;
 
--- ===== Seats on an event / evening (version from 0056 + the owner's limit as a field)
+-- ===== Seats on an event / evening (version from 0064 — hidden seat count kept — + the owner's limit as a field)
 create or replace function session_book(p_session uuid, p_seats int, p_client uuid, p_for_name text,
                                         p_note text, p_source text, p_by_owner boolean) returns uuid
 language plpgsql security definer set search_path = public as $$
@@ -428,7 +428,10 @@ begin
   end if;
   v_left := s.capacity - session_taken(p_session);
   if v_left <= 0 then raise exception 'Brak wolnych miejsc.'; end if;
-  if p_seats > v_left then raise exception 'Wolnych miejsc: %.', v_left; end if;
+  if p_seats > v_left then
+    if s.kind = 'event' and s.hide_seats and not p_by_owner then raise exception 'Wolnych miejsc jest mniej, niż wybrano.'; end if; -- the number stays hidden (0064)
+    raise exception 'Wolnych miejsc: %.', v_left;
+  end if;
   v_price := coalesce(s.price, (select price from services where id = s.service_id));
 
   insert into bookings (location_id, client_id, booked_for_name, notes, source)

@@ -6,6 +6,8 @@ import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
 import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
+import { closureOn, useClosures } from '@/src/closures';
+import { ClosureBanner } from '@/src/closure-ui';
 import { cancelText } from '@/src/massage-rules';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
@@ -25,6 +27,9 @@ export default function MassageScreen() {
   // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
   const { busy, shifts, rules } = useAvailability();
+  // zamknięcia i święta (0073): dzień objęty zamknięciem gabinetów albo całego obiektu jest „nieczynny” — bez godzin, z komunikatem
+  const closures = useClosures();
+  const closedDay = (d: DayItem) => closureOn(closures, isoDate(d.date), 'massage');
   const session = useSession();
   const rooms = roomsOf(cat);
   const [saving, setSaving] = useState(false);
@@ -64,13 +69,15 @@ export default function MassageScreen() {
   const slotsOn = (d: DayItem) =>
     (service && variant ? freeSlots({ day: d.date, serviceId: service.id, durationMin: variant.minutes, rooms, therapists: candidates, shifts, busy, stepMin: rules.stepMin, leadMin: rules.leadMin, therapistRules: rules.therapists }) : []);
   // pierwszy dzień z wolnymi godzinami (dziś też) — liczony dla wybranego masażu i osoby
-  const autoDay = useMemo(() => DAYS.find((d) => slotsOn(d).length > 0) ?? DAYS[0],
+  const autoDay = useMemo(() => DAYS.find((d) => !closedDay(d) && slotsOn(d).length > 0) ?? DAYS[0],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [DAYS, service, variant, who, shifts, busy, rules, cat]);
+    [DAYS, service, variant, who, shifts, busy, rules, cat, closures]);
   // wybrany dzień mógł wypaść z listy po północy — wtedy znowu pierwszy wolny
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? autoDay;
+  // dzień zamknięty: zamiast godzin komunikat właściciela
+  const dayClosure = closedDay(day);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const slots = useMemo(() => slotsOn(day), [day, service, variant, who, shifts, busy, rules, cat]);
+  const slots = useMemo(() => (dayClosure ? [] : slotsOn(day)), [day, dayClosure, service, variant, who, shifts, busy, rules, cat]);
   const slot = slots.find((s) => s.time === time) ?? null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
@@ -167,21 +174,26 @@ export default function MassageScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {DAYS.map((d) => {
             const on = d.key === day.key;
-            const closed = !candidates.some((t) => worksOn(t, d.date, shifts));
+            const closure = closedDay(d);
+            // a closed day stays tappable: the tap shows the owner's message under "4. Godzina" instead of the hours
+            // (otherwise the reason for "nieczynne" is never visible here); only a day when nobody works is disabled
+            const noWork = !closure && !candidates.some((t) => worksOn(t, d.date, shifts));
             return (
-              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} accessibilityState={{ selected: on, disabled: closed }} disabled={closed} onPress={() => { setDayKey(d.key); setTime(null); }}
+              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}${closure ? ', nieczynne' : noWork ? ', brak terminów' : ''}`}
+                accessibilityHint={closure ? 'Pokazuje komunikat o zamknięciu' : undefined}
+                accessibilityState={{ selected: on, disabled: noWork }} disabled={noWork} onPress={() => { setDayKey(d.key); setTime(null); }}
                 style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: on ? C.accent : C.surface, opacity: closed ? 0.35 : 1 }}>
+                  backgroundColor: on ? C.accent : C.surface, opacity: on ? 1 : noWork ? 0.35 : closure ? 0.6 : 1 }}>
                 <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                 <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
-                <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closed ? 'brak' : d.mon}</Text>
+                <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closure ? 'nieczynne' : noWork ? 'brak' : d.mon}</Text>
               </Pressable>
             );
           })}
         </ScrollView>
 
         <SectionTitle>4. Godzina</SectionTitle>
-        {slots.length ? (
+        {dayClosure ? <ClosureBanner closure={dayClosure} /> : slots.length ? (
           <View style={st.wrap}>
             {slots.map((s) => <Chip key={s.time} label={s.time} selected={s.time === time} onPress={() => setTime(s.time)} />)}
           </View>

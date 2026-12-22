@@ -52,9 +52,10 @@ export function Field({ label, hint, max, value, ...rest }: TextInputProps & { l
   const over = max != null && value.length > max;
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-        <Label hint={hint}>{label}</Label>
-        {max ? <Text style={[as.hint, over && { color: A.danger, fontWeight: '700' }]}>{value.length}/{max}</Text> : null}
+      {/* the label block shrinks and wraps (flex: 1), the counter never does — a long hint used to push "x/200" past the card edge */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 }}>
+        <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
+        {max ? <Text style={[as.hint, { flexShrink: 0 }, over && { color: A.danger, fontWeight: '700' }]}>{value.length}/{max}</Text> : null}
       </View>
       <TextInput value={value} placeholderTextColor="#A99A8C" accessibilityLabel={label}
         style={[as.input, rest.multiline && { minHeight: 96, textAlignVertical: 'top' }, over && { borderColor: A.danger }]} {...rest} />
@@ -141,12 +142,14 @@ export function Stepper({ value, onChange, step, min, max, format, compact, labe
   value: number; onChange: (v: number) => void; step: number; min: number; max: number; format: (v: number) => string;
   compact?: boolean; label?: string;
 }) {
+  // compact: visual box 38×40 so the row fits next to its label, but the touch area stays 48×48 (hitSlop) like every other control
   const box = compact ? { width: 38, height: 40 } : null;
+  const slop = compact ? { top: 4, bottom: 4, left: 5, right: 5 } : undefined;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 4 : 6 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: mniej` : 'mniej'} onPress={() => onChange(Math.max(min, value - step))} style={[as.step, box]}><Text style={as.stepText}>−</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: mniej` : 'mniej'} hitSlop={slop} onPress={() => onChange(Math.max(min, value - step))} style={[as.step, box]}><Text style={as.stepText}>−</Text></Pressable>
       <Text style={{ minWidth: compact ? 50 : 64, textAlign: 'center', fontSize: compact ? 15 : 16, fontWeight: '800', color: A.text }}>{format(value)}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: więcej` : 'więcej'} onPress={() => onChange(Math.min(max, value + step))} style={[as.step, box]}><Text style={as.stepText}>+</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={label ? `${label}: więcej` : 'więcej'} hitSlop={slop} onPress={() => onChange(Math.min(max, value + step))} style={[as.step, box]}><Text style={as.stepText}>+</Text></Pressable>
     </View>
   );
 }

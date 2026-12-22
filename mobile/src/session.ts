@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { afterLogin } from './login-memory';
 import { syncTheme } from './appearance';
 import { syncConfig } from './app-config';
+import { syncClosures } from './closures';
 import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
@@ -112,6 +113,7 @@ export async function bootstrap() {
   if (getMode() !== 'demo') { clearCatalog(); clearAvailability(); clearSauna(); clearContent(); }
   syncTheme().catch(() => {}); // kolory właściciela z bazy (src/appearance.ts)
   syncConfig().catch(() => {}); // teksty, marka i przełączniki funkcji od właściciela (src/app-config.ts, 0071)
+  syncClosures().catch(() => {}); // zamknięcia i święta: komunikat na Starcie i dni „nieczynne” w kalendarzu (src/closures.ts, 0073)
   load = async () => {
     const { isOwner } = await refreshSession();
     try {
@@ -136,13 +138,13 @@ export async function bootstrap() {
   await load();
 }
 
-// Wolne terminy, wieczory, wydarzenia i moje wizyty — ponownie z bazy, jeśli są starsze niż maxAgeMs
-// (w tym czasie inni klienci rezerwują i odwołują). Woła to powrót do aplikacji i wejście na ekran rezerwacji.
+// Wolne terminy, wieczory, wydarzenia, moje wizyty i zamknięcia — ponownie z bazy, jeśli są starsze niż maxAgeMs
+// (w tym czasie inni klienci rezerwują i odwołują, a właściciel może dodać zamknięcie). Woła to powrót do aplikacji i wejście na ekran rezerwacji.
 let lastFresh = 0;
 export async function refreshIfStale(maxAgeMs = 60_000) {
   if (!state.ready || Date.now() - lastFresh < maxAgeMs) return;
   lastFresh = Date.now();
-  await Promise.allSettled([reloadAvailability(), reloadSauna(), reloadEvents(), refreshBookings()]);
+  await Promise.allSettled([reloadAvailability(), reloadSauna(), reloadEvents(), refreshBookings(), syncClosures()]);
 }
 
 export async function refreshBookings() {

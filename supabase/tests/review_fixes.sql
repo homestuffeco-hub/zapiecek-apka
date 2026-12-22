@@ -77,7 +77,7 @@ select pg_temp.expect_error(format('select book_appointment(%L::uuid, %L::uuid, 
 select pg_temp.expect_error(format('select book_appointment(%L::uuid, %L::uuid, %L::uuid, %L, %L, null, %L::uuid)', md5('zapiecek:s-plecy'), md5('zapiecek:g1'),
   md5('zapiecek:t-ania'), now() + interval '10 minutes', '{}', md5('zapiecek:v-plecy-30')), 'zbyt blisko', 'za 10 minut — za późno na rezerwację w aplikacji');
 select pg_temp.expect_error(format('select book_appointment(%L::uuid, %L::uuid, %L::uuid, %L, %L, null, %L::uuid)', md5('zapiecek:s-plecy'), md5('zapiecek:g1'),
-  md5('zapiecek:t-ania'), now() + interval '200 days', '{}', md5('zapiecek:v-plecy-30')), 'pół roku', 'za 200 dni — za daleko');
+  md5('zapiecek:t-ania'), now() + interval '200 days', '{}', md5('zapiecek:v-plecy-30')), 'dni do przodu', 'za 200 dni — za daleko');
 select pg_temp.check(pg_temp.plecy('g1', '12:00') is not null and pg_temp.plecy('g2', '12:30') is not null
   and pg_temp.plecy('g1', '13:00') is not null and pg_temp.plecy('g2', '13:30') is not null
   and pg_temp.plecy('g1', '14:00') is not null and pg_temp.plecy('g2', '14:30') is not null

@@ -3,8 +3,10 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, BottomBar, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
-import { loadRentalAdmin, packageSummary, quote, saveRentalAdmin, type RentalPackage, type RentalSettings, type WhiskMode } from '@/src/rental';
+import { A, AdminSwitch, as, Btn, BottomBar, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import {
+  clampHoursByDay, dayHoursLabel, loadRentalAdmin, packageSummary, quote, saveRentalAdmin, WEEKDAYS, type DayHours, type RentalPackage, type RentalSettings, type WhiskMode,
+} from '@/src/rental';
 import { confirmAsk, notify } from '@/src/ui';
 
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
@@ -19,6 +21,36 @@ export default function RentalAdminScreen() {
   return <OwnerGate title="Sauna na wyłączność"><RentalAdmin /></OwnerGate>;
 }
 
+// Wiersz dnia tygodnia (0073) — bez własnego stanu, stan trzyma ekran: przełącznik „wynajem w ten dzień”,
+// własne godziny od–do (co 30 min, w granicach godzin ogólnych) albo „jak ogólne”. `value`: undefined = jak ogólne, null = bez wynajmu.
+function DayHoursRow({ name, value, hint, openFrom, openTo, first, onChange }: {
+  name: string; value: DayHours | undefined; hint: string; openFrom: string; openTo: string; first?: boolean; onChange: (v: DayHours | undefined) => void;
+}) {
+  const title = name[0].toUpperCase() + name.slice(1);
+  return (
+    <View style={[{ gap: 4 }, !first && { borderTopWidth: 1, borderColor: A.line, paddingTop: 10 }]}>
+      <Row right={<AdminSwitch value={value !== null} label={`Wynajem w ten dzień: ${name}`} onChange={(on) => onChange(on ? undefined : null)} />}>
+        <Label hint={hint}>{title}</Label>
+      </Row>
+      {value ? (
+        <>
+          <Row right={<Stepper compact label={`${title}: od`} value={toMin(value[0])} step={30} min={toMin(openFrom)} max={toMin(value[1]) - 30} format={toHHMM}
+            onChange={(v) => onChange([toHHMM(v), value[1]])} />}>
+            <Label>od</Label>
+          </Row>
+          <Row right={<Stepper compact label={`${title}: do`} value={toMin(value[1])} step={30} min={toMin(value[0]) + 30} max={toMin(openTo)} format={toHHMM}
+            onChange={(v) => onChange([value[0], toHHMM(v)])} />}>
+            <Label>do</Label>
+          </Row>
+          <Btn kind="link" label="Jak ogólne" accessibilityLabel={`${title}: wróć do godzin ogólnych`} onPress={() => onChange(undefined)} style={{ alignSelf: 'flex-start' }} />
+        </>
+      ) : value === undefined ? (
+        <Btn kind="link" label="Własne godziny" accessibilityLabel={`${title}: ustaw własne godziny`} onPress={() => onChange([openFrom, openTo])} style={{ alignSelf: 'flex-start' }} />
+      ) : null}
+    </View>
+  );
+}
+
 function RentalAdmin() {
   const [s, setS] = useState<RentalSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +60,13 @@ function RentalAdmin() {
   if (!s) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
 
   const setPk = (i: number, p: Partial<RentalPackage>) => setS({ ...s, packages: s.packages.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  // godziny ogólne: dni z własnymi godzinami przycinamy do nowych granic — baza odrzuca godziny dnia poza ogólnymi
+  const setGeneral = (openFrom: string, openTo: string) => setS({ ...s, openFrom, openTo, hoursByDay: clampHoursByDay(s.hoursByDay, openFrom, openTo) });
+  const setDay = (key: string, v: DayHours | undefined) => {
+    const hoursByDay = { ...s.hoursByDay };
+    if (v === undefined) delete hoursByDay[key]; else hoursByDay[key] = v;
+    setS({ ...s, hoursByDay });
+  };
   const save = async () => {
     setBusy(true);
     try { setS(await saveRentalAdmin(s)); notify('Zapisano', 'Klienci widzą nowy cennik od razu. Wysłane prośby zachowują swoją cenę.'); }
@@ -49,15 +88,24 @@ function RentalAdmin() {
         <Card>
           <ToggleRow label="Wynajem w aplikacji włączony" hint="Wyłączony: klient widzi prośbę o telefon" value={s.enabled} onChange={(v) => setS({ ...s, enabled: v })} />
           <Field label="Opis dla klienta" value={s.intro} max={600} multiline onChangeText={(v) => setS({ ...s, intro: v })} />
-          <Row right={<Stepper compact label="Od godziny" value={toMin(s.openFrom)} step={30} min={6 * 60} max={toMin(s.openTo) - 60} format={toHHMM} onChange={(v) => setS({ ...s, openFrom: toHHMM(v) })} />}>
+          <Row right={<Stepper compact label="Od godziny" value={toMin(s.openFrom)} step={30} min={6 * 60} max={toMin(s.openTo) - 60} format={toHHMM} onChange={(v) => setGeneral(toHHMM(v), s.openTo)} />}>
             <Label>Wynajem od</Label>
           </Row>
-          <Row right={<Stepper compact label="Do godziny" value={toMin(s.openTo)} step={30} min={toMin(s.openFrom) + 60} max={24 * 60 - 30} format={toHHMM} onChange={(v) => setS({ ...s, openTo: toHHMM(v) })} />}>
+          <Row right={<Stepper compact label="Do godziny" value={toMin(s.openTo)} step={30} min={toMin(s.openFrom) + 60} max={24 * 60 - 30} format={toHHMM} onChange={(v) => setGeneral(s.openFrom, toHHMM(v))} />}>
             <Label hint="wynajem musi się skończyć do tej godziny">Wynajem do</Label>
           </Row>
           <Row right={<Stepper compact label="Najpóźniej przed" value={s.minHoursAhead} step={6} min={0} max={168} format={(v) => `${v} h`} onChange={(v) => setS({ ...s, minHoursAhead: v })} />}>
             <Label hint="prośba najpóźniej tyle przed terminem">Wyprzedzenie</Label>
           </Row>
+        </Card>
+
+        <Card>
+          <Text style={as.h2}>Godziny na dni tygodnia</Text>
+          <Text style={as.hint}>Każdy dzień ma ogólne godziny, dopóki nie zmienisz go tutaj. Możesz wyłączyć dzień albo zawęzić godziny — w granicach godzin ogólnych.</Text>
+          {WEEKDAYS.map((w, i) => (
+            <DayHoursRow key={w.key} name={w.name} value={s.hoursByDay[w.key]} hint={dayHoursLabel(s, w.key)} openFrom={s.openFrom} openTo={s.openTo} first={i === 0}
+              onChange={(v) => setDay(w.key, v)} />
+          ))}
         </Card>
 
         {s.packages.map((p, i) => (

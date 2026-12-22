@@ -12,8 +12,13 @@ export type RentalPackage = {
   includedPeople: number | null; extraPerson: number; freeEvery: number | null; maxPeople: number | null;
   whisks: WhiskMode; whiskSetPrice: number; whiskSetCount: number; whiskExtra: number; fullPeople: number | null; fullHours: number | null;
 };
+/** Godziny jednego dnia tygodnia: ["HH:MM", "HH:MM"] albo null = tego dnia nie wynajmujemy. */
+export type DayHours = [string, string] | null;
 export type RentalSettings = {
-  enabled: boolean; intro: string; openFrom: string; openTo: string; minHoursAhead: number; maxDaysAhead: number; packages: RentalPackage[];
+  enabled: boolean; intro: string; openFrom: string; openTo: string; minHoursAhead: number; maxDaysAhead: number;
+  // 0073: klucz '1'..'7' (ISO: poniedziałek = 1); brak klucza = godziny ogólne openFrom–openTo, null = dzień bez wynajmu
+  hoursByDay: Record<string, DayHours>;
+  packages: RentalPackage[];
 };
 export type QuoteItem = {
   key: string; name: string; base: number; hours: number; extraPeople: number; freePeople: number; extraPrice: number;
@@ -47,7 +52,7 @@ export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłącz
 export const DEFAULT_RENTAL: RentalSettings = {
   enabled: true,
   intro: 'Sauna tylko dla Twojej grupy — urodziny, wieczór panieński, spotkanie z przyjaciółmi. Wybierz, co chcesz wynająć, policz cenę i wyślij prośbę o termin. Potwierdzimy go telefonicznie albo w aplikacji.',
-  openFrom: '10:00', openTo: '23:00', minHoursAhead: 24, maxDaysAhead: 180,
+  openFrom: '10:00', openTo: '23:00', minHoursAhead: 24, maxDaysAhead: 180, hoursByDay: {},
   packages: [
     { key: 'dry', name: 'Duża sauna sucha', description: 'Rozpalona specjalnie dla Was. Witki zawsze gratis.', visible: true, price: 240, hours: 3,
       includedPeople: 4, extraPerson: 60, freeEvery: 11, maxPeople: 15, whisks: 'free', whiskSetPrice: 0, whiskSetCount: 2, whiskExtra: 0, fullPeople: null, fullHours: null },
@@ -62,6 +67,60 @@ export const DEFAULT_RENTAL: RentalSettings = {
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 const zl = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} zł`;
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
+const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// HH:MM 00:00–23:59 plus 24:00 (midnight as the end of the day); '24:30' is not a time and PostgreSQL rejects it
+const HM = /^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+const isHM = (v: unknown): v is string => typeof v === 'string' && HM.test(v);
+
+// ---------- dni tygodnia (0073) ----------
+// Jak w bazie (to_char(date, 'ID')): poniedziałek = '1' … niedziela = '7'.
+export const WEEKDAYS: { key: string; name: string; short: string }[] = [
+  { key: '1', name: 'poniedziałek', short: 'pon' }, { key: '2', name: 'wtorek', short: 'wt' }, { key: '3', name: 'środa', short: 'śr' },
+  { key: '4', name: 'czwartek', short: 'czw' }, { key: '5', name: 'piątek', short: 'pt' }, { key: '6', name: 'sobota', short: 'sob' },
+  { key: '7', name: 'niedziela', short: 'nd' },
+];
+// „w sobotę”, „we wtorek” — do zdania o godzinach danego dnia
+const WEEKDAY_IN: Record<string, string> = {
+  '1': 'w poniedziałek', '2': 'we wtorek', '3': 'w środę', '4': 'w czwartek', '5': 'w piątek', '6': 'w sobotę', '7': 'w niedzielę',
+};
+/** Dzień tygodnia ISO ('1' = poniedziałek … '7' = niedziela) dla daty RRRR-MM-DD. Liczony w UTC z samych cyfr daty — bez przesunięć strefy telefonu. */
+export function isoWeekday(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return String(dow === 0 ? 7 : dow);
+}
+const dayEntry = (s: RentalSettings, key: string): DayHours | undefined => (s.hoursByDay ? s.hoursByDay[key] : undefined);
+/** Godziny wynajmu w dniu RRRR-MM-DD: własne dla tego dnia tygodnia, ogólne, gdy dzień ich nie ma; null = tego dnia nie wynajmujemy. */
+export function hoursFor(s: RentalSettings, date: string): DayHours {
+  const h = dayEntry(s, isoWeekday(date));
+  return h === undefined ? [s.openFrom, s.openTo] : h;
+}
+/** Opis dnia w Panelu: „12:00–20:00”, „nie wynajmujemy” albo „jak ogólne (10:00–23:00)”. */
+export function dayHoursLabel(s: RentalSettings, key: string): string {
+  const h = dayEntry(s, key);
+  if (h === undefined) return `jak ogólne (${s.openFrom}–${s.openTo})`;
+  return h === null ? 'nie wynajmujemy' : `${h[0]}–${h[1]}`;
+}
+/** Zdanie pod kalendarzem klienta, tylko gdy dzień różni się od godzin ogólnych: „Wynajem w sobotę: 12:00–20:00” / „W niedzielę nie wynajmujemy.”; null = jak ogólne. */
+export function rentalDayNote(s: RentalSettings, date: string): string | null {
+  const key = isoWeekday(date);
+  const h = dayEntry(s, key);
+  if (h === undefined) return null;
+  const when = WEEKDAY_IN[key];
+  return h === null ? `${when[0].toUpperCase()}${when.slice(1)} nie wynajmujemy.` : `Wynajem ${when}: ${h[0]}–${h[1]}`;
+}
+/** Po zmianie godzin ogólnych: własne godziny dni przycięte do nowych granic (zapis w bazie tego wymaga);
+ *  dzień, który w ogóle się w nich nie mieści, wraca do godzin ogólnych. Dni bez wynajmu (null) zostają. */
+export function clampHoursByDay(hb: Record<string, DayHours>, openFrom: string, openTo: string): Record<string, DayHours> {
+  const out: Record<string, DayHours> = {};
+  for (const [k, h] of Object.entries(hb)) {
+    if (h === null) { out[k] = null; continue; }
+    const from = Math.max(toMin(h[0]), toMin(openFrom)), to = Math.min(toMin(h[1]), toMin(openTo));
+    if (from < to) out[k] = [toHHMM(from), toHHMM(to)];
+  }
+  return out;
+}
 
 // Kalkulator — dokładnie jak rental_quote w bazie (te same komunikaty błędów).
 export function quote(s: RentalSettings, keys: string[], people: number, whisks: number): Quote {
@@ -115,11 +174,13 @@ export function itemLine(i: QuoteItem, s: RentalSettings): string {
   return `${i.name} · ${i.hours} h: ${bits.join(' + ')}${bits.length > 1 ? ` = ${zl(i.price)}` : ''}${tail ? ` (${tail})` : ''}`;
 }
 
-// Godziny początku: co godzinę od openFrom, tak żeby wynajem skończył się do openTo.
-export function startTimes(s: RentalSettings, hours: number): string[] {
-  const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m || 0); };
+// Godziny początku: co godzinę od początku godzin wynajmu, tak żeby wynajem skończył się do ich końca.
+// Z datą (RRRR-MM-DD) — godziny tego dnia tygodnia (hoursFor; dzień bez wynajmu = pusta lista); bez daty — godziny ogólne.
+export function startTimes(s: RentalSettings, hours: number, date?: string): string[] {
+  const range: DayHours = date ? hoursFor(s, date) : [s.openFrom, s.openTo];
+  if (!range) return [];
   const out: string[] = [];
-  for (let m = toMin(s.openFrom); m + hours * 60 <= toMin(s.openTo); m += 60) out.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  for (let m = toMin(range[0]); m + hours * 60 <= toMin(range[1]); m += 60) out.push(toHHMM(m));
   return out;
 }
 // Początek w danym dniu (czas telefonu — w Polsce = czas obiektu).
@@ -144,9 +205,22 @@ export const parsePackage = (r: Raw): RentalPackage => ({
   maxPeople: nn(r.maxPeople), whisks: r.whisks === 'free' || r.whisks === 'paid' ? r.whisks : 'none', whiskSetPrice: n(r.whiskSetPrice, 0),
   whiskSetCount: n(r.whiskSetCount, 2), whiskExtra: n(r.whiskExtra, 0), fullPeople: nn(r.fullPeople), fullHours: nn(r.fullHours),
 });
+// hoursByDay z bazy — ostrożnie: tylko klucze '1'..'7', wartość null albo dwie godziny „HH:MM” (od przed do); reszta pominięta = godziny ogólne.
+const parseHoursByDay = (v: unknown): Record<string, DayHours> => {
+  const out: Record<string, DayHours> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const w of WEEKDAYS) {
+    if (!(w.key in v)) continue;
+    const h = (v as Record<string, unknown>)[w.key];
+    if (h === null) out[w.key] = null;
+    else if (Array.isArray(h) && h.length === 2 && isHM(h[0]) && isHM(h[1]) && toMin(h[0]) < toMin(h[1])) out[w.key] = [h[0], h[1]];
+  }
+  return out;
+};
 export const parseSettings = (r: Raw | null | undefined): RentalSettings => ({
   enabled: r?.enabled !== false, intro: String(r?.intro ?? ''), openFrom: String(r?.openFrom ?? '10:00'), openTo: String(r?.openTo ?? '23:00'),
-  minHoursAhead: n(r?.minHoursAhead, 24), maxDaysAhead: n(r?.maxDaysAhead, 180), packages: ((r?.packages as Raw[]) ?? []).map(parsePackage),
+  minHoursAhead: n(r?.minHoursAhead, 24), maxDaysAhead: n(r?.maxDaysAhead, 180), hoursByDay: parseHoursByDay(r?.hoursByDay),
+  packages: ((r?.packages as Raw[]) ?? []).map(parsePackage),
 });
 const d = (v: unknown) => (v ? new Date(String(v)) : null);
 const parseMine = (r: Raw): MyRental => ({
@@ -184,6 +258,12 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
     if (!f.date || !f.time) throw new ApiError('Wybierz dzień i godzinę.');
     const q = quote(demoSettings, f.packages, f.people, f.whisks);
     const start = startOf(f.date, f.time), end = new Date(+start + q.hours * 3_600_000);
+    // godziny dnia tygodnia — jak rental_check_day_hours w bazie (0073)
+    const dayHours = hoursFor(demoSettings, f.date);
+    if (!dayHours) throw new ApiError('W tym dniu nie wynajmujemy sauny — wybierz inny dzień.');
+    if (toMin(f.time) < toMin(dayHours[0]) || toMin(f.time) + q.hours * 60 > toMin(dayHours[1])) {
+      throw new ApiError(`W tym dniu wynajem jest możliwy w godzinach ${dayHours[0]}–${dayHours[1]} — wybierz inną godzinę.`);
+    }
     if (overlaps(state.busy, start, end)) throw new ApiError('W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.');
     const id = `r-${Date.now().toString(36)}`;
     demoMine.unshift({ id, status: 'new', items: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })), quote: q.total, price: null,
@@ -224,7 +304,16 @@ export async function saveRentalAdmin(s: RentalSettings): Promise<RentalSettings
       if (!(p.hours >= 1) || p.hours > 12) throw new ApiError(`${p.name} — godziny: od 1 do 12.`);
     }
     if (s.openTo <= s.openFrom) throw new ApiError('Koniec godzin wynajmu musi być później niż początek.');
-    demoSettings = clone({ ...s, packages: s.packages.map((p, i) => ({ ...p, key: p.key || `p${i + 1}` })) });
+    // godziny na dni tygodnia — te same zasady i komunikaty co admin_save_rental_settings (0073)
+    for (const w of WEEKDAYS) {
+      const h = dayEntry(s, w.key);
+      if (h == null) continue;
+      if (!isHM(h[0]) || !isHM(h[1]) || toMin(h[0]) >= toMin(h[1])) throw new ApiError(`Godziny dla dnia „${w.name}” są nieprawidłowe.`);
+      if (toMin(h[0]) < toMin(s.openFrom) || toMin(h[1]) > toMin(s.openTo)) {
+        throw new ApiError(`Godziny dla dnia „${w.name}” muszą mieścić się w ogólnych godzinach wynajmu ${s.openFrom}–${s.openTo}.`);
+      }
+    }
+    demoSettings = clone({ ...s, hoursByDay: parseHoursByDay(s.hoursByDay), packages: s.packages.map((p, i) => ({ ...p, key: p.key || `p${i + 1}` })) });
   } else {
     await call('admin_save_rental_settings', { p: s });
   }

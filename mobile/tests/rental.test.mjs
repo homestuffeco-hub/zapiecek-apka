@@ -73,3 +73,51 @@ adm.packages[2].price = 350;
 await r.saveRentalAdmin(adm);
 assert.equal(r.getRentalState().settings.packages[2].price, 350);
 await assert.rejects(r.saveRentalAdmin({ ...adm, packages: [{ ...adm.packages[0], name: 'X' }] }), /od 2 do 60/); ok('17 cennik właściciela: zmiana ceny, walidacja');
+// godziny wynajmu na dni tygodnia (0073): klucz '1'..'7' = ISO, brak = ogólne, null = bez wynajmu
+{
+  assert.deepEqual(r.WEEKDAYS.map((w) => w.key), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.equal(r.WEEKDAYS[0].name, 'poniedziałek'); assert.equal(r.WEEKDAYS[6].name, 'niedziela'); assert.equal(r.WEEKDAYS[0].short, 'pon'); assert.equal(r.WEEKDAYS[6].short, 'nd');
+  assert.equal(r.isoWeekday('2026-12-21'), '1'); assert.equal(r.isoWeekday('2026-12-22'), '2'); assert.equal(r.isoWeekday('2026-12-26'), '6');
+  assert.equal(r.isoWeekday('2026-12-27'), '7'); assert.equal(r.isoWeekday('2027-01-01'), '5'); assert.equal(r.isoWeekday('2024-02-29'), '4');
+  ok('22 dzień tygodnia ISO: poniedziałek 1, niedziela 7, z samych cyfr daty');
+  const H = { ...S, hoursByDay: { '6': ['12:00', '20:00'], '7': null } };
+  assert.deepEqual(r.hoursFor(H, '2026-12-22'), ['10:00', '23:00']); // wtorek — bez klucza = ogólne
+  assert.deepEqual(r.hoursFor(H, '2026-12-26'), ['12:00', '20:00']); // sobota — własne
+  assert.equal(r.hoursFor(H, '2026-12-27'), null); // niedziela — nie wynajmujemy
+  assert.deepEqual(r.hoursFor(S, '2026-12-27'), ['10:00', '23:00']);
+  ok('23 godziny dnia: brak klucza = ogólne, własne, null = nie wynajmujemy');
+  const sat = r.startTimes(H, 3, '2026-12-26');
+  assert.equal(sat[0], '12:00'); assert.equal(sat.at(-1), '17:00'); assert.equal(sat.length, 6);
+  assert.deepEqual(r.startTimes(H, 3, '2026-12-27'), []);
+  assert.deepEqual(r.startTimes(H, 3, '2026-12-22'), r.startTimes(H, 3)); assert.equal(r.startTimes(H, 3).at(-1), '20:00'); assert.equal(r.startTimes(H, 3)[0], '10:00');
+  ok('24 godziny początku z datą: sobota 12:00–17:00, niedziela pusto, bez daty jak dotąd');
+  assert.equal(r.dayHoursLabel(H, '6'), '12:00–20:00'); assert.equal(r.dayHoursLabel(H, '7'), 'nie wynajmujemy'); assert.equal(r.dayHoursLabel(H, '1'), 'jak ogólne (10:00–23:00)');
+  assert.equal(r.rentalDayNote(H, '2026-12-26'), 'Wynajem w sobotę: 12:00–20:00'); assert.equal(r.rentalDayNote(H, '2026-12-27'), 'W niedzielę nie wynajmujemy.');
+  assert.equal(r.rentalDayNote(H, '2026-12-22'), null); assert.equal(r.rentalDayNote({ ...S, hoursByDay: { '2': ['11:00', '20:00'] } }, '2026-12-22'), 'Wynajem we wtorek: 11:00–20:00');
+  ok('25 opisy: Panel („jak ogólne”, „nie wynajmujemy”) i zdanie dla klienta („we wtorek”, „w sobotę”)');
+  const parsed = r.parseSettings({ hoursByDay: { '1': ['12:00', '20:00'], '2': null, '3': ['12:00'], '4': 'x', '5': ['25:00', '20:00'], '6': [12, 20], '7': ['20:00', '12:00'], '8': ['10:00', '12:00'] } });
+  assert.deepEqual(parsed.hoursByDay, { '1': ['12:00', '20:00'], '2': null });
+  assert.deepEqual(r.parseSettings({}).hoursByDay, {}); assert.deepEqual(r.parseSettings({ hoursByDay: [1, 2] }).hoursByDay, {}); assert.deepEqual(r.parseSettings(null).hoursByDay, {});
+  assert.deepEqual(r.DEFAULT_RENTAL.hoursByDay, {});
+  // 24:00 = północ jako koniec dnia wolno; 24:30 ani 24:00 jako początek to nie godzina (baza by odrzuciła)
+  assert.deepEqual(r.parseSettings({ hoursByDay: { '1': ['10:00', '24:00'], '2': ['10:00', '24:30'], '3': ['24:00', '24:00'], '4': ['23:59', '24:00'] } }).hoursByDay,
+    { '1': ['10:00', '24:00'], '4': ['23:59', '24:00'] });
+  ok('26 odczyt z bazy: zepsute wartości pominięte (= godziny ogólne), brak = puste');
+  assert.deepEqual(r.clampHoursByDay({ '1': ['09:00', '21:00'], '2': ['12:00', '23:30'], '3': null, '4': ['06:00', '09:30'], '5': ['12:00', '20:00'] }, '10:00', '23:00'),
+    { '1': ['10:00', '21:00'], '2': ['12:00', '23:00'], '3': null, '5': ['12:00', '20:00'] });
+  assert.deepEqual(r.clampHoursByDay({}, '10:00', '23:00'), {});
+  ok('27 zmiana godzin ogólnych przycina dni; dzień całkiem poza nimi wraca do ogólnych, dzień bez wynajmu zostaje');
+  // zapis właściciela i prośba klienta w trybie przykładowym — te same komunikaty co baza (admin_save_rental_settings, rental_check_day_hours)
+  const adm2 = await r.loadRentalAdmin();
+  await assert.rejects(r.saveRentalAdmin({ ...adm2, hoursByDay: { '6': ['09:00', '20:00'] } }), /Godziny dla dnia „sobota” muszą mieścić się w ogólnych godzinach wynajmu 10:00–23:00\./);
+  await assert.rejects(r.saveRentalAdmin({ ...adm2, hoursByDay: { '3': ['20:00', '12:00'] } }), /Godziny dla dnia „środa” są nieprawidłowe/);
+  await r.saveRentalAdmin({ ...adm2, hoursByDay: { '6': ['12:00', '20:00'], '7': null } });
+  assert.deepEqual(r.getRentalState().settings.hoursByDay, { '6': ['12:00', '20:00'], '7': null });
+  assert.deepEqual((await r.loadRentalAdmin()).hoursByDay, { '6': ['12:00', '20:00'], '7': null });
+  const ask = (date, time) => r.submitRental({ packages: ['jacuzzi'], people: 2, whisks: 0, date, time, name: 'Ala', phone: '600700800', email: '', message: '' });
+  await assert.rejects(ask('2027-02-07', '12:00'), /nie wynajmujemy/); // niedziela
+  await assert.rejects(ask('2027-02-06', '10:00'), /12:00–20:00/); // sobota przed otwarciem
+  await assert.rejects(ask('2027-02-06', '18:00'), /12:00–20:00/); // sobota: 3 h skończyłyby się po 20:00
+  assert.equal((await ask('2027-02-06', '12:00')).total, 350); // sobota w godzinach (jacuzzi po zmianie ceny w teście 17)
+  ok('28 godziny na dni: walidacja zapisu jak w bazie, klient widzi je od razu, prośba poza godzinami dnia odrzucona');
+}

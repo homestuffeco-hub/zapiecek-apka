@@ -20,6 +20,8 @@ import { useWallet } from '@/src/loyalty';
 import { WalletCard } from '@/src/loyalty-ui';
 import { BrandBanner, BrandHero } from '@/src/brand-ui';
 import { routeOn, textOf, useConfig } from '@/src/app-config';
+import { nearestClosure, useClosures } from '@/src/closures';
+import { ClosureBanner } from '@/src/closure-ui';
 
 const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
@@ -56,6 +58,8 @@ export default function StartScreen() {
   const cfg = useConfig();
   const f = cfg.features;
   const T = (key: string) => textOf(cfg, key);
+  // zamknięcia i święta (0073): trwające albo najbliższe w 14 dniach — komunikat zaraz pod powitaniem
+  const closing = nearestClosure(useClosures(), 'any', new Date(), 14);
   // wejście na ekran: świeży układ od właściciela
   useFocusEffect(useCallback(() => { loadHomeLayout(); reloadPromotions(); }, []));
 
@@ -185,6 +189,7 @@ export default function StartScreen() {
             </Pressable>
           ) : null}
         </View>
+        {closing ? <ClosureBanner closure={closing} /> : null}
 
         {session.error && session.mode !== 'demo' ? (
           <Card style={{ borderColor: C.danger }}>

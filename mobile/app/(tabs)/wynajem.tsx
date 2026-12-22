@@ -7,11 +7,13 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDays } from '@/src/clock';
+import { closureOn, nearestClosure, useClosures } from '@/src/closures';
+import { ClosureBanner } from '@/src/closure-ui';
 import { plural } from '@/src/plural';
 import { isoDate, timeRange } from '@/src/slots';
 import {
-  activeRentals, cancelMyRental, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalLabel, startOf, startTimes, submitRental, useRental,
-  type Quote,
+  activeRentals, cancelMyRental, hoursFor, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalDayNote, rentalLabel, startOf, startTimes,
+  submitRental, useRental, type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
@@ -30,6 +32,9 @@ function PrivateSaunaBody() {
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   const { settings, busy, mine } = useRental();
+  // zamknięcia i święta (0073): sauna albo cały obiekt — komunikat pod opisem, dni „zamknięte” w kalendarzu bez godzin
+  const closures = useClosures();
+  const closing = nearestClosure(closures, 'sauna', new Date(), 14);
   const DAYS = useDays(60);
   const [keys, setKeys] = useState<string[]>([]);
   const [people, setPeople] = useState(4);
@@ -58,13 +63,18 @@ function PrivateSaunaBody() {
   const paidWhisks = shown.find((p) => keys.includes(p.key) && p.whisks === 'paid') ?? null;
   const whisksFree = q?.items.some((i) => i.key === paidWhisks?.key && i.whisksFree) ?? false;
   const earliest = Date.now() + (settings?.minHoursAhead ?? 24) * 3_600_000;
-  const timesFor = useCallback((date: string) => (settings ? startTimes(settings, hours).filter((t) => {
+  // godziny początku tego dnia: wg godzin dnia tygodnia (Panel → Sauna na wyłączność), bez dni zamkniętych, zajętych i za blisko „teraz”
+  const timesFor = useCallback((date: string) => (settings && !closureOn(closures, date, 'sauna') ? startTimes(settings, hours, date).filter((t) => {
     const a = startOf(date, t), b = new Date(+a + hours * 3_600_000);
     return +a >= earliest && !overlaps(busy, a, b);
-  }) : []), [settings, hours, busy, earliest]);
+  }) : []), [settings, hours, busy, earliest, closures]);
   const firstDay = useMemo(() => DAYS.find((d) => timesFor(isoDate(d.date)).length > 0) ?? DAYS[0], [DAYS, timesFor]);
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? firstDay;
-  const times = timesFor(isoDate(day.date));
+  const dayIso = isoDate(day.date);
+  const times = timesFor(dayIso);
+  const dayClosure = closureOn(closures, dayIso, 'sauna');
+  const dayOff = !!settings && hoursFor(settings, dayIso) === null; // tego dnia tygodnia nie wynajmujemy
+  const dayNote = settings ? rentalDayNote(settings, dayIso) : null; // „Wynajem w sobotę: 12:00–20:00” tylko, gdy dzień różni się od ogólnych
   const chosen = time && times.includes(time) ? time : null;
   const start = chosen ? startOf(isoDate(day.date), chosen) : null;
   const end = start ? new Date(+start + hours * 3_600_000) : null;
@@ -107,6 +117,7 @@ function PrivateSaunaBody() {
         ) : (
           <>
             <Text style={st.muted}>{settings.intro}</Text>
+            {closing ? <ClosureBanner closure={closing} /> : null}
 
             <SectionTitle>1. Co wynajmujesz</SectionTitle>
             {shown.map((p) => {
@@ -141,21 +152,25 @@ function PrivateSaunaBody() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {DAYS.map((d) => {
                 const on = d.key === day.key;
-                const none = timesFor(isoDate(d.date)).length === 0;
+                const iso = isoDate(d.date);
+                const none = timesFor(iso).length === 0;
+                // dlaczego nie da się wybrać: zamknięcie (święta), dzień tygodnia bez wynajmu, brak wolnych godzin
+                const tag = closureOn(closures, iso, 'sauna') ? 'zamknięte' : hoursFor(settings, iso) === null ? 'nieczynne' : none ? 'zajęte' : null;
                 return (
-                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}`} accessibilityState={{ selected: on, disabled: none }}
+                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}${tag ? `, ${tag}` : ''}`} accessibilityState={{ selected: on, disabled: none }}
                     disabled={none} onPress={() => { setDayKey(d.key); setTime(null); }}
                     style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: none ? 0.35 : 1 }}>
                     <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                     <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
-                    <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{none ? 'zajęte' : d.mon}</Text>
+                    <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{tag ?? d.mon}</Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
-            {times.length ? (
+            {dayNote ? <Text style={st.muted}>{dayNote}</Text> : null}
+            {dayClosure ? <ClosureBanner closure={dayClosure} /> : times.length ? (
               <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
-            ) : <Text style={st.muted}>Tego dnia nie ma już wolnych godzin — wybierz inny dzień.</Text>}
+            ) : <Text style={st.muted}>{dayOff ? 'Wybierz inny dzień.' : 'Tego dnia nie ma już wolnych godzin — wybierz inny dzień.'}</Text>}
             <Text style={st.muted}>Czas wynajmu: {hours} h. W godzinach wydarzeń wynajem jest niedostępny.</Text>
 
             <SectionTitle>4. Cena</SectionTitle>
