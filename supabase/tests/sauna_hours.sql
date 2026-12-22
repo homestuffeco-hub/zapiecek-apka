@@ -157,6 +157,23 @@ select admin_add_guest(null, :'sat'::date + 7, 2, 'Jan Telefon', '600100200') is
 select admin_add_rental(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'name', 'Grupa Przed', 'phone', '600100200',
   'start', pg_temp.at(:'sat'::date + 7, '16:00'), 'end', pg_temp.at(:'sat'::date + 7, '19:00'))) is not null as x \gset
 select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date)', :'sat'::date + 7), 'W godzinach 16:00–19:00 sauna jest wynajęta', 'powrót do zwykłych godzin też nie nałoży gości na wynajem');
+-- 0080: zapis zwykłego tygodnia pilnuje tego samego, także w dniu z ręcznym limitem
+select admin_add_guest(null, :'sat'::date + 21, 2, 'Jan Telefon', '600100200') is not null as x \gset
+select admin_set_sauna_evening(:'sat'::date + 28, true, 30) is not null as x \gset
+select admin_add_guest(null, :'sat'::date + 28, 3, 'Jan Telefon', '600100200') is not null as x \gset
+select admin_add_rental(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'name', 'Grupa Tydzień', 'phone', '600100200',
+  'start', pg_temp.at(:'sat'::date + 21, '10:00'), 'end', pg_temp.at(:'sat'::date + 21, '13:00'))) is not null as x \gset
+select admin_add_rental(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'name', 'Grupa Limit', 'phone', '600100200',
+  'start', pg_temp.at(:'sat'::date + 28, '10:00'), 'end', pg_temp.at(:'sat'::date + 28, '13:00'))) is not null as x \gset
+select pg_temp.expect_error($q$select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["10:00", "24:00"]}}')$q$,
+  to_char(:'sat'::date + 21, 'DD.MM') || ' w godzinach 10:00–13:00 sauna jest wynajęta na wyłączność, a zapisanych jest już 2 os.', 'zwykły tydzień nie nałoży gości na wynajem');
+select pg_temp.check(t_hours(:'sat'::date + 21) = '16:00–00:00' and app_sauna_evenings()->'hours'->'6' = '["16:00", "24:00"]', 'po odmowie dzień i zwykły tydzień bez zmian');
+select admin_set_sauna_hours(:'sat'::date + 21, '16:00', '24:00') is not null as x \gset
+select pg_temp.expect_error($q$select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["10:00", "24:00"]}}')$q$,
+  'zapisanych jest już 3 os.', 'dzień z ręcznym limitem też jest pilnowany');
+select admin_set_sauna_hours(:'sat'::date + 28, '16:00', '24:00') is not null as x \gset
+select pg_temp.check(t_state($q$select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["10:00", "24:00"]}}')$q$) = 'bez błędu'
+  and t_hours(:'sat'::date + 21) = '16:00–00:00' and t_hours(:'sat'::date + 35) = '10:00–00:00', 'po ustawieniu własnych godzin tych dni zapis tygodnia przechodzi');
 -- dzień zamknięty w tygodniu (środa): własne godziny go otwierają, powrót zamyka
 select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["16:00", "24:00"]}}') is not null as x \gset
 select pg_temp.check(pg_temp.ev(:'sat'::date + 4)->>'status' = 'closed', 'środa zamknięta w zwykłym tygodniu');
