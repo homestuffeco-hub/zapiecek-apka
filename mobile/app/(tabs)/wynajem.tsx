@@ -7,10 +7,11 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDays } from '@/src/clock';
-import { closureOn, nearestClosure, useClosures } from '@/src/closures';
+import { closureOn, nearestClosure, useClosures, warsawDay } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
 import { plural } from '@/src/plural';
-import { isoDate, timeRange } from '@/src/slots';
+import { hoursText } from '@/src/sauna';
+import { dayOf, isoDate } from '@/src/slots';
 import {
   activeRentals, cancelMyRental, freeTimes, hoursFor, itemLine, loadMyRentals, loadRental, packageSummary, quote, rentalDayNote, rentalLabel, startOf,
   submitRental, useRental, type Quote,
@@ -21,6 +22,8 @@ import { Button, Card, Chip, confirmAsk, Counter, notify, SectionTitle, st, Text
 
 const zl = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} zł`;
 const plDay = (d: Date) => d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
+// Dzień i godziny w czasie polskim, jak na liście godzin — także na telefonie w innej strefie.
+const when = (start: Date, end: Date) => `${plDay(dayOf(warsawDay(start)).date)}, ${hoursText({ start, end })}`;
 
 export default function PrivateSaunaScreen() {
   // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast cennika, także z linku i powiadomienia
@@ -98,7 +101,7 @@ function PrivateSaunaBody() {
     try {
       const r = await submitRental({ packages: keys, people, whisks: whisksFree ? 0 : whisks, date: isoDate(day.date), time: chosen, name: contactName,
         phone, email: s.me?.email ?? '', message });
-      notify('Prośba wysłana 🔥', `${plDay(day.date)}, ${timeRange(start!, end!)} · ${zl(r.total)}\nPotwierdzimy termin telefonicznie albo w aplikacji — zobaczysz to w „Moich prośbach”.`);
+      notify('Prośba wysłana 🔥', `${when(start!, end!)} · ${zl(r.total)}\nPotwierdzimy termin telefonicznie albo w aplikacji — zobaczysz to w „Moich prośbach”.`);
       setKeys([]); setTime(null); setMessage('');
     } catch (e) {
       notify('Nie udało się wysłać', (e as Error).message);
@@ -178,7 +181,7 @@ function PrivateSaunaBody() {
                 <>
                   {q.items.map((i) => <Text key={i.key} style={st.body}>{itemLine(i, settings)}</Text>)}
                   <Text style={{ color: C.accent, fontSize: 24, fontWeight: '800' }}>Razem: {zl(q.total)}</Text>
-                  <Text style={st.muted}>{people} {plural(people, 'osoba', 'osoby', 'osób')} · {q.hours} h{start && end ? ` · ${plDay(day.date)}, ${timeRange(start, end)}` : ''} · płatność na miejscu</Text>
+                  <Text style={st.muted}>{people} {plural(people, 'osoba', 'osoby', 'osób')} · {q.hours} h{start && end ? ` · ${when(start, end)}` : ''} · płatność na miejscu</Text>
                 </>
               ) : <Text style={st.muted}>{qError ?? 'Zaznacz, co chcesz wynająć — cena policzy się sama.'}</Text>}
             </Card>
@@ -207,7 +210,7 @@ function PrivateSaunaBody() {
               <Card key={r.id} style={r.status === 'accepted' ? { borderColor: C.accent } : undefined}>
                 <Text style={[st.body, { fontWeight: '800', color: r.status === 'accepted' ? C.accent : C.text }]}>{rentalLabel(r)}</Text>
                 <Text style={st.body}>{r.items.map((i) => i.name).join(' + ')}</Text>
-                <Text style={st.muted}>{r.start && r.end ? `${plDay(r.start)}, ${timeRange(r.start, r.end)}` : ''}{r.people ? ` · ${r.people} os.` : ''} · {zl(r.price ?? r.quote ?? 0)}</Text>
+                <Text style={st.muted}>{r.start && r.end ? when(r.start, r.end) : ''}{r.people ? ` · ${r.people} os.` : ''} · {zl(r.price ?? r.quote ?? 0)}</Text>
                 {r.status === 'new' || r.status === 'offer_sent' ? (
                   <TextLink label="Wycofaj prośbę" onPress={() => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj',
                     () => cancelMyRental(r.id).catch((e) => notify('Nie udało się', (e as Error).message)))} />

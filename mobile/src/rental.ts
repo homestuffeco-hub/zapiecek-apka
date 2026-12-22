@@ -2,10 +2,10 @@
 // „Moje prośby”, cennik właściciela. Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { warsawAt, warsawDay, warsawHM } from './closures';
 import { demoAddInquiry } from './owner';
 import { plural } from './plural';
 import { demoOpenHours, getSaunaState, hoursText, reloadEvents, type Raw } from './sauna';
-import { isoDate } from './slots';
 
 export type WhiskMode = 'none' | 'free' | 'paid';
 export type RentalPackage = {
@@ -13,6 +13,8 @@ export type RentalPackage = {
   includedPeople: number | null; extraPerson: number; freeEvery: number | null; maxPeople: number | null;
   whisks: WhiskMode; whiskSetPrice: number; whiskSetCount: number; whiskExtra: number; fullPeople: number | null; fullHours: number | null;
 };
+/** Najpóźniejszy koniec godzin wynajmu w Panelu (minuty od północy): 24:00, czyli do północy. */
+export const RENTAL_END_MAX = 24 * 60;
 /** Godziny jednego dnia tygodnia: ["HH:MM", "HH:MM"] albo null = tego dnia nie wynajmujemy. */
 export type DayHours = [string, string] | null;
 export type RentalSettings = {
@@ -184,8 +186,8 @@ export function startTimes(s: RentalSettings, hours: number, date?: string): str
   for (let m = toMin(range[0]); m + hours * 60 <= toMin(range[1]); m += 60) out.push(toHHMM(m));
   return out;
 }
-// Początek w danym dniu (czas telefonu — w Polsce = czas obiektu).
-export const startOf = (date: string, time: string) => { const [y, mo, d] = date.split('-').map(Number); const [h, m] = time.split(':').map(Number); return new Date(y, mo - 1, d, h, m); };
+// Początek w danym dniu w czasie polskim, także na telefonie w innej strefie (0083); „24:00” = północ na końcu dnia.
+export const startOf = warsawAt;
 type Span = { start: Date; end: Date };
 export const overlaps = (busy: Span[], start: Date, end: Date) => busy.some((b) => +b.start < +end && +start < +b.end);
 /** Zajęte odcinki zahaczające o ten dzień: noce poza godzinami pracy (0075) to ok. 180 odcinków, a kalendarz liczy każdy dzień osobno. */
@@ -199,7 +201,7 @@ export function freeTimes(s: RentalSettings, hours: number, date: string, busy: 
   const range = hoursFor(s, date);
   if (!range) return [];
   const taken = busyOn(busy, date), midnight = +startOf(date, '00:00');
-  const opens = taken.filter((b) => +b.start <= midnight && isoDate(b.end) === date).map((b) => b.end.getHours() * 60 + b.end.getMinutes())
+  const opens = taken.filter((b) => +b.start <= midnight && warsawDay(b.end) === date).map((b) => toMin(warsawHM(b.end)))
     .filter((m) => m >= toMin(range[0]) && m + hours * 60 <= toMin(range[1])).map(toHHMM);
   return [...new Set([...startTimes(s, hours, date), ...opens])].sort().filter((t) => {
     const a = startOf(date, t);
@@ -256,8 +258,8 @@ let demoSeq = 0;
 
 // Czas poza godzinami pracy sauny na najbliższe dni — w bazie liczy to app_rental (0075).
 function demoOffHours(days = 62): Span[] {
-  const t = new Date();
-  return Array.from({ length: days }, (_, i) => isoDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i))).flatMap((day) => {
+  const noon = +startOf(warsawDay(new Date()), '12:00'); // południe: zmiana czasu nie przesunie dnia
+  return Array.from({ length: days }, (_, i) => warsawDay(new Date(noon + i * 86_400_000))).flatMap((day) => {
     const from = startOf(day, '00:00'), to = startOf(day, '24:00'), open = demoOpenHours(day);
     return open ? [{ start: from, end: open.start }, { start: open.end, end: to }].filter((x) => +x.start < +x.end) : [{ start: from, end: to }];
   });

@@ -1,6 +1,7 @@
 // node --experimental-strip-types --import ./tests/register.mjs tests/rules.test.mjs
 // Zasady rezerwacji (0072, edycja na maxa, partia 4): limity właściciela jako pola, własne zasady masażysty w wolnych godzinach.
 import assert from 'node:assert/strict';
+import * as mr from '../src/massage-rules.ts';
 import { OLD_RULES, leadFor, readRules } from '../src/massage-rules.ts';
 import { freeSlots } from '../src/slots.ts';
 import { describeTimeOff, fmtPlDate, parsePlDate, timeOffRange, wholeDays } from '../src/time-off.ts';
@@ -62,6 +63,33 @@ t('limit wizyt dziennie: po komplecie osoba znika z tego dnia', () => {
   assert.equal(offDay.length, 8, 'wizyta innego dnia nie liczy się do limitu');
 });
 
+t('ile dni pokazać: tyle, na ile pozwala właściciel, ale nie więcej, niż baza odda naraz', () => {
+  assert.equal(mr.daysShown({ ...OLD_RULES, maxAheadDays: 7 }), 8, 'dziś + 7 dni');
+  assert.equal(mr.daysShown({ ...OLD_RULES, maxAheadDays: 30 }), 31);
+  assert.equal(mr.daysShown(OLD_RULES), 61, 'pół roku: dwa miesiące, bo baza oddaje najwyżej 62 dni');
+  assert.ok(mr.daysShown(OLD_RULES) < mr.DAYS_FETCHED && mr.DAYS_FETCHED <= 62);
+});
+t('ostatni dzień: godziny dalej niż „tyle dni naprzód” znikają (baza też je odrzuca)', () => {
+  assert.deepEqual(freeSlots({ ...base, therapists: [ania], maxAheadDays: 1 }).map((s) => s.time), ['10:00', '11:00', '12:00'], 'teraz jest 12:00, limit 1 dzień');
+  assert.equal(freeSlots({ ...base, therapists: [ania], maxAheadDays: 2 }).length, 8);
+});
+t('kto masuje: „Dowolna osoba” tylko, gdy właściciel na to pozwala', () => {
+  assert.equal(mr.whoFor(null, ['ania', 'darek'], true), 'any');
+  assert.equal(mr.whoFor('darek', ['ania', 'darek'], true), 'darek');
+  assert.equal(mr.whoFor('darek', ['ania'], true), 'any', 'wybrana osoba nie robi tego masażu');
+  assert.equal(mr.whoFor(null, ['ania', 'darek'], false), 'ania', 'wyłączone: pierwsza osoba, która robi ten masaż');
+  assert.equal(mr.whoFor('darek', ['ania', 'darek'], false), 'darek');
+  assert.equal(mr.whoFor('darek', ['ania'], false), 'ania', 'po zmianie masażu nie wraca „Dowolna osoba”');
+  assert.equal(mr.whoFor('any', ['ania'], false), 'ania');
+  assert.equal(mr.whoFor(null, [], false), null, 'nikt nie robi tego masażu');
+});
+t('promocja bez wskazanej osoby: przy wyłączonej „Dowolnej osobie” klient wybiera sam', () => {
+  assert.equal(mr.pickedWho(null, ['ania', 'darek'], true), 'any');
+  assert.equal(mr.pickedWho(null, ['ania', 'darek'], false), null, 'nic nie zaznaczone');
+  assert.equal(mr.pickedWho('any', ['ania', 'darek'], false), null, 'wyłączone w trakcie: wybór od nowa');
+  assert.equal(mr.pickedWho('ania', ['ania', 'darek'], false), 'ania');
+});
+
 t('daty wolnego po polsku: różne zapisy, niepoprawne odrzucone', () => {
   assert.equal(fmtPlDate(parsePlDate('24.12.2026')), '24.12.2026');
   assert.equal(fmtPlDate(parsePlDate('1-2-2027')), '01.02.2027');
@@ -83,6 +111,29 @@ t('formularz od–do: puste „do” = jeden dzień, błędy po polsku, limit 92
   assert.ok('error' in timeOffRange('26.12.2026', '24.12.2026'));
   assert.ok('error' in timeOffRange('01.01.2027', '01.06.2027'));
   assert.ok('start' in timeOffRange('01.01.2027', '31.03.2027'));
+});
+
+t('do kiedy klient sam odwoła: okno masażu obejmuje też saunę i wydarzenie z tego samego pakietu (0083)', () => {
+  const on = { ...OLD_RULES, cancelEnforce: true, cancelHours: 24 }, off = { ...OLD_RULES, cancelHours: 24 };
+  const until = (b, r) => mr.cancelUntil(b, r)?.toISOString() ?? null;
+  const massage = { kind: 'masaz', start: '2027-01-10T15:00:00Z', end: '2027-01-10T16:00:00Z' };
+  const evening = { kind: 'sauna', start: '2027-01-10T16:00:00Z', end: '2027-01-10T22:00:00Z' };
+  const event = { kind: 'wydarzenie', start: '2027-01-12T18:00:00Z', end: '2027-01-12T22:00:00Z' };
+  // bez pilnowania okna i osobne rezerwacje: jak dotąd
+  assert.equal(until(massage, off), '2027-01-10T15:00:00.000Z');
+  assert.equal(until(massage, on), '2027-01-09T15:00:00.000Z');
+  assert.equal(until(evening, on), '2027-01-10T20:00:00.000Z', 'zapisy zamykają się 2 h przed końcem');
+  assert.equal(until(event, on), '2027-01-12T18:00:00.000Z');
+  assert.equal(until({ kind: 'masaz', start: null, end: null }, on), null);
+  // pakiet: masaż jest w drugiej części
+  const packageMassageStart = '2027-01-10T15:00:00Z';
+  assert.equal(until({ ...evening, packageMassageStart }, on), '2027-01-09T15:00:00.000Z');
+  assert.equal(until({ ...event, packageMassageStart }, on), '2027-01-09T15:00:00.000Z');
+  assert.equal(until({ ...evening, packageMassageStart }, off), '2027-01-10T20:00:00.000Z');
+  assert.equal(until({ ...evening, packageMassageStart }, { ...on, cancelHours: null }), '2027-01-10T20:00:00.000Z');
+  // masaż kilka dni po wydarzeniu: liczy się wcześniejszy termin; stara baza nie podaje klucza albo daje null
+  assert.equal(until({ ...event, packageMassageStart: '2027-01-20T15:00:00Z' }, on), '2027-01-12T18:00:00.000Z');
+  assert.equal(until({ ...massage, packageMassageStart: null }, on), '2027-01-09T15:00:00.000Z');
 });
 
 console.log(`${ok}/${ok} OK`);

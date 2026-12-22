@@ -2,8 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
-import { plural } from '@/src/plural';
-import { endHM, hoursError, hoursText, reloadSauna, saunaAdmin, useSauna, type Evening, type Hours, type Sauna, type WeekHours } from '@/src/sauna';
+import { endHM, hoursError, hoursText, reloadSauna, saunaAdmin, useSauna, weekSavedText, type Evening, type Hours, type Sauna, type WeekHours } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
 import { dayLabel, dayOf } from '@/src/slots';
 import { notify } from '@/src/ui';
@@ -76,10 +75,7 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
     setHours(clean); // przed wysłaniem: zmiany zrobione w trakcie zapisu zostają w formularzu
     setSaving(true);
     try {
-      const kept = await saunaAdmin.saveSettings({ hours: clean });
-      notify('Zapisano', kept
-        ? `${kept} ${plural(kept, 'dzień', 'dni', 'dni')} z zapisanymi gośćmi ${plural(kept, 'zostaje otwarty', 'zostają otwarte', 'zostaje otwartych')}. Żeby zamknąć, najpierw odwołaj rezerwacje.`
-        : 'Dni z własnymi godzinami i potwierdzone wynajmy zostają bez zmian.');
+      notify('Zapisano', weekSavedText(await saunaAdmin.saveSettings({ hours: clean })));
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {

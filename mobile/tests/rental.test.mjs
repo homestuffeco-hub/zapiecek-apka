@@ -169,3 +169,41 @@ const week = (h) => Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((
   assert.equal((await ask('2027-02-06', '12:00')).total, 350); // sobota w godzinach (jacuzzi po zmianie ceny w teście 17)
   ok('28 godziny na dni: walidacja zapisu jak w bazie, klient widzi je od razu, prośba poza godzinami dnia odrzucona');
 }
+// telefon w innej strefie (0083): godziny wynajmu, zajęte terminy i prośba zawsze w czasie polskim
+{
+  const tz = process.env.TZ;
+  const span = (a, b) => ({ start: new Date(a), end: new Date(b) });
+  // 28.12.2026 w Polsce: sauna czynna 17:00–23:00 (reszta dnia zajęta), wydarzenie 20:00–23:00
+  const taken = [span('2026-12-27T23:00:00Z', '2026-12-28T16:00:00Z'), span('2026-12-28T19:00:00Z', '2026-12-28T22:00:00Z'), span('2026-12-28T22:00:00Z', '2026-12-28T23:00:00Z')];
+  const want = r.freeTimes(S, 3, '2026-12-28', taken);
+  try {
+    for (const zone of ['Europe/Warsaw', 'America/New_York', 'Asia/Tokyo']) {
+      process.env.TZ = zone;
+      assert.equal(r.startOf('2026-12-28', '17:00').toISOString(), '2026-12-28T16:00:00.000Z', zone);
+      assert.equal(r.startOf('2027-07-10', '24:00').toISOString(), '2027-07-10T22:00:00.000Z', zone); // czas letni, północ na końcu dnia
+      assert.equal(r.busyOn(taken, '2026-12-28').length, 3, zone);
+      assert.equal(r.busyOn(taken, '2026-12-27').length, 0, zone);
+      assert.deepEqual(r.freeTimes(S, 3, '2026-12-28', taken), ['17:00'], zone);
+      // otwarcie o niepełnej godzinie: 17:30 czasu polskiego
+      assert.deepEqual(r.freeTimes(S, 3, '2026-12-28', [span('2026-12-27T23:00:00Z', '2026-12-28T16:30:00Z')]), ['17:30', '18:00', '19:00', '20:00'], zone);
+      assert.deepEqual(want, ['17:00'], zone);
+      // tryb przykładowy: zamknięte noce w te same polskie dni
+      await r.loadRental();
+      const open = r.freeTimes(r.getRentalState().settings, 3, '2027-02-06', []);
+      assert.deepEqual(open, ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'], zone);
+    }
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
+  ok('31 wynajem w czasie polskim także na telefonie w innej strefie');
+}
+// wynajem do północy (0083): 24:00 jako koniec godzin ogólnych i dnia tygodnia
+{
+  const N = { ...S, openTo: '24:00', hoursByDay: { '6': ['12:00', '24:00'] } };
+  assert.equal(r.startTimes(N, 3).at(-1), '21:00'); assert.equal(r.startTimes(N, 3, '2026-12-26').at(-1), '21:00');
+  assert.equal(r.RENTAL_END_MAX, 24 * 60);
+  const adm3 = await r.loadRentalAdmin();
+  const saved = await r.saveRentalAdmin({ ...adm3, openTo: '24:00', hoursByDay: { '6': ['12:00', '24:00'] } });
+  assert.equal(saved.openTo, '24:00'); assert.deepEqual(saved.hoursByDay, { '6': ['12:00', '24:00'] });
+  ok('32 wynajem do 24:00: zapis i ostatnia godzina początku');
+}

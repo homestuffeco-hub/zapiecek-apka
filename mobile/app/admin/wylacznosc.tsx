@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, BottomBar, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import {
-  clampHoursByDay, dayHoursLabel, loadRentalAdmin, packageSummary, quote, saveRentalAdmin, WEEKDAYS, type DayHours, type RentalPackage, type RentalSettings, type WhiskMode,
+  clampHoursByDay, dayHoursLabel, loadRentalAdmin, packageSummary, quote, RENTAL_END_MAX, saveRentalAdmin, WEEKDAYS, type DayHours, type RentalPackage, type RentalSettings, type WhiskMode,
 } from '@/src/rental';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -91,7 +91,7 @@ function RentalAdmin() {
           <Row right={<Stepper compact label="Od godziny" value={toMin(s.openFrom)} step={30} min={6 * 60} max={toMin(s.openTo) - 60} format={toHHMM} onChange={(v) => setGeneral(toHHMM(v), s.openTo)} />}>
             <Label>Wynajem od</Label>
           </Row>
-          <Row right={<Stepper compact label="Do godziny" value={toMin(s.openTo)} step={30} min={toMin(s.openFrom) + 60} max={24 * 60 - 30} format={toHHMM} onChange={(v) => setGeneral(s.openFrom, toHHMM(v))} />}>
+          <Row right={<Stepper compact label="Do godziny" value={toMin(s.openTo)} step={30} min={toMin(s.openFrom) + 60} max={RENTAL_END_MAX} format={toHHMM} onChange={(v) => setGeneral(s.openFrom, toHHMM(v))} />}>
             <Label hint="wynajem musi się skończyć do tej godziny">Wynajem do</Label>
           </Row>
           <Row right={<Stepper compact label="Najpóźniej przed" value={s.minHoursAhead} step={6} min={0} max={168} format={(v) => `${v} h`} onChange={(v) => setS({ ...s, minHoursAhead: v })} />}>

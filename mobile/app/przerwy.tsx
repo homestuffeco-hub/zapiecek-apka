@@ -30,7 +30,7 @@ const RULES: { key: RuleKey; label: string; hint: string; unit: string }[] = [
   { key: 'leadMin', label: 'Najpóźniej przed wizytą', hint: 'Bliższych godzin klient nie zobaczy. 120 = dwie godziny', unit: 'min' },
   { key: 'cancelHours', label: 'Bezpłatne odwołanie', hint: 'Do ilu godzin przed wizytą, klient widzi to przy rezerwacji. Puste = nic nie piszemy', unit: 'h' },
   // zasady rezerwacji jako pola (0072, edycja na maxa W4) — dotąd wpisane na stałe: 180 dni, 8 masaży, 20 miejsc
-  { key: 'maxAheadDays', label: 'Najdalej naprzód', hint: 'Tyle dni do przodu klient może zarezerwować masaż', unit: 'dni' },
+  { key: 'maxAheadDays', label: 'Najdalej naprzód', hint: 'Tyle dni do przodu klient może zarezerwować masaż. Aplikacja pokazuje najwyżej 60 dni', unit: 'dni' },
   { key: 'maxOpen', label: 'Zaplanowane masaże na klienta', hint: 'Więcej umówi się tylko telefonicznie (ochrona przed blokowaniem terminów)', unit: 'szt.' },
   { key: 'eventMaxSeats', label: 'Miejsca w jednej rezerwacji', hint: 'Na wydarzenie albo wieczór w saunie; większa grupa pisze do Was', unit: 'os.' },
 ];
@@ -188,7 +188,7 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
         <Text style={as.hint}>Przerwa dotyczy rezerwacji klientów. {owner ? 'Ty i masażyści możecie' : 'Ty i właściciel możecie'} wpisać wizytę bliżej, aplikacja tylko zapyta.</Text>
       </ScrollView>
       <BottomBar>
-        {changed ? <Btn label="Cofnij zmiany" kind="secondary" onPress={() => confirmAsk('Cofnąć zmiany?', 'Wpisane liczby wrócą do zapisanych.', 'Cofnij', () => setEdits({}))} style={{ flex: 1 }} /> : null}
+        {changed ? <Btn label="Cofnij zmiany" kind="secondary" onPress={() => confirmAsk('Cofnąć zmiany?', 'Liczby i przełączniki wrócą do zapisanych.', 'Cofnij', () => { setEdits({}); setFlags({}); })} style={{ flex: 1 }} /> : null}
         <Btn label={busy ? 'Zapisuję…' : changed ? `Zapisz (${changed})` : 'Zapisane'} onPress={busy || !changed ? undefined : save} disabled={busy || !changed} style={{ flex: 2 }} />
       </BottomBar>
     </>
