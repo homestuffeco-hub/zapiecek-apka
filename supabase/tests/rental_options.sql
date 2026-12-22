@@ -1,5 +1,7 @@
 -- Testy migracji 0060: teksty i włączniki wiadomości o wynajmie, wybór przy jednej sprawie, zmiana potwierdzonego wynajmu.
 \ir _helpers.sql
+-- sauna czynna całą dobę: godziny pracy ograniczają wynajem klienta (0075), sprawdza je sauna_hours.sql
+update availability_rules set start_time = '00:00', end_time = '24:00' where resource_id = (select zone_id from sauna_config());
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now(), '{}'),
   ('00000000-0000-0000-0000-00000000c001', 'ala@example.com', now(), '{"full_name": "Alicja Nowak"}');

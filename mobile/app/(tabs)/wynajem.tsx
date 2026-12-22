@@ -12,7 +12,7 @@ import { ClosureBanner } from '@/src/closure-ui';
 import { plural } from '@/src/plural';
 import { isoDate, timeRange } from '@/src/slots';
 import {
-  activeRentals, cancelMyRental, hoursFor, itemLine, loadMyRentals, loadRental, overlaps, packageSummary, quote, rentalDayNote, rentalLabel, startOf, startTimes,
+  activeRentals, cancelMyRental, freeTimes, hoursFor, itemLine, loadMyRentals, loadRental, packageSummary, quote, rentalDayNote, rentalLabel, startOf,
   submitRental, useRental, type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
@@ -62,19 +62,18 @@ function PrivateSaunaBody() {
   const hours = q?.hours ?? Math.max(3, ...shown.filter((p) => keys.includes(p.key)).map((p) => p.hours));
   const paidWhisks = shown.find((p) => keys.includes(p.key) && p.whisks === 'paid') ?? null;
   const whisksFree = q?.items.some((i) => i.key === paidWhisks?.key && i.whisksFree) ?? false;
-  const earliest = Date.now() + (settings?.minHoursAhead ?? 24) * 3_600_000;
-  // godziny początku tego dnia: wg godzin dnia tygodnia (Panel → Sauna na wyłączność), bez dni zamkniętych, zajętych i za blisko „teraz”
-  const timesFor = useCallback((date: string) => (settings && !closureOn(closures, date, 'sauna') ? startTimes(settings, hours, date).filter((t) => {
-    const a = startOf(date, t), b = new Date(+a + hours * 3_600_000);
-    return +a >= earliest && !overlaps(busy, a, b);
-  }) : []), [settings, hours, busy, earliest, closures]);
+  const earliest = Math.ceil(Date.now() / 60_000) * 60_000 + (settings?.minHoursAhead ?? 24) * 3_600_000; // co do minuty, żeby nie liczyć 60 dni przy każdym dotknięciu
+  // godziny początku tego dnia: wg godzin dnia tygodnia (Panel → Sauna na wyłączność), bez dni zamkniętych, zajętych i za blisko „teraz”;
+  // czas poza godzinami pracy sauny (Panel → Godziny pracy sauny) przychodzi z bazy jako zajęty
+  const timesFor = useCallback((date: string) => (settings && !closureOn(closures, date, 'sauna') ? freeTimes(settings, hours, date, busy, earliest) : []),
+    [settings, hours, busy, earliest, closures]);
   const firstDay = useMemo(() => DAYS.find((d) => timesFor(isoDate(d.date)).length > 0) ?? DAYS[0], [DAYS, timesFor]);
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? firstDay;
   const dayIso = isoDate(day.date);
   const times = timesFor(dayIso);
   const dayClosure = closureOn(closures, dayIso, 'sauna');
   const dayOff = !!settings && hoursFor(settings, dayIso) === null; // tego dnia tygodnia nie wynajmujemy
-  const dayNote = settings ? rentalDayNote(settings, dayIso) : null; // „Wynajem w sobotę: 12:00–20:00” tylko, gdy dzień różni się od ogólnych
+  const dayNote = settings ? rentalDayNote(settings, dayIso) : null; // „W niedzielę nie wynajmujemy.”
   const chosen = time && times.includes(time) ? time : null;
   const start = chosen ? startOf(isoDate(day.date), chosen) : null;
   const end = start ? new Date(+start + hours * 3_600_000) : null;
@@ -155,7 +154,7 @@ function PrivateSaunaBody() {
                 const iso = isoDate(d.date);
                 const none = timesFor(iso).length === 0;
                 // dlaczego nie da się wybrać: zamknięcie (święta), dzień tygodnia bez wynajmu, brak wolnych godzin
-                const tag = closureOn(closures, iso, 'sauna') ? 'zamknięte' : hoursFor(settings, iso) === null ? 'nieczynne' : none ? 'zajęte' : null;
+                const tag = closureOn(closures, iso, 'sauna') ? 'zamknięte' : hoursFor(settings, iso) === null ? 'nieczynne' : none ? 'brak' : null;
                 return (
                   <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}${tag ? `, ${tag}` : ''}`} accessibilityState={{ selected: on, disabled: none }}
                     disabled={none} onPress={() => { setDayKey(d.key); setTime(null); }}
@@ -171,7 +170,7 @@ function PrivateSaunaBody() {
             {dayClosure ? <ClosureBanner closure={dayClosure} /> : times.length ? (
               <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
             ) : <Text style={st.muted}>{dayOff ? 'Wybierz inny dzień.' : 'Tego dnia nie ma już wolnych godzin — wybierz inny dzień.'}</Text>}
-            <Text style={st.muted}>Czas wynajmu: {hours} h. W godzinach wydarzeń wynajem jest niedostępny.</Text>
+            <Text style={st.muted}>Czas wynajmu: {hours} h. Widzisz tylko godziny, w których sauna jest czynna i wolna.</Text>
 
             <SectionTitle>4. Cena</SectionTitle>
             <Card style={q ? { borderColor: C.accent } : undefined}>

@@ -79,7 +79,7 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
       const kept = await saunaAdmin.saveSettings({ hours: clean });
       notify('Zapisano', kept
         ? `${kept} ${plural(kept, 'dzień', 'dni', 'dni')} z zapisanymi gośćmi ${plural(kept, 'zostaje otwarty', 'zostają otwarte', 'zostaje otwartych')}. Żeby zamknąć, najpierw odwołaj rezerwacje.`
-        : 'Dni z własnymi godzinami i godziny wynajmu na wyłączność zostają bez zmian.');
+        : 'Dni z własnymi godzinami i potwierdzone wynajmy zostają bez zmian.');
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {
@@ -102,7 +102,7 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
           onPress={() => { Keyboard.dismiss(); setHours(Object.fromEntries(open.map(([k]) => [k, first]))); }} />
       ) : null}
       <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={save} disabled={saving} />
-      <Text style={as.hint}>Godziny, w których klienci wynajmują saunę na wyłączność, ustawiasz osobno.</Text>
+      <Text style={as.hint}>Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu. Wydarzenia dodajesz o dowolnej porze.</Text>
       <Btn kind="link" label="Godziny wynajmu ›" onPress={() => router.push('/admin/wylacznosc')} />
     </Card>
   );

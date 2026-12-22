@@ -179,6 +179,11 @@ export const hoursText = (e: Pick<Evening, 'start' | 'end'>) => hoursOf(e)?.join
 /** Potwierdzone wynajmy tego dnia, które wystają poza podane godziny pracy. */
 export const rentalsOutside = <T extends { start: Date; end: Date }>(rentals: T[], day: string, [from, to]: Hours): T[] =>
   rentals.filter((r) => +r.start < +warsawAt(day, from) || +r.end > +warsawAt(day, endHM(to)));
+/** Tryb przykładowy: godziny pracy sauny tego dnia (własne albo zwykłe); null = nieczynna. W bazie: sauna_open_hours (0075). */
+export const demoOpenHours = (day: string): { start: Date; end: Date } | null => {
+  const e = demoEvening(day);
+  return e.status === 'closed' || !e.start || !e.end ? null : { start: e.start, end: e.end };
+};
 /** Zwykłe godziny dnia tygodnia, w który wypada ta data; null = w zwykłym tygodniu zamknięte. */
 export const weekHoursOn = (s: Sauna, iso: string): Hours | null => s.hours[String(dateOf(iso).getDay())] ?? null;
 export const eveningStatusLabel = (e: Evening) =>

@@ -67,7 +67,7 @@ function Day({ ev, sauna }: { ev: Evening; sauna: Sauna }) {
 
       <Card>
         <Row right={running ? <AdminSwitch value={!closed} label="Sauna czynna tego dnia" onChange={toggle} /> : null}>
-          <Label hint={!closed ? undefined : ev.override ? 'Klienci nie wynajmą sauny na ten dzień' : 'Zamknięte jak w zwykłym tygodniu. Godziny wynajmu ustawiasz w Panel → Sauna na wyłączność.'}>Sauna czynna</Label>
+          <Label hint={closed ? 'Klienci nie wynajmą sauny na ten dzień. Wydarzenie możesz dodać o dowolnej porze.' : undefined}>Sauna czynna</Label>
         </Row>
         {!closed && ev.taken > 0 ? <Text style={as.hint}>Dnia z zapisanymi gośćmi nie zamkniesz — najpierw odwołaj ich rezerwacje poniżej.</Text> : null}
       </Card>
@@ -133,7 +133,7 @@ function DayHours({ ev, usual }: { ev: Evening; usual: Hours | null }) {
       {changed || saving || (!ev.ownHours && !usually) ? <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={() => save(value)} disabled={saving} /> : null}
       {ev.ownHours && !changed && !saving ? <Btn kind="secondary" label="Wróć do zwykłych godzin" onPress={() => save(null)} /> : null}
       <Text style={as.hint}>
-        {ev.ownHours ? 'Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu.' : 'Gdy zapiszesz własne godziny, klienci wynajmą saunę na wyłączność tylko w nich, w granicach godzin wynajmu.'}
+        Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu. Wydarzenia dodajesz o dowolnej porze.
       </Text>
     </Card>
   );

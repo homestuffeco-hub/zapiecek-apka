@@ -1,6 +1,8 @@
 -- Testy migracji 0028: sauna na wyłączność — cennik z kartki właściciela, kalkulator, prośba o termin,
 -- potwierdzenie blokuje tylko strefę saun, statusy dla klienta, uprawnienia.
 \ir _helpers.sql
+-- sauna czynna całą dobę: godziny pracy ograniczają wynajem klienta (0075), sprawdza je sauna_hours.sql
+update availability_rules set start_time = '00:00', end_time = '24:00' where resource_id = (select zone_id from sauna_config());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c001', 'ala@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c002', 'ola@example.com', now());

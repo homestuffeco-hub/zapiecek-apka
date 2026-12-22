@@ -97,6 +97,8 @@ function RentalAdmin() {
           <Row right={<Stepper compact label="Najpóźniej przed" value={s.minHoursAhead} step={6} min={0} max={168} format={(v) => `${v} h`} onChange={(v) => setS({ ...s, minHoursAhead: v })} />}>
             <Label hint="prośba najpóźniej tyle przed terminem">Wyprzedzenie</Label>
           </Row>
+          <Text style={as.hint}>Klient wybierze tylko godziny, w których sauna jest czynna. Ty możesz wpisać wynajem o dowolnej porze.</Text>
+          <Btn kind="link" label="Godziny pracy sauny ›" onPress={() => router.push('/admin/sauna')} />
         </Card>
 
         <Card>

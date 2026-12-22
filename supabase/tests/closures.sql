@@ -1,6 +1,8 @@
 -- Testy migracji 0073: zamknięcia (święta, serwis) z komunikatem dla klientów i godziny wynajmu na dni tygodnia — edycja na maxa, partia 5.
 -- Bez 0073 test pada: nie ma tabeli closures ani funkcji admin_save_closure / app_closures, a klucz hoursByDay nie jest sprawdzany.
 \ir _helpers.sql
+-- sauna czynna całą dobę: godziny pracy ograniczają wynajem klienta (0075), sprawdza je sauna_hours.sql
+update availability_rules set start_time = '00:00', end_time = '24:00' where resource_id = (select zone_id from sauna_config());
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now(), '{}'),
   ('00000000-0000-0000-0000-00000000c001', 'ala@example.com', now(), '{"full_name": "Alicja Nowak"}'),

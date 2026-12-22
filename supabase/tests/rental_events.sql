@@ -1,6 +1,8 @@
 -- Testy migracji 0055: w godzinach wydarzenia nie ma wynajmu sauny ani jacuzzi; poza nimi prośba przechodzi bez zamykania wieczoru;
 -- właściciel nie przyjmie wynajmu na wydarzenie; wydarzenie na wynajęty termin tylko za zgodą (0056, event_rental.sql).
 \ir _helpers.sql
+-- sauna czynna całą dobę: godziny pracy ograniczają wynajem klienta (0075), sprawdza je sauna_hours.sql
+update availability_rules set start_time = '00:00', end_time = '24:00' where resource_id = (select zone_id from sauna_config());
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now(), '{}');
 \set OWNER '00000000-0000-0000-0000-00000000a001'

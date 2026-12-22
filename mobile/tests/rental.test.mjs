@@ -34,7 +34,7 @@ ok('15 zajęty termin: nakładanie bez stykania');
 // tryb przykładowy: prośba → Moje prośby → wycofanie; zmiana cennika
 await r.loadRental();
 assert.equal(r.getRentalState().settings.packages.length, 3);
-const res = await r.submitRental({ packages: ['dry'], people: 11, whisks: 0, date: '2027-01-12', time: '16:00', name: 'Ala', phone: '600700800', email: '', message: '' });
+const res = await r.submitRental({ packages: ['dry'], people: 11, whisks: 0, date: '2027-01-12', time: '17:00', name: 'Ala', phone: '600700800', email: '', message: '' });
 assert.equal(res.total, 600);
 assert.equal(r.getRentalState().mine[0].status, 'new');
 await r.cancelMyRental(r.getRentalState().mine[0].id);
@@ -54,7 +54,7 @@ assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (de
 // „Usuń” przy odwołanych i odrzuconych (uwaga nr 39): znika tylko u klienta
 {
   assert.deepEqual(['new', 'offer_sent', 'accepted', 'rejected', 'cancelled'].map((status) => r.canRemove({ status })), [false, false, false, true, true]);
-  await r.submitRental({ packages: ['dry'], people: 4, whisks: 0, date: '2027-01-13', time: '16:00', name: 'Ala', phone: '600700800', email: '', message: '' });
+  await r.submitRental({ packages: ['dry'], people: 4, whisks: 0, date: '2027-01-13', time: '17:00', name: 'Ala', phone: '600700800', email: '', message: '' });
   const id = r.getRentalState().mine[0].id, before = r.getRentalState().mine.length;
   await assert.rejects(r.hideMyRental(id), /Najpierw wycofaj/);
   await r.cancelMyRental(id);
@@ -73,7 +73,7 @@ assert.equal(r.getRentalState().mine[0].status, 'cancelled'); ok('16 prośba (de
   ok('20 Moje prośby w Wynajmie: bez odmów, wycofanych, odwołanych i minionych');
 }
 // wydarzenie zajmuje saunę i jacuzzi (0055)
-const { getSaunaState } = await import('../src/sauna.ts');
+const { getSaunaState, saunaAdmin } = await import('../src/sauna.ts');
 const ev = getSaunaState().events[0];
 assert.ok(ev && r.overlaps(r.getRentalState().busy, ev.start, ev.end));
 const p2 = (x) => String(x).padStart(2, '0');
@@ -84,6 +84,42 @@ adm.packages[2].price = 350;
 await r.saveRentalAdmin(adm);
 assert.equal(r.getRentalState().settings.packages[2].price, 350);
 await assert.rejects(r.saveRentalAdmin({ ...adm, packages: [{ ...adm.packages[0], name: 'X' }] }), /od 2 do 60/); ok('17 cennik właściciela: zmiana ceny, walidacja');
+// godziny pracy sauny ograniczają wynajem u klienta (0075, decyzja z 22.12.2026): zwykły tydzień i pojedynczy dzień; wydarzeń nie
+const week = (h) => Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((k) => [k, h]));
+{
+  const day = (n) => { const t = new Date(), d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + n); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  // dzień bez wydarzeń, żeby liczyły się same godziny pracy
+  const free = [30, 31, 32, 33, 34, 35, 36].map(day).filter((d) => !getSaunaState().events.some((e) => +e.start < +r.startOf(d, '24:00') && +r.startOf(d, '00:00') < +e.end));
+  const [d1, d2] = free;
+  const ask = (date, time) => r.submitRental({ packages: ['jacuzzi'], people: 2, whisks: 0, date, time, name: 'Ala', phone: '600700800', email: '', message: '' });
+  const times = (date, hours = 3, earliest = 0) => r.freeTimes(r.getRentalState().settings, hours, date, r.getRentalState().busy, earliest);
+  await r.loadRental();
+  assert.deepEqual(times(d1), ['17:00', '18:00', '19:00', '20:00']); // zwykły tydzień 17–23, wynajem 10–23
+  await assert.rejects(ask(d1, '16:00'), /czynna w godzinach 17:00–23:00/);
+  await saunaAdmin.setHours(d1, ['12:00', '16:00']);
+  await r.loadRental();
+  assert.deepEqual(times(d1), ['12:00', '13:00']); assert.deepEqual(times(d2), ['17:00', '18:00', '19:00', '20:00']);
+  await assert.rejects(ask(d1, '14:00'), /czynna w godzinach 12:00–16:00/);
+  assert.equal((await ask(d1, '13:00')).total, 350);
+  // otwarcie o niepełnej godzinie: początek od samego otwarcia, potem pełne godziny
+  await saunaAdmin.setHours(d1, ['17:30', '20:30']); await r.loadRental();
+  assert.deepEqual(times(d1), ['17:30']); assert.deepEqual(times(d1, 4), []);
+  await saunaAdmin.setHours(d1, ['16:30', '22:00']); await r.loadRental();
+  assert.deepEqual(times(d1), ['16:30', '17:00', '18:00', '19:00']);
+  assert.deepEqual(times(d1, 3, +r.startOf(d1, '17:30')), ['18:00', '19:00']); // za blisko „teraz”
+  await saunaAdmin.setHours(d1, ['08:30', '13:30']); await r.loadRental();
+  assert.deepEqual(times(d1), ['10:00']); // otwarcie przed godzinami wynajmu (10–23) nie daje wcześniejszej godziny
+  await saunaAdmin.setEvening(d2, false);
+  await r.loadRental();
+  assert.deepEqual(times(d2), []);
+  await assert.rejects(ask(d2, '18:00'), /sauna jest nieczynna/);
+  const type = getSaunaState().types[0].id;
+  assert.ok(await saunaAdmin.saveEvent({ id: null, typeId: type, title: 'Noc saunowa', description: '', start: r.startOf(d2, '08:00'), end: r.startOf(d2, '10:00'), capacity: 10, price: null }));
+  // te same wyniki z filtrem dnia i bez niego
+  const all = r.getRentalState().busy;
+  for (const d of free) for (const t of r.startTimes(S, 3)) { const a = r.startOf(d, t), b = new Date(+a + 3 * 3_600_000); assert.equal(r.overlaps(r.busyOn(all, d), a, b), r.overlaps(all, a, b)); }
+  ok('30 wynajem tylko w godzinach pracy sauny (tydzień, własne godziny, dzień zamknięty); wydarzenie o dowolnej porze');
+}
 // godziny wynajmu na dni tygodnia (0073): klucz '1'..'7' = ISO, brak = ogólne, null = bez wynajmu
 {
   assert.deepEqual(r.WEEKDAYS.map((w) => w.key), ['1', '2', '3', '4', '5', '6', '7']);
@@ -103,8 +139,8 @@ await assert.rejects(r.saveRentalAdmin({ ...adm, packages: [{ ...adm.packages[0]
   assert.deepEqual(r.startTimes(H, 3, '2026-12-22'), r.startTimes(H, 3)); assert.equal(r.startTimes(H, 3).at(-1), '20:00'); assert.equal(r.startTimes(H, 3)[0], '10:00');
   ok('24 godziny początku z datą: sobota 12:00–17:00, niedziela pusto, bez daty jak dotąd');
   assert.equal(r.dayHoursLabel(H, '6'), '12:00–20:00'); assert.equal(r.dayHoursLabel(H, '7'), 'nie wynajmujemy'); assert.equal(r.dayHoursLabel(H, '1'), 'jak ogólne (10:00–23:00)');
-  assert.equal(r.rentalDayNote(H, '2026-12-26'), 'Wynajem w sobotę: 12:00–20:00'); assert.equal(r.rentalDayNote(H, '2026-12-27'), 'W niedzielę nie wynajmujemy.');
-  assert.equal(r.rentalDayNote(H, '2026-12-22'), null); assert.equal(r.rentalDayNote({ ...S, hoursByDay: { '2': ['11:00', '20:00'] } }, '2026-12-22'), 'Wynajem we wtorek: 11:00–20:00');
+  assert.equal(r.rentalDayNote(H, '2026-12-26'), null); assert.equal(r.rentalDayNote(H, '2026-12-27'), 'W niedzielę nie wynajmujemy.');
+  assert.equal(r.rentalDayNote(H, '2026-12-22'), null); assert.equal(r.rentalDayNote({ ...S, hoursByDay: { '2': null } }, '2026-12-22'), 'We wtorek nie wynajmujemy.');
   ok('25 opisy: Panel („jak ogólne”, „nie wynajmujemy”) i zdanie dla klienta („we wtorek”, „w sobotę”)');
   const parsed = r.parseSettings({ hoursByDay: { '1': ['12:00', '20:00'], '2': null, '3': ['12:00'], '4': 'x', '5': ['25:00', '20:00'], '6': [12, 20], '7': ['20:00', '12:00'], '8': ['10:00', '12:00'] } });
   assert.deepEqual(parsed.hoursByDay, { '1': ['12:00', '20:00'], '2': null });
@@ -125,6 +161,7 @@ await assert.rejects(r.saveRentalAdmin({ ...adm, packages: [{ ...adm.packages[0]
   await r.saveRentalAdmin({ ...adm2, hoursByDay: { '6': ['12:00', '20:00'], '7': null } });
   assert.deepEqual(r.getRentalState().settings.hoursByDay, { '6': ['12:00', '20:00'], '7': null });
   assert.deepEqual((await r.loadRentalAdmin()).hoursByDay, { '6': ['12:00', '20:00'], '7': null });
+  await saunaAdmin.saveSettings({ hours: week(['00:00', '24:00']) }); // tu sprawdzamy same godziny wynajmu
   const ask = (date, time) => r.submitRental({ packages: ['jacuzzi'], people: 2, whisks: 0, date, time, name: 'Ala', phone: '600700800', email: '', message: '' });
   await assert.rejects(ask('2027-02-07', '12:00'), /nie wynajmujemy/); // niedziela
   await assert.rejects(ask('2027-02-06', '10:00'), /12:00–20:00/); // sobota przed otwarciem

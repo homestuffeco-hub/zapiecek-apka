@@ -3,8 +3,9 @@
 --      Hidden only for the client (client_hidden_at); the owner keeps his list, calendar and history (his own hiding is 0068).
 --   40-42 "We change this panel to the sauna working hours", "different working hours on every day of the month":
 --      a single day may have its own hours (sessions.own_hours), set with admin_set_sauna_hours and given back to the week.
---      On such a day a client can rent the sauna only inside those hours (app_rental busy time + a refusal on submit);
---      the owner's own entries pass, like the other hour rules in 0073.
+-- The working hours (weekly and own, decision of 22.12.2026) limit private rental: a client can rent the sauna only while it is
+-- open (app_rental busy time + a refusal on submit), inside the separate rental hours of 0073. They never limit events, and the
+-- owner's own entries pass, like the other hour rules in 0073. Rentals already confirmed stay as they are.
 -- Own hours are separate from owner_override (day switched / limit set by hand): saving the weekly hours never changes
 -- a day with its own hours, and now it does move the hours of days that were only switched or limited by hand
 -- (until now such a day silently kept the old hours).
@@ -345,45 +346,46 @@ revoke all on function admin_save_sauna_settings(jsonb) from public, anon;
 grant execute on function admin_save_sauna_settings(jsonb) to authenticated;
 
 -- =====================================================================
--- Private rental on a day with its own hours
--- The time outside the own hours of such days: from midnight to the opening and from the closing to midnight.
-create or replace function sauna_off_hours() returns setof tstzrange
+-- Private rental only while the sauna is open
+-- Working hours of p_days days from p_from: the day saved in sessions (own hours, switched or limited by hand, with guests),
+-- otherwise the weekly hours. hours = null: the sauna is closed that day. No rows while the sauna is not configured.
+create or replace function sauna_open_hours(p_from date, p_days int) returns table (day date, hours tstzrange)
 language sql stable security definer set search_path = public as $$
-  select o.off
+  select x.d, case when s.id is null then case when w.starts_at is not null then tstzrange(w.starts_at, w.ends_at, '[)') end
+                   when not s.cancelled then tstzrange(s.starts_at, s.ends_at, '[)') end
   from sauna_config() c
-  join sessions e on e.service_id = c.service_id
-  cross join lateral (values
-    (tstzrange(e.evening_date::timestamp at time zone c.tz, e.starts_at, '[)')),
-    (tstzrange(e.ends_at, (e.evening_date + 1)::timestamp at time zone c.tz, '[)'))) o(off)
-  where e.kind = 'sauna_evening' and e.own_hours and not e.cancelled and not isempty(o.off);
+  cross join lateral (select p_from + i as d from generate_series(0, p_days - 1) i) x
+  left join sessions s on s.service_id = c.service_id and s.kind = 'sauna_evening' and s.evening_date = x.d
+  left join lateral sauna_rule_window(c.zone_id, x.d, c.tz) w on true
+  where c.service_id is not null; -- sauna_config() gives a row of nulls when there is no sauna
 $$;
-revoke all on function sauna_off_hours() from public, anon, authenticated;
+revoke all on function sauna_open_hours(date, int) from public, anon, authenticated;
 
--- Last definition: 0073. Only change: the own hours of the day, for clients only.
+-- Last definition: 0073. Changes: the working hours of the sauna, for clients only; a day switched off by hand (0067) also stops
+-- only clients - the owner often closes a day exactly because he has a private group.
 create or replace function block_rental_on_event() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   c closures;
   v_tz text := coalesce((select x.tz from sauna_config() x), 'Europe/Warsaw');
   v_date date := (lower(new.wanted) at time zone v_tz)::date;
-  s sessions;
+  v_open tstzrange;
 begin
   if event_overlaps(lower(new.wanted), upper(new.wanted)) then
     raise exception 'W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.';
   end if;
-  if exists (select 1 from rental_closed_days() d where d && new.wanted) then
-    raise exception 'Tego dnia sauna jest zamknięta — wybierz inny dzień.';
-  end if;
   if not is_owner() then
+    if exists (select 1 from rental_closed_days() d where d && new.wanted) then
+      raise exception 'Tego dnia sauna jest zamknięta — wybierz inny dzień.';
+    end if;
     c := closure_hit('sauna', new.wanted);
     if c.id is not null then raise exception '%', closure_text(c); end if;
     perform rental_check_day_hours(new.wanted);
-    if exists (select 1 from sauna_off_hours() o where o && new.wanted) then
-      select e.* into s from sessions e join sauna_config() x on x.service_id = e.service_id
-        where e.kind = 'sauna_evening' and e.evening_date = v_date and e.own_hours and not e.cancelled;
-      if not found then raise exception 'W tych godzinach sauna jest nieczynna — wybierz inną godzinę.'; end if;
-      raise exception 'Tego dnia sauna jest czynna w godzinach %–% — wybierz inną godzinę.', to_char(s.starts_at at time zone v_tz, 'HH24:MI'),
-        case when (s.ends_at at time zone v_tz)::date > v_date then '24:00' else to_char(s.ends_at at time zone v_tz, 'HH24:MI') end;
+    select h.hours into v_open from sauna_open_hours(v_date, 1) h;
+    if found and v_open is null then raise exception 'Tego dnia sauna jest nieczynna — wybierz inny dzień.'; end if;
+    if found and not new.wanted <@ v_open then
+      raise exception 'Tego dnia sauna jest czynna w godzinach %–% — wybierz inną godzinę.', to_char(lower(v_open) at time zone v_tz, 'HH24:MI'),
+        case when (upper(v_open) at time zone v_tz)::date > v_date then '24:00' else to_char(upper(v_open) at time zone v_tz, 'HH24:MI') end;
     end if;
   end if;
   return new;
@@ -391,12 +393,15 @@ end;
 $$;
 revoke all on function block_rental_on_event() from public, anon, authenticated;
 
--- Last definition: 0073. Only change: the time outside the own hours of a day is busy.
+-- Last definition: 0073. Only change: the time outside the working hours of the sauna is busy (nights merge into one range).
 create or replace function app_rental() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
   s jsonb := rental_settings();
   v_zone uuid := (select zone_id from sauna_config());
+  v_tz text := coalesce((select x.tz from sauna_config() x), 'Europe/Warsaw');
+  v_from date := (now() at time zone v_tz)::date;
+  v_days int := (s->>'maxDaysAhead')::int + 2; -- the whole calendar shown to the client
 begin
   return jsonb_build_object(
     'enabled', coalesce((s->>'enabled')::boolean, true), 'intro', s->>'intro',
@@ -404,7 +409,7 @@ begin
     'hoursByDay', coalesce(s->'hoursByDay', '{}'::jsonb),
     'packages', coalesce((select jsonb_agg(e) from jsonb_array_elements(s->'packages') e where coalesce((e->>'visible')::boolean, true)), '[]'::jsonb),
     -- potwierdzone wynajmy, wydarzenia (0055), dni zamknięte ręcznie (0067), zamknięcia sauny (0073) i czas poza
-    -- własnymi godzinami dnia (0075); same godziny, bez nazw i nazwisk
+    -- godzinami pracy sauny (0075); same godziny, bez nazw i nazwisk
     'busy', coalesce((select jsonb_agg(jsonb_build_object('start', lower(b.during), 'end', upper(b.during)) order by lower(b.during))
                       from (select rr.during from resource_reservations rr where rr.resource_id = v_zone and rr.active
                             union all
@@ -412,7 +417,10 @@ begin
                             union all
                             select d from rental_closed_days() d
                             union all
-                            select o from sauna_off_hours() o
+                            select unnest(o.off) from (
+                              select tstzmultirange(tstzrange(v_from::timestamp at time zone v_tz, (v_from + v_days)::timestamp at time zone v_tz, '[)'))
+                                     - coalesce(range_agg(h.hours), '{}'::tstzmultirange) as off
+                              from sauna_open_hours(v_from, v_days) h having count(*) > 0) o
                             union all
                             select c.during from closures c where c.scope in ('all', 'sauna')) b
                       where b.during && tstzrange(now(), now() + make_interval(days => (s->>'maxDaysAhead')::int + 1), '[)')), '[]'::jsonb));
