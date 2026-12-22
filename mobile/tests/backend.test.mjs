@@ -1,7 +1,7 @@
 // Testy warstwy połączenia (podgląd przez connector): zapis literałów SQL, odczyt wyników, komunikaty błędów.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/backend.test.mjs
 import assert from 'node:assert/strict';
-import { cleanMessage, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
+import { authReturnMessage, cleanMessage, oncePerCode, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
 const ok = (n) => console.log('OK', n);
 
 assert.equal(sqlLiteral(null), 'null'); assert.equal(sqlLiteral(undefined), 'null'); ok('1 null');
@@ -33,3 +33,14 @@ assert.deepEqual(readAuthReturn(`${back}?code=abc-123`), { code: 'abc-123', erro
 assert.deepEqual(readAuthReturn(`${back}#access_token=OBCY&refresh_token=OBCY`), { code: null, error: null });
 assert.deepEqual(readAuthReturn(`${back}?access_token=OBCY&refresh_token=OBCY`), { code: null, error: null }); ok('21 link z gotowymi tokenami nie loguje na cudze konto');
 assert.equal(readAuthReturn(`${back}?error=access_denied&error_description=User+denied`).error, 'User denied'); ok('22 błąd z adresu powrotu');
+
+// Po powrocie z Google/Facebooka logowanie kończą naraz okno logowania i ekran auth-callback, a kod działa tylko raz.
+let runs = 0;
+const exchange = () => new Promise((r) => setTimeout(() => { runs += 1; r(true); }, 5));
+assert.deepEqual(await Promise.all([oncePerCode('kod-1', exchange), oncePerCode('kod-1', exchange)]), [true, true]);
+assert.equal(await oncePerCode('kod-1', exchange), true);
+assert.equal(runs, 1); ok('23 ten sam kod logowania wymieniany raz, oba miejsca dostają sukces');
+await assert.rejects(oncePerCode('kod-2', async () => { throw new Error('sieć'); }), /sieć/);
+assert.equal(await oncePerCode('kod-2', exchange), true); ok('24 po błędzie sieci można spróbować ponownie');
+assert.equal(authReturnMessage('OAuth state has expired'), 'Logowanie trwało za długo. Spróbuj jeszcze raz.');
+assert.equal(authReturnMessage('User denied'), 'Logowanie przerwane.'); ok('25 błędy powrotu po polsku');

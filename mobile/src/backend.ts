@@ -282,17 +282,40 @@ export function readAuthReturn(url: string): { code: string | null; error: strin
   return { code: params.get('code'), error: params.get('error_description') || params.get('error') };
 }
 
+// Kod logowania działa tylko raz, a po powrocie kończą je naraz okno logowania i ekran auth-callback.
+// Oba miejsca dostają wynik tej samej wymiany — inaczej drugie pokazywało błąd mimo udanego logowania.
+const codeExchanges = new Map<string, Promise<boolean>>();
+export function oncePerCode(code: string, exchange: () => Promise<boolean>): Promise<boolean> {
+  const running = codeExchanges.get(code);
+  if (running) return running;
+  const p = exchange().catch((e) => {
+    codeExchanges.delete(code); // np. brak sieci — można spróbować ponownie
+    throw e;
+  });
+  codeExchanges.set(code, p);
+  return p;
+}
+
+export function authReturnMessage(err: string): string {
+  if (/cancel|denied/i.test(err)) return 'Logowanie przerwane.';
+  if (/state.*expired/i.test(err)) return 'Logowanie trwało za długo. Spróbuj jeszcze raz.';
+  return cleanMessage(err.replace(/\+/g, ' '));
+}
+
 // Dokończenie logowania z adresu powrotu (kod PKCE w ?code=…).
 export async function completeAuthFromUrl(url: string): Promise<boolean> {
   await initBackend();
-  if (!client || !url) return false;
+  const c = client;
+  if (!c || !url) return false;
   const { code, error: err } = readAuthReturn(url);
-  if (err) throw new ApiError(/cancel|denied/i.test(err) ? 'Logowanie przerwane.' : cleanMessage(err.replace(/\+/g, ' ')));
+  if (err) throw new ApiError(authReturnMessage(err));
   if (!code) return false;
-  const { error } = await client.auth.exchangeCodeForSession(code);
-  if (error) throw authError(error);
-  emit();
-  return true;
+  return oncePerCode(code, async () => {
+    const { error } = await c.auth.exchangeCodeForSession(code);
+    if (error) throw authError(error);
+    emit();
+    return true;
+  });
 }
 
 // „Kontynuuj z Google / Facebookiem”: przeglądarka logowania → powrót do aplikacji → sesja.

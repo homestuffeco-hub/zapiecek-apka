@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026 — Logowanie: koniec fałszywego „Nie udało się zalogować” (w kodzie; na telefony w następnej OTA)
+
+- **Co było:** po powrocie z Facebooka albo Google aplikacja kończyła logowanie w dwóch miejscach naraz. Kod działa tylko raz, więc drugie miejsce mogło pokazać błąd, choć klient był już zalogowany.
+- **Teraz** oba miejsca dostają wynik tej samej próby. Gdy logowanie trwa ponad 5 minut, zamiast „OAuth state has expired” jest „Logowanie trwało za długo. Spróbuj jeszcze raz.”
+- **Facebook:** pierwsze logowanie z telefonu przeszło 22.12 o 21:50. Do zgody Meta (App Review) wejdą tylko osoby z rolą w aplikacji Meta; pozostali widzą „aplikacja nieaktywna”.
+- Technicznie: `src/backend.ts` (`oncePerCode`, `authReturnMessage`), test `tests/backend.test.mjs` 23–25. Bez zmian w bazie. Bramka szybka PASS.
+
 ## 22.12.2026 — Uwagi Pawła nr 46–47: wynajem niezależny od godzin pracy sauny, prośby do 22:00 dnia poprzedniego (w kodzie; migracja 0085 jeszcze nie na żywo)
 
 - **Co zgłosił Paweł (22.12, 21:08):** „Przed wydarzeniami mogłem wcześniej wynająć saunę dużą i jacuzzi oraz małą. Nie trzeba blokować całego dnia przed wydarzeniem. Saunę można wynająć do godziny 22.00 na następny dzień. Przykład: jest 22.12, godzina 21:30 — mogę wynająć saunę na 23.12 na każdą godzinę, jeśli jest wolna, a ja jej nie zablokowałem sam tego dnia”.
