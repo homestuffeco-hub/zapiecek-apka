@@ -31,8 +31,22 @@ $$;
 revoke all on function hide_my_rental(uuid) from public, anon;
 grant execute on function hide_my_rental(uuid) to authenticated;
 
--- Last definition: 0059. Only change: closed rentals removed by the client are left out. A request the owner opened again
--- (rejected -> new) comes back, because then the client waits for an answer.
+-- A request the owner opens again (rejected -> new / offer / accepted) comes back to the client for good: a later cancellation
+-- by the owner must be visible. Closed -> closed (cancelled -> rejected) keeps it removed.
+create or replace function client_rental_reopened() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.client_hidden_at := null;
+  return new;
+end;
+$$;
+revoke all on function client_rental_reopened() from public, anon, authenticated;
+drop trigger if exists venue_inquiries_client_reopened on venue_inquiries;
+create trigger venue_inquiries_client_reopened before update of status on venue_inquiries
+  for each row when (old.client_hidden_at is not null and new.status not in ('rejected', 'cancelled'))
+  execute function client_rental_reopened();
+
+-- Last definition: 0059. Only change: closed rentals removed by the client are left out.
 create or replace function app_my_rentals() returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'status', q.status, 'packages', q.packages, 'quote', q.quote, 'price', q.price,
@@ -53,6 +67,8 @@ comment on column sessions.own_hours is 'This sauna day has its own opening hour
 
 -- p_from / p_to = "HH:MM" (24:00 = midnight at the end of the day) sets the hours of one day and opens it.
 -- Both empty = the day follows the weekly hours again (a weekday closed in the week closes).
+-- With guests on the list the new hours must not reach into a confirmed private rental (session_book / resource_block keep
+-- them apart too). Lock order as in session_book: the day first, then the zone.
 create or replace function admin_set_sauna_hours(p_date date, p_from text default null, p_to text default null) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare
@@ -60,8 +76,10 @@ declare
   v_from text := nullif(btrim(coalesce(p_from, '')), '');
   v_to text := nullif(btrim(coalesce(p_to, '')), '');
   v_hm constant text := '^(([01]?[0-9]|2[0-3]):[0-5][0-9]|24:00)$';
+  v_own boolean := v_from is not null or v_to is not null;
   v_start timestamptz; v_end timestamptz;
   v_taken int;
+  v_rented tstzrange;
   v_id uuid;
   s sessions;
 begin
@@ -71,27 +89,47 @@ begin
   if p_date is null then raise exception 'Wybierz dzień.'; end if;
   if p_date < (now() at time zone v_tz)::date then raise exception 'Minionych dni nie można już zmieniać.'; end if;
 
-  if v_from is null and v_to is null then
-    select * into s from sessions where service_id = v_service and kind = 'sauna_evening' and evening_date = p_date for update;
-    if not found or not s.own_hours then return s.id; end if;
+  select * into s from sessions where service_id = v_service and kind = 'sauna_evening' and evening_date = p_date for update;
+  v_taken := case when s.id is null then 0 else session_taken(s.id) end;
+
+  if not v_own then
+    if s.id is null or not s.own_hours then return s.id; end if;
     select w.starts_at, w.ends_at into v_start, v_end from sauna_rule_window(v_zone, p_date, v_tz) w;
     if v_start is null then
-      v_taken := session_taken(s.id);
       if v_taken > 0 then
         raise exception 'W zwykłym tygodniu ten dzień jest zamknięty, a zapisanych jest już % os. — najpierw odwołaj ich rezerwacje.', v_taken;
       end if;
-      update sessions set own_hours = false, owner_override = false, cancelled = true where id = s.id;
-    else
-      update sessions set own_hours = false, starts_at = v_start, ends_at = v_end where id = s.id;
+      -- the default hours, so that the day switched on again does not bring back the old own hours
+      update sessions set own_hours = false, owner_override = false, cancelled = true,
+                          starts_at = (p_date + time '17:00') at time zone v_tz, ends_at = (p_date + time '23:00') at time zone v_tz
+        where id = s.id;
+      return s.id;
     end if;
-    return s.id;
+  else
+    if v_from is null or v_to is null then raise exception 'Wpisz obie godziny: od i do.'; end if;
+    if v_from !~ v_hm or v_to !~ v_hm then raise exception 'Godzinę wpisz jako GG:MM, np. 17:00.'; end if;
+    if v_to::time <= v_from::time then raise exception 'Koniec musi być później niż początek (tego samego dnia).'; end if;
+    v_start := (p_date + v_from::time) at time zone v_tz;
+    v_end := (p_date + v_to::time) at time zone v_tz;
+    if v_end <= now() then raise exception 'Te godziny już dziś minęły — wpisz późniejszy koniec.'; end if;
   end if;
 
-  if v_from is null or v_to is null then raise exception 'Wpisz obie godziny: od i do.'; end if;
-  if v_from !~ v_hm or v_to !~ v_hm then raise exception 'Godzinę wpisz jako GG:MM, np. 17:00.'; end if;
-  if v_to::time <= v_from::time then raise exception 'Koniec musi być później niż początek (tego samego dnia).'; end if;
-  v_start := (p_date + v_from::time) at time zone v_tz;
-  v_end := (p_date + v_to::time) at time zone v_tz;
+  if v_taken > 0 then
+    perform 1 from resources where id = v_zone for share;
+    select rr.during into v_rented from resource_reservations rr
+      where rr.resource_id = v_zone and rr.active and rr.during && tstzrange(v_start, v_end, '[)')
+        and not rr.during && tstzrange(s.starts_at, s.ends_at, '[)')
+      order by lower(rr.during) limit 1;
+    if found then
+      raise exception 'W godzinach %–% sauna jest wynajęta na wyłączność, a na ten dzień zapisanych jest już % os. — goście i wynajem nie mogą być w tym samym czasie.',
+        to_char(lower(v_rented) at time zone v_tz, 'HH24:MI'), to_char(upper(v_rented) at time zone v_tz, 'HH24:MI'), v_taken;
+    end if;
+  end if;
+
+  if not v_own then
+    update sessions set own_hours = false, starts_at = v_start, ends_at = v_end where id = s.id;
+    return s.id;
+  end if;
   insert into sessions (service_id, resource_id, starts_at, ends_at, capacity, kind, evening_date, own_hours)
     values (v_service, v_zone, v_start, v_end, v_cap, 'sauna_evening', p_date, true)
     on conflict (service_id, evening_date) where kind = 'sauna_evening'
@@ -102,6 +140,52 @@ end;
 $$;
 revoke all on function admin_set_sauna_hours(date, text, text) from public, anon;
 grant execute on function admin_set_sauna_hours(date, text, text) to authenticated;
+
+-- Last definition: 0007. Only change: the messages speak about a day, not an evening (note no. 42).
+create or replace function admin_set_sauna_evening(p_date date, p_open boolean, p_capacity int default null) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  v_service uuid; v_zone uuid; v_cap int; v_tz text;
+  v_start timestamptz; v_end timestamptz;
+  s sessions;
+  v_id uuid;
+  v_taken int;
+begin
+  perform assert_owner();
+  select c.service_id, c.zone_id, c.capacity, c.tz into v_service, v_zone, v_cap, v_tz from sauna_config() c;
+  if v_service is null then raise exception 'Sauna nie jest jeszcze skonfigurowana.'; end if;
+  if p_date is null or p_open is null then raise exception 'Wybierz dzień.'; end if;
+  if p_date < (now() at time zone v_tz)::date then raise exception 'Minionych dni nie można już zmieniać.'; end if;
+  if p_capacity is not null and (p_capacity < 1 or p_capacity > 500) then raise exception 'Limit osób: od 1 do 500.'; end if;
+
+  -- nowy wieczór (dzień zamknięty w grafiku → domyślnie 17:00–23:00)
+  select w.starts_at, w.ends_at into v_start, v_end from sauna_rule_window(v_zone, p_date, v_tz) w;
+  if v_start is null then
+    v_start := (p_date + time '17:00') at time zone v_tz;
+    v_end := (p_date + time '23:00') at time zone v_tz;
+  end if;
+  insert into sessions (service_id, resource_id, starts_at, ends_at, capacity, kind, evening_date, cancelled, owner_override)
+    values (v_service, v_zone, v_start, v_end, coalesce(p_capacity, v_cap), 'sauna_evening', p_date, not p_open, true)
+    on conflict (service_id, evening_date) where kind = 'sauna_evening' do nothing
+    returning id into v_id;
+  if v_id is not null then return v_id; end if;
+
+  -- wieczór już jest (np. z rezerwacjami)
+  select * into s from sessions where service_id = v_service and kind = 'sauna_evening' and evening_date = p_date for update;
+  v_taken := session_taken(s.id);
+  if not p_open and v_taken > 0 then
+    raise exception 'Na ten dzień zapisało się % os. — najpierw odwołaj ich rezerwacje.', v_taken;
+  end if;
+  if p_capacity is not null and p_capacity < v_taken then
+    raise exception 'Zapisanych jest już % os. — limit nie może być mniejszy.', v_taken;
+  end if;
+  update sessions set cancelled = not p_open, owner_override = true, capacity = coalesce(p_capacity, capacity)
+    where id = s.id;
+  return s.id;
+end;
+$$;
+revoke all on function admin_set_sauna_evening(date, boolean, int) from public, anon;
+grant execute on function admin_set_sauna_evening(date, boolean, int) to authenticated;
 
 -- Last definition: 0007. Only change: the key ownHours.
 create or replace function app_sauna_evenings(p_from date default null, p_days int default 14) returns jsonb

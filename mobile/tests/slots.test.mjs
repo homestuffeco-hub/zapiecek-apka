@@ -37,7 +37,7 @@ assert.equal(times(run({ th: [gosc], shifts: [{ id: 'n', therapistId: 'go', star
 
 // --- 19.12.2026: przerwa między masażami (0065), przykłady Pawła
 import { breakFor, cancelText, missingBreak, nextAfter, OLD_RULES, readRules } from '../src/massage-rules.ts';
-import { parseHM } from '../src/slots.ts';
+import { parseHM, typedHM } from '../src/slots.ts';
 const all = { id: 'st', name: 'Stały', external: false, hours: { 6: ['10:00', '20:00'] }, breakMin: 30 };
 const visit = (from, to, breakMin = 30, id = 'st') => ({ roomId: 'g1', therapistId: id, start: from, end: to, breakMin });
 const after = (list, from) => times(list).split(' ').filter((x) => x >= from)[0];
@@ -59,3 +59,6 @@ const dayBusy = [visit(t(12), t(13))];
 assert.deepEqual([missingBreak(dayBusy, 'st', t(13), t(14), 30), missingBreak(dayBusy, 'st', t(11), t(12), 30), missingBreak(dayBusy, 'st', t(13, 30), t(14, 30), 30), missingBreak(dayBusy, 'st', t(12), t(13), 30, t(12)), missingBreak(dayBusy, 'go', t(13), t(14), 30)],
   ['before', 'after', null, null, null]); ok('28 wpis ręczny: kiedy zapytać o brak przerwy');
 assert.deepEqual(['9:15', '9.15', '915', '9', '24:00', '24:30', '12:60', 'abc', '14:3'].map(parseHM), ['09:15', '09:15', '09:15', '09:00', '24:00', null, null, null, null]); ok('29 godzina wpisana ręcznie');
+// pole z zaznaczoną godziną: nowy tekst zastępuje starą („9” to 9:00), a kasowanie po znaku jeszcze niczego nie zmienia
+assert.deepEqual([['17:00', '9'], ['17:00', '1'], ['1', '12'], ['17:00', '22'], ['10:0', '10'], ['10', '1'], ['17:00', '25:00'], ['17:00', '10:3'], ['17:00', '']].map(([a, b]) => typedHM(a, b)),
+  ['09:00', null, '12:00', '22:00', null, null, null, null, null]); ok('30 godzina wpisana jedną cyfrą w miejsce starej');

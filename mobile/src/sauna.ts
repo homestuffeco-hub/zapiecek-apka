@@ -2,6 +2,7 @@
 // Limitu miejsc, terminów zapisów i uprawnień pilnuje baza — tu jest odczyt, wywołania i prosta symulacja dla trybu przykładowego.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
+import { warsawAt, warsawHM } from './closures';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
 import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
@@ -170,10 +171,14 @@ export const nearestEventHref = () => ({ pathname: '/wydarzenia' as const, param
 // Godziny pracy sauny wpisywane ręcznie (uwagi nr 40–42). „0:00” na końcu = północ, czyli 24:00; koniec po początku — jak w bazie.
 export type Hours = [string, string];
 const minutes = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + (m || 0); };
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 export const endHM = (to: string) => (to === '00:00' ? '24:00' : to);
 export const hoursError = ([from, to]: Hours) => (minutes(endHM(to)) <= minutes(from) ? 'Koniec musi być później niż początek (tego samego dnia).' : null);
-export const hoursOf = (e: Pick<Evening, 'start' | 'end'>): Hours | null => (e.start && e.end ? [hhmm(e.start), endHM(hhmm(e.end))] : null);
+export const hoursOf = (e: Pick<Evening, 'start' | 'end'>): Hours | null => (e.start && e.end ? [warsawHM(e.start), endHM(warsawHM(e.end))] : null);
+/** „10:00–24:00” — północ tak samo jak w polach godzin (nie „00:00”). */
+export const hoursText = (e: Pick<Evening, 'start' | 'end'>) => hoursOf(e)?.join('–') ?? '';
+/** Potwierdzone wynajmy tego dnia, które wystają poza podane godziny pracy. */
+export const rentalsOutside = <T extends { start: Date; end: Date }>(rentals: T[], day: string, [from, to]: Hours): T[] =>
+  rentals.filter((r) => +r.start < +warsawAt(day, from) || +r.end > +warsawAt(day, endHM(to)));
 /** Zwykłe godziny dnia tygodnia, w który wypada ta data; null = w zwykłym tygodniu zamknięte. */
 export const weekHoursOn = (s: Sauna, iso: string): Hours | null => s.hours[String(dateOf(iso).getDay())] ?? null;
 export const eveningStatusLabel = (e: Evening) =>
@@ -288,7 +293,7 @@ export const saunaAdmin = {
   async setEvening(day: string, open: boolean, capacity: number | null = null) {
     if (getMode() === 'demo') {
       const s = demoSession(day);
-      demoCheck(!open && s.taken > 0, `Na ten wieczór zapisało się ${s.taken} os. — najpierw odwołaj ich rezerwacje.`);
+      demoCheck(!open && s.taken > 0, `Na ten dzień zapisało się ${s.taken} os. — najpierw odwołaj ich rezerwacje.`);
       demoCheck(capacity != null && capacity < s.taken, `Zapisanych jest już ${s.taken} os. — limit nie może być mniejszy.`);
       s.open = open; s.override = true;
       if (capacity != null) s.capacity = capacity;
@@ -305,6 +310,7 @@ export const saunaAdmin = {
     if (getMode() === 'demo') {
       const s = demoSession(day);
       if (hours) {
+        demoCheck(+warsawAt(day, endHM(hours[1])) <= Date.now(), 'Te godziny już dziś minęły — wpisz późniejszy koniec.');
         s.hours = [hours[0], endHM(hours[1])]; s.open = true;
       } else if (s.hours) {
         const usual = demo.hours[String(dateOf(day).getDay())];
@@ -465,7 +471,6 @@ const demo = {
   events: null as DemoEvent[] | null,
 };
 const dateOf = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-const atTime = (iso: string, hhmm: string) => { const d = dateOf(iso); const [h, mi] = hhmm.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, mi); };
 function demoCheck(bad: boolean, message: string) { if (bad) throw new ApiError(message); }
 function demoSeats(seats: number, left: number, byOwner: boolean) {
   demoCheck(!Number.isInteger(seats) || seats < 1 || (!byOwner && seats > MAX_SEATS), 'Jedna rezerwacja to od 1 do 20 osób. Większa grupa? Napisz do nas.');
@@ -498,8 +503,8 @@ function demoEvening(day: string, now = new Date()): Evening {
   const open = s?.open ?? !!rule;
   const [a, b] = s?.hours ?? rule ?? ['17:00', '23:00'];
   const known = !!s?.hours || !!rule || !!s?.override;
-  const start = known ? atTime(day, a) : null;
-  const end = known ? atTime(day, b) : null;
+  const start = known ? warsawAt(day, a) : null;
+  const end = known ? warsawAt(day, b) : null;
   const capacity = s?.capacity ?? demo.capacity;
   const taken = s?.taken ?? 0;
   const status: EveningStatus = !open ? 'closed'

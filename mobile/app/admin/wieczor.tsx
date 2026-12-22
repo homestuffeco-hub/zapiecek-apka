@@ -1,12 +1,13 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
 import { GuestsCard } from '@/src/guests';
+import { loadAgenda } from '@/src/owner';
 import { plural } from '@/src/plural';
-import { hoursError, hoursOf, reloadSauna, saunaAdmin, useSauna, weekHoursOn, type Evening, type Hours, type Sauna } from '@/src/sauna';
+import { hoursError, hoursOf, hoursText, reloadSauna, rentalsOutside, saunaAdmin, useSauna, weekHoursOn, type Evening, type Hours, type Sauna } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
-import { dayLabel, dayOf, isoDate, timeRange } from '@/src/slots';
+import { dayLabel, dayOf, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
 // Jeden dzień pracy sauny (uwagi Pawła nr 41 i 42): czynne / zamknięte, własne godziny tylko tego dnia, limit i cena do promocji.
@@ -61,7 +62,7 @@ function Day({ ev, sauna }: { ev: Evening; sauna: Sauna }) {
       <ModeBadge />
       <Text accessibilityRole="header" style={as.h1}>{dayLabel(d)}</Text>
       <Text style={as.hint}>
-        {closed ? 'Zamknięte' : ev.start && ev.end ? `Czynne ${timeRange(ev.start, ev.end)}` : ''}{ev.status === 'private' ? ' · sauna wynajęta na wyłączność' : ''}
+        {closed ? 'Zamknięte' : `Czynne ${hoursText(ev)}`}{ev.status === 'private' ? ' · sauna wynajęta na wyłączność' : ''}
       </Text>
 
       <Card>
@@ -97,6 +98,7 @@ function DayHours({ ev, usual }: { ev: Evening; usual: Hours | null }) {
   const [saving, setSaving] = useState(false);
   const value = edit ?? saved;
   const changed = value[0] !== saved[0] || value[1] !== saved[1];
+  const usually = !!usual && usual[0] === saved[0] && usual[1] === saved[1];
   const store = async (hours: Hours | null) => {
     setSaving(true);
     try {
@@ -109,21 +111,29 @@ function DayHours({ ev, usual }: { ev: Evening; usual: Hours | null }) {
       setSaving(false);
     }
   };
-  const save = (hours: Hours | null) => {
+  const save = async (hours: Hours | null) => {
+    Keyboard.dismiss(); // pole z kursorem pokaże godzinę, która naprawdę się zapisuje
     const bad = hours && hoursError(hours);
     if (bad) return notify('Popraw godziny', bad);
-    if (!ev.taken) return store(hours);
-    confirmAsk('Zmienić godziny?', `Na ten dzień ${plural(ev.taken, 'zapisana jest', 'zapisane są', 'zapisanych jest')} już ${ev.taken} ${plural(ev.taken, 'osoba', 'osoby', 'osób')}. Aplikacja nie wyśle im wiadomości o zmianie.`, 'Zmień godziny', () => store(hours));
+    setSaving(true);
+    const rentals = hours ? rentalsOutside((await loadAgenda(ev.date).catch(() => null))?.rentals ?? [], ev.date, hours) : [];
+    const notes = [
+      ev.taken ? `Na ten dzień ${plural(ev.taken, 'zapisana jest', 'zapisane są', 'zapisanych jest')} już ${ev.taken} ${plural(ev.taken, 'osoba', 'osoby', 'osób')}. Aplikacja nie wyśle im wiadomości o zmianie.` : null,
+      rentals.length ? `Poza tymi godzinami jest potwierdzony wynajem na wyłączność (${rentals.map(hoursText).join(', ')}). Zostanie bez zmian.` : null,
+    ].filter(Boolean);
+    if (!notes.length) return store(hours);
+    setSaving(false);
+    confirmAsk('Zmienić godziny?', notes.join('\n\n'), 'Zmień godziny', () => store(hours));
   };
   const usualText = usual ? `zwykle ${usual[0]}–${usual[1]}` : 'zwykle zamknięte';
   return (
     <Card>
-      <Label hint={ev.ownHours ? `Własne godziny tego dnia (${usualText})` : `Jak w zwykłym tygodniu (${usualText})`}>Godziny tego dnia</Label>
+      <Label hint={ev.ownHours ? `Własne godziny tego dnia (${usualText})` : `${usually ? 'Jak w zwykłym tygodniu' : 'Inaczej niż w zwykłym tygodniu'} (${usualText})`}>Godziny tego dnia</Label>
       <HoursFields name="Tego dnia" value={value} onChange={setEdit} />
-      {changed || saving ? <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={() => save(value)} disabled={saving} /> : null}
+      {changed || saving || (!ev.ownHours && !usually) ? <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={() => save(value)} disabled={saving} /> : null}
       {ev.ownHours && !changed && !saving ? <Btn kind="secondary" label="Wróć do zwykłych godzin" onPress={() => save(null)} /> : null}
       <Text style={as.hint}>
-        {ev.ownHours ? 'Klienci wynajmą saunę na wyłączność tylko w tych godzinach.' : 'Gdy wpiszesz inne godziny, klienci wynajmą saunę na wyłączność tylko w nich.'}
+        {ev.ownHours ? 'Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu.' : 'Gdy zapiszesz własne godziny, klienci wynajmą saunę na wyłączność tylko w nich, w granicach godzin wynajmu.'}
       </Text>
     </Card>
   );

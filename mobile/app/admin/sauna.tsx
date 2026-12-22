@@ -1,11 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
 import { plural } from '@/src/plural';
-import { endHM, hoursError, reloadSauna, saunaAdmin, useSauna, type Evening, type Hours, type Sauna, type WeekHours } from '@/src/sauna';
+import { endHM, hoursError, hoursText, reloadSauna, saunaAdmin, useSauna, type Evening, type Hours, type Sauna, type WeekHours } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
-import { dayLabel, dayOf, timeRange } from '@/src/slots';
+import { dayLabel, dayOf } from '@/src/slots';
 import { notify } from '@/src/ui';
 
 // Panel → Godziny pracy sauny (uwagi Pawła nr 40–42): zwykły tydzień wpisywany ręcznie, każdy dzień miesiąca osobno,
@@ -24,7 +24,7 @@ function AdminSauna() {
   const { sauna } = useSauna();
   const [days, setDays] = useState(MONTH);
   const [error, setError] = useState<string | null>(null);
-  const load = (n: number) => reloadSauna(n).then(() => setError(null), (e) => setError((e as Error).message));
+  const load = (n: number) => reloadSauna(n).then(() => { setError(null); setDays((d) => Math.max(d, n)); }, (e) => setError((e as Error).message));
   useEffect(() => { load(MONTH); }, []);
   const header = <Stack.Screen options={{ title: TITLE, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
 
@@ -49,7 +49,8 @@ function AdminSauna() {
         <Text accessibilityRole="header" style={[as.h2, { marginTop: 8 }]}>Każdy dzień osobno</Text>
         <Text style={as.hint}>Dotknij dnia, żeby wpisać inne godziny niż zwykle. Przełącznikiem zamkniesz albo otworzysz ten jeden dzień.</Text>
         {sauna.evenings.slice(0, days).map((e) => <DayRow key={e.date} e={e} />)}
-        {days < MAX_DAYS ? <Btn kind="secondary" label="Pokaż kolejny miesiąc" onPress={() => { setDays(MAX_DAYS); load(MAX_DAYS); }} /> : null}
+        {days < MAX_DAYS ? <Btn kind="secondary" label="Pokaż kolejny miesiąc" onPress={() => load(MAX_DAYS)} /> : null}
+        {error ? <Text style={[as.hint, { color: A.danger }]}>{error}</Text> : null}
 
         <EntryCard sauna={sauna} />
       </ScrollView>
@@ -66,18 +67,19 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
   const same = !first || open.every(([k]) => hours[k][0] === first[0] && hours[k][1] === first[1]);
   const setDay = (k: string, v: Hours | null) => setHours((cur) => { const next = { ...cur }; if (v) next[k] = v; else delete next[k]; return next; });
   const save = async () => {
+    Keyboard.dismiss(); // pole z kursorem pokaże godzinę, która naprawdę się zapisuje
     for (const [k, name] of open) {
       const bad = hoursError(hours[k]);
       if (bad) return notify(`${name}: popraw godziny`, bad);
     }
     const clean: WeekHours = Object.fromEntries(open.map(([k]) => [k, [hours[k][0], endHM(hours[k][1])]]));
+    setHours(clean); // przed wysłaniem: zmiany zrobione w trakcie zapisu zostają w formularzu
     setSaving(true);
     try {
       const kept = await saunaAdmin.saveSettings({ hours: clean });
-      setHours(clean);
       notify('Zapisano', kept
         ? `${kept} ${plural(kept, 'dzień', 'dni', 'dni')} z zapisanymi gośćmi ${plural(kept, 'zostaje otwarty', 'zostają otwarte', 'zostaje otwartych')}. Żeby zamknąć, najpierw odwołaj rezerwacje.`
-        : 'Nowe godziny działają od razu. Dni z własnymi godzinami zostają bez zmian.');
+        : 'Dni z własnymi godzinami i godziny wynajmu na wyłączność zostają bez zmian.');
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {
@@ -97,9 +99,11 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
       ))}
       {first && !same ? (
         <Btn kind="link" label={`Wszystkie dni jak ${open[0][1].toLowerCase()} (${first[0]}–${first[1]})`}
-          onPress={() => setHours(Object.fromEntries(open.map(([k]) => [k, first])))} />
+          onPress={() => { Keyboard.dismiss(); setHours(Object.fromEntries(open.map(([k]) => [k, first]))); }} />
       ) : null}
       <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={save} disabled={saving} />
+      <Text style={as.hint}>Godziny, w których klienci wynajmują saunę na wyłączność, ustawiasz osobno.</Text>
+      <Btn kind="link" label="Godziny wynajmu ›" onPress={() => router.push('/admin/wylacznosc')} />
     </Card>
   );
 }
@@ -112,11 +116,11 @@ const status = (e: Evening): [string, string] => {
 
 function DayRow({ e }: { e: Evening }) {
   const name = dayLabel(dayOf(e.date)), [label, color] = status(e);
-  const hours = e.status !== 'closed' && e.start && e.end ? timeRange(e.start, e.end) : null;
+  const hours = e.status === 'closed' ? '' : hoursText(e);
   const over = !!e.end && +e.end <= Date.now();
   return (
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${hours ?? 'zamknięte'}. Zmień godziny`} style={{ flex: 1, gap: 2, minHeight: 48, justifyContent: 'center' }}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${hours || 'zamknięte'}. Zmień godziny`} style={{ flex: 1, gap: 2, minHeight: 48, justifyContent: 'center' }}
         onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: e.date } })}>
         <Text style={[as.body, { fontWeight: '700' }]}>{name}{hours ? ` · ${hours}` : ''}</Text>
         <Text style={[as.hint, { color }]}>

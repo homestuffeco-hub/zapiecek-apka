@@ -234,6 +234,7 @@ const parseMine = (r: Raw): MyRental => ({
 
 let demoSettings: RentalSettings = clone(DEFAULT_RENTAL);
 let demoMine: MyRental[] = [];
+let demoSeq = 0;
 
 export async function loadRental() {
   if (isDemo()) {
@@ -267,7 +268,7 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
       throw new ApiError(`W tym dniu wynajem jest możliwy w godzinach ${dayHours[0]}–${dayHours[1]} — wybierz inną godzinę.`);
     }
     if (overlaps(state.busy, start, end)) throw new ApiError('W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.');
-    const id = `r-${Date.now().toString(36)}`;
+    const id = `r-${Date.now().toString(36)}-${++demoSeq}`; // sam zegar dawał ten sam numer dwóm prośbom w jednej milisekundzie
     demoMine.unshift({ id, status: 'new', items: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })), quote: q.total, price: null,
       start, end, people: f.people, whisks: q.whisks || null, createdAt: new Date().toISOString() });
     demoAddInquiry({ id, status: 'new', kind: 'sauna', name: f.name.trim(), company: null, phone: f.phone.trim(), email: f.email.trim() || null,

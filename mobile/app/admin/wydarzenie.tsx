@@ -7,7 +7,7 @@ import { PhotoEditor } from '@/src/photo-editor';
 import { cleanUnusedPhotos } from '@/src/photos';
 import { GuestsCard } from '@/src/guests';
 import { plural } from '@/src/plural';
-import { eventStatusLabel, getSaunaState, isRentalConflict, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
+import { eventStatusLabel, getSaunaState, hoursText, isRentalConflict, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -215,7 +215,7 @@ function EventForm({ id }: { id?: string }) {
             <Label hint={endDate ? `koniec o ${formatTime(endDate)}` : undefined}>Czas trwania</Label>
           </Row>
           {sameDayEvening ? (
-            <Text style={as.hint}>Tego dnia sauna pracuje w godzinach {timeRange(sameDayEvening.start!, sameDayEvening.end!)}. Zmienisz to w Panel → Godziny pracy sauny.</Text>
+            <Text style={as.hint}>Tego dnia sauna pracuje w godzinach {hoursText(sameDayEvening)}. Zmienisz to w Panel → Godziny pracy sauny.</Text>
           ) : null}
         </Card>
 

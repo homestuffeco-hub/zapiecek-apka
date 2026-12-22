@@ -50,7 +50,7 @@ assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
   assert.equal(hm(ev(11)), '12:00–20:00'); assert.equal(ev(11).ownHours, true); assert.equal(ev(11).status, 'open');
   assert.notEqual(hm(ev(12)), '12:00–20:00'); ok('42 własne godziny tylko w wybrany dzień');
   await s.saunaAdmin.setHours(day(11), ['10:00', '24:00']);
-  assert.equal(hm(ev(11)), '10:00–24:00'); ok('43 czynne do północy');
+  assert.equal(hm(ev(11)), '10:00–24:00'); assert.equal(s.hoursText(ev(11)), '10:00–24:00'); assert.equal(s.hoursText({ start: null, end: null }), ''); ok('43 czynne do północy');
   await assert.rejects(s.saunaAdmin.setHours(day(11), ['20:00', '12:00']), /Koniec musi być później/);
   assert.equal(s.hoursError(['10:00', '00:00']), null); assert.equal(s.endHM('00:00'), '24:00'); assert.match(s.hoursError(['10:00', '10:00']), /później/);
   ok('44 koniec po początku, „0:00” na końcu = północ');
@@ -65,6 +65,23 @@ assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
   await s.saunaAdmin.setHours(day(10), null);
   assert.equal(ev(10).status, 'closed'); ok('47 dzień zamknięty w tygodniu: własne godziny go otwierają, powrót zamyka');
   await s.saunaAdmin.saveSettings({ hours: week });
+
+  // potwierdzony wynajem poza nowymi godzinami dnia: ekran uprzedza właściciela
+  const r = (a, b) => ({ start: new Date(a), end: new Date(b) });
+  const list = [r('2026-12-28T09:00:00Z', '2026-12-28T12:00:00Z'), r('2026-12-28T15:00:00Z', '2026-12-28T18:00:00Z'), r('2026-12-28T20:00:00Z', '2026-12-28T23:00:00Z')];
+  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['16:00', '22:00']).map((x) => s.hoursText(x)), ['10:00–13:00', '21:00–24:00']);
+  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['10:00', '24:00']), []); ok('48 wynajem poza nowymi godzinami dnia');
+
+  // telefon w innej strefie: godziny sauny zawsze w czasie polskim (zapis wraca do bazy)
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/London';
+  assert.equal(new Date('2026-12-28T16:00:00Z').getHours(), 16);
+  assert.deepEqual(s.hoursOf(r('2026-12-28T16:00:00Z', '2026-12-28T23:00:00Z')), ['17:00', '24:00']);
+  assert.deepEqual(s.hoursOf(r('2027-07-10T15:00:00Z', '2027-07-10T21:30:00Z')), ['17:00', '23:30']);
+  await s.saunaAdmin.setHours(day(11), ['12:00', '20:00']); assert.equal(hm(ev(11)), '12:00–20:00');
+  await s.saunaAdmin.setHours(day(11), null);
+  if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  await s.reloadSauna(); ok('49 godziny w czasie polskim także na telefonie w innej strefie');
 }
 
 // goście z telefonu

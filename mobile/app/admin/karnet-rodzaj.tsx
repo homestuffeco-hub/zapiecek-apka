@@ -68,7 +68,7 @@ function PassOffer() {
         <ModeBadge />
         <Card>
           <Label hint="Karnetem klient zapłaci tylko za to, co tu wybierzesz.">Na co jest karnet</Label>
-          {sauna ? <View style={as.wrap}><Pill label="Wieczór w saunie" selected={d.serviceId === sauna.serviceId} onPress={pickSauna} /></View> : null}
+          {sauna ? <View style={as.wrap}><Pill label="Wejście na saunę" selected={d.serviceId === sauna.serviceId} onPress={pickSauna} /></View> : null}
           {sauna && d.serviceId === sauna.serviceId && sauna.price == null ? (
             <Text style={[as.hint, { color: A.danger }]}>Wejście na saunę nie ma jeszcze ceny — ustaw ją w Panel → Godziny pracy sauny, wtedy podpowiem cenę karnetu.</Text>
           ) : null}

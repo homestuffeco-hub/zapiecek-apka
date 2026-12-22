@@ -71,6 +71,15 @@ select pg_temp.check((select count(*) from jsonb_array_elements(admin_inquiries(
 select admin_update_inquiry(:'r_rej', '{"status": "new"}') is null as x \gset
 set test.uid = :'ALA';
 select pg_temp.check(pg_temp.mine(:'r_rej'), 'prośba otwarta ponownie przez właściciela wraca do klientki');
+-- ponownie otwarta prośba żyje dalej: przyjęta i odwołana bez wiadomości nie może zniknąć po cichu
+set test.uid = :'OWNER';
+select admin_accept_inquiry(:'r_rej', pg_temp.at(:'sat'::date + 20, '16:00'), pg_temp.at(:'sat'::date + 20, '19:00'), 240, null, false) is not null as x \gset
+select admin_cancel_rental(:'r_rej', null, false) is null as x \gset
+select admin_update_inquiry(:'r_can', '{"status": "rejected"}') is null as x \gset
+set test.uid = :'ALA';
+select pg_temp.check((select x->>'status' = 'cancelled' and (x->>'cancelledByOwner')::boolean from jsonb_array_elements(app_my_rentals()) x where x->>'id' = :'r_rej'),
+  'usunięty, przyjęty i odwołany wynajem: klientka widzi „Odwołane przez Zapiecek”');
+select pg_temp.check(not pg_temp.mine(:'r_can'), 'usunięta prośba nie wraca, gdy właściciel oznaczy ją jako odrzuconą');
 
 -- ===== Nr 40–42: własne godziny wybranego dnia =====
 set test.uid = :'OWNER';
@@ -86,6 +95,7 @@ select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, n
 select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, %L)', :'sat', '12', '20:00'), 'GG:MM', 'zły zapis godziny');
 select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, %L)', :'sat', '12:00', '25:00'), 'GG:MM', 'godzina 25 odrzucona');
 select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, %L)', :'today'::date - 1, '12:00', '20:00'), 'Minionych dni', 'miniony dzień');
+select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, %L)', :'today', '00:00', '00:01'), 'już dziś minęły', 'dziś: godziny, które już minęły');
 select pg_temp.expect_error('select admin_set_sauna_hours(null, ''12:00'', ''20:00'')', 'Wybierz dzień', 'bez daty');
 
 -- ===== Zwykły tydzień nie rusza dnia z własnymi godzinami =====
@@ -115,6 +125,23 @@ select pg_temp.check(t_hours(:'sat') = '12:00–20:00' and pg_temp.ev(:'sat')->>
 select admin_set_sauna_hours(:'sat') is not null as x \gset
 select pg_temp.check(t_hours(:'sat') = '16:00–00:00' and pg_temp.ev(:'sat')->>'ownHours' = 'false', 'powrót do zwykłych godzin');
 select pg_temp.check(t_state(format('select admin_set_sauna_hours(%L::date)', :'sat'::date + 14)) = 'bez błędu', 'powrót w dniu bez własnych godzin nic nie psuje');
+-- ===== Zmiana godzin nie nałoży gości na wynajem na wyłączność =====
+select admin_add_rental(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'name', 'Grupa Rano', 'phone', '600100200',
+  'start', pg_temp.at(:'sat'::date + 14, '10:00'), 'end', pg_temp.at(:'sat'::date + 14, '13:00'))) is not null as x \gset
+select admin_set_sauna_hours(:'sat'::date + 14, '10:00', '23:00') is not null as x \gset
+select pg_temp.check(t_hours(:'sat'::date + 14) = '10:00–23:00' and pg_temp.ev(:'sat'::date + 14)->>'status' = 'private', 'bez gości godziny mogą objąć wynajem');
+select admin_set_sauna_hours(:'sat'::date + 14, '17:00', '23:00') is not null as x \gset
+select admin_add_guest(null, :'sat'::date + 14, 2, 'Jan Telefon', '600100200') is not null as x \gset
+select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date, %L, %L)', :'sat'::date + 14, '10:00', '23:00'), 'W godzinach 10:00–13:00 sauna jest wynajęta', 'z gośćmi godziny nie obejmą wynajmu');
+select pg_temp.check(t_hours(:'sat'::date + 14) = '17:00–23:00', 'po odmowie godziny bez zmian');
+select admin_set_sauna_hours(:'sat'::date + 14, '13:00', '23:00') is not null as x \gset
+select pg_temp.check(t_hours(:'sat'::date + 14) = '13:00–23:00', 'godziny od końca wynajmu przechodzą');
+select pg_temp.expect_error(format('select admin_set_sauna_evening(%L::date, false)', :'sat'::date + 14), 'Na ten dzień zapisało się 2 os.', 'dnia z gośćmi nie zamknie, komunikat mówi o dniu');
+select admin_set_sauna_hours(:'sat'::date + 7, '19:00', '23:00') is not null as x \gset
+select admin_add_guest(null, :'sat'::date + 7, 2, 'Jan Telefon', '600100200') is not null as x \gset
+select admin_add_rental(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'name', 'Grupa Przed', 'phone', '600100200',
+  'start', pg_temp.at(:'sat'::date + 7, '16:00'), 'end', pg_temp.at(:'sat'::date + 7, '19:00'))) is not null as x \gset
+select pg_temp.expect_error(format('select admin_set_sauna_hours(%L::date)', :'sat'::date + 7), 'W godzinach 16:00–19:00 sauna jest wynajęta', 'powrót do zwykłych godzin też nie nałoży gości na wynajem');
 -- dzień zamknięty w tygodniu (środa): własne godziny go otwierają, powrót zamyka
 select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["16:00", "24:00"]}}') is not null as x \gset
 select pg_temp.check(pg_temp.ev(:'sat'::date + 4)->>'status' = 'closed', 'środa zamknięta w zwykłym tygodniu');
@@ -131,7 +158,12 @@ reset role; reset test.uid;
 select cancel_booking(b.id) from bookings b join booking_items i on i.booking_id = b.id join sessions s on s.id = i.session_id where s.evening_date = :'sat'::date + 4;
 select admin_set_sauna_hours(:'sat'::date + 4) is not null as x \gset
 select pg_temp.check(pg_temp.ev(:'sat'::date + 4)->>'status' = 'closed' and pg_temp.ev(:'sat'::date + 4)->>'ownHours' = 'false', 'bez gości środa wraca do zamkniętej');
-select pg_temp.check((select count(*) from venue_inquiries where client_hidden_at is not null) = 2, 'usunięte przez klientkę wynajmy zostają w bazie');
--- zmiana czasu: 28.03.2027 (doba 23 h), godziny w czasie polskim
-select admin_set_sauna_hours('2027-03-28', '10:00', '18:00') is not null as x \gset
-select pg_temp.check((select starts_at = '2027-03-28 08:00+00' and ends_at = '2027-03-28 16:00+00' from sessions where evening_date = '2027-03-28' and own_hours), 'dzień zmiany czasu: 10–18 czasu polskiego');
+select admin_set_sauna_evening(:'sat'::date + 4, true) is not null as x \gset
+select pg_temp.check(t_hours(:'sat'::date + 4) = '17:00–23:00' and pg_temp.ev(:'sat'::date + 4)->>'ownHours' = 'false', 'włączona ponownie środa nie wraca do starych własnych godzin');
+select pg_temp.check((select count(*) from venue_inquiries where id in (:'r_rej', :'r_can')) = 2 and (select client_hidden_at is not null from venue_inquiries where id = :'r_can'), 'usunięte przez klientkę wynajmy zostają w bazie');
+-- najbliższa zmiana czasu (doba 23 albo 25 h), godziny w czasie polskim
+select d::date::text as dst from generate_series(:'today'::date + 1, :'today'::date + 366, interval '1 day') d
+  where pg_temp.at(d::date + 1, '00:00') - pg_temp.at(d::date, '00:00') <> interval '24 hours' order by d limit 1 \gset
+select admin_set_sauna_hours(:'dst', '10:00', '18:00') is not null as x \gset
+select pg_temp.check(t_hours(:'dst') = '10:00–18:00' and (select starts_at - pg_temp.at(:'dst', '00:00') <> interval '10 hours' from sessions where evening_date = :'dst' and own_hours),
+  'dzień zmiany czasu: 10–18 czasu polskiego');
