@@ -14,7 +14,6 @@ const listeners = new Set<() => void>();
 const set = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAvailability = () => useSyncExternalStore(subscribe, () => state, () => state);
-export const getRules = () => state.rules;
 shiftStore.subscribe(() => { if (getMode() === 'demo') set({ ...state, shifts: shiftStore.get() }); });
 
 type Row = { roomId: string | null; therapistId: string | null; start: string; end: string; id?: string; breakMin?: number };

@@ -8,9 +8,8 @@ import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
 import { clearCatalog, refreshCatalog, reloadCatalog, setCatalogScope } from './catalog';
-import { clearAvailability, getRules, reloadAvailability } from './availability';
+import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
-import { cancelUntil } from './massage-rules';
 import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 import { dropStalePush, registerForPush } from './notifications';
@@ -37,8 +36,6 @@ export type MyBooking = {
   settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)
 };
 
-// Do kiedy klient sam odwoła rezerwację w aplikacji — ta sama zasada co w bazie (cancelUntil w src/massage-rules.ts).
-export const cancelDeadline = (b: MyBooking): Date | null => cancelUntil(b, getRules());
 // Wizyta jeszcze przed nami albo trwa (app_my_bookings zwraca też wizyty z ostatniej doby).
 export const notOver = (b: MyBooking, now = new Date()) => {
   const end = b.end ? new Date(b.end) : b.start ? new Date(b.start) : null;

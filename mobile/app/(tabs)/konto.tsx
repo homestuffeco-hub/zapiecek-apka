@@ -4,16 +4,17 @@ import { textOf, useConfig } from '@/src/app-config';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { cancelBooking } from '@/src/availability';
+import { cancelBooking, useAvailability } from '@/src/availability';
 import { changePassword, deleteMyAccount, signOut } from '@/src/backend';
 import { versionLabel } from '@/src/app-updates';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
+import { cancelUntil } from '@/src/massage-rules';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
-import { cancelDeadline, notOver, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
+import { notOver, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
 import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
@@ -73,7 +74,7 @@ function BookingRow({ b }: { b: MyBooking }) {
   const included = !!b.package && !b.packageMain; // wieczór w pakiecie: cena jest przy masażu
   // Odwołać w aplikacji można do rozpoczęcia (wieczór w saunie: do zamknięcia zapisów) — potem baza i tak odmówi.
   const now = new Date();
-  const deadline = cancelDeadline(b);
+  const deadline = cancelUntil(b, useAvailability().rules); // zasady przychodzą z bazy później niż wizyty, więc wiersz musi się wtedy odświeżyć
   const canCancel = !deadline || deadline > now;
   const over = !notOver(b, now);
   const { mine } = useVouchers();
