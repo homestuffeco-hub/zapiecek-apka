@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { textOf, useConfig } from '@/src/app-config';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDays } from '@/src/clock';
 import { closureOn, nearestClosure, useClosures } from '@/src/closures';
@@ -12,9 +12,10 @@ import { ClosureBanner } from '@/src/closure-ui';
 import { plural } from '@/src/plural';
 import { isoDate, timeRange } from '@/src/slots';
 import {
-  activeRentals, cancelMyRental, freeTimes, hoursFor, itemLine, loadMyRentals, loadRental, packageSummary, quote, rentalDayNote, rentalLabel, startOf,
-  submitRental, useRental, type Quote,
+  activeRentals, cancelMyRental, DAY_REASON_LABEL, dayReason, dayReasonText, freeTimes, itemLine, loadMyRentals, loadRental, packageSummary, quote,
+  refreshRentalIfStale, rentalLabel, startOf, submitRental, useRental, type Quote,
 } from '@/src/rental';
+import { useSauna } from '@/src/sauna';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, Chip, confirmAsk, Counter, notify, SectionTitle, st, TextLink } from '@/src/ui';
@@ -31,7 +32,8 @@ function PrivateSaunaBody() {
   const s = useSession();
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
-  const { settings, busy, mine } = useRental();
+  const { settings, busy, mine, error } = useRental();
+  const { events } = useSauna(); // do etykiety „wydarzenie” w kalendarzu (baza oddaje same godziny zajętości)
   // zamknięcia i święta (0073): sauna albo cały obiekt — komunikat pod opisem, dni „zamknięte” w kalendarzu bez godzin
   const closures = useClosures();
   const closing = nearestClosure(closures, 'sauna', new Date(), 14);
@@ -50,6 +52,9 @@ function PrivateSaunaBody() {
   useFocusEffect(useCallback(() => {
     loadRental().catch(() => {});
     loadMyRentals(loggedIn).catch(() => {});
+    // telefon wraca z tła na tej zakładce (uwaga nr 45): godziny pracy sauny i zajęte terminy mogły się zmienić — po minucie pobieramy je ponownie
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refreshRentalIfStale(60_000).catch(() => {}); });
+    return () => sub.remove();
   }, [loggedIn]));
 
   const shown = settings?.packages ?? [];
@@ -67,13 +72,14 @@ function PrivateSaunaBody() {
   // czas poza godzinami pracy sauny (Panel → Godziny pracy sauny) przychodzi z bazy jako zajęty
   const timesFor = useCallback((date: string) => (settings && !closureOn(closures, date, 'sauna') ? freeTimes(settings, hours, date, busy, earliest) : []),
     [settings, hours, busy, earliest, closures]);
+  // dlaczego dnia nie da się wybrać (uwagi nr 44–45): „za późno”, „wydarzenie”, „zajęte”, „nieczynne”, „za krótko” zamiast samego „brak”
+  const reasonFor = useCallback((date: string) => (settings ? dayReason(settings, hours, date, busy, earliest, events) : null), [settings, hours, busy, earliest, events]);
   const firstDay = useMemo(() => DAYS.find((d) => timesFor(isoDate(d.date)).length > 0) ?? DAYS[0], [DAYS, timesFor]);
   const day = (dayKey ? DAYS.find((d) => d.key === dayKey) : null) ?? firstDay;
   const dayIso = isoDate(day.date);
   const times = timesFor(dayIso);
   const dayClosure = closureOn(closures, dayIso, 'sauna');
-  const dayOff = !!settings && hoursFor(settings, dayIso) === null; // tego dnia tygodnia nie wynajmujemy
-  const dayNote = settings ? rentalDayNote(settings, dayIso) : null; // „W niedzielę nie wynajmujemy.”
+  const dayWhy = settings && !times.length ? dayReasonText(settings, hours, dayIso, reasonFor(dayIso)) : null;
   const chosen = time && times.includes(time) ? time : null;
   const start = chosen ? startOf(isoDate(day.date), chosen) : null;
   const end = start ? new Date(+start + hours * 3_600_000) : null;
@@ -111,7 +117,12 @@ function PrivateSaunaBody() {
     <SafeAreaView style={st.screen} edges={['top']}>
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <Text style={st.h1}>{T('wynajem.title')}</Text>
-        {!settings ? <Text style={st.muted}>Wczytuję cennik…</Text> : !settings.enabled ? (
+        {!settings ? (error ? (
+          <Card>
+            <Text style={st.body}>Nie udało się wczytać cennika. {error}</Text>
+            <TextLink label="Spróbuj ponownie" onPress={() => loadRental().catch(() => {})} />
+          </Card>
+        ) : <Text style={st.muted}>Wczytuję cennik…</Text>) : !settings.enabled ? (
           <Card><Text style={st.body}>Wynajem sauny na wyłączność jest teraz niedostępny w aplikacji — zadzwoń do nas, chętnie pomożemy.</Text></Card>
         ) : (
           <>
@@ -153,11 +164,13 @@ function PrivateSaunaBody() {
                 const on = d.key === day.key;
                 const iso = isoDate(d.date);
                 const none = timesFor(iso).length === 0;
-                // dlaczego nie da się wybrać: zamknięcie (święta), dzień tygodnia bez wynajmu, brak wolnych godzin
-                const tag = closureOn(closures, iso, 'sauna') ? 'zamknięte' : hoursFor(settings, iso) === null ? 'nieczynne' : none ? 'brak' : null;
+                // dlaczego nie da się wybrać: zamknięcie (święta), a poza tym powód z dayReason; „brak” tylko, gdy powodu nie da się nazwać
+                const why = none && !closureOn(closures, iso, 'sauna') ? reasonFor(iso) : null;
+                const tag = closureOn(closures, iso, 'sauna') ? 'zamknięte' : why ? DAY_REASON_LABEL[why] : none ? 'brak' : null;
                 return (
-                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}${tag ? `, ${tag}` : ''}`} accessibilityState={{ selected: on, disabled: none }}
-                    disabled={none} onPress={() => { setDayKey(d.key); setTime(null); }}
+                  // dzień bez godzin da się dotknąć: pod kalendarzem pojawia się wtedy zdanie z powodem (prośby bez godziny i tak nie wyśle)
+                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`Wynajem: ${plDay(d.date)}${tag ? `, ${tag}` : ''}`} accessibilityState={{ selected: on }}
+                    onPress={() => { setDayKey(d.key); setTime(null); }}
                     style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.accent : C.surface, opacity: none ? 0.35 : 1 }}>
                     <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
                     <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
@@ -166,10 +179,9 @@ function PrivateSaunaBody() {
                 );
               })}
             </ScrollView>
-            {dayNote ? <Text style={st.muted}>{dayNote}</Text> : null}
             {dayClosure ? <ClosureBanner closure={dayClosure} /> : times.length ? (
               <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
-            ) : <Text style={st.muted}>{dayOff ? 'Wybierz inny dzień.' : 'Tego dnia nie ma już wolnych godzin — wybierz inny dzień.'}</Text>}
+            ) : <Text style={st.muted}>{dayWhy ?? 'Tego dnia nie ma już wolnych godzin — wybierz inny dzień.'}</Text>}
             <Text style={st.muted}>Czas wynajmu: {hours} h. Widzisz tylko godziny, w których sauna jest czynna i wolna.</Text>
 
             <SectionTitle>4. Cena</SectionTitle>

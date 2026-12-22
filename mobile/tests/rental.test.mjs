@@ -185,3 +185,37 @@ const week = (h) => Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((
   assert.equal((await ask('2027-02-06', '12:00')).total, 350); // sobota w godzinach (jacuzzi po zmianie ceny w teście 17)
   ok('28 godziny na dni: walidacja zapisu jak w bazie, klient widzi je od razu, prośba poza godzinami dnia odrzucona');
 }
+// Dlaczego dnia nie da się wybrać (uwagi Pawła nr 44–45, 22.12.2026): powód zamiast samego „brak”. Dane jak u Pawła 22.12 o 18:09:
+// wynajem 11–22, wyprzedzenie 24 h; sauna czynna 2.03 17–22, 3.03 11–18 (+ wydarzenie 18–23), 4.03 nieczynna, 5.03 i 6.03 17–23 (6.03 wydarzenie 16:00–00:00)
+{
+  const at = (day, h, m = 0) => new Date(2027, 2, day, h, m);
+  const span = (a, b) => ({ start: a, end: b });
+  const S3 = { ...S, openFrom: '11:00', openTo: '22:00', minHoursAhead: 24 };
+  const nights = [span(at(1, 23), at(2, 17)), span(at(2, 22), at(3, 11)), span(at(3, 18), at(5, 17)), span(at(5, 23), at(6, 17)), span(at(6, 23), at(7, 17)), span(at(7, 23), at(8, 17, 30)), span(at(8, 20, 30), at(9, 17))];
+  const events = [span(at(3, 18), at(3, 23)), span(at(6, 16), at(7, 0))];
+  const rental = span(at(7, 17), at(7, 20));
+  const all = [...nights, ...events, rental];
+  const earliest = +at(2, 18, 9) + 24 * 3_600_000;
+  const why = (d, hours = 3, ev = events) => r.dayReason(S3, hours, `2027-03-${p2(d)}`, all, earliest, ev);
+  assert.equal(why(2), 'late'); assert.equal(why(3), 'late'); // wtorek i środa: każda godzina bliżej niż 24 h (środa: wydarzenie dopiero od 18)
+  assert.equal(why(4), 'closed'); // czwartek: sauna nieczynna cały dzień
+  assert.equal(why(5), null); assert.deepEqual(r.freeTimes(S3, 3, '2027-03-05', all, earliest), ['17:00', '18:00', '19:00']); // piątek jak na zrzucie Pawła
+  assert.equal(why(6), 'event'); assert.equal(why(6, 3, []), 'short'); // sobota: wydarzenie do północy; bez listy wydarzeń wygląda jak noc
+  assert.equal(why(7), 'taken'); assert.equal(r.dayReason(S3, 3, '2027-03-07', nights, earliest, events), null); // niedziela: potwierdzony wynajem 17–20
+  assert.equal(why(8), null); assert.equal(why(8, 4), 'short'); // 8.03 czynne 17:30–20:30: 3 h od otwarcia wchodzą, 4 h już nie
+  assert.equal(r.dayReason({ ...S3, hoursByDay: { '7': null } }, 3, '2027-03-07', all, earliest, events), 'off'); // niedziela bez wynajmu
+  assert.equal(r.dayReason(S3, 3, '2027-03-05', all, +at(2, 18, 9), events), null); // bez wyprzedzenia piątek wolny
+  assert.deepEqual(['off', 'closed', 'late', 'event', 'taken', 'short'].map((k) => r.DAY_REASON_LABEL[k]), ['nieczynne', 'nieczynne', 'za późno', 'wydarzenie', 'zajęte', 'za krótko']);
+  assert.equal(r.dayReasonText({ ...S3, hoursByDay: { '7': null } }, 3, '2027-03-07', 'off'), 'W niedzielę nie wynajmujemy. Wybierz inny dzień.');
+  assert.match(r.dayReasonText(S3, 3, '2027-03-02', 'late'), /najpóźniej 24 h przed terminem/); assert.match(r.dayReasonText({ ...S3, minHoursAhead: 0 }, 3, '2027-03-02', 'late'), /już za późno/);
+  assert.match(r.dayReasonText(S3, 3, '2027-03-04', 'closed'), /nieczynna/); assert.match(r.dayReasonText(S3, 3, '2027-03-06', 'event'), /wydarzenie/);
+  assert.match(r.dayReasonText(S3, 3, '2027-03-07', 'taken'), /już wynajęta/); assert.match(r.dayReasonText(S3, 4, '2027-03-08', 'short'), /za krótko na 4 h/);
+  assert.equal(r.dayReasonText(S3, 3, '2027-03-05', null), null);
+  ok('33 powód dnia bez godzin: za późno / nieczynne / wydarzenie / zajęte / za krótko / nie wynajmujemy, z tekstem pod kalendarzem');
+  // odświeżanie po powrocie do aplikacji: świeże dane dopiero po maxAgeMs
+  await r.loadRental();
+  const before = r.getRentalState();
+  await r.refreshRentalIfStale(60_000); assert.equal(r.getRentalState(), before);
+  await r.refreshRentalIfStale(0); assert.notEqual(r.getRentalState(), before); assert.equal(r.getRentalState().error, null);
+  ok('34 refreshRentalIfStale: nic przed upływem czasu, potem ponowne pobranie');
+}

@@ -195,23 +195,68 @@ export const busyOn = <T extends Span>(busy: T[], date: string): T[] => {
   const from = +startOf(date, '00:00'), to = +startOf(date, '24:00');
   return busy.filter((b) => +b.start < to && from < +b.end);
 };
-/** Godziny początku do wyboru: co godzinę w godzinach wynajmu, a do tego samo otwarcie sauny (np. 17:30), bez zajętych i wcześniejszych niż `earliest`.
- *  Otwarcie = koniec odcinka zajętego od północy (czas poza godzinami pracy przychodzi z bazy jako zajęty). */
-export function freeTimes(s: RentalSettings, hours: number, date: string, busy: Span[], earliest = 0): string[] {
+/** Godziny początku do rozważenia tego dnia: co godzinę w godzinach wynajmu, a do tego samo otwarcie sauny (np. 17:30) — jeszcze bez odsiewu zajętych
+ *  i za bliskich „teraz”. Otwarcie = koniec odcinka zajętego od północy (czas poza godzinami pracy przychodzi z bazy jako zajęty). */
+function candidateTimes(s: RentalSettings, hours: number, date: string, taken: Span[]): string[] {
   const range = hoursFor(s, date);
   if (!range) return [];
-  const taken = busyOn(busy, date), midnight = +startOf(date, '00:00');
+  const midnight = +startOf(date, '00:00');
   const opens = taken.filter((b) => +b.start <= midnight && isoDate(b.end) === date).map((b) => b.end.getHours() * 60 + b.end.getMinutes())
     .filter((m) => m >= toMin(range[0]) && m + hours * 60 <= toMin(range[1])).map(toHHMM);
-  return [...new Set([...startTimes(s, hours, date), ...opens])].sort().filter((t) => {
+  return [...new Set([...startTimes(s, hours, date), ...opens])].sort();
+}
+/** Godziny początku do wyboru: jak wyżej, bez zajętych i wcześniejszych niż `earliest`. */
+export function freeTimes(s: RentalSettings, hours: number, date: string, busy: Span[], earliest = 0): string[] {
+  const taken = busyOn(busy, date);
+  return candidateTimes(s, hours, date, taken).filter((t) => {
     const a = startOf(date, t);
     return +a >= earliest && !overlaps(taken, a, new Date(+a + hours * 3_600_000));
   });
 }
 
+/** Dlaczego dnia nie da się wybrać (uwagi Pawła nr 44–45: samo „brak” nic nie mówiło). null = są wolne godziny.
+ *  off — tego dnia tygodnia nie wynajmujemy; closed — sauna nieczynna cały dzień; late — każda godzina bliżej niż „Wyprzedzenie”;
+ *  event — wydarzenie; taken — potwierdzony wynajem; short — sauna czynna za krótko na tyle godzin. */
+export type DayReason = 'off' | 'closed' | 'late' | 'event' | 'taken' | 'short' | null;
+export const DAY_REASON_LABEL: Record<Exclude<DayReason, null>, string> = {
+  off: 'nieczynne', closed: 'nieczynne', late: 'za późno', event: 'wydarzenie', taken: 'zajęte', short: 'za krótko',
+};
+/** `events` — wydarzenia z pamięci aplikacji (app_events): tylko po nich odróżniamy wydarzenie od wynajmu, bo baza oddaje same godziny.
+ *  Czas poza godzinami pracy sauny przychodzi jako odcinki sięgające północy (noc łączy wieczór z porankiem) — to one, nie wynajem, oznaczają „za krótko”. */
+export function dayReason(s: RentalSettings, hours: number, date: string, busy: Span[], earliest: number, events: Span[] = []): DayReason {
+  if (hoursFor(s, date) === null) return 'off';
+  const taken = busyOn(busy, date), from = +startOf(date, '00:00'), to = +startOf(date, '24:00'), len = hours * 3_600_000;
+  if (taken.some((b) => +b.start <= from && +b.end >= to)) return 'closed';
+  const isEvent = (b: Span) => events.some((e) => +e.start === +b.start && +e.end === +b.end);
+  const isNight = (b: Span) => !isEvent(b) && (+b.start <= from || +b.end >= to);
+  const blockedBy = (a: number, night: boolean) => taken.filter((b) => isNight(b) === night && +b.start < a + len && a < +b.end);
+  const fitting = candidateTimes(s, hours, date, taken).map((t) => +startOf(date, t)).filter((a) => !blockedBy(a, true).length);
+  if (!fitting.length) return 'short';
+  const inTime = fitting.filter((a) => a >= earliest);
+  if (!inTime.length) return 'late';
+  const blocks = inTime.map((a) => blockedBy(a, false));
+  if (blocks.some((bs) => !bs.length)) return null;
+  return blocks.flat().some(isEvent) ? 'event' : 'taken';
+}
+/** Zdanie pod kalendarzem dla wybranego dnia bez wolnych godzin. */
+export function dayReasonText(s: RentalSettings, hours: number, date: string, reason: DayReason): string | null {
+  switch (reason) {
+    case 'off': return `${rentalDayNote(s, date)} Wybierz inny dzień.`;
+    case 'closed': return 'Tego dnia sauna jest nieczynna — wybierz inny dzień.';
+    case 'late': return s.minHoursAhead > 0
+      ? `Prośby o wynajem przyjmujemy najpóźniej ${s.minHoursAhead} h przed terminem — na ten dzień jest już za późno. Wybierz inny dzień.`
+      : 'Na ten dzień jest już za późno — wybierz inny dzień.';
+    case 'event': return 'Tego dnia sauna jest zajęta przez wydarzenie — wybierz inny dzień.';
+    case 'taken': return 'Tego dnia sauna jest już wynajęta — wybierz inny dzień.';
+    case 'short': return `Tego dnia sauna jest czynna za krótko na ${hours} h wynajmu — wybierz inny dzień.`;
+    default: return null;
+  }
+}
+
 // ---------- stan ----------
-type State = { settings: RentalSettings | null; busy: { start: Date; end: Date }[]; mine: MyRental[]; mineLoaded: boolean };
-let state: State = { settings: null, busy: [], mine: [], mineLoaded: false };
+type State = { settings: RentalSettings | null; busy: { start: Date; end: Date }[]; mine: MyRental[]; mineLoaded: boolean; error: string | null };
+let state: State = { settings: null, busy: [], mine: [], mineLoaded: false, error: null };
+let lastLoaded = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -279,11 +324,23 @@ export async function loadRental() {
   if (isDemo()) {
     await reloadEvents(); // wydarzenia zajmują saunę — w bazie robi to app_rental (0055)
     set({ settings: { ...demoSettings, packages: demoSettings.packages.filter((p) => p.visible) },
-      busy: [...getSaunaState().events.map((e) => ({ start: e.start, end: e.end })), ...demoOffHours()] });
+      busy: [...getSaunaState().events.map((e) => ({ start: e.start, end: e.end })), ...demoOffHours()], error: null });
+    lastLoaded = Date.now();
     return;
   }
-  const r = await call<Raw>('app_rental');
-  set({ settings: parseSettings(r), busy: ((r?.busy as Raw[]) ?? []).map((b) => ({ start: new Date(String(b.start)), end: new Date(String(b.end)) })) });
+  try {
+    const r = await call<Raw>('app_rental');
+    set({ settings: parseSettings(r), busy: ((r?.busy as Raw[]) ?? []).map((b) => ({ start: new Date(String(b.start)), end: new Date(String(b.end)) })), error: null });
+    lastLoaded = Date.now();
+  } catch (e) {
+    set({ error: (e as Error).message }); // ekran bez cennika pokaże błąd i „Spróbuj ponownie” zamiast wiecznego „Wczytuję…”
+    throw e;
+  }
+}
+/** Po powrocie do aplikacji na zakładce Wynajem (uwaga nr 45): godziny pracy sauny i zajęte terminy mogły się zmienić na innym telefonie. */
+export async function refreshRentalIfStale(maxAgeMs = 60_000) {
+  if (Date.now() - lastLoaded < maxAgeMs) return;
+  await loadRental();
 }
 
 export async function loadMyRentals(loggedIn: boolean) {

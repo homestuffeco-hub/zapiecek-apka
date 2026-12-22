@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026 — Uwagi Pawła nr 44–45: kalendarz Wynajmu mówi, dlaczego dnia nie da się wybrać (w kodzie; na telefony w następnej OTA)
+
+- **Co zgłosił Paweł (22.12, 18:10–18:21):** w zakładce Wynajem 22, 23, 24 i 26 grudnia miały „brak”, choć w Panel → Godziny pracy sauny te dni były czynne. Sprawdzenie na żywej bazie: 22 i 23 — każda godzina była bliżej niż ustawione „Wyprzedzenie 24 h”; 26 — wydarzenie na cały wieczór; 24 — przy obecnych ustawieniach ma wolne godziny, więc najpewniej zakładka pokazywała dane z chwili wejścia. Ekran o żadnym z tych powodów nie mówił.
+- **Klient, Wynajem → 3. Dzień i godzina:** pod numerem dnia zamiast „brak” jest powód: **„za późno”**, **„wydarzenie”**, **„zajęte”** (potwierdzony wynajem), **„nieczynne”** (sauna zamknięta tego dnia albo dzień tygodnia bez wynajmu), **„za krótko”** (sauna czynna krócej niż czas wynajmu); „zamknięte” przy zamknięciach jak dotąd. Pod kalendarzem jedno zdanie dla wybranego dnia, np. „Prośby o wynajem przyjmujemy najpóźniej 24 h przed terminem — na ten dzień jest już za późno. Wybierz inny dzień.”
+- **Świeże dane:** po powrocie do aplikacji z tła (ponad minutę) na zakładce Wynajem godziny pracy i zajęte terminy pobierają się ponownie (wejście na zakładkę robiło to już wcześniej). Gdy cennika nie da się wczytać (np. brak sieci), jest komunikat i „Spróbuj ponownie” zamiast wiecznego „Wczytuję cennik…”.
+- Wskazówka dla Pawła: żeby przyjmować prośby z dnia na dzień, zmniejsz „Wyprzedzenie” w Panel → Sauna na wyłączność.
+- Technicznie: bez zmian w bazie. `src/rental.ts`: `dayReason` (wydarzenie rozpoznaje po liście z `app_events`, czas poza godzinami pracy po odcinkach sięgających północy, które `app_rental` oddaje jako zajęte), `dayReasonText`, `DAY_REASON_LABEL`, `refreshRentalIfStale`, `error` w stanie; `app/(tabs)/wynajem.tsx`. Test `tests/rental.test.mjs` (sprawdzenia 33–34 z danymi jak u Pawła 22.12). Bramka szybka i pełna PASS; przeklikane w przeglądarce w trybie przykładowym.
+
 ## 22.12.2026 — Edycja na maxa, partia 12b: bon „masaż + wejście na saunę” z podziałem kwoty (w kodzie; migracja 0084 jeszcze nie na żywo)
 
 - **Decyzja Pawła** (22.12, 18:00, uwaga nr 43): „Jeśli pakiet jest masaż plus wejście na saunę to ja decyduję ile bonów idzie za masaż a ile za saunę”.
