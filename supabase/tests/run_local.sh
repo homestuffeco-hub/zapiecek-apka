@@ -274,6 +274,10 @@ fresh zapiecek_t59 1
 out=$(psql -d zapiecek_t59 -f tests/price_rules.sql 2>&1)
 echo "price_rules.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t60 1
+out=$(psql -d zapiecek_t60 -f tests/client_flags.sql 2>&1)
+echo "client_flags.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
 fresh zapiecek_t20 1
 psql -q -d zapiecek_t20 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e3', 'dukaty@example.com', now())" >/dev/null
