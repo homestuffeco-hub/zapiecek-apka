@@ -6,6 +6,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 ## 22.12.2026 — Logowanie: koniec fałszywego „Nie udało się zalogować” (w kodzie; na telefony w następnej OTA)
 
 - **Co było:** po powrocie z Facebooka albo Google aplikacja kończyła logowanie w dwóch miejscach naraz. Kod działa tylko raz, więc drugie miejsce mogło pokazać błąd, choć klient był już zalogowany.
+- **Stary błąd wracał:** gdy aplikacja wystartowała od linku z błędem, pokazywała ten sam błąd przy każdym następnym logowaniu, aż do jej zamknięcia. Teraz liczy się tylko bieżące logowanie (`authReturnUrl`, test 26).
 - **Teraz** oba miejsca dostają wynik tej samej próby. Gdy logowanie trwa ponad 5 minut, zamiast „OAuth state has expired” jest „Logowanie trwało za długo. Spróbuj jeszcze raz.”
 - **Facebook:** pierwsze logowanie z telefonu przeszło 22.12 o 21:50. Do zgody Meta (App Review) wejdą tylko osoby z rolą w aplikacji Meta; pozostali widzą „aplikacja nieaktywna”.
 - Technicznie: `src/backend.ts` (`oncePerCode`, `authReturnMessage`), test `tests/backend.test.mjs` 23–25. Bez zmian w bazie. Bramka szybka PASS.

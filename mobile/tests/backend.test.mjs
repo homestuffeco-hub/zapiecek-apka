@@ -1,7 +1,7 @@
 // Testy warstwy połączenia (podgląd przez connector): zapis literałów SQL, odczyt wyników, komunikaty błędów.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/backend.test.mjs
 import assert from 'node:assert/strict';
-import { authReturnMessage, cleanMessage, oncePerCode, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
+import { authReturnMessage, authReturnUrl, cleanMessage, oncePerCode, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
 const ok = (n) => console.log('OK', n);
 
 assert.equal(sqlLiteral(null), 'null'); assert.equal(sqlLiteral(undefined), 'null'); ok('1 null');
@@ -44,3 +44,6 @@ await assert.rejects(oncePerCode('kod-2', async () => { throw new Error('sieć')
 assert.equal(await oncePerCode('kod-2', exchange), true); ok('24 po błędzie sieci można spróbować ponownie');
 assert.equal(authReturnMessage('OAuth state has expired'), 'Logowanie trwało za długo. Spróbuj jeszcze raz.');
 assert.equal(authReturnMessage('User denied'), 'Logowanie przerwane.'); ok('25 błędy powrotu po polsku');
+const stale = `${back}?error=invalid_request&error_description=OAuth+state+has+expired`;
+assert.deepEqual(readAuthReturn(authReturnUrl({ code: 'nowy' }, stale)), { code: 'nowy', error: null });
+assert.equal(authReturnUrl({}, stale), stale); assert.equal(authReturnUrl({}, null), null); ok('26 nowy kod wygrywa ze starym linkiem, od którego ruszyła aplikacja');

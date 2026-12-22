@@ -296,6 +296,15 @@ export function oncePerCode(code: string, exchange: () => Promise<boolean>): Pro
   return p;
 }
 
+// Adres, z którego ekran auth-callback kończy logowanie. Najpierw parametry tego wejścia: Linking.useURL oddaje link,
+// od którego aplikacja wystartowała, więc po nieudanej próbie pokazywał stary błąd przy każdym kolejnym logowaniu.
+export function authReturnUrl(params: Record<string, unknown>, launchUrl: string | null): string | null {
+  const own = Object.entries(params).filter((e): e is [string, string] => typeof e[1] === 'string');
+  if (own.some(([k]) => k === 'code' || k === 'error' || k === 'error_description'))
+    return `saunazapiecek://auth-callback?${new URLSearchParams(own)}`;
+  return launchUrl;
+}
+
 export function authReturnMessage(err: string): string {
   if (/cancel|denied/i.test(err)) return 'Logowanie przerwane.';
   if (/state.*expired/i.test(err)) return 'Logowanie trwało za długo. Spróbuj jeszcze raz.';
