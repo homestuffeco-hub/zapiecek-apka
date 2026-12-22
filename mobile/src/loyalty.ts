@@ -60,6 +60,8 @@ export type Revenue = {
   from: string; to: string; total: number; count: number; byMethod: Record<PayMethod, number>; byKind: Record<VisitKind | 'inne', number>;
   vouchersSold: number; passesSold: number; dukatyRedeemed: number; unsettled: number;
   therapists?: { id: string; name: string; color: string | null; total: number; count: number }[] | null; // 0026: utarg każdego masażysty
+  // owner only: parts of vouchersSold / passesSold sold by therapists (0082) and the sauna part of their massage + sauna vouchers (0084)
+  vouchersSoldTherapists?: number; passesSoldTherapists?: number; vouchersSaunaFromTherapists?: number;
 };
 // Wizyta do rozliczenia (plan dnia, lista gości) — to, co baza dopisuje w 0021.
 export type Settlement = {
@@ -349,6 +351,8 @@ export async function loadRevenue(from: string, to: string): Promise<Revenue> {
     vouchersSold: num(r?.vouchersSold), passesSold: num(r?.passesSold), dukatyRedeemed: num(r?.dukatyRedeemed), unsettled: num(r?.unsettled),
     therapists: Array.isArray(r?.therapists) ? (r!.therapists as Raw[]).map((t) => ({ id: String(t.id), name: String(t.name ?? ''), color: str(t.color),
       total: num(t.total), count: num(t.count) })) : null,
+    vouchersSoldTherapists: num(r?.vouchersSoldTherapists), passesSoldTherapists: num(r?.passesSoldTherapists),
+    vouchersSaunaFromTherapists: num(r?.vouchersSaunaFromTherapists),
   };
 }
 

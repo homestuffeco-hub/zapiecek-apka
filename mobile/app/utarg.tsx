@@ -41,6 +41,7 @@ export default function MyRevenueScreen() {
                 <Text style={as.hint}>{rev.count} {plural(rev.count, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')} (kwoty zapłacone na miejscu)</Text>
                 <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
                 <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
+                <Text style={as.hint}>Sprzedane bony: Twoja część (bez części za saunę)</Text>
                 <Text style={as.hint}>Rabat z Twoich dukatów: {zl(rev.dukatyRedeemed)}</Text>
                 {rev.unsettled ? (
                   <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>

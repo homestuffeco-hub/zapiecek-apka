@@ -10,7 +10,7 @@ import { retry, useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 import { shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
 import {
-  money, PAID_WITH, plDate, therapistVouchers, voucherWorth,
+  deskEveningHint, money, PAID_WITH, plDate, therapistVouchers, voucherWorth,
   type PaidWith, type TherapistVoucherLists, type TherapistVoucherSettings, type Voucher, type VoucherKind, type VoucherOffer,
 } from '@/src/vouchers';
 
@@ -45,10 +45,13 @@ function Person({ owner, myId }: { owner: boolean; myId: string | null }) {
 }
 
 // ---------- forms ----------
-type OfferForm = { id: string | null; kind: VoucherKind; title: string; description: string; price: string; serviceId: string | null; variantId: string | null; people: number; months: string; visible: boolean };
-const NEW_OFFER: OfferForm = { id: null, kind: 'amount', title: '', description: '', price: '', serviceId: null, variantId: null, people: 1, months: '', visible: true };
+type OfferForm = { id: string | null; kind: VoucherKind; title: string; description: string; price: string; serviceId: string | null; variantId: string | null; people: number; months: string; visible: boolean;
+  evening: boolean; split: string | null }; // massage + sauna (0084): the owner sets the price and the split, here they are only shown
+const NEW_OFFER: OfferForm = { id: null, kind: 'amount', title: '', description: '', price: '', serviceId: null, variantId: null, people: 1, months: '', visible: true, evening: false, split: null };
+const splitText = (o: VoucherOffer) => (o.evening ? `Masaż + wejście na saunę. Podział ustala właściciel: masaż ${money(o.massagePart ?? o.price)}, sauna ${money(o.saunaPart ?? 0)}.` : null);
 const formOf = (o: VoucherOffer): OfferForm => ({ id: o.id, kind: o.kind, title: o.title, description: o.description, price: String(o.price).replace('.', ','),
-  serviceId: o.serviceId, variantId: o.variantId, people: o.people, months: o.ownValidity ? String(o.validMonths) : '', visible: o.visible });
+  serviceId: o.serviceId, variantId: o.variantId, people: o.people, months: o.ownValidity ? String(o.validMonths) : '', visible: o.visible,
+  evening: o.evening, split: splitText(o) });
 // offerId null = „Inny bon”
 type SellForm = { offerId: string | null; kind: VoucherKind; title: string; price: string; serviceId: string | null; variantId: string | null;
   recipientName: string; buyerName: string; buyerPhone: string; paid: boolean; paidWith: PaidWith };
@@ -126,8 +129,8 @@ function KindAndMassage({ f, t, services, onKind, onMassage }: {
 }
 
 // ---------- one voucher: card, use, undo, send ----------
-function VoucherDetails({ v, canEdit, busy, onRedeem, onUndo, onShare, onClose }: {
-  v: Voucher; canEdit: boolean; busy: boolean; onRedeem: (amount: number | null, note: string) => void; onUndo: (redemptionId: number) => void;
+function VoucherDetails({ v, owner, canEdit, busy, onRedeem, onUndo, onShare, onClose }: {
+  v: Voucher; owner: boolean; canEdit: boolean; busy: boolean; onRedeem: (amount: number | null, note: string) => void; onUndo: (redemptionId: number) => void;
   onShare: (how: 'pdf' | 'whatsapp') => void; onClose: () => void;
 }) {
   const [amount, setAmount] = useState(v.balance ?? 0);
@@ -144,6 +147,7 @@ function VoucherDetails({ v, canEdit, busy, onRedeem, onUndo, onShare, onClose }
           {v.kind === 'amount'
             ? <NumberField label="Kwota do odjęcia" hint={`Na bonie: ${money(v.balance)}`} value={amount} onChange={setAmount} suffix="zł" />
             : <Text style={as.hint}>Bon na masaż wykorzystuje się w całości.</Text>}
+          {v.evening ? <Text style={as.body}>{deskEveningHint(v, owner)}</Text> : null}
           <Field label="Za co (opcjonalnie)" value={note} onChangeText={setNote} max={200} placeholder="np. masaż 60 min" />
           <Btn label={busy ? 'Zapisuję…' : 'Wykorzystaj'} disabled={busy} onPress={() => onRedeem(v.kind === 'amount' ? amount : null, note)} />
         </>
@@ -287,7 +291,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
     if (amount != null && amount <= 0) return notify('Popraw kwotę', 'Podaj kwotę większą od zera.');
     if (amount != null && amount > (v.balance ?? 0)) return notify('Popraw kwotę', `Na bonie zostało tylko ${money(v.balance)}.`);
     const name = `${v.title}, nr ${v.number}`;
-    const what = amount != null ? `${name}: ${money(amount)} (zostanie ${money(Math.round(((v.balance ?? 0) - amount) * 100) / 100)}).` : `${name}, w całości.`;
+    const what = amount != null ? `${name}: ${money(amount)} (zostanie ${money(Math.round(((v.balance ?? 0) - amount) * 100) / 100)}).` : [`${name}, w całości.`, deskEveningHint(v, owner)].filter(Boolean).join(' ');
     confirmAsk('Wykorzystać bon?', what, 'Wykorzystaj', () => run('Nie udało się', async () => {
       refreshOpened(await therapistVouchers.redeem(target, v.id, amount, note));
       await load();
@@ -303,7 +307,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
 
   // key: after each use the amount field starts from what is left
   const details = (v: Voucher) => (
-    <VoucherDetails key={`${v.id}-${v.state}-${v.balance}`} v={v} canEdit={canEdit} busy={busy} onRedeem={(a, n) => redeem(v, a, n)} onUndo={undo} onShare={(how) => share(v, how)} onClose={() => setOpened(null)} />
+    <VoucherDetails key={`${v.id}-${v.state}-${v.balance}`} v={v} owner={owner} canEdit={canEdit} busy={busy} onRedeem={(a, n) => redeem(v, a, n)} onUndo={undo} onShare={(how) => share(v, how)} onClose={() => setOpened(null)} />
   );
   const row = (v: Voucher) => {
     const open = opened?.where === 'list' && opened.v.id === v.id;
@@ -346,6 +350,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
             <Card key={o.id}>
               <Row right={<Text style={[as.h2, { color: A.accent }]}>{money(o.price)}</Text>}><Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text></Row>
               <Text style={as.hint}>{[o.kind === 'amount' ? 'na kwotę' : `${o.service ?? 'na masaż'}${o.minutes ? ` ${o.minutes} min` : ''}`, o.people > 1 ? `${o.people} os.` : null, validity(o), o.visible ? 'w sklepie' : 'UKRYTY'].filter(Boolean).join(' · ')}</Text>
+              {o.evening ? <Text style={as.hint}>{splitText(o)}</Text> : null}
               {canEdit ? (
                 <View style={as.wrap}>
                   <Pill label="Edytuj" accessibilityLabel={`Edytuj: ${o.title}`} disabled={busy} onPress={() => setForm(formOf(o))} />
@@ -359,10 +364,14 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
           {form && canEdit ? (
             <Card>
               <Text accessibilityRole="header" style={as.h2}>{form.id ? 'Edytuj bon' : 'Nowy bon w ofercie'}</Text>
-              <KindAndMassage f={form} t={t} services={services} onKind={(k) => setForm((cur) => cur && pickKind(cur, t, services, k))} onMassage={(s, v) => setForm((cur) => cur && pickMassage(cur, t, services, s, v))} />
+              {form.split ? <Text style={as.body}>{form.split}</Text> : null}
+              <KindAndMassage f={form} t={t} services={services}
+                onKind={(k) => (form.evening && k !== 'service' ? notify('Popraw bon', 'Bon z sauną musi być bonem na masaż.') : setForm((cur) => cur && pickKind(cur, t, services, k)))}
+                onMassage={(s, v) => setForm((cur) => { if (!cur) return cur; const next = pickMassage(cur, t, services, s, v); return cur.evening ? { ...next, price: cur.price } : next; })} />
               <Field label="Nazwa" value={form.title} max={60} placeholder={form.kind === 'amount' ? 'np. Bon 200 zł' : 'np. Masaż relaksacyjny 60 min'} onChangeText={(title) => setForm((cur) => cur && { ...cur, title })} />
               <Field label="Opis" hint="Krótko: co obejmuje, dla kogo" value={form.description} max={400} multiline onChangeText={(description) => setForm((cur) => cur && { ...cur, description })} />
-              <Field label={form.kind === 'amount' ? 'Kwota bonu (zł)' : 'Cena (zł)'} value={form.price} keyboardType="decimal-pad" onChangeText={(price) => setForm((cur) => cur && { ...cur, price })} />
+              <Field label={form.kind === 'amount' ? 'Kwota bonu (zł)' : 'Cena (zł)'} hint={!form.evening ? undefined : owner ? 'Cenę i podział zmienisz w Panel → Bony → Oferta bonów.' : 'Cenę bonu z sauną ustala właściciel.'} value={form.price} keyboardType="decimal-pad" onChangeText={(price) => setForm((cur) => cur && { ...cur, price })}
+                {...(form.evening ? { editable: false, accessibilityState: { disabled: true }, style: [as.input, { color: A.muted, backgroundColor: A.bg }] } : {})} />
               <Field label="Ważność (miesiące)" hint={`Od dnia zapłaty. Puste = ${data.settings.validMonths} mies., jak w Zapiecku`} value={form.months} keyboardType="number-pad" maxLength={2} placeholder={String(data.settings.validMonths)}
                 onChangeText={(x) => setForm((cur) => cur && { ...cur, months: x.replace(/\D/g, '') })} />
               <ToggleRow label="Widoczny w sklepie" value={form.visible} onChange={(visible) => setForm((cur) => cur && { ...cur, visible })} />

@@ -63,7 +63,7 @@ function VoucherOffers() {
         {adminOffers.map((o, i) => (
           <Card key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Edytuj bon ${o.title}`} onPress={() => edit(o.id)} style={{ flex: 1, gap: 2 }}>
-              <Text style={as.hint}>{o.kind === 'amount' ? 'Na kwotę' : 'Na usługę'}{o.people > 1 ? ` · ${o.people} os.` : ''} · ważny {o.validMonths} mies.{o.therapist ? ` · ${voucherAt(o)}` : ''}</Text>
+              <Text style={as.hint}>{o.kind === 'amount' ? 'Na kwotę' : 'Na usługę'}{o.evening ? ' · z sauną' : ''}{o.people > 1 ? ` · ${o.people} os.` : ''} · ważny {o.validMonths} mies.{o.therapist ? ` · ${voucherAt(o)}` : ''}</Text>
               <Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text>
               <Text style={as.hint}>{money(o.price)}</Text>
             </Pressable>

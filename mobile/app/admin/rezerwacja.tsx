@@ -17,6 +17,7 @@ import { saunaAdmin } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { cancelVisit } from '@/src/visits';
+import { packageCancelText } from '@/src/vouchers';
 
 export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
@@ -129,9 +130,9 @@ function EditBooking() {
 
   const cancel = async () => {
     if (!p.bookingId) return;
-    // pakiet z promocji: baza odwoła też drugą część (wieczór w saunie), więc mówimy o tym wprost
+    // pakiet z promocji albo z bonu: baza odwoła też drugą część (wieczór w saunie), więc mówimy o tym wprost
     const pack = await saunaAdmin.packageInfo(p.bookingId).catch(() => null);
-    const extra = pack ? `\n\nTo część promocji „${pack.promotion}” — razem z nią odwoła się: ${pack.other}, ${formatDateTime(new Date(pack.start))}.` : '';
+    const extra = pack ? `\n\n${packageCancelText(pack)}` : '';
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
     confirmAsk('Odwołać wizytę?', `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}${extra}`, 'Odwołaj wizytę', async () => {
       setBusy(true); setCancelling(true);

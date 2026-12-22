@@ -165,3 +165,52 @@ try {
   await assert.rejects(tv.redeem('t-ania', old.id, 10), /najpierw przedłuż ważność/);
 } finally { globalThis.Date = realDate; }
 ok('56 wygasły bon: masażysta i właściciel dostają właściwą wskazówkę');
+// massage + sauna voucher (0084)
+assert.deepEqual(v.packageSplitDefault(230, 60, 1), { massage: 170, sauna: 60 });
+assert.deepEqual(v.packageSplitDefault(300, 60, 2), { massage: 180, sauna: 120 });
+assert.deepEqual(v.packageSplitDefault(100, 60, 2), { massage: 0, sauna: 100 });
+assert.deepEqual(v.packageSplitDefault(200, null, 1), { massage: 200, sauna: 0 });
+assert.deepEqual(v.packageSplitDefault(200.5, 33.35, 3), { massage: 100.45, sauna: 100.05 }); ok('57 domyślny podział: wejście × osoby, najwyżej cena bonu, grosze');
+const SUM = 'Za masaż i za saunę muszą razem dać cenę bonu.';
+assert.deepEqual([v.packageSplitProblem(230, 170, 60), v.packageSplitProblem(0.3, 0.1, 0.2), v.packageSplitProblem(230, 170, 50), v.packageSplitProblem(230, 240, -10), v.packageSplitProblem(230, NaN, 60)],
+  [null, null, SUM, SUM, SUM]); ok('58 suma podziału musi dać cenę');
+const pe = v.parseVoucher({ id: 'e', evening: true, eveningBookingId: 'b1', people: 1, massagePart: '170.00', saunaPart: '60.00' });
+assert.deepEqual([pe.evening, pe.eveningBookingId, pe.massagePart, pe.saunaPart, v.packageLine(pe)], [true, 'b1', 170, 60, 'masaż + wejście na saunę tego samego dnia (dla 1 osoby)']);
+assert.deepEqual([parsed.evening, parsed.eveningBookingId, parsed.massagePart, v.packageLine(parsed)], [false, null, null, null]);
+assert.ok(v.shareText(pe).includes('W cenie: masaż + wejście na saunę tego samego dnia (dla 1 osoby)') && !v.shareText(parsed).includes('W cenie'));
+assert.ok(v.deskEveningHint(pe, true).endsWith('nie zapisze się sam: dopisz klienta do listy gości.') && v.deskEveningHint(pe, false).includes('poproś właściciela'));
+assert.equal(v.deskEveningHint(parsed, true), null);
+const half = { other: 'Wieczór w saunie', start: '2026-12-23T17:00:00' };
+assert.ok(v.packageCancelText({ ...half, promotion: 'Zima' }).startsWith('To część promocji „Zima” — razem z nią odwoła się: Wieczór w saunie, '));
+const byVoucher = v.packageCancelText({ ...half, promotion: null });
+assert.ok(byVoucher.startsWith('To pakiet z bonu: masaż + wejście na saunę. Razem z tą rezerwacją odwoła się: Wieczór w saunie, ') && !byVoucher.includes('null'));
+const oe = v.parseOffer({ id: 'o', evening: true, massagePart: '170', saunaPart: '60', people: 2 });
+assert.deepEqual([oe.evening, oe.massagePart, oe.saunaPart, v.packageLine(oe), v.parseOffer({ id: 'o' }).evening], [true, 170, 60, 'masaż + wejście na saunę tego samego dnia (dla 2 osób)', false]);
+ok('59 odczyt bonu z sauną; stara baza = bez sauny');
+const pack = (x) => offer({ kind: 'service', title: 'Masaż i sauna', price: '230', serviceId: 's-relaks', variantId: 'v-relaks-60', providerId: 't-ania', evening: true, massagePart: 170, saunaPart: 60, ...x });
+await assert.rejects(v.voucherAdmin.saveOffer(pack({ saunaPart: 50 })), /muszą razem dać cenę bonu/);
+await assert.rejects(v.voucherAdmin.saveOffer(pack({ saunaPart: null })), /muszą razem dać cenę bonu/);
+await assert.rejects(v.voucherAdmin.saveOffer(pack({ kind: 'amount' })), /musi być bonem na masaż/); ok('60 zła suma i bon na kwotę z sauną odrzucone');
+const packId = await v.voucherAdmin.saveOffer(pack());
+const packed = () => st().adminOffers.find((x) => x.id === packId);
+assert.deepEqual([packed().evening, packed().massagePart, packed().saunaPart], [true, 170, 60]);
+const inShop = st().offers.find((x) => x.id === packId);
+assert.deepEqual([inShop.evening, inShop.massagePart, inShop.saunaPart], [true, null, null]); ok('61 właściciel zapisuje bon z sauną, sklep nie pokazuje podziału');
+await assert.rejects(tv.saveOffer(undefined, pack({ id: packId, price: '250' })), /Cenę bonu z sauną ustala właściciel/);
+await assert.rejects(tv.saveOffer(undefined, pack({ id: packId, people: 2 })), /Podział kwoty na masaż i saunę ustala właściciel/);
+await tv.saveOffer(undefined, pack({ id: packId, title: 'Masaż i sauna u Ani', evening: false, massagePart: 1, saunaPart: 2 })); await v.voucherAdmin.offers();
+assert.deepEqual([packed().title, packed().evening, packed().massagePart, packed().saunaPart], ['Masaż i sauna u Ani', true, 170, 60]);
+const plain = await tv.saveOffer(undefined, pack()); await v.voucherAdmin.offers();
+assert.equal(st().adminOffers.find((x) => x.id === plain).evening, false); ok('62 masażysta zmienia nazwę, ale nie cenę, podział ani saunę');
+const packOrder = await v.orderVoucher({ offerId: packId, amount: '', recipientName: '', fromName: '', message: '', payChoice: 'onsite' });
+assert.deepEqual([packOrder.evening, packOrder.massagePart], [true, null]);
+const packPaid = await tv.markPaid(undefined, packOrder.id, 'cash');
+assert.deepEqual([packPaid.evening, packPaid.massagePart, packPaid.saunaPart, packPaid.eveningBookingId], [true, 170, 60, null]); ok('63 kupiony bon pamięta podział z chwili zakupu');
+await v.voucherAdmin.saveOffer(pack({ id: packId, massagePart: undefined, saunaPart: undefined }));
+assert.deepEqual([packed().massagePart, packed().saunaPart], [170, 60]); // missing keys keep the split
+await v.voucherAdmin.saveOffer(pack({ id: packId, massagePart: null, saunaPart: null }));
+assert.deepEqual([packed().massagePart, packed().saunaPart], [230, 0]); // null = the default split (no sauna price in the example)
+await v.voucherAdmin.saveOffer(pack({ id: packId, evening: false, massagePart: null, saunaPart: null }));
+assert.deepEqual([packed().evening, packed().massagePart], [false, null]);
+await v.voucherAdmin.deleteOffer(packId); await v.voucherAdmin.deleteOffer(plain);
+assert.equal(st().offers.length, 5); ok('64 wyłączenie sauny czyści podział; sklep znowu ma 5 bonów');

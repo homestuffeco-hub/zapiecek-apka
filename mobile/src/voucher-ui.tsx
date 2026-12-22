@@ -33,6 +33,7 @@ export function VoucherCard({ v }: { v: Voucher }) {
       <Text style={{ color: K.text, fontSize: 26, fontWeight: '800', marginTop: 2 }}>{v.title}</Text>
       {voucherAtLine(v) ? <Text style={{ color: K.gold, fontSize: 15, fontWeight: '700' }}>{voucherAtLine(v)}</Text> : null}
       {partial ? <Text style={{ color: K.gold, fontSize: 15, fontWeight: '700' }}>Zostało {money(v.balance)} z {money(v.value)}</Text> : null}
+      {v.evening ? <Text style={{ color: K.gold, fontSize: 15, fontWeight: '700' }}>masaż + wejście na saunę</Text> : null}
       {v.people > 1 ? <Text style={{ color: K.muted, fontSize: 14 }}>dla {v.people} osób</Text> : null}
       {v.recipientName || v.fromName ? (
         <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
@@ -134,6 +135,7 @@ ${look.logoSrc ? `<img class="logo" src="${look.logoSrc.replace(/"/g, '&quot;')}
 <h1>${esc(v.title)}</h1>
 ${voucherAtLine(v) ? `<div class="sub">${esc(voucherAtLine(v)!)}</div>` : ''}
 ${partial ? `<div class="sub">Zostało ${esc(money(v.balance))} z ${esc(money(v.value))}</div>` : ''}
+${v.evening ? '<div class="sub">masaż + wejście na saunę</div>' : ''}
 ${v.people > 1 ? `<div class="sub">dla ${v.people} osób</div>` : ''}
 ${who ? `<div class="who">${who}</div>` : ''}
 ${v.message ? `<div class="msg">„${esc(v.message)}”</div>` : ''}

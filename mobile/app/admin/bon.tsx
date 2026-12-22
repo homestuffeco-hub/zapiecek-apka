@@ -5,7 +5,7 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/sr
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
-import { addMonths, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
+import { addMonths, deskEveningHint, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
@@ -46,7 +46,7 @@ function AdminVoucher() {
       a = amount.trim() ? Number(amount.replace(',', '.')) : v.balance;
       if (a == null || !Number.isFinite(a) || a <= 0) return notify('Wpisz kwotę', 'Ile złotych klient płaci bonem?');
     }
-    const what = v.kind === 'amount' ? `${money(a)} z bonu (zostanie ${money(Math.max(0, (v.balance ?? 0) - (a ?? 0)))})` : `${v.title} — w całości`;
+    const what = v.kind === 'amount' ? `${money(a)} z bonu (zostanie ${money(Math.max(0, (v.balance ?? 0) - (a ?? 0)))})` : [`${v.title} — w całości.`, deskEveningHint(v, true)].filter(Boolean).join(' ');
     confirmAsk('Wykorzystać bon?', what, 'Wykorzystaj', () => run(async () => {
       const r = await voucherAdmin.redeem(v.id, a, note);
       setAmount(''); setNote('');
@@ -90,6 +90,7 @@ function AdminVoucher() {
             {v.kind === 'amount' ? (
               <Field label="Kwota" hint={`Na bonie: ${money(v.balance)}. Puste = cała reszta.`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder={String(v.balance ?? '')} />
             ) : <Text style={as.hint}>Bon na usługę wykorzystuje się w całości.</Text>}
+            {v.evening ? <Text style={as.body}>{deskEveningHint(v, true)}</Text> : null}
             <Field label="Za co (opcjonalnie)" value={note} onChangeText={setNote} max={200} placeholder="np. masaż 60 min, Ania" />
             <Btn label="Wykorzystaj" onPress={busy ? undefined : redeem} />
           </Card>

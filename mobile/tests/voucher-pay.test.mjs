@@ -27,4 +27,8 @@ ok(!voucherFits(ania, { ...need, therapistId: 't-darek' }), 'bon u Ani nie pasuj
 ok(!voucherFits(ania, need), 'bon u Ani nie pasuje do sauny ani wydarzenia (brak masażysty)');
 ok(voucherFits({ ...amount, therapistId: null }, { ...need, therapistId: 't-darek' }), 'bon Zapiecka pasuje u każdego masażysty');
 ok(bestVoucher({ ...need, therapistId: 't-darek' }, [{ ...svc, therapistId: 't-ania' }, amount])?.id === 'a', 'cudzy bon na usługę ustępuje pasującemu bonowi na kwotę');
+const pack = { ...svc, id: 'e', therapistId: 't-ania', evening: true, eveningBookingId: null };
+ok(voucherFits(pack, { ...need, therapistId: 't-ania' }), 'bon z sauną pasuje do masażu u Ani');
+ok(!voucherFits(pack, { ...need, serviceId: 'sauna', variantId: null, therapistId: null }), 'bon z sauną nie płaci za samą saunę');
+ok(bestVoucher({ ...need, therapistId: 't-ania' }, [amount, pack])?.id === 'e', 'bon z sauną przed bonem na kwotę');
 console.log('OK', n, 'najpierw bon na usługę');

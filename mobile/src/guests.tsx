@@ -6,9 +6,9 @@ import { Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
 import { plural } from './plural';
 import { saunaAdmin, useSauna, type GuestList } from './sauna';
-import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
+import { packageCancelText } from './vouchers';
 
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 
@@ -53,7 +53,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
   };
   const cancel = async (bookingId: string, who: string, n: number) => {
     const pack = await saunaAdmin.packageInfo(bookingId).catch(() => null);
-    const extra = pack ? `\n\nTo część promocji „${pack.promotion}” — razem z nią odwoła się: ${pack.other}, ${formatDateTime(new Date(pack.start))}.` : '';
+    const extra = pack ? `\n\n${packageCancelText(pack)}` : '';
     confirmAsk('Odwołać rezerwację?', `${who} · ${osob(n)}. Miejsca wrócą do puli.${extra}`, 'Odwołaj', async () => {
       try { await saunaAdmin.cancelGuest(bookingId); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });

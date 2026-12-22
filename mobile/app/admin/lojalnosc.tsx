@@ -46,6 +46,8 @@ function RevenueCard() {
           <Text style={as.hint}>Masaże {zl(rev.byKind.masaz)} · sauna {zl(rev.byKind.sauna)} · wydarzenia {zl(rev.byKind.wydarzenie)}</Text>
           {rev.therapists?.length ? <Text style={as.hint}>Masażyści: {rev.therapists.map((t) => `${t.name} ${zl(t.total)} (${t.count})`).join(' · ')}</Text> : null}
           <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} · rabat z dukatów {zl(rev.dukatyRedeemed)}</Text>
+          {rev.vouchersSoldTherapists || rev.passesSoldTherapists ? <Text style={as.hint}>w tym sprzedaż masażystów: bony {zl(rev.vouchersSoldTherapists ?? 0)} · karnety {zl(rev.passesSoldTherapists ?? 0)}</Text> : null}
+          {rev.vouchersSaunaFromTherapists ? <Text style={as.hint}>w tym za saunę z bonów masażystów: {zl(rev.vouchersSaunaFromTherapists)}</Text> : null}
           {rev.unsettled ? (
             <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>
               <Text style={{ color: A.danger, fontWeight: '700' }}>⚠️ {rev.unsettled} {plural(rev.unsettled, 'wizyta po terminie nierozliczona', 'wizyty po terminie nierozliczone', 'wizyt po terminie nierozliczonych')} — otwórz Plan dnia i dotknij „Rozlicz”</Text>

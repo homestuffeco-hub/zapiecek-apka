@@ -21,7 +21,7 @@ import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
-import { clearMyVouchers, money, useVouchers } from '@/src/vouchers';
+import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
 import { askPayWithDukaty, askUnpayDukaty, dukatyFor } from '@/src/dukaty-pay';
@@ -78,7 +78,7 @@ function BookingRow({ b }: { b: MyBooking }) {
   const over = !notOver(b, now);
   const { mine } = useVouchers();
   const wallet = useWallet();
-  const voucher = b.pass || b.voucher || b.settled ? null : bestVoucher(bookingNeed(b), mine);
+  const voucher = b.pass || b.voucher || b.settled || included ? null : bestVoucher(bookingNeed(b), mine);
   const dk = canCancel ? dukatyFor(b, wallet) : null;
   // nowa baza (0021) podaje „do zapłaty” po bonie i dukatach
   const payLine = b.settled ? 'Rozliczona — dziękujemy za wizytę!'
@@ -88,7 +88,18 @@ function BookingRow({ b }: { b: MyBooking }) {
         b.dukaty ? `${dukaty(b.dukaty.points)}: ${zl(b.dukaty.value)}` : null,
         b.due == null ? null : b.due > 0 ? `do zapłaty na miejscu ${formatPrice(b.due)}` : 'opłacone'].filter(Boolean).join(' · ')
     : null;
-  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\nTo część promocji „${b.promotion ?? ''}”. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
+  // a massage + sauna voucher (0084): giving up the payment also cancels the sauna evening of that day
+  const withEvening = !!b.package && !b.promotion;
+  const unpay = () => confirmAsk('Zrezygnować z płatności bonem?', `Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.${withEvening ? ' Wejście na saunę tego dnia też odwołamy.' : ''}`, 'Tak, oddaj bon', async () => {
+    try {
+      await unpayVoucher(b.id);
+      if (withEvening) reloadSauna().catch(() => {}); // the seats are free again
+      notify('Bon wrócił na konto', withEvening ? 'Wieczór w saunie jest odwołany.' : undefined);
+    } catch (e) {
+      notify('Nie udało się', (e as Error).message);
+    }
+  });
+  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\n${b.promotion ? `To część promocji „${b.promotion}”` : VOUCHER_PACKAGE}. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
     try {
       await cancelBooking(b.id);
       await Promise.all([refreshBookings(), massage && !b.package ? null : reloadSauna(), massage ? null : reloadEvents()]);
@@ -106,7 +117,7 @@ function BookingRow({ b }: { b: MyBooking }) {
         <Text style={[st.muted, { flex: 1 }]}>{b.pass
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
           : payLine ?? (b.voucher ? voucherText(b.voucher, total)
-          : included ? `W cenie promocji „${b.promotion ?? ''}”`
+          : included ? (b.promotion ? `W cenie promocji „${b.promotion}”` : VOUCHER_PACKAGE)
           : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
           : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}
@@ -122,9 +133,7 @@ function BookingRow({ b }: { b: MyBooking }) {
         <Button label="Nie płać dukatami — wracają do portfela" variant="ghost" onPress={() => askUnpayDukaty(b)} />
       ) : null}
       {canCancel && b.voucher && !b.settled ? (
-        <Button label="Nie płać bonem — bon wraca" variant="ghost" onPress={() => confirmAsk('Zrezygnować z płatności bonem?', 'Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.', 'Tak, oddaj bon', async () => {
-          try { await unpayVoucher(b.id); notify('Bon wrócił na konto'); } catch (e) { notify('Nie udało się', (e as Error).message); }
-        })} />
+        <Button label="Nie płać bonem — bon wraca" variant="ghost" onPress={unpay} />
       ) : null}
       {over ? <Button label="⭐ Oceń wizytę" variant="ghost" onPress={() => router.push({ pathname: '/opinia', params: { b: b.id } })} /> : null}
     </View>

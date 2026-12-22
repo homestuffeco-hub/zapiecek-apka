@@ -65,17 +65,20 @@ export default function MyVoucherScreen() {
             </Card>
             <Card>
               <Text style={st.label}>Wykorzystaj bon</Text>
-              <Text style={st.muted}>{v.therapistId ? 'Zarezerwuj termin i zapłać bonem w aplikacji albo pokaż kod na miejscu.' : 'Zarezerwuj termin i pokaż kod w recepcji.'} {v.kind === 'amount' ? 'Bon na kwotę możesz dzielić na kilka wizyt.' : ''}</Text>
+              <Text style={st.muted}>{v.evening ? 'Zapłać tym bonem przy rezerwacji masażu — wejście na saunę tego dnia jest w cenie.' : v.therapistId ? 'Zarezerwuj termin i zapłać bonem w aplikacji albo pokaż kod na miejscu.' : 'Zarezerwuj termin i pokaż kod w recepcji.'} {v.kind === 'amount' ? 'Bon na kwotę możesz dzielić na kilka wizyt.' : ''}</Text>
               {v.therapistId ? (
                 <>
                   <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {voucherAt(v) ?? 'u tej osoby'}.{minutes ? ` Przy rezerwacji wybierz czas: ${minutes} min.` : ''}</Text>
                   <Button label="Wykorzystaj" onPress={() => router.push({ pathname: '/masaz', params: massageParams(v) })} />
                 </>
               ) : (
-                <View style={st.row}>
-                  <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
-                  <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />
-                </View>
+                <>
+                  {v.evening && minutes ? <Text style={st.body}>Przy rezerwacji wybierz czas: {minutes} min.</Text> : null}
+                  <View style={st.row}>
+                    <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push(v.evening ? { pathname: '/masaz', params: massageParams(v) } : '/masaz')} />
+                    {v.evening ? null : <Button label="Wydarzenia" style={{ flex: 1 }} onPress={() => router.push('/wydarzenia')} />}
+                  </View>
+                </>
               )}
             </Card>
           </>

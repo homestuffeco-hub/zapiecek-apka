@@ -6,7 +6,7 @@ import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
-import { claimVoucher, loadMyVouchers, loadShop, money, plDate, useVouchers, voucherAtLine, voucherWorth, type Voucher } from '@/src/vouchers';
+import { claimVoucher, loadMyVouchers, loadShop, money, packageLine, plDate, useVouchers, voucherAtLine, voucherWorth, type Voucher } from '@/src/vouchers';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.bg, fontSize: 16 } as const;
 
@@ -73,7 +73,8 @@ function VouchersBody() {
               <Text style={st.h2}>{o.title}</Text>
               {voucherAtLine(o) ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{voucherAtLine(o)}</Text> : null}
               {o.description ? <Text style={st.muted}>{o.description}</Text> : null}
-              <Text style={st.muted}>Ważny {o.validMonths} mies.{o.people > 1 ? ` · dla ${o.people} osób` : ''}</Text>
+              {o.evening ? <Text style={st.body}>{packageLine(o)}</Text> : null}
+              <Text style={st.muted}>Ważny {o.validMonths} mies.{o.people > 1 && !o.evening ? ` · dla ${o.people} osób` : ''}</Text>
             </View>
             <Text style={{ color: C.accent, fontSize: 18, fontWeight: '800' }}>{money(o.price)}</Text>
           </Pressable>
@@ -135,6 +136,7 @@ function MyVoucherRow({ v, onPress }: { v: Voucher; onPress: () => void }) {
         <StateBadge state={v.state} />
         <Text style={[st.body, { fontWeight: '700' }]}>{v.title}{v.recipientName ? ` · dla: ${v.recipientName}` : ''}</Text>
         {voucherAtLine(v) ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>{voucherAtLine(v)}</Text> : null}
+        {v.evening ? <Text style={st.muted}>{packageLine(v)}</Text> : null}
         {sub ? <Text style={st.muted}>{sub}</Text> : null}
       </View>
       <Text style={{ color: C.accent, fontWeight: '700' }}>Pokaż</Text>

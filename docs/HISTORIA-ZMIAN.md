@@ -3,6 +3,49 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026 — Edycja na maxa, partia 12b: bon „masaż + wejście na saunę” z podziałem kwoty (w kodzie; migracja 0084 jeszcze nie na żywo)
+
+- **Decyzja Pawła** (22.12, 18:00, uwaga nr 43): „Jeśli pakiet jest masaż plus wejście na saunę to ja decyduję ile bonów idzie za masaż a ile za saunę”.
+- **Właściciel: Panel → Bony → Oferta bonów**, bon na masaż:
+  - Przełącznik **„Z wejściem na saunę tego samego dnia”**.
+  - Dwa zwykłe pola: **„Za masaż (zł)”** i **„Za saunę (zł)”**. Domyślnie za saunę wpisuje się cena wejścia × liczba osób, a reszta idzie za masaż. **„Przywróć domyślny podział”** wraca do tego wyliczenia.
+  - Suma musi równać się cenie bonu. Inaczej bon się nie zapisze.
+  - Gdy wejście na saunę nie ma jeszcze ceny, ekran o tym mówi, a za saunę podpowiada 0 zł.
+  - Na liście oferty taki bon ma dopisek „z sauną”.
+- **Masażysta:** w „Moje bony” widzi podział, ale nie zmienia ceny, liczby osób ani podziału. Nazwę, opis, masaż i ważność dalej zmienia sam.
+- **Utarg:** karta utargu właściciela pokazuje, ile z bonów i karnetów sprzedali masażyści i ile z ich bonów jest za saunę. Masażysta w „Mój utarg” widzi tylko swoją część, bez części za saunę.
+- **Klient:**
+  - W sklepie, przy zamówieniu i w „Moje bony” widzi opis „masaż + wejście na saunę tego samego dnia” z liczbą osób. Kwot podziału nie widzi.
+  - Gdy zapłaci takim bonem za masaż, aplikacja zapisuje mu też wieczór w saunie tego dnia za 0 zł.
+  - Gdy wieczór jest pełny, zamknięty albo jest wtedy wydarzenie, płatność bonem nie przejdzie. Nic się nie zmienia, a bon zostaje do użycia innego dnia.
+  - Odwołanie masażu odwołuje też wejście na saunę i oddaje bon. Tak samo działa odwołanie samego wejścia: odwołuje też masaż.
+  - Rezygnacja z płatności bonem zwalnia wejście, a masaż zostaje do zapłaty na miejscu. Aplikacja mówi o tym przed potwierdzeniem.
+- **Zasady:**
+  - Realizacja w recepcji (po kodzie) zużywa cały bon i nie zapisuje wieczoru. Ekran o tym przypomina: klienta trzeba dopisać do listy gości. Masażysta prosi o to właściciela.
+  - Pieniądze liczą się w dniu zapłaty za bon: część za masaż masażyście, część za saunę Zapieckowi. Bon Zapiecka z sauną w całości zostaje w Zapiecku.
+  - Dukaty za zakup bonu masażysty: część za masaż do portfela masażysty, część za saunę do portfela Zapiecka. Anulowanie bonu zabiera jedne i drugie.
+  - Sprzedany bon pamięta swój podział. Późniejsza zmiana oferty go nie rusza.
+  - Gdy obsługa cofnie użycie bonu, którym klient zapłacił w aplikacji, wejście na saunę też się odwołuje. Jeśli wieczór już się zaczął, wejście zostaje w zwykłej cenie.
+  - Stary bon bez podziału działa jak dotąd.
+- Technicznie: migracja `0084_voucher_packages.sql`: kolumny `evening`, `massage_part`, `sauna_part` w `voucher_offers` i `vouchers` oraz `vouchers.evening_booking_id` (z indeksem); baza pilnuje, że suma części równa się cenie i że sauna jest tylko przy bonie na usługę. Podziału nie da się odczytać wprost z tabeli `voucher_offers` (uprawnienia do kolumn), więc każda nowa kolumna w tej tabeli wymaga osobnego uprawnienia. Nowe wersje: `vouchers_set_provider`, `voucher_json`, `voucher_offer_json`, `admin_voucher_offers`, `therapist_voucher_offers`, `voucher_offer_save` (nowy parametr `p_owner`), `admin_save_voucher_offer`, `therapist_save_voucher_offer`, `pay_booking_with_voucher`, `unpay_booking_voucher`, `voucher_undo_core`, `vouchers_loyalty`, `revenue_json` (nowy klucz `vouchersSaunaFromTherapists`). Nowa funkcja wewnętrzna `voucher_release_evening`. W `admin_edit_booking` poprawiony jeden warunek: przeniesiony wieczór z pakietu zostaje za 0 zł. Masaż i wieczór łączy `promotion_group` bez `promotion_id`.
+- Testy bazy: `supabase/tests/voucher_packages.sql` 101 ok, 0 FAIL (bez 0084: 55 FAIL). W `run_local.sh` blok `t64` (sam blok nie był jeszcze uruchamiany). Sąsiednie testy bez FAIL: therapist_vouchers 175, vouchers 126, voucher_pay_reviews 36, audit_fixes 58, promotions 48, therapist_wallets 32, therapist_passes 18, loyalty 94, owners_reports 85, owner_edit 46, sauna_events 117; app_api 63 ok i 1 znany FAIL („duplikat nazwy odrzucony”). `rezerwacje.sql` daje oczekiwane 22 odrzucenia. 0084 nie była sprawdzana razem z 0083 (inna sesja); nie zmienia pięciu funkcji, które 0083 poprawia.
+- Aplikacja: `src/vouchers.ts` (test `tests/vouchers.test.mjs` 64 OK), `src/voucher-pay.ts` (`tests/voucher-pay.test.mjs` 18 OK), `src/voucher-ui.tsx`, `src/loyalty.ts`, `src/guests.tsx`, ekrany `admin/bon-rodzaj.tsx`, `admin/bony-oferta.tsx`, `admin/bon.tsx`, `admin/lojalnosc.tsx`, `admin/rezerwacja.tsx`, `moje-bony.tsx`, `bony.tsx`, `bon-zamow.tsx`, `bon.tsx`, `utarg.tsx`, `(tabs)/konto.tsx`. Bramka szybka PASS, pełna uruchomiona przed commitem.
+- Przeklikane w trybie przykładowym jako właściciel, przy szerokości 412 px: nowy bon z sauną dla 1 i 2 osób, domyślny i ręczny podział, zła suma, powrót do domyślnego podziału, ponowne otwarcie bonu, podgląd oferty Ani w „Moje bony”, sklep, zamówienie, karta bonu z przejściem do masażu, karta bonu w Panelu. Poprawki po przeklikaniu (przypomnienie o saunie w recepcji, przecinek w cenie, dopisek „z sauną”) sprawdziły tylko testy i bramka.
+- Nieklikane: płatność bonem i rezygnacja z niej, teksty odwołania pakietu, widok z konta masażysty, przycisk „Wykorzystaj” oraz nowe linie w karcie utargu. Ekranów nie sprawdzano jeszcze razem z prawdziwą bazą.
+- Partia 12b to ostatnia partia planu w tej edycji. Partia 13 (recepcja i menedżer) i płatności są odłożone decyzją budującego z 22.12.
+- Do zrobienia: 0084 w następnym wydaniu, za zgodą budującego, po kolei po 0077, 0078, 0079, 0081 i 0082, po `select public.backup_tick()` i przed OTA. Na telefonie sprawdzić: zamówienie bonu z sauną, zapłatę nim za masaż i wieczór w „Moje wizyty”, odwołanie wizyty i powrót bonu.
+- Znane drobiazgi:
+  - Gdy właściciel przeniesie masaż na inny dzień, wejście na saunę zostaje w starym dniu. Trzeba je przenieść osobno.
+  - Gdy właściciel zwiększy liczbę osób przy takim wejściu, dodatkowe osoby też mają 0 zł.
+  - Gdy obsługa rozliczy wejście na saunę przed masażem, a masaż zostanie potem odwołany, bon wraca w całości, a wejście zostaje za darmo. Tak samo działają pakiety z promocji.
+  - Po rozliczeniu samego wejścia klient nie zrezygnuje z płatności bonem. Komunikat mówi wtedy, że wieczór „już się zaczął”, choć mógł się jeszcze nie zacząć.
+  - Gdy właściciel wpisze podział ręcznie, a potem zmieni liczbę osób, wpisane kwoty zostają. Do wyliczenia wraca „Przywróć domyślny podział”.
+  - Gdy obsługa cofa użycie bonu dokładnie wtedy, gdy klient rezygnuje z płatności, jedna strona może zobaczyć błąd po angielsku („deadlock detected”). Dane i pieniądze zostają poprawne. Bardzo mało prawdopodobne.
+  - Przy zwolnionym wejściu w uwagach rezerwacji pojawia się „Bon zwrócony”.
+  - Część za saunę widać w karcie utargu, ale nie w „Raportach”.
+  - W trybie przykładowym karta bonu po oznaczeniu zapłaty dalej pokazywała „Czeka na płatność”, aż do wejścia w „Bony” (starsze zachowanie).
+  - Test SQL nie obejmuje kilku przypadków (np. brak ceny sauny, rozliczenie obu części, usunięcie konta z pakietem). Przegląd sprawdził je osobno, bez błędów. Limit miejsc na klienta, blokadę klienta i masaż z promocji opłacony takim bonem sprawdzono tylko w kodzie.
+
 ## 22.12.2026 — Edycja na maxa, partia 12a: własne bony masażysty (w kodzie; migracja 0082 jeszcze nie na żywo)
 
 - **Masażysta: Panel → „Moje bony”** (nowy ekran i kafelek):

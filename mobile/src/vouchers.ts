@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { getCatalog, isBookable, offersVariant, therapistDoes } from './catalog';
 import type { Raw } from './sauna';
-import { isoDate } from './slots';
+import { formatDateTime, isoDate } from './slots';
 import { seedVoucherOffers } from './voucher-seed';
 
 export type VoucherKind = 'amount' | 'service';
@@ -15,6 +15,8 @@ export type VoucherOffer = {
   people: number; validMonths: number; ownValidity: boolean; visible: boolean; service: string | null; minutes: number | null;
   // a therapist's voucher (0082), to be used only with this person; null = Zapiecek
   therapistId: string | null; therapist: string | null; therapistColor: string | null;
+  // 0084: a massage + sauna entry on the same day; the split of the price is known only to the owner and the therapist
+  evening: boolean; massagePart?: number | null; saunaPart?: number | null;
 };
 export type ShopSettings = {
   onlineOrders: boolean; customAmount: boolean; minAmount: number; maxAmount: number; validMonths: number; transfer: boolean; terms: string;
@@ -31,6 +33,7 @@ export type Voucher = {
   buyerName: string | null; buyerPhone: string | null; buyerEmail: string | null; buyerAccount: boolean; holderName: string | null; note: string | null;
   redemptions: Redemption[]; mine: 'bought' | 'received' | 'both' | null; transfer: Transfer | null;
   therapistId: string | null; therapist: string | null;
+  evening: boolean; eveningBookingId: string | null; massagePart?: number | null; saunaPart?: number | null; // 0084, see VoucherOffer
 };
 export type VoucherOverview = {
   pending: number; active: number; activeValue: number; expiringSoon: number; soldMonth: number; soldMonthValue: number; redeemedMonthValue: number;
@@ -45,6 +48,7 @@ export type OfferDraft = {
   id?: string | null; kind: VoucherKind; title: string; description: string; price: string; serviceId: string | null; variantId: string | null;
   people: number; validMonths: number | null; visible: boolean;
   providerId?: string | null; // owner only: whose voucher (null = Zapiecek, missing = keep the current one)
+  evening?: boolean; massagePart?: number | null; saunaPart?: number | null; // owner only (0084); missing = keep, null parts = the default split
 };
 export type VoucherFilter = 'all' | VoucherState;
 
@@ -60,6 +64,29 @@ export const FILTERS: { key: VoucherFilter; label: string }[] = [
 export const voucherAt = (v: { therapist: string | null }) => (v.therapist ? `u: ${v.therapist}` : null);
 // The same as a separate line under the title; null when the title already ends with it (rewards: „Masaż gratis u: Ania”).
 export const voucherAtLine = (v: { title: string; therapist: string | null }) => { const at = voucherAt(v); return at && !v.title.trim().endsWith(at) ? at : null; };
+// ---------- massage + sauna voucher (0084) ----------
+const cents = (n: number) => Math.round(n * 100);
+// The default split of the price (the same rule as in the database): sauna = entry price × people, never more than the whole price.
+export function packageSplitDefault(price: number, saunaPrice: number | null, people: number): { massage: number; sauna: number } {
+  const sauna = Math.min(cents(price), cents((saunaPrice ?? 0) * people));
+  return { massage: (cents(price) - sauna) / 100, sauna: sauna / 100 };
+}
+export const packageSplitProblem = (price: number, massage: number, sauna: number): string | null =>
+  (massage >= 0 && sauna >= 0 && cents(massage) + cents(sauna) === cents(price) ? null : 'Za masaż i za saunę muszą razem dać cenę bonu.');
+// What the voucher covers, for the client; null for every other voucher.
+export const packageLine = (v: { evening: boolean; people: number }) =>
+  (v.evening ? `masaż + wejście na saunę tego samego dnia (dla ${v.people} ${v.people === 1 ? 'osoby' : 'osób'})` : null);
+
+// Redeeming at the desk uses up the whole voucher but books no evening (only paying in the app does); only the owner edits the guest list.
+export const deskEveningHint = (v: { evening: boolean }, owner: boolean) =>
+  (v.evening ? `Ten bon obejmuje też wejście na saunę tego samego dnia. Tutaj wieczór nie zapisze się sam: ${owner ? 'dopisz klienta do listy gości' : 'poproś właściciela, żeby dopisał klienta do listy gości'}.` : null);
+
+// Two bookings made from one voucher: a package without a promotion.
+export const VOUCHER_PACKAGE = 'To pakiet z bonu: masaż + wejście na saunę';
+// The owner cancels one half of a package: what goes away with it. promotion is null for a voucher package (booking_package_info).
+export const packageCancelText = (p: { promotion: string | null; other: string; start: string }) =>
+  `${p.promotion ? `To część promocji „${p.promotion}” — razem z nią odwoła się` : `${VOUCHER_PACKAGE}. Razem z tą rezerwacją odwoła się`}: ${p.other}, ${formatDateTime(new Date(p.start))}.`;
+
 // „Wykorzystaj” on a therapist's voucher → parameters of /masaz: the person and the massage from the voucher
 // (an amount voucher: the first massage this person does, so that the screen does not open on somebody else's).
 export function massageParams(v: { therapistId: string | null; serviceId: string | null }): { t?: string; s?: string } {
@@ -91,6 +118,7 @@ export function shareText(v: Voucher) {
     v.recipientName ? `Dla: ${v.recipientName}` : null,
     v.fromName ? `Od: ${v.fromName}` : null,
     v.message ? `„${v.message}”` : null,
+    v.evening ? `W cenie: ${packageLine(v)}` : null,
     v.code ? `Kod: ${v.code}` : null,
     v.validUntil ? `Ważny do: ${plDate(v.validUntil)}` : null,
     v.therapist ? `Do wykorzystania przy masażu u: ${v.therapist}` : null,
@@ -121,6 +149,7 @@ export const parseOffer = (r: Raw): VoucherOffer => ({
   price: Number(r.price ?? 0), serviceId: str(r.serviceId), variantId: str(r.variantId), people: Number(r.people ?? 1),
   validMonths: Number(r.validMonths ?? 6), ownValidity: !!r.ownValidity, visible: r.visible !== false, service: str(r.service), minutes: num(r.minutes),
   therapistId: str(r.therapistId), therapist: str(r.therapist), therapistColor: str(r.therapistColor),
+  evening: r.evening === true, massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
 });
 export const parseVoucher = (r: Raw): Voucher => {
   const t = r.transfer as Raw | undefined;
@@ -138,6 +167,7 @@ export const parseVoucher = (r: Raw): Voucher => {
     mine: (str(r.mine) as Voucher['mine']) ?? null,
     transfer: t ? { name: String(t.name ?? ''), account: String(t.account ?? ''), title: String(t.title ?? ''), amount: Number(t.amount ?? 0) } : null,
     therapistId: str(r.therapistId), therapist: str(r.therapist),
+    evening: r.evening === true, eveningBookingId: str(r.eveningBookingId), massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
   };
 };
 // therapist_find_voucher answers {ok: true, voucher} or {ok: false, error}: the database counts misses, so a miss is not an exception there.
@@ -155,7 +185,7 @@ const parseSettings = (r: Raw): VoucherSettings => ({
 
 // ---------- klient ----------
 export async function loadShop() {
-  if (isDemo()) { set({ offers: demoOffers().filter((o) => o.visible), shop: demoShop() }); return; }
+  if (isDemo()) { set({ offers: demoOffers().filter((o) => o.visible).map((o) => ({ ...o, massagePart: null, saunaPart: null })), shop: demoShop() }); return; }
   const r = await call<Raw>('app_voucher_shop');
   set({ offers: ((r?.offers as Raw[]) ?? []).map(parseOffer), shop: parseShop((r?.settings as Raw) ?? {}) });
 }
@@ -357,7 +387,8 @@ export const therapistVouchers = {
     return { offers: ((r?.offers as Raw[]) ?? []).map(parseOffer), settings: { validMonths, customAmount, minAmount, maxAmount } };
   },
   async saveOffer(id: string | undefined, d: OfferDraft): Promise<string> {
-    const { providerId: _ignored, ...offer } = d; // the person comes from `id` or from the signed-in account
+    // the person comes from `id` or from the signed-in account; the sauna entry and the split belong to the owner (Panel → Bony)
+    const { providerId: _provider, evening: _evening, massagePart: _massage, saunaPart: _sauna, ...offer } = d;
     const saved = isDemo() ? demoSaveOffer(offer, id ?? DEMO_THERAPIST) : await call<string>('therapist_save_voucher_offer', { p: { ...target(id), offer } });
     await loadShop().catch(() => {});
     return saved;
@@ -483,7 +514,7 @@ const today = () => isoDate(new Date());
 function withState(v: DemoVoucher, owner = false): Voucher {
   const state: VoucherState = v.status === 'active' && v.validUntil && v.validUntil < today() ? 'expired' : v.status;
   const { status, offerId: _o, ...rest } = v;
-  return { ...rest, state, code: status === 'pending' && !owner ? null : v.code };
+  return { ...rest, state, code: status === 'pending' && !owner ? null : v.code, ...(owner ? {} : { massagePart: null, saunaPart: null }) };
 }
 const own = (v: DemoVoucher) => withState(v, true);
 
@@ -493,10 +524,10 @@ function demoOffers(): VoucherOffer[] {
     demoOfferList = seedVoucherOffers.map((o) => ({
       id: o.key, kind: o.kind, title: o.title, description: o.description, price: o.price, serviceId: o.serviceKey, variantId: o.variantKey,
       people: o.people, validMonths: 6, ownValidity: false, visible: true, service: o.serviceKey ? 'Masaż' : null,
-      minutes: o.variantKey ? Number(o.variantKey.split('-').pop()) : null, therapistId: null, therapist: null, therapistColor: null,
+      minutes: o.variantKey ? Number(o.variantKey.split('-').pop()) : null, therapistId: null, therapist: null, therapistColor: null, evening: false,
     }));
     // Ania's offers start hidden: the example shop shows only Zapiecek's vouchers until she turns hers on
-    const ania = { therapistId: DEMO_THERAPIST, therapist: 'Ania', therapistColor: '#B5712E', people: 1, validMonths: 6, ownValidity: false, visible: false };
+    const ania = { therapistId: DEMO_THERAPIST, therapist: 'Ania', therapistColor: '#B5712E', people: 1, validMonths: 6, ownValidity: false, visible: false, evening: false };
     demoOfferList.push(
       { ...ania, id: 'vo-ania-relaks', kind: 'service', title: 'Masaż relaksacyjny u Ani', description: 'Godzina masażu relaksacyjnego.', price: 170,
         serviceId: 's-relaks', variantId: 'v-relaks-60', service: 'Masaż relaksacyjny', minutes: 60 },
@@ -547,9 +578,12 @@ function demoBase(o: Partial<DemoVoucher>): DemoVoucher {
     value: 0, balance: null, people: 1, serviceId: null, variantId: null, status: 'pending', code: demoCode(), validUntil: null, validMonths: demoSettings().validMonths,
     recipientName: null, fromName: null, message: null, payChoice: null, paidWith: null, paidAt: null, createdAt: new Date().toISOString(),
     cancelReason: null, source: 'admin', buyerName: null, buyerPhone: null, buyerEmail: null, buyerAccount: false, holderName: null, note: null,
-    redemptions: [], mine: null, transfer: null, offerId: null, therapistId: null, therapist: null, ...o,
+    redemptions: [], mine: null, transfer: null, offerId: null, therapistId: null, therapist: null,
+    evening: false, eveningBookingId: null, massagePart: null, saunaPart: null, ...o,
   };
 }
+// A sold voucher keeps the package of its offer from the moment of the sale.
+const demoPackage = (o: VoucherOffer) => ({ evening: o.evening, massagePart: o.massagePart ?? null, saunaPart: o.saunaPart ?? null });
 function demoVouchers(): DemoVoucher[] {
   if (!demoList) {
     const t = today();
@@ -606,7 +640,7 @@ function demoOrder(f: OrderForm): Voucher {
     if (o.therapistId && f.payChoice !== 'onsite') throw new ApiError('Bon u masażysty opłacisz na miejscu.');
     v = demoBase({ kind: o.kind, title: o.title, description: o.description, value: o.price, balance: o.kind === 'amount' ? o.price : null,
       people: o.people, offerId: o.id, validMonths: o.validMonths, serviceId: o.serviceId, variantId: o.variantId,
-      therapistId: o.therapistId, therapist: o.therapist, ...names });
+      therapistId: o.therapistId, therapist: o.therapist, ...demoPackage(o), ...names });
   } else {
     const a = Number(f.amount.replace(',', '.'));
     if (!f.amount.trim() || !Number.isFinite(a)) throw new ApiError('Wpisz kwotę bonu.');
@@ -627,7 +661,7 @@ function demoSell(p: { offerId: string | null; kind: VoucherKind; title: string;
     if (!o) throw new ApiError(providerId ? NOT_MY_OFFER : 'Nie ma takiego bonu w ofercie.');
     if (providerId && o.therapistId !== providerId) throw new ApiError(NOT_MY_OFFER);
     base = { kind: o.kind, title: o.title, description: o.description, value: o.price, balance: o.kind === 'amount' ? o.price : null, people: o.people,
-      offerId: o.id, validMonths: p.validMonths ?? o.validMonths, serviceId: o.serviceId, variantId: o.variantId, therapistId: o.therapistId, therapist: o.therapist };
+      offerId: o.id, validMonths: p.validMonths ?? o.validMonths, serviceId: o.serviceId, variantId: o.variantId, therapistId: o.therapistId, therapist: o.therapist, ...demoPackage(o) };
   } else {
     const a = Number((p.value ?? '').replace(',', '.'));
     if (!Number.isFinite(a) || a <= 0) throw new ApiError(p.kind === 'amount' ? 'Podaj kwotę bonu.' : 'Podaj cenę bonu.');
@@ -697,11 +731,25 @@ function demoSaveOffer(d: OfferDraft, as?: string): string {
   if (providerId && d.kind === 'service') demoCheckService(providerId, d.serviceId, d.variantId);
   const t = providerId ? demoTherapist(providerId) : null;
   const svc = d.kind === 'service' ? getCatalog().services.find((x) => x.id === d.serviceId) : null;
+  if (as && o?.evening && price !== o.price) throw new ApiError('Cenę bonu z sauną ustala właściciel.');
+  if (as && o?.evening && d.people !== o.people) throw new ApiError('Podział kwoty na masaż i saunę ustala właściciel.'); // more people = more sauna entries
+  const evening = d.evening ?? o?.evening ?? false;
+  if (evening && !svc) throw new ApiError('Bon z sauną musi być bonem na masaż.'); // the catalog holds massages only
+  let split: { massage: number; sauna: number } | null = null;
+  if (evening) {
+    if (d.massagePart != null || d.saunaPart != null) {
+      const problem = packageSplitProblem(price, d.massagePart ?? NaN, d.saunaPart ?? NaN);
+      if (problem) throw new ApiError(problem);
+      split = { massage: d.massagePart!, sauna: d.saunaPart! };
+    } else if (d.massagePart === undefined && d.saunaPart === undefined && o?.evening && o.price === price && o.massagePart != null && o.saunaPart != null) split = { massage: o.massagePart, sauna: o.saunaPart };
+    else split = packageSplitDefault(price, null, d.people); // the screen sends the split as soon as it knows the sauna price; the example does not know it here
+  }
   const patch = { kind: d.kind, title, description: d.description.trim(), price, serviceId: d.kind === 'service' ? d.serviceId : null,
     variantId: d.kind === 'service' ? d.variantId : null, people: d.kind === 'service' ? d.people : 1,
     validMonths: d.validMonths ?? demoSettings().validMonths, ownValidity: d.validMonths != null, visible: d.visible,
     service: svc?.name ?? null, minutes: svc?.variants.find((x) => x.id === d.variantId)?.minutes ?? null,
-    therapistId: t?.id ?? null, therapist: t?.name ?? null, therapistColor: t?.color ?? null };
+    therapistId: t?.id ?? null, therapist: t?.name ?? null, therapistColor: t?.color ?? null,
+    evening, massagePart: split?.massage ?? null, saunaPart: split?.sauna ?? null };
   if (o) { Object.assign(o, patch); return o.id; }
   const id = `vo-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   list.push({ id, ...patch });
