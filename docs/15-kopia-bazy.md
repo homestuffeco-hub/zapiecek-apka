@@ -39,6 +39,13 @@ Nie wgrywać ręcznie „po kolei”: bez liczników pierwsza sprzedaż bonu ko�
 ## Kopia na komputer i Dysk Google
 Zapytanie i polecenie są opisane na górze `supabase/tools/save-backup.mjs`: wynik idzie prosto do pliku, suma SHA-256 pochodzi z bazy, zdjęcia pobierają się same. Na Dysk plik trafia przez odwołanie `sha256:<suma>:<ścieżka>`, bez przepisywania.
 
+## Codziennie poza Supabase (zadanie `zapiecek-kopia-bazy`, odtworzone 22.12.2026)
+- Zadanie lokalne aplikacji Claude na komputerze budującego (`C:\Users\User\.claude\scheduled-tasks\zapiecek-kopia-bazy\SKILL.md`), codziennie o 10:01, gdy aplikacja jest otwarta i komputer włączony (spóźnione uruchamia się po starcie aplikacji; spóźnione o ponad 7 dni jest pomijane).
+- Kroki: łącznik Supabase `execute_sql` z zapytaniem z nagłówka `save-backup.mjs` (`backup_export()` + SHA-256 z bazy) → wynik ląduje w pliku → `node supabase/tools/save-backup.mjs <plik> kopie-bazy` (sprawdza sumę, zapisuje `zapiecek-baza-RRRR-MM-DD-GGMM.json.gz`, dociąga nowe zdjęcia do `kopie-bazy\zdjecia`) → Dysk Google (folder „Sauna Zapiecek — kopie bazy”, `1yCUlNsimi9G1qRJnbQCQSH0PqMo5QZBq`) przez `create_file` z odwołaniem `sha256:<suma>:<ścieżka>` → porównanie rozmiaru. Lokalnie i na Dysku zostaje 60 ostatnich kopii.
+- Poprzednia wersja zadania (12–18.12) pobierała nocny plik z kosza `backups` przez Claude in Chrome; zniknęła z listy zadań po 18.12. Nowa nie potrzebuje przeglądarki ani logowania w Chrome.
+- Pierwsza kopia tą drogą: 22.12.2026, 23:20 (`zapiecek-baza-2026-12-22-2320.json.gz`, 44 979 B, na komputerze i na Dysku, 16 zdjęć). Zadanie nie ma zapisanego trybu uprawnień: pierwszy bieg może pytać o zgody na łączniki i PowerShell; „Run now” w sekcji „Scheduled” aplikacji utrwala te zgody.
+- Cotygodniowe zadania chmurowe z 11.12 (`trig_…`) są wyłączone i zostają wyłączone.
+
 ## Kopia poza Supabase (Google Drive) — co tydzień (od 11.12.2026)
 Zaplanowane zadanie `trig_01UZBysYY8wasMh1t4swtBca` („… co tydzień, w tej rozmowie”): niedziela 04:41 czasu polskiego,
 **odpala się w rozmowie budującego** (`session_01Q6kFHCuQYh5xvv5nVg2hJ6`), bo tam są connectory Supabase i Google Drive.
