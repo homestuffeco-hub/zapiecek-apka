@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026, 23:12 — Logowanie przez Facebooka: zgłoszenie wysłane do Meta
+
+- Budujący wysłał App Review aplikacji Meta „Sauna Zapiecek” (App ID 1757954362717301) o `email` i `public_profile`. Status: „Review in progress”; Meta podaje, że większość zgłoszeń sprawdza w 20 dni.
+- Poprawka logowania sprawdzona na telefonie budującego po aktualizacji z 22:32: dwa logowania (22:44 i 22:58) bez fałszywego błędu. Drugie już po zmianie App Secret w Meta i Supabase.
+- **Do decyzji Meta przycisk Facebooka musi zostać widoczny** (`settings.login.hidden` = `["phone"]`), bo tester Meta go szuka. Klienci bez roli w aplikacji Meta widzą po dotknięciu „aplikacja nieaktywna”; Google i e-mail działają.
+- Po zgodzie Meta: w panelu Meta kliknąć **Publish** i sprawdzić logowanie kontem Facebook bez roli w aplikacji.
+
 ## 22.12.2026, 22:32 — Na żywo: migracje 0077–0079 i 0081–0085 oraz aktualizacja na telefony (partie 8–12 „edycji na maxa”, poprawki zasad 0083, uwagi Pawła nr 44–47, logowanie Google i Facebook)
 
 - Za zgodą budującego („lecimy wsio”, potem „Wgrywaj”) wgrane na żywą bazę po kolei, po świeżych kopiach (nr 18 z 21:03 i nr 19 z 22:22, obie ze statusem ok): 0077 ceny wg dnia, 0078 klienci, 0079 współwłaściciele i raporty, 0081 zasoby, 0082 bony masażysty, 0083 dziesięć poprawek zasad, 0084 bon „masaż + wejście na saunę”, 0085 wynajem niezależny od godzin pracy sauny i prośby do 22:00 (0080 było na żywo od popołudnia). Większe pliki w częściach po 12–18 KB na granicach `-- =====`: 0077 (2), 0078 (2), 0081 (2), 0082 (3), 0084 (2), 0085 (2); łącznik ani razu nie zerwał połączenia.
