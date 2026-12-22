@@ -1,8 +1,6 @@
 -- Testy migracji 0028: sauna na wyłączność — cennik z kartki właściciela, kalkulator, prośba o termin,
 -- potwierdzenie blokuje tylko strefę saun, statusy dla klienta, uprawnienia.
 \ir _helpers.sql
--- sauna czynna całą dobę: godziny pracy ograniczają wynajem klienta (0075), sprawdza je sauna_hours.sql
-update availability_rules set start_time = '00:00', end_time = '24:00' where resource_id = (select zone_id from sauna_config());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000a001', 'wlasciciel@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c001', 'ala@example.com', now());
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-00000000c002', 'ola@example.com', now());
@@ -45,8 +43,19 @@ select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": 
   'telefonu', 'telefon wymagany');
 select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "21:00", "name": "Jan", "phone": "600100200"}')$q$, :'d'),
   'najpóźniej o 20:00', 'koniec po godzinach wynajmu — odrzucone');
-select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "12:00", "name": "Jan", "phone": "600100200"}')$q$,
-  (now() at time zone 'Europe/Warsaw')::date), 'h wcześniej', 'za późno na prośbę (mniej niż 24 h)');
+-- prośby do 22:00 dnia poprzedniego (0085); w transakcji z rollback, żeby nie zostawić dodatkowych próśb
+begin;
+select set_config('push.test_now', pg_temp.at(:'d'::date - 3, '21:00')::text, true) as x \gset
+select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "20:00", "name": "Jan", "phone": "600100200"}')$q$, :'d'::date - 3),
+  'najpóźniej dzień wcześniej, do 22:00', 'na dziś za późno na prośbę');
+select pg_temp.check(submit_private_sauna(format('{"packages": ["dry"], "people": 4, "date": "%s", "time": "10:00", "name": "Jan", "phone": "600100200"}', :'d'::date - 2)::jsonb) ? 'id',
+  'o 21:00 prośba na jutro przechodzi');
+select set_config('push.test_now', pg_temp.at(:'d'::date - 3, '22:30')::text, true) as x \gset
+select pg_temp.expect_error(format($q$select submit_private_sauna('{"packages": ["dry"], "people": 4, "date": "%s", "time": "20:00", "name": "Jan", "phone": "600100200"}')$q$, :'d'::date - 2),
+  'najpóźniej dzień wcześniej, do 22:00', 'o 22:30 na jutro za późno');
+select pg_temp.check(submit_private_sauna(format('{"packages": ["dry"], "people": 4, "date": "%s", "time": "10:00", "name": "Jan", "phone": "600100200"}', :'d'::date - 1)::jsonb) ? 'id',
+  'o 22:30 prośba na pojutrze przechodzi');
+rollback;
 select pg_temp.check((submit_private_sauna(format('{"packages": ["wet", "jacuzzi"], "people": 4, "whisks": 3, "date": "%s", "time": "17:00", "name": "Jan Gość", "phone": "600 100 200"}', :'d')::jsonb)->>'total')::numeric = 610,
   'prośba bez konta: mokra 250 + 2 witki 50 + 1 witka 10 + jacuzzi 300 = 610 zł');
 reset role;

@@ -84,13 +84,13 @@ assert.equal(ev(9).capacity, 30); ok('17 ręcznie ustawiony limit zostaje');
   assert.equal(ev(10).status, 'closed'); ok('47 dzień zamknięty w tygodniu: własne godziny go otwierają, powrót zamyka');
   await s.saunaAdmin.saveSettings({ hours: week });
 
-  // potwierdzony wynajem poza nowymi godzinami dnia: ekran uprzedza właściciela
-  const r = (a, b) => ({ start: new Date(a), end: new Date(b) });
-  const list = [r('2026-12-28T09:00:00Z', '2026-12-28T12:00:00Z'), r('2026-12-28T15:00:00Z', '2026-12-28T18:00:00Z'), r('2026-12-28T20:00:00Z', '2026-12-28T23:00:00Z')];
-  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['16:00', '22:00']).map((x) => s.hoursText(x)), ['10:00–13:00', '21:00–24:00']);
-  assert.deepEqual(s.rentalsOutside(list, '2026-12-28', ['10:00', '24:00']), []); ok('48 wynajem poza nowymi godzinami dnia');
+  // dzień zamknięty ręcznie blokuje wynajem, dzień zamknięty tylko w zwykłym tygodniu nie (0085, uwaga nr 46)
+  assert.equal(ev(10).status, 'closed'); assert.equal(s.demoClosedByHand(day(10)), false); assert.equal(s.demoClosedByHand(day(11)), false);
+  await s.saunaAdmin.setEvening(day(11), false); assert.equal(s.demoClosedByHand(day(11)), true);
+  await s.saunaAdmin.setEvening(day(11), true); assert.equal(s.demoClosedByHand(day(11)), false); ok('48 dzień zamknięty ręcznie a zamknięty w tygodniu');
 
   // telefon w innej strefie: godziny sauny zawsze w czasie polskim (zapis wraca do bazy)
+  const r = (a, b) => ({ start: new Date(a), end: new Date(b) });
   const tz = process.env.TZ;
   process.env.TZ = 'Europe/London';
   assert.equal(new Date('2026-12-28T16:00:00Z').getHours(), 16);

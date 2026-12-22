@@ -179,7 +179,8 @@ async function prepare() {
   await far.pg.getByRole('button', { name: `Wynajem: ${inDays(6).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' })}`, exact: true }).click({ timeout: 4000 }).catch(() => {});
   await far.pg.waitForTimeout(400);
   const hours = (await far.pg.getByRole('button', { name: /^\d\d:\d\d$/ }).allInnerTexts()).join(' ');
-  check(hours === '17:00 18:00 19:00 20:00', 'Wynajem na telefonie w innej strefie: godziny jak w Polsce', hours);
+  // 0085: godziny wynajmu 10–23, godziny pracy sauny dla gości (17–23) go nie zawężają
+  check(hours === '10:00 11:00 12:00 13:00 14:00 15:00 16:00 17:00 18:00 19:00 20:00', 'Wynajem na telefonie w innej strefie: godziny jak w Polsce', hours);
   if (await far.btn('17:00').count()) {
     await far.btn('17:00').click();
     await far.pg.getByLabel('Telefon', { exact: true }).fill('600 100 200');

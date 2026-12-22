@@ -177,14 +177,9 @@ export const hoursError = ([from, to]: Hours) => (minutes(endHM(to)) <= minutes(
 export const hoursOf = (e: Pick<Evening, 'start' | 'end'>): Hours | null => (e.start && e.end ? [warsawHM(e.start), endHM(warsawHM(e.end))] : null);
 /** „10:00–24:00” — północ tak samo jak w polach godzin (nie „00:00”). */
 export const hoursText = (e: Pick<Evening, 'start' | 'end'>) => hoursOf(e)?.join('–') ?? '';
-/** Potwierdzone wynajmy tego dnia, które wystają poza podane godziny pracy. */
-export const rentalsOutside = <T extends { start: Date; end: Date }>(rentals: T[], day: string, [from, to]: Hours): T[] =>
-  rentals.filter((r) => +r.start < +warsawAt(day, from) || +r.end > +warsawAt(day, endHM(to)));
-/** Tryb przykładowy: godziny pracy sauny tego dnia (własne albo zwykłe); null = nieczynna. W bazie: sauna_open_hours (0075). */
-export const demoOpenHours = (day: string): { start: Date; end: Date } | null => {
-  const e = demoEvening(day);
-  return e.status === 'closed' || !e.start || !e.end ? null : { start: e.start, end: e.end };
-};
+/** Demo: the day closed by hand by the owner (the "Sauna czynna" switch of that day), as rental_closed_days() in the database.
+ *  A weekday merely closed in the usual week does not count: it does not block private rental (0085). */
+export const demoClosedByHand = (day: string): boolean => { const e = demoEvening(day); return e.status === 'closed' && e.override; };
 /** Zwykłe godziny dnia tygodnia, w który wypada ta data; null = w zwykłym tygodniu zamknięte. */
 export const weekHoursOn = (s: Sauna, iso: string): Hours | null => s.hours[String(dateOf(iso).getDay())] ?? null;
 export const eveningStatusLabel = (e: Evening) =>

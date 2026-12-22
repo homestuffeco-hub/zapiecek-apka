@@ -3,9 +3,8 @@ import { useEffect, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
 import { GuestsCard } from '@/src/guests';
-import { loadAgenda } from '@/src/owner';
 import { plural } from '@/src/plural';
-import { hoursError, hoursOf, hoursText, reloadSauna, rentalsOutside, saunaAdmin, useSauna, weekHoursOn, type Evening, type Hours, type Sauna } from '@/src/sauna';
+import { hoursError, hoursOf, hoursText, reloadSauna, saunaAdmin, useSauna, weekHoursOn, type Evening, type Hours, type Sauna } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
 import { dayLabel, dayOf, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -67,7 +66,8 @@ function Day({ ev, sauna }: { ev: Evening; sauna: Sauna }) {
 
       <Card>
         <Row right={running ? <AdminSwitch value={!closed} label="Sauna czynna tego dnia" onChange={toggle} /> : null}>
-          <Label hint={closed ? 'Klienci nie wynajmą sauny na ten dzień. Wydarzenie możesz dodać o dowolnej porze.' : undefined}>Sauna czynna</Label>
+          <Label hint={!closed ? undefined : ev.override ? 'Klienci nie wynajmą sauny na ten dzień. Wydarzenie możesz dodać o dowolnej porze.'
+            : 'Zamknięte dla gości jak w zwykłym tygodniu. Wynajem na wyłączność jest nadal możliwy — żeby go zablokować, włącz ten dzień i wyłącz go ponownie.'}>Sauna czynna</Label>
         </Row>
         {!closed && ev.taken > 0 ? <Text style={as.hint}>Dnia z zapisanymi gośćmi nie zamkniesz — najpierw odwołaj ich rezerwacje poniżej.</Text> : null}
       </Card>
@@ -111,19 +111,13 @@ function DayHours({ ev, usual }: { ev: Evening; usual: Hours | null }) {
       setSaving(false);
     }
   };
-  const save = async (hours: Hours | null) => {
+  const save = (hours: Hours | null) => {
     Keyboard.dismiss(); // pole z kursorem pokaże godzinę, która naprawdę się zapisuje
     const bad = hours && hoursError(hours);
     if (bad) return notify('Popraw godziny', bad);
-    setSaving(true);
-    const rentals = hours ? rentalsOutside((await loadAgenda(ev.date).catch(() => null))?.rentals ?? [], ev.date, hours) : [];
-    const notes = [
-      ev.taken ? `Na ten dzień ${plural(ev.taken, 'zapisana jest', 'zapisane są', 'zapisanych jest')} już ${ev.taken} ${plural(ev.taken, 'osoba', 'osoby', 'osób')}. Aplikacja nie wyśle im wiadomości o zmianie.` : null,
-      rentals.length ? `Poza tymi godzinami jest potwierdzony wynajem na wyłączność (${rentals.map(hoursText).join(', ')}). Zostanie bez zmian.` : null,
-    ].filter(Boolean);
-    if (!notes.length) return store(hours);
-    setSaving(false);
-    confirmAsk('Zmienić godziny?', notes.join('\n\n'), 'Zmień godziny', () => store(hours));
+    if (!ev.taken) return store(hours);
+    confirmAsk('Zmienić godziny?', `Na ten dzień ${plural(ev.taken, 'zapisana jest', 'zapisane są', 'zapisanych jest')} już ${ev.taken} ${plural(ev.taken, 'osoba', 'osoby', 'osób')}. Aplikacja nie wyśle im wiadomości o zmianie.`,
+      'Zmień godziny', () => store(hours));
   };
   const usualText = usual ? `zwykle ${usual[0]}–${usual[1]}` : 'zwykle zamknięte';
   return (
@@ -133,7 +127,7 @@ function DayHours({ ev, usual }: { ev: Evening; usual: Hours | null }) {
       {changed || saving || (!ev.ownHours && !usually) ? <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={() => save(value)} disabled={saving} /> : null}
       {ev.ownHours && !changed && !saving ? <Btn kind="secondary" label="Wróć do zwykłych godzin" onPress={() => save(null)} /> : null}
       <Text style={as.hint}>
-        Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu. Wydarzenia dodajesz o dowolnej porze.
+        Te godziny są dla gości wieczorów i wydarzeń. Wynajem na wyłączność ma osobne godziny (Panel → Sauna na wyłączność); blokuje go tylko dzień zamknięty tutaj, wydarzenie albo inny wynajem.
       </Text>
     </Card>
   );

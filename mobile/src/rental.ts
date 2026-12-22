@@ -6,7 +6,7 @@ import { getCatalog } from './catalog';
 import { warsawAt, warsawDay, warsawHM } from './closures';
 import { demoAddInquiry } from './owner';
 import { plural } from './plural';
-import { demoOpenHours, getSaunaState, hoursText, reloadEvents, type Raw } from './sauna';
+import { demoClosedByHand, getSaunaState, reloadEvents, type Raw } from './sauna';
 
 export type WhiskMode = 'none' | 'free' | 'paid';
 export type RentalPackage = {
@@ -20,7 +20,9 @@ export const RENTAL_END_MAX = 24 * 60;
 /** Godziny jednego dnia tygodnia: ["HH:MM", "HH:MM"] albo null = tego dnia nie wynajmujemy. */
 export type DayHours = [string, string] | null;
 export type RentalSettings = {
-  enabled: boolean; intro: string; openFrom: string; openTo: string; minHoursAhead: number; maxDaysAhead: number;
+  enabled: boolean; intro: string; openFrom: string; openTo: string; maxDaysAhead: number;
+  minHoursAhead: number; // stored for old apps only; since 0085 the rule is cutoffTime
+  cutoffTime: string; // 0085: 'HH:MM', requests for a day are accepted until this time of the day before (Polish time)
   // 0073: klucz '1'..'7' (ISO: poniedziałek = 1); brak klucza = godziny ogólne openFrom–openTo, null = dzień bez wynajmu
   hoursByDay: Record<string, DayHours>;
   packages: RentalPackage[];
@@ -59,7 +61,7 @@ export const PREVIEW_NO_RENTAL = 'W podglądzie wysyłanie próśb jest wyłącz
 export const DEFAULT_RENTAL: RentalSettings = {
   enabled: true,
   intro: 'Sauna tylko dla Twojej grupy — urodziny, wieczór panieński, spotkanie z przyjaciółmi. Wybierz, co chcesz wynająć, policz cenę i wyślij prośbę o termin. Potwierdzimy go telefonicznie albo w aplikacji.',
-  openFrom: '10:00', openTo: '23:00', minHoursAhead: 24, maxDaysAhead: 180, hoursByDay: {},
+  openFrom: '10:00', openTo: '23:00', minHoursAhead: 24, cutoffTime: '22:00', maxDaysAhead: 180, hoursByDay: {},
   packages: [
     { key: 'dry', name: 'Duża sauna sucha', description: 'Rozpalona specjalnie dla Was. Witki zawsze gratis.', visible: true, price: 240, hours: 3,
       includedPeople: 4, extraPerson: 60, freeEvery: 11, maxPeople: 15, whisks: 'free', whiskSetPrice: 0, whiskSetCount: 2, whiskExtra: 0, fullPeople: null, fullHours: null },
@@ -79,6 +81,7 @@ const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${
 // HH:MM 00:00–23:59 plus 24:00 (midnight as the end of the day); '24:30' is not a time and PostgreSQL rejects it
 const HM = /^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/;
 const isHM = (v: unknown): v is string => typeof v === 'string' && HM.test(v);
+const isCutoff = (v: unknown): v is string => isHM(v) && v !== '24:00';
 
 // ---------- dni tygodnia (0073) ----------
 // Jak w bazie (to_char(date, 'ID')): poniedziałek = '1' … niedziela = '7'.
@@ -109,7 +112,7 @@ export function dayHoursLabel(s: RentalSettings, key: string): string {
   if (h === undefined) return `jak ogólne (${s.openFrom}–${s.openTo})`;
   return h === null ? 'nie wynajmujemy' : `${h[0]}–${h[1]}`;
 }
-/** Zdanie pod kalendarzem klienta w dniu bez wynajmu: „W niedzielę nie wynajmujemy.”. Samych godzin dnia nie podajemy: zawężają je jeszcze godziny pracy sauny (0075). */
+/** Zdanie pod kalendarzem klienta w dniu bez wynajmu: „W niedzielę nie wynajmujemy.”. */
 export function rentalDayNote(s: RentalSettings, date: string): string | null {
   if (hoursFor(s, date) !== null) return null;
   const when = WEEKDAY_IN[isoWeekday(date)];
@@ -190,15 +193,24 @@ export function startTimes(s: RentalSettings, hours: number, date?: string): str
 }
 // Początek w danym dniu w czasie polskim, także na telefonie w innej strefie (0083); „24:00” = północ na końcu dnia.
 export const startOf = warsawAt;
+/** First day (YYYY-MM-DD, Polish time) a rental request can still be sent for (0085, note no. 47): tomorrow until cutoffTime, then the day after tomorrow. */
+export function firstRentalDay(s: Pick<RentalSettings, 'cutoffTime'>, now = new Date()): string {
+  const noon = +startOf(warsawDay(now), '12:00'); // add days from noon, so a DST change cannot shift the day
+  return warsawDay(new Date(noon + (warsawHM(now) < s.cutoffTime ? 1 : 2) * 86_400_000));
+}
+/** Timestamp of the start of that day: every rental hour of it is available. */
+export const earliestRentalStart = (s: Pick<RentalSettings, 'cutoffTime'>, now = new Date()): number => +startOf(firstRentalDay(s, now), '00:00');
+const tooLateText = (s: Pick<RentalSettings, 'cutoffTime'>) =>
+  `Prośby o wynajem przyjmujemy najpóźniej dzień wcześniej, do ${s.cutoffTime}. Na ten dzień jest już za późno — wybierz inny dzień.`;
 type Span = { start: Date; end: Date };
 export const overlaps = (busy: Span[], start: Date, end: Date) => busy.some((b) => +b.start < +end && +start < +b.end);
-/** Zajęte odcinki zahaczające o ten dzień: noce poza godzinami pracy (0075) to ok. 180 odcinków, a kalendarz liczy każdy dzień osobno. */
+/** Zajęte odcinki zahaczające o ten dzień: kalendarz liczy każdy dzień osobno. */
 export const busyOn = <T extends Span>(busy: T[], date: string): T[] => {
   const from = +startOf(date, '00:00'), to = +startOf(date, '24:00');
   return busy.filter((b) => +b.start < to && from < +b.end);
 };
-/** Godziny początku do rozważenia tego dnia: co godzinę w godzinach wynajmu, a do tego samo otwarcie sauny (np. 17:30) — jeszcze bez odsiewu zajętych
- *  i za bliskich „teraz”. Otwarcie = koniec odcinka zajętego od północy (czas poza godzinami pracy przychodzi z bazy jako zajęty). */
+/** Godziny początku do rozważenia tego dnia: co godzinę w godzinach wynajmu, a do tego koniec odcinka zajętego od północy
+ *  (np. wydarzenie skończone o 10:30) — jeszcze bez odsiewu zajętych i za bliskich „teraz”. */
 function candidateTimes(s: RentalSettings, hours: number, date: string, taken: Span[]): string[] {
   const range = hoursFor(s, date);
   if (!range) return [];
@@ -217,26 +229,23 @@ export function freeTimes(s: RentalSettings, hours: number, date: string, busy: 
 }
 
 /** Dlaczego dnia nie da się wybrać (uwagi Pawła nr 44–45: samo „brak” nic nie mówiło). null = są wolne godziny.
- *  off — tego dnia tygodnia nie wynajmujemy; closed — sauna nieczynna cały dzień; late — każda godzina bliżej niż „Wyprzedzenie”;
- *  event — wydarzenie; taken — potwierdzony wynajem; short — sauna czynna za krótko na tyle godzin. */
+ *  off — tego dnia tygodnia nie wynajmujemy; closed — sauna nieczynna cały dzień; late — prośby na ten dzień przyjmowaliśmy do cutoffTime dnia poprzedniego;
+ *  event — wydarzenie; taken — potwierdzony wynajem; short — godziny wynajmu tego dnia za krótkie na tyle godzin. */
 export type DayReason = 'off' | 'closed' | 'late' | 'event' | 'taken' | 'short' | null;
 export const DAY_REASON_LABEL: Record<Exclude<DayReason, null>, string> = {
   off: 'nieczynne', closed: 'nieczynne', late: 'za późno', event: 'wydarzenie', taken: 'zajęte', short: 'za krótko',
 };
-/** `events` — wydarzenia z pamięci aplikacji (app_events): tylko po nich odróżniamy wydarzenie od wynajmu, bo baza oddaje same godziny.
- *  Czas poza godzinami pracy sauny przychodzi jako odcinki sięgające północy (noc łączy wieczór z porankiem) — to one, nie wynajem, oznaczają „za krótko”. */
+/** `events` — wydarzenia z pamięci aplikacji (app_events): tylko po nich odróżniamy wydarzenie od wynajmu, bo baza oddaje same godziny. */
 export function dayReason(s: RentalSettings, hours: number, date: string, busy: Span[], earliest: number, events: Span[] = []): DayReason {
   if (hoursFor(s, date) === null) return 'off';
   const taken = busyOn(busy, date), from = +startOf(date, '00:00'), to = +startOf(date, '24:00'), len = hours * 3_600_000;
   if (taken.some((b) => +b.start <= from && +b.end >= to)) return 'closed';
   const isEvent = (b: Span) => events.some((e) => +e.start === +b.start && +e.end === +b.end);
-  const isNight = (b: Span) => !isEvent(b) && (+b.start <= from || +b.end >= to);
-  const blockedBy = (a: number, night: boolean) => taken.filter((b) => isNight(b) === night && +b.start < a + len && a < +b.end);
-  const fitting = candidateTimes(s, hours, date, taken).map((t) => +startOf(date, t)).filter((a) => !blockedBy(a, true).length);
+  const fitting = candidateTimes(s, hours, date, taken).map((t) => +startOf(date, t));
   if (!fitting.length) return 'short';
   const inTime = fitting.filter((a) => a >= earliest);
   if (!inTime.length) return 'late';
-  const blocks = inTime.map((a) => blockedBy(a, false));
+  const blocks = inTime.map((a) => taken.filter((b) => +b.start < a + len && a < +b.end));
   if (blocks.some((bs) => !bs.length)) return null;
   return blocks.flat().some(isEvent) ? 'event' : 'taken';
 }
@@ -245,12 +254,10 @@ export function dayReasonText(s: RentalSettings, hours: number, date: string, re
   switch (reason) {
     case 'off': return `${rentalDayNote(s, date)} Wybierz inny dzień.`;
     case 'closed': return 'Tego dnia sauna jest nieczynna — wybierz inny dzień.';
-    case 'late': return s.minHoursAhead > 0
-      ? `Prośby o wynajem przyjmujemy najpóźniej ${s.minHoursAhead} h przed terminem — na ten dzień jest już za późno. Wybierz inny dzień.`
-      : 'Na ten dzień jest już za późno — wybierz inny dzień.';
+    case 'late': return tooLateText(s);
     case 'event': return 'Tego dnia sauna jest zajęta przez wydarzenie — wybierz inny dzień.';
     case 'taken': return 'Tego dnia sauna jest już wynajęta — wybierz inny dzień.';
-    case 'short': return `Tego dnia sauna jest czynna za krótko na ${hours} h wynajmu — wybierz inny dzień.`;
+    case 'short': return `Godziny wynajmu tego dnia są za krótkie na ${hours} h — wybierz inny dzień.`;
     default: return null;
   }
 }
@@ -289,7 +296,7 @@ const parseHoursByDay = (v: unknown): Record<string, DayHours> => {
 };
 export const parseSettings = (r: Raw | null | undefined): RentalSettings => ({
   enabled: r?.enabled !== false, intro: String(r?.intro ?? ''), openFrom: String(r?.openFrom ?? '10:00'), openTo: String(r?.openTo ?? '23:00'),
-  minHoursAhead: n(r?.minHoursAhead, 24), maxDaysAhead: n(r?.maxDaysAhead, 180), hoursByDay: parseHoursByDay(r?.hoursByDay),
+  minHoursAhead: n(r?.minHoursAhead, 24), cutoffTime: isCutoff(r?.cutoffTime) ? r.cutoffTime : DEFAULT_RENTAL.cutoffTime, maxDaysAhead: n(r?.maxDaysAhead, 180), hoursByDay: parseHoursByDay(r?.hoursByDay),
   packages: ((r?.packages as Raw[]) ?? []).map(parsePackage),
 });
 const d = (v: unknown) => (v ? new Date(String(v)) : null);
@@ -313,20 +320,18 @@ export function demoUnlinkPackages(resourceId: string): string[] {
 let demoMine: MyRental[] = [];
 let demoSeq = 0;
 
-// Czas poza godzinami pracy sauny na najbliższe dni — w bazie liczy to app_rental (0075).
-function demoOffHours(days = 62): Span[] {
+// Dni zamknięte ręcznie przez właściciela, w całości zajęte — w bazie rental_closed_days(). Godziny pracy sauny dla gości wynajmu nie ograniczają (0085).
+function demoClosedDays(days = 62): Span[] {
   const noon = +startOf(warsawDay(new Date()), '12:00'); // południe: zmiana czasu nie przesunie dnia
-  return Array.from({ length: days }, (_, i) => warsawDay(new Date(noon + i * 86_400_000))).flatMap((day) => {
-    const from = startOf(day, '00:00'), to = startOf(day, '24:00'), open = demoOpenHours(day);
-    return open ? [{ start: from, end: open.start }, { start: open.end, end: to }].filter((x) => +x.start < +x.end) : [{ start: from, end: to }];
-  });
+  return Array.from({ length: days }, (_, i) => warsawDay(new Date(noon + i * 86_400_000))).filter(demoClosedByHand)
+    .map((day) => ({ start: startOf(day, '00:00'), end: startOf(day, '24:00') }));
 }
 
 export async function loadRental() {
   if (isDemo()) {
     await reloadEvents(); // wydarzenia zajmują saunę — w bazie robi to app_rental (0055)
     set({ settings: { ...demoSettings, packages: demoSettings.packages.filter((p) => p.visible) },
-      busy: [...getSaunaState().events.map((e) => ({ start: e.start, end: e.end })), ...demoOffHours()], error: null });
+      busy: [...getSaunaState().events.map((e) => ({ start: e.start, end: e.end })), ...demoClosedDays()], error: null });
     lastLoaded = Date.now();
     return;
   }
@@ -339,7 +344,7 @@ export async function loadRental() {
     throw e;
   }
 }
-/** Po powrocie do aplikacji na zakładce Wynajem (uwaga nr 45): godziny pracy sauny i zajęte terminy mogły się zmienić na innym telefonie. */
+/** Po powrocie do aplikacji na zakładce Wynajem (uwaga nr 45): cennik i zajęte terminy mogły się zmienić na innym telefonie. */
 export async function refreshRentalIfStale(maxAgeMs = 60_000) {
   if (Date.now() - lastLoaded < maxAgeMs) return;
   await loadRental();
@@ -360,17 +365,16 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
     if (!f.date || !f.time) throw new ApiError('Wybierz dzień i godzinę.');
     const q = quote(demoSettings, f.packages, f.people, f.whisks);
     const start = startOf(f.date, f.time), end = new Date(+start + q.hours * 3_600_000);
+    // te same zasady i kolejność co w bazie (0085): najpierw termin prośby, potem wydarzenie i dzień zamknięty ręcznie
+    if (f.date < firstRentalDay(demoSettings)) throw new ApiError(tooLateText(demoSettings));
     if (overlaps(getSaunaState().events, start, end)) throw new ApiError('W tym terminie jest wydarzenie — wybierz inny dzień albo godzinę.');
+    if (demoClosedByHand(f.date)) throw new ApiError('Tego dnia sauna jest zamknięta — wybierz inny dzień.');
     // godziny dnia tygodnia — jak rental_check_day_hours w bazie (0073)
     const dayHours = hoursFor(demoSettings, f.date);
     if (!dayHours) throw new ApiError('W tym dniu nie wynajmujemy sauny — wybierz inny dzień.');
     if (toMin(f.time) < toMin(dayHours[0]) || toMin(f.time) + q.hours * 60 > toMin(dayHours[1])) {
       throw new ApiError(`W tym dniu wynajem jest możliwy w godzinach ${dayHours[0]}–${dayHours[1]} — wybierz inną godzinę.`);
     }
-    // godziny pracy sauny — jak block_rental_on_event w bazie (0075)
-    const open = demoOpenHours(f.date);
-    if (!open) throw new ApiError('Tego dnia sauna jest nieczynna — wybierz inny dzień.');
-    if (start < open.start || end > open.end) throw new ApiError(`Tego dnia sauna jest czynna w godzinach ${hoursText(open)} — wybierz inną godzinę.`);
     const id = `r-${Date.now().toString(36)}-${++demoSeq}`; // sam zegar dawał ten sam numer dwóm prośbom w jednej milisekundzie
     demoMine.unshift({ id, status: 'new', items: q.items.map((i) => ({ name: i.name, price: i.price, hours: i.hours })), quote: q.total, price: null,
       start, end, people: f.people, whisks: q.whisks || null, createdAt: new Date().toISOString() });
@@ -424,6 +428,7 @@ export async function saveRentalAdmin(s: RentalSettings): Promise<RentalSettings
       if (p.resourceId && !getCatalog().saunas.some((r) => r.id === p.resourceId)) throw new ApiError('Wybierz saunę albo jacuzzi z listy zasobów.');
     }
     if (s.openTo <= s.openFrom) throw new ApiError('Koniec godzin wynajmu musi być później niż początek.');
+    if (!isCutoff(s.cutoffTime)) throw new ApiError('Godzinę przyjmowania próśb wpisz jak 22:00.');
     // godziny na dni tygodnia — te same zasady i komunikaty co admin_save_rental_settings (0073)
     for (const w of WEEKDAYS) {
       const h = dayEntry(s, w.key);

@@ -1,6 +1,6 @@
 -- Testy migracji 0075: „Usuń” przy odwołanych wynajmach u klienta (uwaga nr 39) i godziny pracy sauny
--- na wybrany dzień (uwagi nr 40–42 z 22.12.2026). Godziny pracy, zwykłe i własne, ograniczają wynajem na wyłączność u klienta;
--- wydarzeń i wpisów właściciela nie ograniczają (decyzja z 22.12.2026).
+-- na wybrany dzień (uwagi nr 40–42 z 22.12.2026). Od 0085 (uwaga nr 46) godziny pracy, zwykłe i własne, są tylko dla gości:
+-- nie ograniczają wynajmu na wyłączność, wydarzeń ani wpisów właściciela. Wynajem zatrzymuje dopiero dzień zamknięty ręcznie.
 -- Bez 0075 test pada: nie ma funkcji hide_my_rental ani admin_set_sauna_hours, a dzień nie ma klucza ownHours.
 \ir _helpers.sql
 insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values
@@ -27,7 +27,8 @@ select id as r_new from venue_inquiries where contact_name = 'Nowy' \gset
 select id as r_acc from venue_inquiries where contact_name = 'Potwierdzony' \gset
 select id as r_ola from venue_inquiries where contact_name = 'Oli' \gset
 
-create function public.t_try(p_sql text) returns text language plpgsql as $f$ begin execute p_sql; return 'ok'; exception when others then return sqlerrm; end $f$;
+-- „ok” albo treść błędu; udana próba jest od razu cofana (limit 5 próśb o wynajem na godzinę od jednej osoby)
+create function public.t_try(p_sql text) returns text language plpgsql as $f$ begin execute p_sql; raise exception 'ok'; exception when others then return sqlerrm; end $f$;
 create function public.t_state(p_sql text) returns text language plpgsql as $f$ begin execute p_sql; return 'bez błędu'; exception when others then return sqlstate; end $f$;
 create function public.t_req(p_date date, p_time text) returns jsonb language sql as
   $f$ select submit_private_sauna(jsonb_build_object('packages', jsonb_build_array('dry'), 'people', 4, 'date', p_date::text, 'time', p_time, 'name', 'Jan', 'phone', '600100200')) $f$;
@@ -107,28 +108,18 @@ select pg_temp.check(t_hours(:'sat'::date + 7) = '16:00–00:00', 'następna sob
 select pg_temp.check(t_hours(:'sat'::date + 1) = '15:00–22:00' and pg_temp.ev(:'sat'::date + 1)->>'capacity' = '30' and pg_temp.ev(:'sat'::date + 1)->>'ownHours' = 'false',
   'niedziela z ręcznym limitem dostaje nowe godziny, limit zostaje');
 
--- ===== Wynajem tylko w godzinach dnia =====
+-- ===== Godziny dla gości nie ograniczają wynajmu (0085); wynajem 10:00–23:00 =====
 set test.uid = :'ALA';
-select pg_temp.check(t_busy(pg_temp.at(:'sat', '10:00'), pg_temp.at(:'sat', '12:00')) and t_busy(pg_temp.at(:'sat', '20:00'), pg_temp.at(:'sat', '23:00')), 'przed 12 i po 20 termin zajęty');
-select pg_temp.check(not t_busy(pg_temp.at(:'sat', '13:00'), pg_temp.at(:'sat', '16:00')), 'w godzinach pracy wolne');
-select pg_temp.check(t_busy(pg_temp.at(:'sat'::date + 1, '00:00'), pg_temp.at(:'sat'::date + 1, '15:00')) and t_busy(pg_temp.at(:'sat'::date + 1, '22:00'), pg_temp.at(:'sat'::date + 1, '23:30')),
-  'zwykły dzień tygodnia: poza godzinami pracy 15–22 termin zajęty');
-select pg_temp.check(not exists (select 1 from jsonb_array_elements(app_rental()->'busy') b
-    where tstzrange((b->>'start')::timestamptz, (b->>'end')::timestamptz) && tstzrange(pg_temp.at(:'sat'::date + 1, '15:00'), pg_temp.at(:'sat'::date + 1, '22:00'))),
-  'zwykły dzień tygodnia: w godzinach pracy 15–22 całe wolne');
-select pg_temp.check(t_busy(now() + interval '179 days', now() + interval '179 days 1 second') or t_busy(now() + interval '179 days 12 hours', now() + interval '179 days 12 hours 1 second'),
-  'godziny pracy obowiązują do końca kalendarza (180 dni)');
-select pg_temp.check((select count(*) from jsonb_array_elements(app_rental()->'busy')) < 220, 'noc między dniami to jeden zajęty odcinek, lista krótka');
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat', '10:00'), 'czynna w godzinach 12:00–20:00', 'prośba przed otwarciem odrzucona z godzinami');
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat', '18:00'), 'czynna w godzinach 12:00–20:00', 'prośba kończąca się po zamknięciu odrzucona');
+select pg_temp.check(jsonb_array_length(app_rental()->'busy') = 0, 'godziny dla gości nie zajmują terminów, także nocy między dniami');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat', '10:00')) = 'ok', 'własne godziny 12–20: prośba przed otwarciem przechodzi');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat', '18:00')) = 'ok', 'własne godziny 12–20: prośba kończąca się po zamknięciu przechodzi');
 select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat', '13:00')) = 'ok', 'prośba w godzinach pracy przechodzi');
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 1, '10:00'), 'czynna w godzinach 15:00–22:00', 'zwykły dzień: prośba przed otwarciem odrzucona z godzinami');
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 1, '20:00'), 'czynna w godzinach 15:00–22:00', 'zwykły dzień: prośba kończąca się po zamknięciu odrzucona');
-select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 1, '15:00')) = 'ok', 'zwykły dzień: prośba od otwarcia przechodzi');
-select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 1, '19:00')) = 'ok', 'zwykły dzień: prośba do zamknięcia przechodzi');
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 7, '12:00'), 'czynna w godzinach 16:00–24:00', 'czynne do północy: w komunikacie 24:00');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 1, '10:00')) = 'ok', 'zwykły dzień 15–22: prośba przed otwarciem przechodzi');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 1, '20:00')) = 'ok', 'zwykły dzień 15–22: prośba kończąca się po zamknięciu przechodzi');
+select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 1, '09:00'), 'Wynajem jest możliwy w godzinach 10:00–23:00', 'przed godzinami wynajmu prośba odrzucona');
+select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 7, '21:00'), 'Wynajem jest możliwy w godzinach 10:00–23:00', 'po godzinach wynajmu prośba odrzucona, choć sauna czynna do północy');
 reset role; reset test.uid; set role anon;
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 1, '10:00'), 'czynna w godzinach 15:00–22:00', 'bez logowania ta sama zasada');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 1, '10:00')) = 'ok', 'bez logowania ta sama zasada');
 reset role; set role authenticated;
 
 -- ===== Powrót do zwykłych godzin, zamknięcie i otwarcie =====
@@ -177,10 +168,12 @@ select pg_temp.check(t_state($q$select admin_save_sauna_settings('{"hours": {"0"
 -- dzień zamknięty w tygodniu (środa): własne godziny go otwierają, powrót zamyka
 select admin_save_sauna_settings('{"hours": {"0": ["15:00", "22:00"], "6": ["16:00", "24:00"]}}') is not null as x \gset
 select pg_temp.check(pg_temp.ev(:'sat'::date + 4)->>'status' = 'closed', 'środa zamknięta w zwykłym tygodniu');
--- zamknięty dzień: klient nie wynajmie, właściciel wpisuje wynajem i robi wydarzenie, o której chce
+-- środa zamknięta w zwykłym tygodniu: klientka wynajmie (0085), właściciel wpisuje wynajem i robi wydarzenie, o której chce
 set test.uid = :'ALA';
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 4, '17:00'), 'Tego dnia sauna jest nieczynna', 'zamknięta środa: prośba klientki odrzucona');
-select pg_temp.check(t_busy(pg_temp.at(:'sat'::date + 4, '00:00'), pg_temp.at(:'sat'::date + 5, '00:00')), 'zamknięta środa: cały dzień zajęty');
+select pg_temp.check(t_try(format('select t_req(%L::date, %L)', :'sat'::date + 4, '17:00')) = 'ok', 'środa zamknięta w zwykłym tygodniu: prośba klientki przechodzi');
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(app_rental()->'busy') b
+    where tstzrange((b->>'start')::timestamptz, (b->>'end')::timestamptz) && tstzrange(pg_temp.at(:'sat'::date + 4, '00:00'), pg_temp.at(:'sat'::date + 5, '00:00'))),
+  'środa zamknięta w zwykłym tygodniu: cały dzień wolny do wynajmu');
 select pg_temp.check(t_state(format('select cancel_my_rental_request(%L::uuid)', :'r_new')) = 'bez błędu', 'prośbę sprzed zmiany godzin klientka dalej wycofa');
 set test.uid = :'OWNER';
 select pg_temp.check((select x->>'status' from jsonb_array_elements(admin_inquiries()) x where x->>'id' = :'r_acc') = 'accepted', 'potwierdzony wynajem zostaje, choć dzień jest teraz zamknięty');
@@ -191,7 +184,8 @@ select pg_temp.check(t_busy(pg_temp.at(:'sat'::date + 11, '09:00'), pg_temp.at(:
 -- dzień zamknięty przełącznikiem: klientka nie, właściciel tak (sam zamyka dzień, bo ma umówioną grupę)
 select admin_set_sauna_evening(:'sat'::date + 13, false) is not null as x \gset
 set test.uid = :'ALA';
-select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 13, '18:00'), 'sauna jest zamknięta', 'dzień zamknięty ręcznie: prośba klientki odrzucona');
+select pg_temp.expect_error(format('select t_req(%L::date, %L)', :'sat'::date + 13, '18:00'), 'Tego dnia sauna jest zamknięta', 'dzień zamknięty ręcznie: prośba klientki odrzucona');
+select pg_temp.check(t_busy(pg_temp.at(:'sat'::date + 13, '00:00'), pg_temp.at(:'sat'::date + 14, '00:00')), 'dzień zamknięty ręcznie: cały dzień zajęty');
 set test.uid = :'OWNER';
 select pg_temp.check(t_state(format('select admin_add_rental(jsonb_build_object(''packages'', jsonb_build_array(''dry''), ''people'', 4, ''name'', ''Grupa Piątek'', ''phone'', ''600100200'', ''start'', %L::timestamptz, ''end'', %L::timestamptz))',
   pg_temp.at(:'sat'::date + 13, '18:00'), pg_temp.at(:'sat'::date + 13, '21:00'))) = 'bez błędu', 'dzień zamknięty ręcznie: właściciel wpisuje wynajem');

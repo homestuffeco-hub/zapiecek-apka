@@ -196,7 +196,7 @@ select pg_temp.check(pg_temp.pack('jacuzzi')->>'resourceId' = :'jac', 'jacuzzi (
 select admin_archive_resource(jsonb_build_object('id', :'dry', 'active', false)) as r \gset
 select pg_temp.check(:'r'::jsonb->'unlinkedPackages' = '["dry"]' and pg_temp.pack('dry')->>'resourceId' is null, 'ukryta sauna: pozycja cennika odpięta i wymieniona');
 select pg_temp.check(pg_temp.pack('jacuzzi')->>'resourceId' = :'jac' and pg_temp.pack('dry')->>'price' = '240' and jsonb_array_length(app_rental()->'packages') = 3
-  and (app_rental()->>'minHoursAhead')::int = 12, 'inne powiązania i ceny zostają');
+  and (admin_rental_settings()->>'minHoursAhead')::int = 12, 'inne powiązania i ceny zostają');
 select pg_temp.check(pg_temp.saunas() = 'Jacuzzi,Sauna mokra', 'katalog bez ukrytej sauny');
 select pg_temp.expect_error(format('select admin_save_rental_settings(%L)', pg_temp.prices('dry', to_jsonb(:'dry'::text))), 'Wybierz saunę albo jacuzzi z listy zasobów.', 'ukrytej sauny nie da się powiązać');
 select admin_archive_resource(jsonb_build_object('id', :'dry', 'active', true)) is not null as x \gset

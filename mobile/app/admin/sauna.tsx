@@ -98,7 +98,7 @@ function WeekCard({ sauna }: { sauna: Sauna }) {
           onPress={() => { Keyboard.dismiss(); setHours(Object.fromEntries(open.map(([k]) => [k, first]))); }} />
       ) : null}
       <Btn label={saving ? 'Zapisuję…' : 'Zapisz godziny'} onPress={save} disabled={saving} />
-      <Text style={as.hint}>Klienci wynajmą saunę na wyłączność tylko w tych godzinach, w granicach godzin wynajmu. Wydarzenia dodajesz o dowolnej porze.</Text>
+      <Text style={as.hint}>Te godziny są dla gości wieczorów i wydarzeń i nie ograniczają wynajmu na wyłączność (Panel → Sauna na wyłączność). Żeby zablokować wynajem, zamknij konkretny dzień na liście „Każdy dzień osobno”.</Text>
       <Btn kind="link" label="Godziny wynajmu ›" onPress={() => router.push('/admin/wylacznosc')} />
     </Card>
   );

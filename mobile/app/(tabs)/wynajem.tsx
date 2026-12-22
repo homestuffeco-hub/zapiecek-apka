@@ -13,7 +13,7 @@ import { plural } from '@/src/plural';
 import { hoursText, useSauna } from '@/src/sauna';
 import { dayOf, isoDate } from '@/src/slots';
 import {
-  activeRentals, cancelMyRental, DAY_REASON_LABEL, dayReason, dayReasonText, freeTimes, itemLine, loadMyRentals, loadRental, packageSummary, quote,
+  activeRentals, cancelMyRental, DAY_REASON_LABEL, dayReason, dayReasonText, earliestRentalStart, freeTimes, itemLine, loadMyRentals, loadRental, packageSummary, quote,
   refreshRentalIfStale, rentalLabel, startOf, submitRental, useRental, type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
@@ -54,7 +54,7 @@ function PrivateSaunaBody() {
   useFocusEffect(useCallback(() => {
     loadRental().catch(() => {});
     loadMyRentals(loggedIn).catch(() => {});
-    // telefon wraca z tła na tej zakładce (uwaga nr 45): godziny pracy sauny i zajęte terminy mogły się zmienić — po minucie pobieramy je ponownie
+    // telefon wraca z tła na tej zakładce (uwaga nr 45): cennik i zajęte terminy mogły się zmienić — po minucie pobieramy je ponownie
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') refreshRentalIfStale(60_000).catch(() => {}); });
     return () => sub.remove();
   }, [loggedIn]));
@@ -69,9 +69,10 @@ function PrivateSaunaBody() {
   const hours = q?.hours ?? Math.max(3, ...shown.filter((p) => keys.includes(p.key)).map((p) => p.hours));
   const paidWhisks = shown.find((p) => keys.includes(p.key) && p.whisks === 'paid') ?? null;
   const whisksFree = q?.items.some((i) => i.key === paidWhisks?.key && i.whisksFree) ?? false;
-  const earliest = Math.ceil(Date.now() / 60_000) * 60_000 + (settings?.minHoursAhead ?? 24) * 3_600_000; // co do minuty, żeby nie liczyć 60 dni przy każdym dotknięciu
-  // godziny początku tego dnia: wg godzin dnia tygodnia (Panel → Sauna na wyłączność), bez dni zamkniętych, zajętych i za blisko „teraz”;
-  // czas poza godzinami pracy sauny (Panel → Godziny pracy sauny) przychodzi z bazy jako zajęty
+  // uwaga nr 47: prośby na dany dzień do ustawionej godziny dnia poprzedniego, więc najwcześniej jutro albo pojutrze, od początku dnia
+  const earliest = settings ? earliestRentalStart(settings) : 0;
+  // godziny początku tego dnia: wg godzin dnia tygodnia (Panel → Sauna na wyłączność), bez dni zamkniętych, zajętych i takich, na które jest za późno;
+  // godziny pracy sauny dla gości wynajmu nie ograniczają (uwaga nr 46), blokuje go tylko dzień zamknięty ręcznie — przychodzi z bazy jako zajęty
   const timesFor = useCallback((date: string) => (settings && !closureOn(closures, date, 'sauna') ? freeTimes(settings, hours, date, busy, earliest) : []),
     [settings, hours, busy, earliest, closures]);
   // dlaczego dnia nie da się wybrać (uwagi nr 44–45): „za późno”, „wydarzenie”, „zajęte”, „nieczynne”, „za krótko” zamiast samego „brak”
@@ -184,7 +185,7 @@ function PrivateSaunaBody() {
             {dayClosure ? <ClosureBanner closure={dayClosure} /> : times.length ? (
               <View style={st.wrap}>{times.map((t) => <Chip key={t} label={t} selected={t === chosen} onPress={() => setTime(t)} />)}</View>
             ) : <Text style={st.muted}>{dayWhy ?? 'Tego dnia nie ma już wolnych godzin — wybierz inny dzień.'}</Text>}
-            <Text style={st.muted}>Czas wynajmu: {hours} h. Widzisz tylko godziny, w których sauna jest czynna i wolna.</Text>
+            <Text style={st.muted}>Czas wynajmu: {hours} h. Widzisz tylko wolne godziny; prośby na dany dzień przyjmujemy do {settings.cutoffTime} dnia poprzedniego.</Text>
 
             <SectionTitle>4. Cena</SectionTitle>
             <Card style={q ? { borderColor: C.accent } : undefined}>

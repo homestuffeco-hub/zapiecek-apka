@@ -1,5 +1,5 @@
 // Panel → Sauna na wyłączność (0028): właściciel sam ustala cennik wynajmu — pozycje (sauna sucha, mokra, jacuzzi…),
-// cena, godziny, osoby w cenie, dopłata, co która osoba gratis, limit, witki, „komplet”; godziny wynajmu i wyprzedzenie.
+// cena, godziny, osoby w cenie, dopłata, co która osoba gratis, limit, witki, „komplet”; godziny wynajmu i do której przyjmujemy prośby na następny dzień (0085).
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -96,10 +96,10 @@ function RentalAdmin() {
           <Row right={<Stepper compact label="Do godziny" value={toMin(s.openTo)} step={30} min={toMin(s.openFrom) + 60} max={RENTAL_END_MAX} format={toHHMM} onChange={(v) => setGeneral(s.openFrom, toHHMM(v))} />}>
             <Label hint="wynajem musi się skończyć do tej godziny">Wynajem do</Label>
           </Row>
-          <Row right={<Stepper compact label="Najpóźniej przed" value={s.minHoursAhead} step={6} min={0} max={168} format={(v) => `${v} h`} onChange={(v) => setS({ ...s, minHoursAhead: v })} />}>
-            <Label hint="prośba najpóźniej tyle przed terminem">Wyprzedzenie</Label>
+          <Row right={<Stepper compact label="Prośby na jutro do" value={toMin(s.cutoffTime)} step={30} min={0} max={23 * 60 + 30} format={toHHMM} onChange={(v) => setS({ ...s, cutoffTime: toHHMM(v) })} />}>
+            <Label hint="prośbę na dany dzień klient wysyła najpóźniej dzień wcześniej do tej godziny; na dziś nie przyjmujemy">Prośby na jutro do</Label>
           </Row>
-          <Text style={as.hint}>Klient wybierze tylko godziny, w których sauna jest czynna. Ty możesz wpisać wynajem o dowolnej porze.</Text>
+          <Text style={as.hint}>Klient wybiera godziny z tego cennika. Godziny pracy sauny dla gości go nie ograniczają — blokują tylko wydarzenia, potwierdzone wynajmy i pojedyncze dni, które zamkniesz w Godzinach pracy sauny.</Text>
           <Btn kind="link" label="Godziny pracy sauny ›" onPress={() => router.push('/admin/sauna')} />
         </Card>
 
