@@ -57,6 +57,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'klienci', label: 'Klienci', sub: 'lista, notatki, blokady', to: '/admin/klienci' },
     { group: 'klienci', label: 'Klienci masażystów', sub: 'stali i notatki, u każdego', to: '/moi-klienci' },
     { group: 'klienci', label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
+    { group: 'klienci', label: 'Raporty', sub: 'utarg, klienci, obłożenie', to: '/admin/raporty' },
     { group: 'klienci', label: 'Program lojalnościowy', sub: 'dukaty, kampanie, utarg', to: '/admin/lojalnosc' },
     { group: 'klienci', label: 'Forum', sub: 'zgłoszenia, działy, zasady', to: '/admin/lawka' },
 
@@ -68,6 +69,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'tresci', label: 'Marka i logo', sub: 'nazwa, logo, zdjęcie Startu', to: '/admin/marka' },
     { group: 'tresci', label: 'Teksty aplikacji', sub: 'zakładki, powitanie, napisy', to: '/admin/teksty' },
     { group: 'tresci', label: 'Funkcje aplikacji', sub: 'włącz albo wyłącz części', to: '/admin/funkcje' },
+    { group: 'tresci', label: 'Współwłaściciele', sub: 'zaproś, odbierz dostęp', to: '/admin/wlasciciele' },
   ];
 }
 
