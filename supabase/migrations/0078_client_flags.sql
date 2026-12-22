@@ -7,7 +7,9 @@
 --     locations is publicly readable, so nothing private about a person may be stored there.
 --   * admin_mark_no_show - marks a visit that has started and is not settled as 'no_show' (or takes the mark back). The status is
 --     NOT a cancellation: a pass entry, voucher or dukaty used for the visit are not returned (those triggers fire on 'cancelled'
---     only); the owner can return them by hand: admin_undo_pass_use, admin_undo_voucher_redemption, admin_adjust_dukaty.
+--     only). To return them the owner takes the mark back and then cancels the booking: everything used for it comes back by itself
+--     (cancel_booking refuses a booking still marked no_show). The database also accepts admin_undo_pass_use and
+--     admin_undo_voucher_redemption for a no_show booking, but the pass screen hides that button for entries tied to a booking.
 --     Visits of guests without an account (client_id null) can be marked, but there is nobody to count or block.
 --   * the block is checked in the five functions a client books with: book_appointment, book_sauna_evening, book_session,
 --     book_promotion, join_waitlist. What the owner or a therapist enters by hand is not affected (client_id is null there).
@@ -129,6 +131,8 @@ revoke all on function client_no_show_count(uuid) from public, anon, authenticat
 -- p_on = true: the client did not come; false: the mark was a mistake (the block, if any, stays - the owner decides).
 -- Returns {status, blocked, noShows}. Reaching noShowLimit blocks the client; accounts of the owner and therapists are not blocked
 -- automatically (they are not on the client list, so nobody would notice).
+-- Seats: a no-show frees the seats of an evening / event that is still running (and may invite people from the waitlist). Taking the
+-- mark back does not check the limit on purpose: the guest did come, so the list shows the truth even if somebody took the seats.
 create or replace function admin_mark_no_show(p_booking uuid, p_on boolean default true) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -157,8 +161,8 @@ begin
        and not exists (select 1 from providers t where t.profile_id = b.client_id) then
       insert into client_flags as f (client_id, location_id, blocked, blocked_auto, blocked_at)
         values (b.client_id, b.location_id, true, true, now())
-        on conflict (client_id) do update set blocked = true, blocked_auto = true, blocked_at = now(), updated_at = now()
-          where not f.blocked; -- a block set by the owner stays the owner's
+        on conflict (client_id) do update set blocked = true, blocked_auto = true, blocked_at = now(), block_reason = '', updated_at = now()
+          where not f.blocked; -- a block set by the owner stays the owner's; a reason left from an earlier block does not fit this one
     end if;
   end if;
   return jsonb_build_object('status', b.status, 'blocked', client_is_blocked(b.client_id), 'noShows', v_count);
@@ -169,7 +173,7 @@ grant execute on function admin_mark_no_show(uuid, boolean) to authenticated;
 
 -- =====================================================================
 -- The client card
--- Labels: trimmed, 2-30 characters each, duplicates dropped regardless of letter case (the first spelling stays), up to 15.
+-- Labels: trimmed, every run of whitespace (also tabs, new lines) made one space, as addLabel in the app; 2-30 characters each, duplicates dropped regardless of letter case (the first spelling stays), up to 15.
 create or replace function client_labels(p jsonb) returns text[]
 language plpgsql immutable set search_path = public as $$
 declare
@@ -181,7 +185,7 @@ begin
   if jsonb_typeof(p) <> 'array' then raise exception 'Etykiety mają zły format.'; end if;
   for e in select * from jsonb_array_elements(p) loop
     if jsonb_typeof(e) <> 'string' then raise exception 'Etykiety mają zły format.'; end if;
-    v_txt := btrim(e #>> '{}');
+    v_txt := btrim(regexp_replace(e #>> '{}', '\s+', ' ', 'g'));
     if length(v_txt) not between 2 and 30 then raise exception 'Etykieta: od 2 do 30 znaków.'; end if;
     if not exists (select 1 from unnest(v_out) s where lower(s) = lower(v_txt)) then v_out := v_out || v_txt; end if;
   end loop;

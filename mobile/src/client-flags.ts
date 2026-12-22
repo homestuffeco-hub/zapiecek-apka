@@ -51,12 +51,23 @@ export const DEFAULT_BLOCKED_MESSAGE = 'Nie możemy teraz przyjąć Twojej rezer
 // ===== Search and texts =====
 const digits = (s: string) => s.replace(/\D/g, '');
 
-/** By name or e-mail (case and Polish letters do not matter) or by phone digits (spaces ignored). Empty query = everybody. */
+/** Digits of a query that looks like a phone number, without the +48 prefix; anything else (or under 3 digits) = null. As in client_rows(). */
+function phoneQuery(q: string): string | null {
+  const v = q.trim();
+  if (!/^[0-9 +()-]+$/.test(v)) return null;
+  const d = digits(v).replace(/^48(?=[0-9]{9}$)/, '');
+  return d.length >= 3 ? d : null;
+}
+
+/**
+ * The same rules as client_rows() in the database, only Polish letters do not matter here: name, e-mail or phone as written,
+ * or phone digits (with or without spaces and +48). Empty query = everybody.
+ */
 export function filterClientsLocal<T extends Pick<ClientRow, 'name' | 'phone' | 'email'>>(list: readonly T[], q: string): T[] {
-  const nq = norm(q), dq = digits(q);
+  const nq = norm(q), dq = phoneQuery(q);
   if (!nq) return [...list];
-  return list.filter((c) => norm(c.name).includes(nq) || (!!c.email && norm(c.email).includes(nq))
-    || (dq.length >= 2 && !!c.phone && digits(c.phone).includes(dq)));
+  return list.filter((c) => [c.name, c.email, c.phone].some((v) => !!v && norm(v).includes(nq))
+    || (dq !== null && !!c.phone && digits(c.phone).includes(dq)));
 }
 
 /** "1 nieobecność", "2 nieobecności", "5 nieobecności". */
@@ -73,15 +84,18 @@ export function plDate(iso: string | null | undefined): string | null {
 // ===== Labels =====
 export const isVip = (labels: readonly string[]) => labels.some((l) => l.trim().toLowerCase() === 'vip');
 
+/** As client_labels() in the database: trimmed, every run of whitespace made one space. */
+export const cleanLabel = (label: string) => label.replace(/\s+/g, ' ').trim();
+
 /** Same wording as the database. */
 export function labelProblem(label: string): string | null {
-  const n = label.trim().length;
+  const n = cleanLabel(label).length;
   return n < LABEL_MIN_LENGTH || n > LABEL_MAX_LENGTH ? `Etykieta: od ${LABEL_MIN_LENGTH} do ${LABEL_MAX_LENGTH} znaków.` : null;
 }
 
 /** Trims, collapses spaces, no repeats (case-insensitive). On a problem the list comes back unchanged with the message. */
 export function addLabel(list: readonly string[], label: string): { list: string[]; problem: string | null } {
-  const v = label.trim().replace(/\s+/g, ' ');
+  const v = cleanLabel(label);
   const problem = labelProblem(v)
     ?? (list.some((x) => x.trim().toLowerCase() === v.toLowerCase()) ? 'Ta etykieta już jest na liście.' : null)
     ?? (list.length >= MAX_LABELS ? `Najwyżej ${MAX_LABELS} etykiet.` : null);
@@ -94,7 +108,7 @@ export function clientSettingsProblem(s: Partial<ClientSettings>): string | null
   if (n != null && (!Number.isInteger(n) || n < NO_SHOW_LIMIT_MIN || n > NO_SHOW_LIMIT_MAX)) {
     return `Liczba nieobecności: wpisz liczbę od ${NO_SHOW_LIMIT_MIN} do ${NO_SHOW_LIMIT_MAX}.`;
   }
-  if ((s.blockedMessage ?? '').trim().length > BLOCKED_MESSAGE_MAX) return `Wiadomość dla klienta może mieć najwyżej ${BLOCKED_MESSAGE_MAX} znaków.`;
+  if ((s.blockedMessage ?? '').trim().length > BLOCKED_MESSAGE_MAX) return `Komunikat dla klienta: najwyżej ${BLOCKED_MESSAGE_MAX} znaków.`;
   return null;
 }
 

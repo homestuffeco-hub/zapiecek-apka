@@ -135,9 +135,9 @@ function ClientWalletView() {
 }
 
 // Label as a chip; the whole chip removes it (48 pt touch area, the ✕ says what the tap does) — like SpecialtyPill in app/profil.tsx.
-function LabelPill({ label, onRemove }: { label: string; onRemove: () => void }) {
+function LabelPill({ label, disabled, onRemove }: { label: string; disabled: boolean; onRemove: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Usuń etykietę: ${label}`} onPress={onRemove} style={{ minHeight: 48, justifyContent: 'center' }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Usuń etykietę: ${label}`} disabled={disabled} onPress={onRemove} style={{ minHeight: 48, justifyContent: 'center' }}>
       <View style={[as.pill, { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: A.accentSoft, borderColor: A.accentSoft }]}>
         <Text style={as.pillText}>{label}</Text>
         <Text style={[as.pillText, { color: A.accent }]}>✕</Text>
@@ -148,12 +148,14 @@ function LabelPill({ label, onRemove }: { label: string; onRemove: () => void })
 
 const isPast = (b: ClientBooking) => !!b.start && +new Date(b.start) <= Date.now();
 const canMarkNoShow = (b: ClientBooking) => isPast(b) && !b.settled && (b.status === 'confirmed' || b.status === 'pending');
+// Says only what is known: a past visit without settlement does not prove that the client came.
 function statusWord(b: ClientBooking): string {
   if (b.status === 'cancelled') return 'odwołana';
-  if (b.status === 'no_show') return 'nie przyszedł/a';
+  if (b.status === 'no_show') return 'nieobecność';
   if (b.settled) return 'rozliczona';
-  if (!isPast(b) && b.status !== 'completed') return 'zaplanowana';
-  return b.status === 'pending' ? 'niepotwierdzona' : 'przyszedł/a';
+  if (b.status === 'completed') return 'zakończona';
+  if (!isPast(b)) return 'zaplanowana';
+  return b.status === 'pending' ? 'niepotwierdzona' : 'nierozliczona';
 }
 
 function BookingRow({ b, busy, onMark }: { b: ClientBooking; busy: boolean; onMark: (b: ClientBooking, on: boolean) => void }) {
@@ -165,11 +167,14 @@ function BookingRow({ b, busy, onMark }: { b: ClientBooking; busy: boolean; onMa
         <Text style={as.hint}>{when}{b.price != null ? ` · ${zl(b.price)}` : ''}</Text>
         <Text style={[as.hint, { fontWeight: '700' }, b.status === 'no_show' && { color: A.danger }]}>{statusWord(b)}</Text>
       </View>
-      {canMarkNoShow(b) ? <Btn kind="link" label="Nie przyszedł" accessibilityLabel={`Nie przyszedł: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, true)} /> : null}
+      {canMarkNoShow(b) ? <Btn kind="link" label="Nieobecność" accessibilityLabel={`Zaznacz nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, true)} /> : null}
       {b.status === 'no_show' ? <Btn kind="link" label="Cofnij" accessibilityLabel={`Cofnij nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, false)} /> : null}
     </View>
   );
 }
+
+// Pills and switches while a save is running: dimmed like a disabled Btn and not tappable.
+const BUSY = { opacity: 0.6, pointerEvents: 'none' } as const;
 
 // Owner's private data about the client (0078): loaded on its own, so a problem here never hides the wallet.
 function ClientFlagsCards({ id }: { id: string }) {
@@ -234,7 +239,7 @@ function ClientFlagsCards({ id }: { id: string }) {
         if (on && r.blocked && !f.blocked) notify('Klient zablokowany', `To już ${noShowLine(r.noShows)}, więc rezerwacje online tego klienta są zablokowane.`);
       } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(null); }
     };
-    if (on) confirmAsk('Klient nie przyszedł?', `${b.title}. Karnet, bon ani dukaty nie wracają same.`, 'Zaznacz nieobecność', () => { void go(); });
+    if (on) confirmAsk('Zaznaczyć nieobecność?', `${b.title}. Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność i odwołaj rezerwację.`, 'Zaznacz nieobecność', () => { void go(); });
     else confirmAsk('Cofnąć nieobecność?', `${b.title}.${f.blocked ? ' Blokada zostanie, zdejmiesz ją osobno.' : ' Rezerwacja znów będzie aktywna.'}`, 'Cofnij nieobecność', () => { void go(); });
   };
 
@@ -250,9 +255,9 @@ function ClientFlagsCards({ id }: { id: string }) {
         <Field label="Notatka właściciela" hint="Klient jej nie zobaczy." value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
         <Btn label={busy === 'note' ? 'Zapisuję…' : 'Zapisz notatkę'} kind="secondary" disabled={!!busy || noteText === f.note || noteText.length > CLIENT_NOTE_MAX} onPress={saveNote} />
         <Label hint="Dotknij etykiety, żeby ją usunąć.">Etykiety{f.labels.length ? ` (${f.labels.length}/${MAX_LABELS})` : ''}</Label>
-        <View style={as.wrap}>
+        <View style={[as.wrap, busy && BUSY]}>
           <Pill label={vip ? '✓ VIP' : 'VIP'} selected={vip} onPress={toggleVip} />
-          {f.labels.filter((l) => !isVip([l])).map((l) => <LabelPill key={l} label={l} onRemove={() => { void save('labels', { labels: f.labels.filter((x) => x !== l) }); }} />)}
+          {f.labels.filter((l) => !isVip([l])).map((l) => <LabelPill key={l} label={l} disabled={!!busy} onRemove={() => { void save('labels', { labels: f.labels.filter((x) => x !== l) }); }} />)}
         </View>
         {f.labels.length < MAX_LABELS ? (
           <>
@@ -266,14 +271,14 @@ function ClientFlagsCards({ id }: { id: string }) {
       <Card>
         <Text style={as.h2}>Nieobecności i blokada</Text>
         <Text style={as.body}>{noShowLine(f.noShows)}{since ? ` (licznik od ${since})` : ''}</Text>
-        <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}.`} Zmienisz to w Panel → Klienci.</Text>
-        <ToggleRow label="Zablokuj rezerwacje online" value={f.blocked} onChange={toggleBlock} />
+        <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}.`} Zmienisz to w Panelu: Klienci → Blokada po nieobecnościach i eksport.</Text>
+        <View style={busy ? BUSY : null}><ToggleRow label="Zablokuj rezerwacje online" value={f.blocked} onChange={toggleBlock} /></View>
         {f.blocked && blockedOn ? (
           <Text style={[as.body, { color: A.danger }]}>
             {f.blockedAuto ? `Zablokowano automatycznie ${blockedOn}${f.noShows ? ` po ${f.noShows} ${f.noShows === 1 ? 'nieobecności' : 'nieobecnościach'}` : ''}` : `Zablokowano ${blockedOn}`}
           </Text>
         ) : null}
-        <Field label="Powód (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy razy nie przyszedł" />
+        <Field label="Powód (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
         {reasonText !== f.blockReason ? <Btn label={busy === 'reason' ? 'Zapisuję…' : 'Zapisz powód'} kind="secondary" disabled={!!busy || reasonText.length > BLOCK_REASON_MAX} onPress={saveReason} /> : null}
       </Card>
 

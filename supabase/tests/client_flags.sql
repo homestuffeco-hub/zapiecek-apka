@@ -114,9 +114,13 @@ select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_b
 select pg_temp.check(jsonb_array_length(admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'labels', (select jsonb_agg('Etykieta ' || i) from generate_series(1, 15) i)))->'labels') = 15, '15 etykiet przechodzi');
 select pg_temp.check(admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'labels', '[]'::jsonb))->'labels' = '[]'::jsonb, 'pusta lista czyści etykiety');
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'labels', 'VIP')), 'zły format', 'etykiety muszą być listą');
+select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'labels', jsonb_build_array(E'\t\t\n'))), 'Etykieta: od 2 do 30 znaków.', 'etykieta z samych tabulatorów odrzucona');
+select pg_temp.check(admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'labels', jsonb_build_array(E'\tStały \n klient ', 'Stały klient')))->'labels' = '["Stały klient"]'::jsonb, 'białe znaki w etykiecie = jedna spacja, bez duplikatu');
+select admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'labels', '[]'::jsonb)) as x \gset
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'note', repeat('a', 2001))), 'najwyżej 2000', 'notatka 2001 znaków odrzucona');
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'blockReason', repeat('a', 201))), 'najwyżej 200', 'powód 201 znaków odrzucony');
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'blocked', 'tak')), 'tak albo nie', 'blokada jako tekst odrzucona');
+select pg_temp.expect_error(format('select admin_save_client_flags(%L)', '{"clientId": "00000000-0000-0000-0000-00000000c001", "blocked": null}'), 'tak albo nie', 'blokada null odrzucona');
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'ALA', 'kolor', 'x')), 'Nieznane pole: kolor.', 'nieznane pole karty odrzucone');
 select pg_temp.expect_error(format('select admin_save_client_flags(%L)', jsonb_build_object('clientId', :'NOBODY', 'note', 'x')), 'Nie ma takiego klienta.', 'nieistniejące konto odrzucone');
 select pg_temp.expect_error($q$select admin_save_client_flags('{"note": "x"}')$q$, 'Nie ma takiego klienta.', 'brak klienta odrzucony');
@@ -306,3 +310,59 @@ select pg_temp.check((select bool_and(not has_function_privilege('authenticated'
   from unnest(array['client_settings()', 'client_is_blocked(uuid)', 'client_blocked_check()', 'client_no_show_count(uuid)', 'client_labels(jsonb)', 'client_rows(jsonb)']) f)
   and not has_table_privilege('authenticated', 'client_flags', 'select') and not has_table_privilege('anon', 'client_flags', 'insert')
   and (select relrowsecurity from pg_class where oid = 'client_flags'::regclass), 'uprawnienia: pomocnicze i tabela niedostępne z aplikacji, RLS włączony');
+
+-- ===== (13) nieobecność nie oddaje karnetu, bonu ani dukatów; cofnięcie + odwołanie oddaje wszystko
+set test.uid = :'OWNER';
+select admin_save_pass_offer(jsonb_build_object('title', 'Karnet testowy', 'serviceId', :'sv', 'entries', 5, 'price', 500)) as po \gset
+select admin_sell_pass(jsonb_build_object('offerId', :'po', 'clientId', :'IZA', 'paidWith', 'cash'))->>'id' as pass \gset
+select admin_sell_voucher('{"value": 200, "paidWith": "cash"}')->>'id' as vou \gset
+update vouchers set holder_id = :'IZA' where id = :'vou';
+select admin_adjust_dukaty(:'IZA', 500, 'Próba testowa', :'ta') is not null as x \gset
+select dukat_balance(:'IZA', :'ta') as duk0 \gset
+select public.t_visit(:'IZA', pg_temp.at(:'today'::date + 20, '12:00')) as p1 \gset
+select public.t_visit(:'IZA', pg_temp.at(:'today'::date + 21, '12:00')) as p2 \gset
+select public.t_visit(:'IZA', pg_temp.at(:'today'::date + 22, '12:00')) as p3 \gset
+select pass_consume(:'pass', b, :'IZA', :'sv', :'v60', 1, :'today'::date) from unnest(array[:'p1', :'p2']::uuid[]) b;
+set test.uid = :'IZA';
+select pay_booking_with_dukaty(:'p3', 200) as x \gset
+select pay_booking_with_voucher(:'p3', :'vou') as x \gset
+-- opłacone wcześniej wizyty „mijają”
+update resource_reservations set during = tstzrange(lower(during) - interval '60 days', upper(during) - interval '60 days', '[)') where booking_id in (:'p1', :'p2', :'p3');
+set test.uid = :'OWNER';
+select pg_temp.check(pass_left(:'pass') = 3 and (select balance from vouchers where id = :'vou') = 70 and dukat_balance(:'IZA', :'ta') = :duk0 - 200, 'przed: 2 wejścia, 130 zł z bonu i 200 dukatów wykorzystane');
+select admin_mark_no_show(b) from unnest(array[:'p1', :'p2', :'p3']::uuid[]) b;
+select pg_temp.check((select count(*) from bookings where id in (:'p1', :'p2', :'p3') and status = 'no_show') = 3
+  and pass_left(:'pass') = 3 and (select balance from vouchers where id = :'vou') = 70 and dukat_balance(:'IZA', :'ta') = :duk0 - 200, 'nieobecność: karnet, bon i dukaty bez zmian');
+select admin_undo_pass_use((select id from pass_uses where booking_id = :'p1')) is not null as x \gset
+select pg_temp.check(pass_left(:'pass') = 4 and (select status from bookings where id = :'p1') = 'no_show', 'baza pozwala oddać wejście z karnetu za nieobecność');
+select admin_mark_no_show(b, false) from unnest(array[:'p2', :'p3']::uuid[]) b;
+select cancel_booking(b) from unnest(array[:'p2', :'p3']::uuid[]) b;
+select pg_temp.check(pass_left(:'pass') = 5 and (select balance from vouchers where id = :'vou') = 200 and dukat_balance(:'IZA', :'ta') = :duk0, 'cofnięcie nieobecności i odwołanie oddaje wejście, bon i dukaty');
+
+-- ===== (14) trwające wydarzenie: miejsca zwolnione, cofnięcie bez pilnowania limitu
+insert into sessions (service_id, resource_id, title, starts_at, ends_at, capacity, price, kind, cancelled)
+  values (:'typ', (select zone_id from sauna_config()), 'Trwa teraz', now() - interval '1 hour', now() + interval '1 hour', 2, 50, 'event', false) returning id as evnow \gset
+select admin_add_guest(:'evnow', null, 2, 'Pan Jan', '601 111 222') as x \gset
+select booking_id as g1 from booking_items where session_id = :'evnow' \gset
+select admin_mark_no_show(:'g1') as x \gset
+select pg_temp.check(session_taken(:'evnow') = 0, 'nieobecność na trwającym wydarzeniu zwalnia miejsca');
+select admin_add_guest(:'evnow', null, 2, 'Pani Zofia', '602 111 222') as x \gset
+select admin_mark_no_show(:'g1', false) as x \gset
+select pg_temp.check(session_taken(:'evnow') = 4 and (select status from bookings where id = :'g1') = 'confirmed', 'cofnięcie działa także, gdy miejsca zajął ktoś inny: gość jednak przyszedł');
+
+-- ===== (15) automatyczna blokada nie pokazuje powodu starej ręcznej
+select admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'blocked', true, 'blockReason', 'Stary powód')) as x \gset
+select admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'blocked', false)) as x \gset
+update client_flags set no_show_reset_at = null where client_id = :'IZA';
+select admin_save_client_settings('{"noShowLimit": 1}') as x \gset
+select public.t_visit(:'IZA', pg_temp.at(:'today'::date - 45, '12:00')) as i1 \gset
+select admin_mark_no_show(:'i1') as x \gset
+select pg_temp.check((admin_client_flags(:'IZA')->>'blockedAuto')::boolean and admin_client_flags(:'IZA')->>'blockReason' = '', 'blokada z nieobecności: bez powodu z poprzedniej blokady');
+
+-- ===== (16) limity: 30 rezerwacji na karcie, 500 klientów na liście
+select count(public.t_visit(:'IZA', pg_temp.at(:'today'::date - 100 - n, '12:00'))) as x from generate_series(1, 31) n \gset
+select pg_temp.check(jsonb_array_length(admin_client_flags(:'IZA')->'bookings') = 30
+  and (admin_client_flags(:'IZA')->'bookings'->0->>'start')::timestamptz = (select max(booking_start(id)) from bookings where client_id = :'IZA'), 'karta: 30 najnowszych rezerwacji');
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data)
+  select gen_random_uuid(), 'tlum' || n || '@example.com', now(), jsonb_build_object('full_name', 'Tłum ' || lpad(n::text, 3, '0')) from generate_series(1, 501) n;
+select pg_temp.check(jsonb_array_length(admin_clients()->'clients') = 500 and (admin_clients()->>'total')::int = 505 and jsonb_array_length(admin_export_clients()->'rows') = 505, 'lista: 500 wierszy i pełna liczba, eksport bez limitu');

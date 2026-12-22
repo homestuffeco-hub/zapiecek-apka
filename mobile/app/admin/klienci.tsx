@@ -51,11 +51,18 @@ function Clients() {
   const [draft, setDraft] = useState<Draft | null>(null); // unsaved settings; null = as saved
   const [busy, setBusy] = useState<'settings' | 'export' | null>(null);
   const req = useRef(0);
+  const settingsSaves = useRef(0);
 
   const load = useCallback(() => {
     const n = ++req.current; // an older, slower answer must not replace a newer one
+    const saves = settingsSaves.current;
     loadClients()
-      .then((d) => { if (req.current === n) { setBase(d); setError(null); } })
+      .then((d) => {
+        if (req.current !== n) return;
+        const stale = settingsSaves.current !== saves; // settings saved meanwhile: take the new list, keep the saved settings
+        setBase((cur) => (stale && cur ? { ...d, settings: cur.settings } : d));
+        setError(null);
+      })
       .catch((e) => { if (req.current === n) setError((e as Error).message); });
   }, []);
   useFocusEffect(useCallback(() => { load(); return () => { req.current++; }; }, [load]));
@@ -110,6 +117,7 @@ function Clients() {
     setBusy('settings');
     try {
       const settings = await saveClientSettings(next);
+      settingsSaves.current++;
       setBase((cur) => (cur ? { ...cur, settings } : cur));
       setDraft((cur) => (cur === sent ? null : cur)); // keep what was typed while saving
       notify('Zapisano');

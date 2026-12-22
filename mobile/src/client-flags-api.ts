@@ -4,7 +4,7 @@
 import { Platform } from 'react-native';
 import { ApiError, call, getMode } from './backend';
 import {
-  clientFlagsProblem, clientSettingsProblem, DEFAULT_BLOCKED_MESSAGE, filterClientsLocal, isVip,
+  addLabel, clientFlagsProblem, clientSettingsProblem, DEFAULT_BLOCKED_MESSAGE, filterClientsLocal, isVip,
   type BookingStatus, type ClientBooking, type ClientFlags, type ClientFlagsPatch, type ClientRow, type ClientSettings,
   type ClientsPage, type ClientsQuery, type ExportRow, type NoShowResult,
 } from './client-flags';
@@ -208,7 +208,8 @@ function demoPage(p: ClientsQuery): ClientsPage {
   return { clients, total: clients.length, labels, settings: { ...demoSettings } };
 }
 function demoClient(id: string): DemoClient {
-  const c = demoClients.find((x) => x.id === id);
+  // 'demo-client' is the example client of passes and the loyalty program
+  const c = demoClients.find((x) => x.id === (id === 'demo-client' ? 'k-ala' : id));
   if (!c) throw new ApiError('Nie ma takiego klienta.');
   return c;
 }
@@ -227,7 +228,7 @@ function demoUpdate(c: DemoClient, patch: Partial<DemoClient>): DemoClient {
 function demoSaveFlags(p: ClientFlagsPatch): ClientFlags {
   const patch: Partial<DemoClient> = {};
   if (p.note !== undefined) patch.note = p.note.trim();
-  if (p.labels !== undefined) patch.labels = p.labels.map((l) => l.trim());
+  if (p.labels !== undefined) patch.labels = p.labels.reduce<string[]>((out, l) => addLabel(out, l).list, []); // repeats dropped
   if (p.blockReason !== undefined) patch.blockReason = p.blockReason.trim();
   const now = new Date().toISOString();
   if (p.blocked === true) Object.assign(patch, { blocked: true, blockedAuto: false, blockedAt: now });
@@ -246,9 +247,9 @@ function demoMarkNoShow(bookingId: string, on: boolean): NoShowResult {
   const status: BookingStatus = on ? 'no_show' : 'confirmed';
   let next = demoUpdate(c, { bookings: c.bookings.map((x) => (x.id === bookingId ? { ...x, status } : x)) });
   const noShows = demoNoShows(next);
-  // Taking a no-show back never unblocks: the owner decides on the client's card.
-  if (on && demoSettings.noShowLimit !== null && noShows >= demoSettings.noShowLimit) {
-    next = demoUpdate(next, { blocked: true, blockedAuto: true, blockedAt: new Date().toISOString() });
+  // Taking a no-show back never unblocks: the owner decides on the client's card. A block set by the owner stays the owner's.
+  if (on && !next.blocked && demoSettings.noShowLimit !== null && noShows >= demoSettings.noShowLimit) {
+    next = demoUpdate(next, { blocked: true, blockedAuto: true, blockedAt: new Date().toISOString(), blockReason: '' });
   }
   return { status, blocked: next.blocked, noShows };
 }

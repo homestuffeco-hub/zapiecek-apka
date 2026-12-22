@@ -239,7 +239,7 @@ function EventForm({ id }: { id?: string }) {
         </Card>
 
         {existing ? (
-          <GuestsCard sessionId={existing.id} day={null} left={existing.left} label={existing.title}
+          <GuestsCard sessionId={existing.id} day={null} left={existing.left} label={existing.title} start={existing.start}
             canAdd={existing.status !== 'cancelled' && existing.status !== 'past' && existing.status !== 'private'}
             version={`${existing.taken}-${existing.waiting}`} />
         ) : null}

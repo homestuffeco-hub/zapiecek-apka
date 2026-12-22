@@ -146,7 +146,10 @@ function EditBooking() {
   const started = !!startDate && +startDate <= Date.now();
   const noShow = () => {
     if (!p.bookingId) return;
-    confirmAsk('Zaznaczyć nieobecność?', 'Rezerwacja dostanie status „nie przyszedł”. Karnet, bon ani dukaty nie wracają same.', 'Zaznacz nieobecność', async () => {
+    // the mark is taken back on the client's card, which a guest without an account does not have
+    const info = hasAccount ? 'Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
+      : 'Ten klient nie ma konta, więc nieobecności nie cofniesz w aplikacji.';
+    confirmAsk('Zaznaczyć nieobecność?', `Rezerwacja zniknie z listy. ${info}`, 'Zaznacz nieobecność', async () => {
       setBusy(true); setMarking(true);
       try {
         const r = await markNoShow(p.bookingId!, true);
@@ -209,8 +212,8 @@ function EditBooking() {
         {started ? (
           <Card>
             <Label hint={hasAccount ? 'Nieobecność zapisze się w karcie klienta. Klient nie dostanie wiadomości.' : 'Ten klient nie ma konta, więc nieobecność zapisze się tylko przy tej rezerwacji.'}>Klient się nie pojawił?</Label>
-            <Btn label={marking ? 'Zapisuję…' : 'Nie przyszedł'} kind="secondary" onPress={busy ? undefined : noShow} disabled={busy}
-              accessibilityLabel={marking ? 'Zapisuję nieobecność' : 'Zaznacz, że klient nie przyszedł'} />
+            <Btn label={marking ? 'Zapisuję…' : 'Nieobecność'} kind="secondary" onPress={busy ? undefined : noShow} disabled={busy}
+              accessibilityLabel={marking ? 'Zapisuję nieobecność' : 'Zaznacz nieobecność klienta'} />
           </Card>
         ) : null}
 

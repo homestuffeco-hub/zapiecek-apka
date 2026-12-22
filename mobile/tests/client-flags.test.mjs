@@ -84,6 +84,15 @@ await t('szukanie: bez polskich znaków, e-mail, cyfry telefonu', () => {
   assert.deepEqual(names('600100'), ['Jan Wiśniewski']);
   assert.deepEqual(names('nikt'), []);
 });
+await t('szukanie po telefonie jak w bazie: z +48 i bez, cyfry w imieniu lub e-mailu nie łapią numerów', () => {
+  const list = [{ name: 'Jan', phone: '600 100 200', email: 'jan85@example.com' }, { name: 'Bob', phone: '+48 600 851 200', email: null }];
+  const names = (q) => filterClientsLocal(list, q).map((c) => c.name);
+  for (const q of ['+48 600 100 200', '48600100200', '600100200', ' 600-100-200 ']) assert.deepEqual(names(q), ['Jan'], q);
+  for (const q of ['600851200', '+48 600 851 200', '(600) 851']) assert.deepEqual(names(q), ['Bob'], q);
+  assert.deepEqual(names('jan85'), ['Jan']);
+  assert.deepEqual(names('01'), [], 'dwie cyfry nie łączą się przez spację');
+  assert.deepEqual(names('+48'), ['Bob'], 'krótki tekst tylko tak, jak jest zapisany');
+});
 await t('sprawdzenie przed zapisem: limity jak w bazie', () => {
   for (const good of [null, 1, 20]) assert.equal(clientSettingsProblem({ noShowLimit: good }), null);
   for (const bad of [0, 21, 2.5, NaN]) assert.equal(clientSettingsProblem({ noShowLimit: bad }), 'Liczba nieobecności: wpisz liczbę od 1 do 20.');
@@ -131,10 +140,18 @@ await t('przykład: blokada widoczna na liście, odblokowanie zeruje nieobecnoś
   assert.ok(!(await names({ filter: 'blocked' })).includes('Ala Kowalska'));
 });
 await t('przykład: trzecia nieobecność blokuje sama, cofnięcie nie odblokowuje', async () => {
+  await saveClientFlags({ clientId: 'k-darek', blockReason: 'Stary powód' });
   assert.deepEqual(await markNoShow('kb-darek-1'), { status: 'no_show', blocked: true, noShows: 3 });
   const f = await loadClientFlags('k-darek');
-  assert.deepEqual([f.blocked, f.blockedAuto], [true, true]);
+  assert.deepEqual([f.blocked, f.blockedAuto, f.blockReason], [true, true, '']);
   assert.deepEqual(await markNoShow('kb-darek-1', false), { status: 'confirmed', blocked: true, noShows: 2 });
+});
+await t('przykład: automat nie rusza blokady ustawionej przez właściciela', async () => {
+  await saveClientFlags({ clientId: 'k-darek', blocked: true, blockReason: 'Mój powód' });
+  assert.equal((await markNoShow('kb-darek-1')).noShows, 3);
+  const f = await loadClientFlags('k-darek');
+  assert.deepEqual([f.blocked, f.blockedAuto, f.blockReason], [true, false, 'Mój powód']);
+  await markNoShow('kb-darek-1', false);
 });
 await t('przykład: bez limitu nikt nie jest blokowany sam', async () => {
   assert.equal((await saveClientSettings({ noShowLimit: null })).noShowLimit, null);
@@ -152,6 +169,10 @@ await t('przykład: ustawienia - pusta wiadomość wraca do domyślnej, zła lic
   assert.deepEqual(await saveClientSettings({ blockedMessage: ' ', noShowLimit: 2 }), { noShowLimit: 2, blockedMessage: DEFAULT_BLOCKED_MESSAGE });
   await assert.rejects(saveClientSettings({ noShowLimit: 0 }), /od 1 do 20/);
   assert.equal((await loadClients()).settings.noShowLimit, 2);
+});
+await t('przykład: etykiety bez powtórek, klient z karnetów i programu to Ala', async () => {
+  assert.deepEqual((await saveClientFlags({ clientId: 'k-jan', labels: [' Stały \t klient', 'stały klient', 'VIP'] })).labels, ['Stały klient', 'VIP']);
+  assert.equal((await loadClientFlags('demo-client')).clientId, 'k-ala');
 });
 await t('eksport: ten sam filtr co lista, pełna notatka, plik do pobrania na stronie', async () => {
   const out = await exportClients({ filter: 'label:Trudny kontakt' });
