@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 const { initBackend } = await import('../src/backend.ts');
 await initBackend();
-const { addDays, barWidth, dayRows, fmtHours, parsePlDate, parseReport, pct, plDate, plDay, rangeFor, rangeProblem, todayWarsaw } = await import('../src/reports.ts');
+const { addDays, barWidth, dayRows, fmtHours, money, parsePlDate, parseReport, pct, plDate, plDay, rangeFor, rangeProblem, todayWarsaw } = await import('../src/reports.ts');
 const { demoReport, loadReport } = await import('../src/reports-api.ts');
 
 let ok = 0;
@@ -59,6 +59,10 @@ await t('zapis dat', () => {
 });
 await t('godziny', () => {
   assert.deepEqual([0, 45, 60, 720, 750, 61, -5].map(fmtHours), ['0 min', '45 min', '1 h', '12 h', '12 h 30 min', '1 h 1 min', '0 min']);
+});
+await t('kwoty: tysiące oddzielone twardą spacją', () => {
+  const shown = [0, 850, 1000, 12345.5, 1234567, 170.05, -1500].map((n) => money(n));
+  assert.deepEqual(shown.map((s) => s.replaceAll('\u00A0', '_')), ['0_zł', '850_zł', '1_000_zł', '12_345,50_zł', '1_234_567_zł', '170,05_zł', '-1_500_zł']);
 });
 await t('procent: zaokrąglenie i brak podstawy', () => {
   assert.equal(pct(25, 40), 63);

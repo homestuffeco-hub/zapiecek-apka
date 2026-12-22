@@ -3,10 +3,10 @@ import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
-import { METHOD_LABEL, METHODS, zl } from '@/src/loyalty';
+import { METHOD_LABEL, METHODS } from '@/src/loyalty';
 import { plural } from '@/src/plural';
 import {
-  barWidth, dayRows, fmtHours, parsePlDate, plDate, plDay, rangeFor, rangeProblem, todayWarsaw,
+  barWidth, dayRows, fmtHours, money, parsePlDate, plDate, plDay, rangeFor, rangeProblem, todayWarsaw,
   type DateRange, type OccupancyRow, type RangeKind, type Report,
 } from '@/src/reports';
 import { loadReport } from '@/src/reports-api';
@@ -69,25 +69,25 @@ function RevenueSection({ r }: { r: Report }) {
   return (
     <Section title="Utarg na miejscu" hint="wg daty rozliczenia">
       <View>
-        <Text style={big}>{zl(rev.total)}</Text>
+        <Text style={big}>{money(rev.total)}</Text>
         <Text style={as.hint}>{rev.count} {plural(rev.count, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')}</Text>
       </View>
       {kinds.length ? (
         <View style={{ gap: 6 }}>
           <Text style={as.label}>Za co</Text>
-          {kinds.map((k) => <Line key={k.key} label={k.label} value={zl(rev.byKind[k.key])} />)}
+          {kinds.map((k) => <Line key={k.key} label={k.label} value={money(rev.byKind[k.key])} />)}
         </View>
       ) : null}
       {methods.length ? (
         <View style={{ gap: 6 }}>
           <Text style={as.label}>Sposób płatności</Text>
-          {methods.map((m) => <Line key={m} label={METHOD_LABEL[m]} value={zl(rev.byMethod[m])} />)}
+          {methods.map((m) => <Line key={m} label={METHOD_LABEL[m]} value={money(rev.byMethod[m])} />)}
         </View>
       ) : null}
       {rev.therapists.length ? (
         <View style={{ gap: 8 }}>
           <Text style={as.label}>Masażyści</Text>
-          {rev.therapists.map((t) => <Line key={t.id} label={t.name} value={zl(t.total)} percent={barWidth(t.total, max)} color={t.color} />)}
+          {rev.therapists.map((t) => <Line key={t.id} label={t.name} value={money(t.total)} percent={barWidth(t.total, max)} color={t.color} />)}
         </View>
       ) : null}
       {rev.unsettled > 0 ? <Text style={{ color: A.danger, fontWeight: '700' }}>Nierozliczone wizyty: {rev.unsettled}</Text> : null}
@@ -101,7 +101,7 @@ function DaysSection({ r }: { r: Report }) {
   return (
     <Section title="Utarg po dniach" hint={top ? 'Zakres dłuższy niż miesiąc — 10 najlepszych dni' : undefined}>
       {r.days.length
-        ? rows.map((d) => <Line key={d.day} label={top ? plDate(d.day) : plDay(d.day)} value={zl(d.total)} percent={barWidth(d.total, max)} />)
+        ? rows.map((d) => <Line key={d.day} label={top ? plDate(d.day) : plDay(d.day)} value={money(d.total)} percent={barWidth(d.total, max)} />)
         : <Text style={as.body}>Brak rozliczonych wizyt w tym okresie.</Text>}
     </Section>
   );
@@ -134,23 +134,28 @@ function ReportCards({ r }: { r: Report }) {
       <Section title="Obłożenie masażystów" hint="Puste godziny obejmują przerwy między masażami. Liczone do teraz.">
         {r.occupancy.length
           ? r.occupancy.map((o) => <OccupancyItem key={o.id} o={o} />)
-          : <Text style={as.body}>Brak godzin pracy i masaży w tym okresie.</Text>}
+          : (
+            <Text style={as.body}>
+              {/* the database counts only up to now: later today or in the future there may still be work */}
+              {r.to >= todayWarsaw(new Date()) ? 'Do tej pory nie było godzin pracy ani masaży.' : 'Brak godzin pracy i masaży w tym okresie.'}
+            </Text>
+          )}
       </Section>
       <Section title="Promocje">
         {r.promotions.length
           ? r.promotions.map((x) => (
             <Text key={x.id} style={as.body}>
-              <Text style={bold}>{x.title}</Text>{x.archived ? ' (w archiwum)' : ''} · {x.bookings} {plural(x.bookings, 'rezerwacja', 'rezerwacje', 'rezerwacji')} · {zl(x.revenue)}
+              <Text style={bold}>{x.title}</Text>{x.archived ? ' (w archiwum)' : ''} · {x.bookings} {plural(x.bookings, 'rezerwacja', 'rezerwacje', 'rezerwacji')} · {money(x.revenue)}
             </Text>
           ))
           : <Text style={as.body}>Żadna promocja nie miała rezerwacji w tym okresie.</Text>}
       </Section>
       <Section title="Bony i karnety" hint="wg daty zapłaty i użycia">
-        <Text style={as.body}>Bony sprzedane: {v.sold} ({zl(v.soldValue)}) · wykorzystane: {v.redeemed} ({zl(v.redeemedValue)})</Text>
-        <Text style={as.body}>Karnety sprzedane: {p.sold} ({zl(p.soldValue)}) · wejścia: {p.used} (≈ {zl(p.usedValue)})</Text>
+        <Text style={as.body}>Bony sprzedane: {v.sold} ({money(v.soldValue)}) · wykorzystane: {v.redeemed} ({money(v.redeemedValue)})</Text>
+        <Text style={as.body}>Karnety sprzedane: {p.sold} ({money(p.soldValue)}) · wejścia: {p.used} (≈ {money(p.usedValue)})</Text>
       </Section>
       <Section title="Wynajmy na wyłączność" hint="wg terminu wynajmu">
-        <Text style={as.body}>{rentals.count} {plural(rentals.count, 'wynajem', 'wynajmy', 'wynajmów')} · {zl(rentals.total)}</Text>
+        <Text style={as.body}>{rentals.count} {plural(rentals.count, 'wynajem', 'wynajmy', 'wynajmów')} · {money(rentals.total)}</Text>
       </Section>
     </>
   );

@@ -25,10 +25,25 @@ export function ownerName(o: Pick<Owner, 'name' | 'email'>): string {
   return o.name?.trim() || o.email || 'Właściciel';
 }
 
+/** 'blocked': a later Google login is linked to the same account (0063), so only another address or a new account helps. */
 export function inviteStateText(state: InviteState): string {
   return state === 'blocked'
-    ? 'To konto założono e-mailem i hasłem, więc nie może zostać właścicielem. Poproś o zalogowanie przez Google tym adresem.'
+    ? 'To konto założono e-mailem i hasłem, więc nie może zostać właścicielem. Zaproś inny adres Google albo poproś tę osobę, żeby usunęła konto (Konto → Usuń konto) i weszła od nowa przez Google.'
     : 'Czeka na pierwsze logowanie przez Google albo Facebooka tym adresem.';
+}
+
+/**
+ * Message after a saved invitation. The database answers 'invited' also for somebody who is an owner already;
+ * admin_owners leaves an invitation out only when its address belongs to an owner, so a missing row means the same.
+ */
+export function inviteNotice(sent: string, r: { result: InviteResult; data: OwnersData }): { title: string; message: string } {
+  const invite = r.data.invites.find((i) => i.email === sent);
+  if (r.result === 'promoted' || !invite) return { title: 'Gotowe', message: `${sent} jest już właścicielem.` };
+  if (invite.state === 'blocked') return { title: 'Zaproszenie zapisane', message: inviteStateText('blocked') };
+  return {
+    title: 'Zaproszenie zapisane',
+    message: 'Ta osoba zostanie właścicielem po pierwszym logowaniu przez Google albo Facebooka tym adresem. Aplikacja nie wysyła e-maila — daj jej znać sam.',
+  };
 }
 
 // Polish calendar day without Intl (same on every phone): EU summer time is UTC+2, from the last Sunday of March to the last
@@ -135,7 +150,8 @@ let demo: OwnersData = {
 };
 const demoCopy = (): OwnersData => ({ me: demo.me, owners: demo.owners.map((o) => ({ ...o })), invites: demo.invites.map((i) => ({ ...i })) });
 function demoInvite(email: string): InviteResult {
-  if (demo.owners.some((o) => o.email === email)) return 'promoted';
+  // like the database: nobody new is promoted and the list does not show the invitation
+  if (demo.owners.some((o) => o.email === email)) return 'invited';
   if (!demo.invites.some((i) => i.email === email)) {
     demo = { ...demo, invites: [...demo.invites, { email, createdAt: new Date().toISOString(), state: 'waiting' }] };
   }

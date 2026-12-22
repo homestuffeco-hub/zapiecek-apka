@@ -5,7 +5,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge, OwnerGate } from '@/src/admin-ui';
 import type { ApiError } from '@/src/backend';
 import {
-  cancelInvite, cleanEmail, EMAIL_RE, inviteOwner, inviteStateText, lastSeenText, loadOwners, ownerName, revokeOwner, SAVED_NOT_RELOADED,
+  cancelInvite, cleanEmail, EMAIL_RE, inviteNotice, inviteOwner, inviteStateText, lastSeenText, loadOwners, ownerName, revokeOwner, SAVED_NOT_RELOADED,
   type Owner, type OwnerInvite, type OwnersData,
 } from '@/src/owners';
 import { confirmAsk, notify } from '@/src/ui';
@@ -94,19 +94,24 @@ function AdminOwners() {
       setBusy(null);
     }
   };
-  const invite = async () => {
+  // an existing Google / Facebook account becomes an owner at once, so ask before a typo lets a stranger in
+  const askInvite = () => {
     const sent = cleanEmail(email);
     if (busy || !sent) return;
     if (!EMAIL_RE.test(sent)) return notify('Sprawdź adres e-mail.');
+    confirmAsk('Dać dostęp właściciela?',
+      `${sent} zobaczy i zmieni w Panelu wszystko, tak jak Ty. Jeśli ma już w aplikacji konto przez Google albo Facebooka, stanie się to od razu.`,
+      'Zaproś', () => { invite(sent); });
+  };
+  const invite = async (sent: string) => {
     const clearField = () => setEmail((cur) => (cleanEmail(cur) === sent ? '' : cur));
     setBusy('invite');
     try {
       const r = await inviteOwner(sent);
       show(r.data);
       clearField();
-      if (r.result === 'promoted') notify('Gotowe', `${sent} jest już właścicielem.`);
-      else if (r.data.invites.some((i) => i.email === sent && i.state === 'blocked')) notify('Zaproszenie zapisane', inviteStateText('blocked'));
-      else notify('Zaproszenie zapisane', 'Ta osoba zostanie właścicielem po pierwszym logowaniu przez Google albo Facebooka tym adresem. Aplikacja nie wysyła e-maila — daj jej znać sam.');
+      const { title, message } = inviteNotice(sent, r);
+      notify(title, message);
     } catch (e) {
       const saved = (e as ApiError).code === SAVED_NOT_RELOADED;
       if (saved) { clearField(); load(); }
@@ -146,7 +151,9 @@ function AdminOwners() {
                 <Text style={as.h2} accessibilityRole="header">Zaproszenia</Text>
                 {data.invites.map((inv, i) => (
                   <InviteRow key={inv.email} invite={inv} first={i === 0} busy={!!busy} working={busy === inv.email}
-                    onCancel={() => confirmAsk('Cofnąć zaproszenie?', `${inv.email} nie zostanie właścicielem po zalogowaniu.`, 'Cofnij zaproszenie', () => { cancel(inv); })} />
+                    onCancel={() => confirmAsk('Cofnąć zaproszenie?', inv.state === 'blocked'
+                      ? `Zaproszenie dla ${inv.email} zniknie z listy.`
+                      : `${inv.email} nie zostanie właścicielem po zalogowaniu.`, 'Cofnij zaproszenie', () => { cancel(inv); })} />
                 ))}
               </Card>
             ) : null}
@@ -154,9 +161,9 @@ function AdminOwners() {
             <Card>
               <Text style={as.h2} accessibilityRole="header">Zaproś współwłaściciela</Text>
               <Field label="Adres e-mail konta Google albo Facebooka" value={email} onChangeText={setEmail} placeholder="np. anna@gmail.com"
-                keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="send" onSubmitEditing={invite} />
-              <Btn label={busy === 'invite' ? 'Zapisuję…' : 'Zaproś'} disabled={!!busy || !email.trim()} onPress={invite} />
-              <Text style={as.hint}>Konto założone e-mailem i hasłem nie może zostać właścicielem.</Text>
+                keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="send" onSubmitEditing={askInvite} />
+              <Btn label={busy === 'invite' ? 'Zapisuję…' : 'Zaproś'} disabled={!!busy || !email.trim()} onPress={askInvite} />
+              <Text style={as.hint}>Aplikacja nie wysyła e-maila — daj tej osobie znać. Konto założone e-mailem i hasłem nie może zostać właścicielem.</Text>
             </Card>
           </>
         ) : null}

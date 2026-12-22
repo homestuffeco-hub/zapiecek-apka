@@ -85,6 +85,11 @@ export function rangeProblem(from: string | null, to: string | null): string | n
 }
 
 // ===== Numbers =====
+/** '850 zł', '12 345,50 zł'; non-breaking spaces keep the amount in one line. */
+export function money(n: number): string {
+  const [whole, cents] = (Number.isInteger(n) ? String(n) : n.toFixed(2)).split('.');
+  return `${whole.replace(/\B(?=(\d{3})+$)/g, '\u00A0')}${cents ? `,${cents}` : ''}\u00A0zł`;
+}
 /** '0 min', '45 min', '12 h', '12 h 30 min' */
 export function fmtHours(min: number): string {
   const total = Math.max(0, Math.round(min)), h = Math.floor(total / 60), m = total % 60;

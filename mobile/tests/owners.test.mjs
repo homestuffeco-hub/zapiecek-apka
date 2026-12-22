@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 const { initBackend } = await import('../src/backend.ts');
 await initBackend();
-const { EMAIL_RE, cancelInvite, inviteOwner, inviteStateText, lastSeenText, loadOwners, ownerName, parseOwners, revokeOwner, revokeProblem } = await import('../src/owners.ts');
+const { EMAIL_RE, cancelInvite, inviteNotice, inviteOwner, inviteStateText, lastSeenText, loadOwners, ownerName, parseOwners, revokeOwner, revokeProblem } = await import('../src/owners.ts');
 
 let ok = 0;
 const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
@@ -16,7 +16,17 @@ await t('adres e-mail: ten sam wzór co w bazie', () => {
 });
 await t('teksty stanu zaproszenia', () => {
   assert.equal(inviteStateText('waiting'), 'Czeka na pierwsze logowanie przez Google albo Facebooka tym adresem.');
-  assert.equal(inviteStateText('blocked'), 'To konto założono e-mailem i hasłem, więc nie może zostać właścicielem. Poproś o zalogowanie przez Google tym adresem.');
+  assert.equal(inviteStateText('blocked'), 'To konto założono e-mailem i hasłem, więc nie może zostać właścicielem. Zaproś inny adres Google albo poproś tę osobę, żeby usunęła konto (Konto → Usuń konto) i weszła od nowa przez Google.');
+});
+await t('komunikat po zaproszeniu: nowy właściciel, już właściciel, czeka, zablokowane', () => {
+  const data = (...invites) => ({ me: 'a', owners: [], invites });
+  const owner = { title: 'Gotowe', message: 'x@b.pl jest już właścicielem.' };
+  assert.deepEqual(inviteNotice('x@b.pl', { result: 'promoted', data: data() }), owner);
+  assert.deepEqual(inviteNotice('x@b.pl', { result: 'invited', data: data({ email: 'inny@b.pl', state: 'waiting' }) }), owner, 'baza: invited, ale bez zaproszenia na liście');
+  const waiting = inviteNotice('x@b.pl', { result: 'invited', data: data({ email: 'x@b.pl', state: 'waiting' }) });
+  assert.equal(waiting.title, 'Zaproszenie zapisane');
+  assert.match(waiting.message, /po pierwszym logowaniu/);
+  assert.equal(inviteNotice('x@b.pl', { result: 'invited', data: data({ email: 'x@b.pl', state: 'blocked' }) }).message, inviteStateText('blocked'));
 });
 await t('ostatnio widziany: dzień w Polsce, także po północy i przy zmianie czasu', () => {
   assert.equal(lastSeenText('2026-12-21T12:00:00Z'), 'ostatnio: 21.12.2026');
@@ -64,8 +74,9 @@ await t('zaproszenie: zły adres odrzucony, dobry zapisany małymi literami i ty
 });
 await t('zaproszenie kogoś, kto już jest właścicielem', async () => {
   const r = await inviteOwner('ania@example.com');
-  assert.equal(r.result, 'promoted');
+  assert.equal(r.result, 'invited', 'jak w bazie: nikt nowy nie awansował');
   assert.equal(r.data.invites.length, 3);
+  assert.equal(inviteNotice('ania@example.com', r).message, 'ania@example.com jest już właścicielem.');
 });
 await t('cofnięcie zaproszenia; nieznany adres bez błędu, właściciel z błędem', async () => {
   assert.deepEqual(emails((await cancelInvite('NOWY@example.com')).invites), ['marek@example.com', 'ola@example.com']);
