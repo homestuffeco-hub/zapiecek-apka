@@ -1,17 +1,20 @@
-// Portfel klienta (Panel → Program lojalnościowy → szukaj): saldo, karta wizyt, wydatki, polecenia, historia;
+// Karta klienta (Panel → Klienci albo Program lojalnościowy → szukaj): saldo, karta wizyt, wydatki, polecenia, historia;
 // ręczna korekta dukatów (zawsze z powodem — klient go widzi) i pieczątek.
+// Od 0078: notatka i etykiety właściciela, nieobecności i blokada rezerwacji online, ostatnie rezerwacje.
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
+import { addLabel, BLOCK_REASON_MAX, CLIENT_NOTE_MAX, isVip, LABEL_MAX_LENGTH, MAX_LABELS, noShowLine, plDate as plDay, type ClientBooking, type ClientFlags, type ClientFlagsPatch } from '@/src/client-flags';
+import { loadClientFlags, markNoShow, saveClientFlags } from '@/src/client-flags-api';
 import { adjustDukaty, adjustStamps, dukaty, ENTRY_LABEL, loadClientWallet, mult, plDate, zl, type ClientWallet } from '@/src/loyalty';
 import { StampDots } from '@/src/loyalty-ui';
-import { formatDateTime } from '@/src/slots';
+import { formatDateTime, formatTime } from '@/src/slots';
 import { updateClient } from '@/src/owner';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ClientWalletScreen() {
-  return <OwnerGate title="Portfel klienta"><ClientWalletView /></OwnerGate>;
+  return <OwnerGate title="Klient"><ClientWalletView /></OwnerGate>;
 }
 
 function ClientWalletView() {
@@ -51,7 +54,7 @@ function ClientWalletView() {
 
   return (
     <View style={as.screen}>
-      <Stack.Screen options={{ title: 'Portfel klienta', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
+      <Stack.Screen options={{ title: 'Klient', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
@@ -62,11 +65,14 @@ function ClientWalletView() {
               <Text style={as.h2}>{w.name}</Text>
               <Text style={as.hint}>{[w.email, w.phone, w.birthDate ? `urodziny ${plDate(w.birthDate).slice(0, 5)}` : null].filter(Boolean).join(' · ')}</Text>
               {w.phone ? <Btn kind="link" label={`Zadzwoń: ${w.phone}`} onPress={() => Linking.openURL(`tel:${w.phone!.replace(/[^+0-9]/g, '')}`)} /> : null}
+              <Label>Portfel klienta</Label>
               <Text style={{ fontSize: 26, fontWeight: '800', color: A.text }}>{dukaty(w.balance)} = {zl(w.value)}</Text>
               <Text style={as.hint}>Portfel Zapiecka{w.therapists.length ? ` · u masażystów: ${w.therapists.map((t) => `${t.name} ${dukaty(t.balance)}, karta ${t.card.count}/${t.card.size}`).join(' · ')}` : ''}</Text>
               <Text style={as.body}>{w.visits} rozliczonych wizyt · zapłacił na miejscu {zl(w.spent)}</Text>
               <Text style={as.hint}>{[w.referredBy ? `polecił(a): ${w.referredBy}` : null, w.friends ? `poleconych osób: ${w.friends}` : null].filter(Boolean).join(' · ') || 'Bez poleceń'}</Text>
             </Card>
+
+            <ClientFlagsCards key={w.id} id={w.id} />
 
             <Card>
               <Text style={as.h2}>Dane klienta</Text>
@@ -125,5 +131,162 @@ function ClientWalletView() {
         ) : null}
       </ScrollView>
     </View>
+  );
+}
+
+// Label as a chip; the whole chip removes it (48 pt touch area, the ✕ says what the tap does) — like SpecialtyPill in app/profil.tsx.
+function LabelPill({ label, disabled, onRemove }: { label: string; disabled: boolean; onRemove: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Usuń etykietę: ${label}`} disabled={disabled} onPress={onRemove} style={{ minHeight: 48, justifyContent: 'center' }}>
+      <View style={[as.pill, { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: A.accentSoft, borderColor: A.accentSoft }]}>
+        <Text style={as.pillText}>{label}</Text>
+        <Text style={[as.pillText, { color: A.accent }]}>✕</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const isPast = (b: ClientBooking) => !!b.start && +new Date(b.start) <= Date.now();
+const canMarkNoShow = (b: ClientBooking) => isPast(b) && !b.settled && (b.status === 'confirmed' || b.status === 'pending');
+// Says only what is known: a past visit without settlement does not prove that the client came.
+function statusWord(b: ClientBooking): string {
+  if (b.status === 'cancelled') return 'odwołana';
+  if (b.status === 'no_show') return 'nieobecność';
+  if (b.settled) return 'rozliczona';
+  if (b.status === 'completed') return 'zakończona';
+  if (!isPast(b)) return 'zaplanowana';
+  return b.status === 'pending' ? 'niepotwierdzona' : 'nierozliczona';
+}
+
+function BookingRow({ b, busy, onMark }: { b: ClientBooking; busy: boolean; onMark: (b: ClientBooking, on: boolean) => void }) {
+  const when = b.start ? `${plDay(b.start)}, ${formatTime(new Date(b.start))}` : 'bez terminu';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: A.line, paddingTop: 6 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={as.body}>{b.title}</Text>
+        <Text style={as.hint}>{when}{b.price != null ? ` · ${zl(b.price)}` : ''}</Text>
+        <Text style={[as.hint, { fontWeight: '700' }, b.status === 'no_show' && { color: A.danger }]}>{statusWord(b)}</Text>
+      </View>
+      {canMarkNoShow(b) ? <Btn kind="link" label="Nieobecność" accessibilityLabel={`Zaznacz nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, true)} /> : null}
+      {b.status === 'no_show' ? <Btn kind="link" label="Cofnij" accessibilityLabel={`Cofnij nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, false)} /> : null}
+    </View>
+  );
+}
+
+// Pills and switches while a save is running: dimmed like a disabled Btn and not tappable.
+const BUSY = { opacity: 0.6, pointerEvents: 'none' } as const;
+
+// Owner's private data about the client (0078): loaded on its own, so a problem here never hides the wallet.
+function ClientFlagsCards({ id }: { id: string }) {
+  const [f, setF] = useState<ClientFlags | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null); // unsaved text; null = as saved
+  const [reason, setReason] = useState<string | null>(null);
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState<'note' | 'labels' | 'block' | 'reason' | 'visit' | null>(null);
+  const req = useRef(0);
+
+  const load = useCallback(async () => {
+    const n = ++req.current;
+    try { const d = await loadClientFlags(id); if (req.current === n) { setF(d); setError(null); } }
+    catch (e) { if (req.current === n) setError((e as Error).message); }
+  }, [id]);
+  useEffect(() => { void load(); return () => { req.current++; }; }, [load]);
+
+  if (!f) {
+    return (
+      <Card>
+        <Text style={as.h2}>Notatka, etykiety i rezerwacje</Text>
+        {error ? <><Text style={[as.body, { color: A.danger }]}>{error}</Text><Btn label="Spróbuj ponownie" kind="secondary" onPress={load} /></> : <Text style={as.hint}>Wczytuję…</Text>}
+      </Card>
+    );
+  }
+
+  const save = async (what: 'note' | 'labels' | 'block' | 'reason', p: Omit<ClientFlagsPatch, 'clientId'>, done?: () => void) => {
+    if (busy) return;
+    setBusy(what);
+    try {
+      const r = await saveClientFlags({ clientId: id, ...p });
+      req.current++; // a load started earlier would bring back the old state
+      setF(r); setError(null);
+      done?.();
+    } catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(null); }
+  };
+  // a draft is dropped only when nothing was typed while saving
+  const saveNote = () => { if (note !== null) void save('note', { note }, () => { setNote((cur) => (cur === note ? null : cur)); notify('Zapisano'); }); };
+  const saveReason = () => { if (reason !== null) void save('reason', { blockReason: reason }, () => { setReason((cur) => (cur === reason ? null : cur)); notify('Zapisano'); }); };
+
+  const vip = isVip(f.labels);
+  const add = (text: string, done?: () => void) => {
+    const r = addLabel(f.labels, text);
+    if (r.problem) return notify('Sprawdź etykietę', r.problem);
+    void save('labels', { labels: r.list }, done);
+  };
+  const toggleVip = () => { if (vip) void save('labels', { labels: f.labels.filter((l) => !isVip([l])) }); else add('VIP'); };
+
+  const toggleBlock = (on: boolean) => {
+    if (busy) return;
+    if (on) confirmAsk('Zablokować rezerwacje?', 'Klient zobaczy Twój komunikat przy próbie rezerwacji. Odblokujesz tu w każdej chwili.', 'Zablokuj', () => { void save('block', { blocked: true }); });
+    else confirmAsk('Odblokować?', 'Licznik nieobecności zacznie się od nowa.', 'Odblokuj', () => { void save('block', { blocked: false }); });
+  };
+  const mark = (b: ClientBooking, on: boolean) => {
+    if (busy) return;
+    const go = async () => {
+      setBusy('visit');
+      try {
+        const r = await markNoShow(b.id, on);
+        await load();
+        if (on && r.blocked && !f.blocked) notify('Klient zablokowany', `To już ${noShowLine(r.noShows)}, więc rezerwacje online tego klienta są zablokowane.`);
+      } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(null); }
+    };
+    if (on) confirmAsk('Zaznaczyć nieobecność?', `${b.title}. Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność i odwołaj rezerwację.`, 'Zaznacz nieobecność', () => { void go(); });
+    else confirmAsk('Cofnąć nieobecność?', `${b.title}.${f.blocked ? ' Blokada zostanie, zdejmiesz ją osobno.' : ' Rezerwacja znów będzie aktywna.'}`, 'Cofnij nieobecność', () => { void go(); });
+  };
+
+  const since = plDay(f.noShowResetAt);
+  const blockedOn = plDay(f.blockedAt);
+  const noteText = note ?? f.note, reasonText = reason ?? f.blockReason;
+  const limit = f.settings.noShowLimit;
+  return (
+    <>
+      {error ? <Card><Text style={[as.body, { color: A.danger }]}>{error}</Text><Btn label="Spróbuj ponownie" kind="secondary" onPress={load} /></Card> : null}
+      <Card>
+        <Text style={as.h2}>Notatka i etykiety</Text>
+        <Field label="Notatka właściciela" hint="Klient jej nie zobaczy." value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
+        <Btn label={busy === 'note' ? 'Zapisuję…' : 'Zapisz notatkę'} kind="secondary" disabled={!!busy || noteText === f.note || noteText.length > CLIENT_NOTE_MAX} onPress={saveNote} />
+        <Label hint="Dotknij etykiety, żeby ją usunąć.">Etykiety{f.labels.length ? ` (${f.labels.length}/${MAX_LABELS})` : ''}</Label>
+        <View style={[as.wrap, busy && BUSY]}>
+          <Pill label={vip ? '✓ VIP' : 'VIP'} selected={vip} onPress={toggleVip} />
+          {f.labels.filter((l) => !isVip([l])).map((l) => <LabelPill key={l} label={l} disabled={!!busy} onRemove={() => { void save('labels', { labels: f.labels.filter((x) => x !== l) }); }} />)}
+        </View>
+        {f.labels.length < MAX_LABELS ? (
+          <>
+            <Field label="Nowa etykieta" value={label} max={LABEL_MAX_LENGTH} onChangeText={setLabel} placeholder="np. Stały" returnKeyType="done"
+              onSubmitEditing={() => add(label, () => setLabel(''))} />
+            <Btn label={busy === 'labels' ? 'Zapisuję…' : 'Dodaj etykietę'} kind="secondary" disabled={!!busy || !label.trim()} onPress={() => add(label, () => setLabel(''))} />
+          </>
+        ) : <Text style={as.hint}>To już komplet ({MAX_LABELS}). Usuń którąś, żeby dodać nową.</Text>}
+      </Card>
+
+      <Card>
+        <Text style={as.h2}>Nieobecności i blokada</Text>
+        <Text style={as.body}>{noShowLine(f.noShows)}{since ? ` (licznik od ${since})` : ''}</Text>
+        <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}.`} Zmienisz to w Panelu: Klienci → Blokada po nieobecnościach i eksport.</Text>
+        <View style={busy ? BUSY : null}><ToggleRow label="Zablokuj rezerwacje online" value={f.blocked} onChange={toggleBlock} /></View>
+        {f.blocked && blockedOn ? (
+          <Text style={[as.body, { color: A.danger }]}>
+            {f.blockedAuto ? `Zablokowano automatycznie ${blockedOn}${f.noShows ? ` po ${f.noShows} ${f.noShows === 1 ? 'nieobecności' : 'nieobecnościach'}` : ''}` : `Zablokowano ${blockedOn}`}
+          </Text>
+        ) : null}
+        <Field label="Powód (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
+        {reasonText !== f.blockReason ? <Btn label={busy === 'reason' ? 'Zapisuję…' : 'Zapisz powód'} kind="secondary" disabled={!!busy || reasonText.length > BLOCK_REASON_MAX} onPress={saveReason} /> : null}
+      </Card>
+
+      <Card>
+        <Label hint="Ostatnie 30, od najnowszej.">Rezerwacje</Label>
+        {!f.bookings.length ? <Text style={as.hint}>Ten klient nie ma jeszcze rezerwacji.</Text> : null}
+        {f.bookings.map((b) => <BookingRow key={b.id} b={b} busy={!!busy} onMark={mark} />)}
+      </Card>
+    </>
   );
 }

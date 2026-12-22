@@ -7,7 +7,7 @@ import { syncClosures } from './closures';
 import { AppState } from 'react-native';
 import { call, fetchMe, getMode, initBackend, onBackendChange, setAutoRefresh, type Me, type Mode } from './backend';
 import { tickClock } from './clock';
-import { clearCatalog, reloadCatalog, setCatalogScope } from './catalog';
+import { clearCatalog, refreshCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, getRules, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
 import { reloadPromotions } from './promotions';
@@ -138,13 +138,14 @@ export async function bootstrap() {
   await load();
 }
 
+// The catalog is here too, because prices and price rules (0077) change on another phone and the summary must show what the database will store.
 // Wolne terminy, wieczory, wydarzenia, moje wizyty i zamknięcia — ponownie z bazy, jeśli są starsze niż maxAgeMs
 // (w tym czasie inni klienci rezerwują i odwołują, a właściciel może dodać zamknięcie). Woła to powrót do aplikacji i wejście na ekran rezerwacji.
 let lastFresh = 0;
 export async function refreshIfStale(maxAgeMs = 60_000) {
   if (!state.ready || Date.now() - lastFresh < maxAgeMs) return;
   lastFresh = Date.now();
-  await Promise.allSettled([reloadAvailability(), reloadSauna(), reloadEvents(), refreshBookings(), syncClosures()]);
+  await Promise.allSettled([refreshCatalog(), reloadAvailability(), reloadSauna(), reloadEvents(), refreshBookings(), syncClosures()]);
 }
 
 export async function refreshBookings() {

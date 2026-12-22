@@ -5,16 +5,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
 import { plural } from './plural';
-import { saunaAdmin, type GuestList } from './sauna';
+import { saunaAdmin, useSauna, type GuestList } from './sauna';
 import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
 
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 
-export function GuestsCard({ sessionId, day, left, canAdd, version, label }: {
-  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string;
+/** `start` = when the event starts (the booking screen offers "Nieobecność" after it); a sauna evening finds its own start by `day`. */
+export function GuestsCard({ sessionId, day, left, canAdd, version, label, start }: {
+  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string; start?: Date | null;
 }) {
+  const { sauna } = useSauna();
+  const startsAt = start ?? (day ? sauna?.evenings.find((e) => e.date === day)?.start : null) ?? null;
   const [list, setList] = useState<GuestList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -85,7 +88,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label }: {
             {g.settle?.settled ? null : (
               <View style={{ alignItems: 'flex-end' }}>
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
-                  kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}` } })} />
+                  kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`,
+                  start: startsAt?.toISOString() ?? '', walkIn: g.settle && !g.settle.clientId ? '1' : '0' } })} />
                 <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />
               </View>
             )}

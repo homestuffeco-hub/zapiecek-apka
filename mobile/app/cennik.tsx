@@ -67,6 +67,7 @@ export default function PriceListScreen() {
         ))}
         {canEdit ? <Btn label="+ Dodaj swój masaż" onPress={() => open('new')} /> : null}
         <Btn label="Przerwy między masażami ›" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: who ? { id: who } : {} })} />
+        <Btn label="Ceny wg dnia ›" kind="link" onPress={() => router.push({ pathname: '/ceny-dni', params: who ? { id: who } : {} })} />
         {archived.length ? (
           <Card>
             <Text style={as.body}>Archiwum</Text>

@@ -8,3 +8,5 @@ web-build/
 .env
 .env.*
 !.env.example
+# scratch SQL test runners with a separate template (worktree, parallel batches)
+supabase/run-one-p*.tmp.sh

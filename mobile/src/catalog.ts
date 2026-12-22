@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { rooms as demoRooms } from './mock';
 import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
+import { parseRules, priceAt, type PriceRule } from './price-rules';
 import { seedCatalog } from './seed';
 import type { OpeningHours, Room } from './slots';
 import { cleanCertificates, cleanStrings, type Certificate } from './therapist-extras';
@@ -57,25 +58,27 @@ export type Therapist = {
   specialties?: string[]; // specialties, 2–40 characters each (0074)
   languages?: string[]; // language codes pl, en, de… (0074; names in src/therapist-extras.ts)
 };
-export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[] };
+export type Catalog = { version: number; categories: Category[]; services: Service[]; therapists: Therapist[]; rooms?: Room[]; priceRules?: PriceRule[] };
+// the catalog in use always has the list of price rules (0077); [] = none, also from an older database
+export type LoadedCatalog = Catalog & { priceRules: PriceRule[] };
 
 // ---------- stan ----------
 const KEY = 'zapiecek.catalog.v1';
-function loadDemo(): Catalog {
+function loadDemo(): LoadedCatalog {
   try {
     const raw = globalThis.localStorage?.getItem(KEY);
     if (raw) {
       const c = JSON.parse(raw) as Catalog;
-      if (c.version === seedCatalog.version) return { ...c, rooms: demoRooms };
+      if (c.version === seedCatalog.version) return { ...c, rooms: demoRooms, priceRules: parseRules(c.priceRules) };
     }
   } catch {}
-  return { ...structuredClone(seedCatalog), rooms: demoRooms };
+  return { ...structuredClone(seedCatalog), rooms: demoRooms, priceRules: [] };
 }
 
-let state: Catalog = loadDemo();
+let state: LoadedCatalog = loadDemo();
 let loaded = false; // czy dane z bazy już przyszły (live/preview)
 const listeners = new Set<() => void>();
-function commit(next: Catalog) {
+function commit(next: LoadedCatalog) {
   state = next;
   if (getMode() === 'demo') {
     try { globalThis.localStorage?.setItem(KEY, JSON.stringify({ ...state, rooms: undefined })); } catch {}
@@ -91,11 +94,11 @@ export const roomsOf = (c: Catalog) => c.rooms ?? demoRooms;
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // Odczyt z bazy. includeHidden: panel właściciela (ukryte i zarchiwizowane też).
-type ApiCatalog = { categories: Category[]; services: Service[]; therapists: Therapist[]; rooms: Room[] };
+type ApiCatalog = { categories: Category[]; services: Service[]; therapists: Therapist[]; rooms: Room[]; priceRules?: unknown };
 // Prawdziwa aplikacja nie pokazuje danych przykładowych: do czasu wczytania z bazy lista jest pusta.
 export function clearCatalog() {
   loaded = false;
-  commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [] });
+  commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [], priceRules: [] });
 }
 export async function reloadCatalog(includeHidden: boolean) {
   if (getMode() === 'demo') { if (!state.services.length || !state.rooms?.length) commit(loadDemo()); return; }
@@ -111,12 +114,17 @@ export async function reloadCatalog(includeHidden: boolean) {
       // 0074: an older database has no such keys → [] ; malformed entries are dropped
       gallery: cleanStrings(t.gallery), certificates: cleanCertificates(t.certificates), specialties: cleanStrings(t.specialties), languages: cleanStrings(t.languages) })),
     rooms: c.rooms ?? [],
+    priceRules: parseRules(c.priceRules),
   });
 }
 const parseService = (s: Service): Service => ({ ...s, photos: s.photos ?? [], variants: (s.variants ?? []).map((v) => ({ ...v, price: v.price == null ? null : Number(v.price) })) });
 let lastIncludeHidden = false;
 export function setCatalogScope(includeHidden: boolean) { lastIncludeHidden = includeHidden; }
 const refresh = () => reloadCatalog(lastIncludeHidden);
+/** Fresh read after a change saved outside this file (price rules, src/price-rules-api.ts). */
+export const refreshCatalog = refresh;
+/** Demo mode only: the rules saved in src/price-rules-api.ts, so that Masaż shows them at once. */
+export function setDemoPriceRules(priceRules: PriceRule[]) { if (getMode() === 'demo') commit({ ...state, priceRules }); }
 
 // ---------- reguły ----------
 export const isBookable = (s: Service) => !s.archived && s.visible !== false && s.variants.length > 0;
@@ -145,6 +153,12 @@ export const priceFor = (t: Therapist | null | undefined, v: Variant): number | 
   const o = t?.prices?.[v.id];
   return o && o.offered && o.price != null ? Number(o.price) : v.price;
 };
+// Price on a given day and hour (0077): the base price from the price list + at most one rule. The database counts the same when booking.
+export const priceForAt = (t: Therapist | null | undefined, s: Service, v: Variant, at: Date, rules: PriceRule[] = state.priceRules): number | null =>
+  priceAt(priceFor(t, v), rules, { providerId: t?.id ?? null, serviceId: s.id, variantId: v.id }, at);
+/** Is there any active rule that may change the price of this massage: Zapiecek's or this therapist's (no therapist = Zapiecek's only). */
+export const hasRulesFor = (s: Service, rules: PriceRule[], therapistId?: string | null) =>
+  rules.some((r) => r.active && (r.providerId === null || r.providerId === therapistId) && (!r.serviceId || r.serviceId === s.id) && (!r.variantId || s.variants.some((v) => v.id === r.variantId)));
 // „150 zł” albo „150–190 zł”, gdy ceny różnią się między masażystami (wybór „Dowolna osoba”)
 export function priceText(ts: Therapist[], v: Variant) {
   const ps = ts.filter((t) => offersVariant(t, v)).map((t) => priceFor(t, v)).filter((p): p is number => p != null);
@@ -314,7 +328,7 @@ export const catalog = {
     if (live()) { await call('admin_set_therapist_self', { p_id: id, p_on: on }); return refresh(); }
     commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, selfManage: on } : t)) });
   },
-  resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms }); },
+  resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms, priceRules: [] }); },
 };
 
 // Własne masaże, opisy i czasy masażysty (0058). `who` = id masażysty tylko wtedy, gdy zmienia je właściciel.

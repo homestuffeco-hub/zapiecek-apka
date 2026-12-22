@@ -42,6 +42,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Masażyści', sub: `${c.therapists} przyjmuje`, to: '/admin/masazysci' },
     { group: 'oferta', label: 'Kategorie', sub: count(c.categories, 'grupa', 'grupy', 'grup'), to: '/admin/kategorie' },
     { group: 'oferta', label: 'Przerwy i godziny', sub: c.breakMin ? `${c.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
+    { group: 'oferta', label: 'Ceny wg dnia', sub: 'weekendy, święta, godziny', to: '/ceny-dni' },
     { group: 'oferta', label: 'Formularz rezerwacji', sub: 'oświadczenie, własne pytania', to: '/admin/formularz' },
     { group: 'oferta', label: 'Grafik masażystów', sub: 'dyżury i godziny pracy', to: '/grafik' },
     { group: 'oferta', label: 'Wolne masażystów', sub: 'urlopy, wyprzedzenie, limity', to: '/wolne' },
@@ -53,6 +54,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Rodzaje wydarzeń', sub: 'dodaj, zmień, ukryj, ułóż', to: '/admin/rodzaje-wydarzen' },
     { group: 'oferta', label: 'Promocje', sub: 'pakiety, ceny, daty, limity', to: '/admin/promocje' },
 
+    { group: 'klienci', label: 'Klienci', sub: 'lista, notatki, blokady', to: '/admin/klienci' },
     { group: 'klienci', label: 'Klienci masażystów', sub: 'stali i notatki, u każdego', to: '/moi-klienci' },
     { group: 'klienci', label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
     { group: 'klienci', label: 'Program lojalnościowy', sub: 'dukaty, kampanie, utarg', to: '/admin/lojalnosc' },

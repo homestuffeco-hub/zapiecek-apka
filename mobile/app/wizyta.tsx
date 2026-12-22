@@ -1,14 +1,15 @@
 // Wizyta prowadzona przez masażystę (0061). Bez bookingId: nowy klient z telefonu. Z bookingId: zmiana terminu, masażu, ceny i odwołanie.
 // Właściciel otwiera nową wizytę z planu dnia i wybiera, u kogo.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill, ToggleRow } from '@/src/admin-ui';
 import { fetchAvailability, withBreak } from '@/src/availability';
-import { formatPrice, isBookable, offersVariant, priceFor, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
+import { formatPrice, isBookable, offersVariant, priceFor, priceForAt, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { breakFor, missingBreak } from '@/src/massage-rules';
-import { useSession } from '@/src/session';
+import { pickRule } from '@/src/price-rules';
+import { refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { addVisit, cancelVisit, editVisit, isOutsideSchedule, type VisitEdit } from '@/src/visits';
@@ -22,6 +23,7 @@ export default function VisitScreen() {
   const s = useSession();
   const p = useLocalSearchParams<P>();
   const cat = useCatalog();
+  useFocusEffect(useCallback(() => { refreshIfStale(); }, [])); // the price counted here is saved with the visit, so it needs fresh price rules
   const header = <Stack.Screen options={{ title: p.bookingId ? 'Zmień wizytę' : 'Wpisz klienta', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   const mine = cat.therapists.find((t) => t.id === s.me?.therapistId);
   const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !mine ? 'Wizyty zmieniają masażyści i właściciel. Zaloguj się swoim kontem.'
@@ -46,7 +48,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const [room, setRoom] = useState<string | null>(null);
   const [serviceId, setServiceId] = useState<string | null>(null);
   const [variantId, setVariantId] = useState<string | null>(null);
-  const [price, setPrice] = useState(p.price ?? '');
+  const [typedPrice, setTypedPrice] = useState(p.price ?? '');
+  const [ownPrice, setOwnPrice] = useState(false); // true once somebody types a price: the price list no longer changes it
   const [tell, setTell] = useState(true);
   const [clientNote, setClientNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,9 +74,17 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const pickService = (id: string) => {
     const s = services.find((x) => x.id === id);
     const v = s && t ? s.variants.find((x) => offersVariant(t, x)) : null;
-    setServiceId(id); pickVariant(v?.id ?? null, v && t ? priceFor(t, v) : null);
+    setServiceId(id); setVariantId(v?.id ?? null);
   };
-  const pickVariant = (id: string | null, cost: number | null) => { setVariantId(id); if (!priceLocked) setPrice(cost == null ? '' : String(cost)); };
+  // Price from the price list for the chosen massage, person, day and hour (price rules, 0077). Counted on every render, so it always fits the choice.
+  // Without a chosen massage the visit keeps its price: moving it to another day changes nothing (same as in the database).
+  const hm = parseTime(time), dayDate = dayOf(day).date;
+  const at = hm ? new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hm.h, hm.m) : null;
+  const auto = !ownPrice && !priceLocked && !!service && !!variant;
+  const base = variant ? priceFor(t, variant) : null;
+  const listPrice = service && variant && at ? priceForAt(t, service, variant, at, cat.priceRules) : base;
+  const price = auto ? (listPrice == null ? '' : String(listPrice)) : typedPrice;
+  const rule = auto && at && listPrice !== base ? pickRule(cat.priceRules, { providerId: t?.id ?? null, serviceId: service.id, variantId: variant.id }, at) : null;
 
   const run = async (fn: (outside: boolean) => Promise<unknown>, ok: [string, string?], outside = false) => {
     setBusy(true);
@@ -85,10 +96,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   };
 
   const save = () => {
-    const hm = parseTime(time);
-    if (!hm) return notify('Godzina', 'Wybierz wolną godzinę albo wpisz ją w formie 14:30.');
-    const d = dayOf(day).date;
-    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hm.h, hm.m);
+    if (!at) return notify('Godzina', 'Wybierz wolną godzinę albo wpisz ją w formie 14:30.');
+    const start = at;
     const cost = price.trim() === '' ? null : Number(price.replace(',', '.'));
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 10000)) return notify('Cena', 'Wpisz kwotę od 0 do 10 000 zł.');
     // przerwa jest dla klientów; tutaj tylko pytamy
@@ -107,7 +116,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
     const e: VisitEdit = {
       ...(!locked && old && +start !== +old ? { start } : {}), ...(!locked && room ? { resourceId: room } : {}),
       ...(!locked && service && variant ? { serviceId: service.id, variantId: variant.id } : {}),
-      ...(!priceLocked && cost != null && cost !== oldPrice ? { price: cost } : {}),
+      // a typed price goes with a new massage even when it equals the old one; without it the database takes the price list
+      ...(!priceLocked && cost != null && (cost !== oldPrice || (ownPrice && !!service && !!variant)) ? { price: cost } : {}),
       ...(name.trim() !== (p.name ?? '').trim() ? { forName: name.trim() } : {}), ...(!hasAccount && phone.trim() !== (p.phone ?? '').trim() ? { phone: phone.trim() } : {}),
       ...(note.trim() !== (p.note ?? '').trim() ? { note: note.trim() } : {}),
     };
@@ -151,11 +161,12 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
             {variants.length ? (
               <>
                 <Label>Czas</Label>
-                <View style={as.wrap}>{variants.map((v) => <Pill key={v.id} label={`${variantLabel(v)} · ${formatPrice(priceFor(t, v))}`} selected={variantId === v.id} onPress={() => pickVariant(v.id, priceFor(t, v))} />)}</View>
+                <View style={as.wrap}>{variants.map((v) => <Pill key={v.id} label={`${variantLabel(v)} · ${formatPrice(priceFor(t, v))}`} selected={variantId === v.id} onPress={() => setVariantId(v.id)} />)}</View>
               </>
             ) : null}
             {priceLocked ? <Text style={as.hint}>Cena jest z promocji Zapiecka, zmienia ją właściciel.</Text>
-              : <Field label="Cena tej wizyty (zł)" hint="Z cennika, możesz wpisać inną" value={price} onChangeText={(x) => setPrice(x.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" max={8} />}
+              : <Field label="Cena tej wizyty (zł)" hint="Z cennika, możesz wpisać inną" value={price} onChangeText={(x) => { setOwnPrice(true); setTypedPrice(x.replace(/[^\d.,]/g, '')); }} keyboardType="decimal-pad" max={8} />}
+            {rule ? <Text style={as.hint}>Cena z regułą: {rule.name}</Text> : null}
           </Card>
 
           <Card>

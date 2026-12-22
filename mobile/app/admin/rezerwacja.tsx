@@ -9,6 +9,8 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Steppe
 import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
 import { useAvailability } from '@/src/availability';
 import { useDays } from '@/src/clock';
+import { noShowLine } from '@/src/client-flags';
+import { markNoShow } from '@/src/client-flags-api';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { saunaAdmin } from '@/src/sauna';
@@ -43,6 +45,7 @@ function EditBooking() {
   const [tell, setTell] = useState(true);
   const [reason, setReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [marking, setMarking] = useState(false); // zapis nieobecności
   // masaż i cena (0043): domyślnie bieżący masaż (po nazwie z planu dnia), czas wybierasz sam
   const services = cat.services.filter((s) => s.visible !== false && !s.archived && s.variants.length);
   const [svc, setSvc] = useState<string | null>(services.find((s) => s.name === p.service)?.id ?? null);
@@ -138,6 +141,25 @@ function EditBooking() {
     });
   };
 
+  // No-show (0078): only after the visit has started. Screens open this one only for active, unsettled bookings;
+  // the database checks status, time and settlement again and shows its own message.
+  const started = !!startDate && +startDate <= Date.now();
+  const noShow = () => {
+    if (!p.bookingId) return;
+    // the mark is taken back on the client's card, which a guest without an account does not have
+    const info = hasAccount ? 'Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
+      : 'Ten klient nie ma konta, więc nieobecności nie cofniesz w aplikacji.';
+    confirmAsk('Zaznaczyć nieobecność?', `Rezerwacja zniknie z listy. ${info}`, 'Zaznacz nieobecność', async () => {
+      setBusy(true); setMarking(true);
+      try {
+        const r = await markNoShow(p.bookingId!, true);
+        notify('Zapisano', `Nieobecność zaznaczona.${r.blocked ? ` Klient ma ${noShowLine(r.noShows)} i zablokowane rezerwacje online.` : ''}`);
+        router.back();
+      } catch (e) { notify('Nie udało się', (e as Error).message); }
+      finally { setBusy(false); setMarking(false); }
+    });
+  };
+
   return (
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Zmień rezerwację', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
@@ -184,6 +206,14 @@ function EditBooking() {
             <Field label="Cena tej wizyty (zł)" hint="Po zmianie masażu cena idzie za cennikiem — wpisz własną kwotę, żeby ją nadpisać" value={price}
               onChangeText={setPrice} keyboardType="decimal-pad" max={8} />
             <Btn label={busy ? 'Zapisuję…' : 'Zapisz masaż i cenę'} kind="secondary" onPress={busy ? undefined : saveMassage} disabled={busy} />
+          </Card>
+        ) : null}
+
+        {started ? (
+          <Card>
+            <Label hint={hasAccount ? 'Nieobecność zapisze się w karcie klienta. Klient nie dostanie wiadomości.' : 'Ten klient nie ma konta, więc nieobecność zapisze się tylko przy tej rezerwacji.'}>Klient się nie pojawił?</Label>
+            <Btn label={marking ? 'Zapisuję…' : 'Nieobecność'} kind="secondary" onPress={busy ? undefined : noShow} disabled={busy}
+              accessibilityLabel={marking ? 'Zapisuję nieobecność' : 'Zaznacz nieobecność klienta'} />
           </Card>
         ) : null}
 
