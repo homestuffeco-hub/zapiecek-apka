@@ -83,9 +83,11 @@ function AdminPush() {
         ))}
 
         <Card>
-          <Label hint="Działają same, z życzliwymi gotowymi tekstami">Automaty</Label>
+          <Label hint="Działają same. Treść każdej wiadomości możesz zmienić.">Automaty</Label>
+          <Btn label="Edytuj teksty wiadomości" kind="secondary" onPress={() => router.push('/admin/teksty-automatow')} />
           {AUTOMATIONS.map((a) => {
-            const on = ov?.automations[a.key]?.enabled ?? true;
+            // booking_confirm is the only one that is off by default
+            const on = ov?.automations[a.key]?.enabled ?? a.key !== 'booking_confirm';
             return (
               <View key={a.key} style={{ gap: 6, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
                 <Row right={<AdminSwitch value={on} label={a.label} onChange={(v) => setAuto(a.key, v)} />}>

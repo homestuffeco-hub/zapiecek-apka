@@ -56,6 +56,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Moje przerwy', sub: 'ile czasu potrzebujesz po masażu, także po wybranym zabiegu', to: '/przerwy' },
     { label: 'Moje wolne i limity', sub: 'urlop i dni wolne, własne wyprzedzenie, najwyżej ile wizyt dziennie', to: '/wolne' },
     { label: 'Moi klienci', sub: 'stali klienci i notatki', to: '/moi-klienci' },
+    { label: 'Moje wiadomości do klientów', sub: 'potwierdzenia i przypomnienia', to: '/moje-wiadomosci' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor, tło i Twój link do rezerwacji', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
