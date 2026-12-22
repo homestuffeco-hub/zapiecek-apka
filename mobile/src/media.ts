@@ -9,10 +9,12 @@ import { SUPABASE_URL } from './config';
 export const mediaUrl = (path?: string | null) => (path ? `${SUPABASE_URL}/storage/v1/object/public/media/${path}` : null);
 export const canUpload = () => getMode() === 'live' && !!getSupabase();
 
-// photo = kwadrat (avatar), cover = 16:9 (tło, zdjęcie na Start), logo = szerokie 8:3 (baner logo, 0071)
-type Kind = 'photo' | 'cover' | 'logo';
-const SIZE: Record<Kind, number> = { photo: 600, cover: 1400, logo: 1200 };
-const ASPECT: Record<Kind, [number, number]> = { photo: [1, 1], cover: [16, 9], logo: [8, 3] };
+// photo = square (avatar), cover = 16:9 (background, Start photo), logo = wide 8:3 (logo banner, 0071),
+// gallery = 16:9 (therapist gallery, 0074 — the frame PhotoGallery and PhotoEditor show, so nothing framed in the picker is cut off),
+// document = 3:4 (certificate or diploma photo, 0074). File name prefix = kind.
+type Kind = 'photo' | 'cover' | 'logo' | 'gallery' | 'document';
+const SIZE: Record<Kind, number> = { photo: 600, cover: 1400, logo: 1200, gallery: 1200, document: 1000 };
+const ASPECT: Record<Kind, [number, number]> = { photo: [1, 1], cover: [16, 9], logo: [8, 3], gallery: [16, 9], document: [3, 4] };
 
 // Wybór zdjęcia z galerii (z kadrowaniem), zmniejszenie do rozsądnego rozmiaru i wysyłka.
 // Zwraca ścieżkę pliku albo null, gdy ktoś zrezygnował.
