@@ -4,6 +4,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, BottomBar, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { useCatalog } from '@/src/catalog';
 import {
   clampHoursByDay, dayHoursLabel, loadRentalAdmin, packageSummary, quote, RENTAL_END_MAX, saveRentalAdmin, WEEKDAYS, type DayHours, type RentalPackage, type RentalSettings, type WhiskMode,
 } from '@/src/rental';
@@ -52,6 +53,7 @@ function DayHoursRow({ name, value, hint, openFrom, openTo, first, onChange }: {
 }
 
 function RentalAdmin() {
+  const { saunas } = useCatalog();
   const [s, setS] = useState<RentalSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -117,6 +119,13 @@ function RentalAdmin() {
             <ToggleRow label="Widoczna dla klientów" value={p.visible} onChange={(v) => setPk(i, { visible: v })} />
             <Field label="Nazwa" value={p.name} max={60} onChangeText={(v) => setPk(i, { name: v })} />
             <Field label="Opis" value={p.description} max={300} multiline onChangeText={(v) => setPk(i, { description: v })} />
+            <Label hint={saunas.length ? 'Powiązanie służy opisowi; wynajem i tak blokuje całą strefę saun.' : 'Dodaj sauny w Panel → Zasoby, żeby je tu powiązać.'}>Który zasób?</Label>
+            {saunas.length ? (
+              <View style={as.wrap}>
+                <Pill label="brak" selected={!p.resourceId} onPress={() => setPk(i, { resourceId: null })} />
+                {saunas.map((r) => <Pill key={r.id} label={r.name} selected={p.resourceId === r.id} onPress={() => setPk(i, { resourceId: r.id })} />)}
+              </View>
+            ) : null}
             <Field label="Cena (zł)" value={numText(p.price)} keyboardType="decimal-pad" onChangeText={(v) => setPk(i, { price: parseNum(v) ?? 0 })} />
             <Row right={<Stepper compact label="Godziny" value={p.hours} step={1} min={1} max={12} format={(v) => `${v} h`} onChange={(v) => setPk(i, { hours: v })} />}>
               <Label>Czas wynajmu</Label>

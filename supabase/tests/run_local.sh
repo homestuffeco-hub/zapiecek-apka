@@ -282,6 +282,10 @@ fresh zapiecek_t61 1
 out=$(psql -d zapiecek_t61 -f tests/owners_reports.sql 2>&1)
 echo "owners_reports.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t62 1
+out=$(psql -d zapiecek_t62 -f tests/resources.sql 2>&1)
+echo "resources.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t63 1
 out=$(psql -d zapiecek_t63 -f tests/rules_followups.sql 2>&1)
 echo "rules_followups.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"

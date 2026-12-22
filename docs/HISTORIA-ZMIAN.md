@@ -3,6 +3,34 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 22.12.2026 — Edycja na maxa, partia 10: współwłaściciele z Panelu i raporty z zakresem dat (w kodzie; migracja 0079 jeszcze nie na żywo)
+
+- **Panel → Treści → „Współwłaściciele”** (nowy ekran i kafelek): lista właścicieli z datą ostatniego logowania, przy Tobie znaczek **„Ty”**, przy pozostałych **„Odbierz dostęp”** (z pytaniem). Niżej zaproszenia i ich stan: czeka na pierwsze logowanie przez Google albo Facebooka, albo zablokowane, bo konto założono e-mailem i hasłem (takie konto nie może zostać właścicielem). Zaproszenie można wycofać przyciskiem **„Cofnij zaproszenie”**.
+- **Zaproszenie:** wpisuje się adres e-mail konta Google albo Facebooka, a aplikacja pyta o potwierdzenie. Kto ma już takie konto w aplikacji, zostaje właścicielem od razu. Aplikacja nie wysyła e-maila, więc tej osobie trzeba powiedzieć samemu.
+- **Panel → Klienci → „Raporty”** (nowy ekran i kafelek): zakres Dziś, Ten tydzień, Ten miesiąc, Poprzedni miesiąc albo Własny (najwyżej rok naraz). Karty:
+  - **Utarg na miejscu** (wg daty rozliczenia): suma, za co, sposób płatności i masażyści z paskami; pod spodem liczba nierozliczonych wizyt.
+  - **Utarg po dniach**: przy zakresie dłuższym niż miesiąc 10 najlepszych dni.
+  - **Klienci**: nowi, powracający i rezerwacje bez konta.
+  - **Obłożenie masażystów**: godziny pracy, zajęte i puste, osobno masaże poza grafikiem.
+  - **Promocje**: liczba rezerwacji i utarg.
+  - **Bony i karnety** (wg daty zapłaty i użycia): sprzedane i wykorzystane.
+  - **Wynajmy na wyłączność** (wg terminu wynajmu): liczba i kwota.
+- **Zasady współwłaścicieli:** odebranie dostępu działa od razu. Zawsze zostaje przynajmniej jeden właściciel, a sobie dostępu odebrać nie można. Razem z dostępem znika zaproszenie, więc ta osoba nie wróci do roli przy następnym logowaniu. Kto jest połączony z kartą masażysty, zostaje masażystą.
+- **Zasady raportów:** utarg liczy się w dniu rozliczenia, bony i karnety w dniu zapłaty albo użycia, wynajem w dniu terminu. Nowy klient to ten, którego pierwsza rozliczona wizyta wypada w wybranym okresie. Obłożenie liczy się tylko do tej chwili i według dzisiejszych godzin tygodniowych, także za dawne okresy. Puste godziny obejmują przerwy między masażami.
+- Technicznie: migracja `0079_owners_reports.sql` (same nowe funkcje, bez zmian w tabelach i starszych funkcjach): `admin_owners`, `admin_cancel_owner_invite`, `admin_revoke_owner` (blokada przed równoczesnym odbieraniem, zasada ostatniego właściciela), `admin_report` (używa `revenue_json`, więc sumy są takie same jak w `admin_revenue`); wewnętrzne `first_identity_email`, `report_minutes`, `provider_work_spans`; zapraszanie dalej przez `admin_invite_owner` (0030). Test `supabase/tests/owners_reports.sql` 85 ok, 0 FAIL (bez 0079: 29 FAIL), w `run_local.sh` blok `t61`. Sąsiednie testy bez FAIL: one_login 23, review_fixes 29, accounts 21, login_takeover 18, password_signup 13, therapist_wallets 32, loyalty 94, promotions 48, client_flags 133, price_rules 122, automation_texts 98, owner_tools 30; app_api 63 ok i 1 znany FAIL („duplikat nazwy odrzucony”). Aplikacja: `src/owners.ts` (test `tests/owners.test.mjs` 13 OK), `src/reports.ts` i `src/reports-api.ts` (test `tests/reports.test.mjs` 19 OK), `src/panel-layout.ts`, ekrany `admin/wlasciciele.tsx` i `admin/raporty.tsx` (nowe), `tests/prelaunch.cjs`. Bramka szybka PASS, pełna uruchomiona przed commitem.
+- Przeklikane w trybie przykładowym jako właściciel, przy szerokości 412 px: oba kafelki, zaproszenie (zły adres, nowy adres, ten sam drugi raz, ktoś, kto już jest właścicielem), cofnięcie zaproszenia, odebranie dostępu, wszystkie zakresy dat i błędne daty. Ekranów nie sprawdzano jeszcze razem z prawdziwą bazą.
+- Partia 10 powstała na agentach Opus, tak jak 7–9. Wersja sprzed przeglądu trafiła do `main` jako „fable” (`b5bf408`), a poprawki po przeglądzie jako drugi „fable” (`f367f96`), oba przez commit w GitHub Desktop; commit partii 10 dodaje dokumenty.
+- Do zrobienia: 0079 w następnym wydaniu, po kolei po 0071–0078, po `select public.backup_tick()` i przed OTA. Potrzebna osobna zgoda budującego na 0077–0079, bo dzisiejsza obejmowała 0071–0076. Na telefonie sprawdzić: zaproszenie prawdziwego konta Google, odebranie dostępu, przewijanie raportu, długie zakresy dat.
+- Znane drobiazgi:
+  - Wykorzystane bony obejmują też bony-nagrody z karty wizyt, a sprzedane nie. Ekran tego nie tłumaczy.
+  - Ukryty albo nieaktywny masażysta, który ma wpisane godziny tygodniowe, jest w obłożeniu z wynikiem 0 %.
+  - Wynajem rozliczony także przez „Rozlicz” jest i w utargu („Inne”), i w wynajmach, więc tych dwóch kwot nie należy dodawać.
+  - Zajętość z kalendarza Google zmniejsza godziny pracy w obłożeniu.
+  - Gdy właściciel w tej samej chwili odbiera dostęp jedynemu drugiemu właścicielowi i usuwa własne konto, może nie zostać żaden właściciel. Bardzo mało prawdopodobne, do naprawienia przez connector.
+  - Data, której nie ma (np. 31.02.2026), daje podpowiedź o zapisie daty zamiast informacji, że takiego dnia nie ma.
+  - W trybie przykładowym promocje, bony, karnety, wynajmy i liczba nierozliczonych wizyt są takie same w każdym zakresie, który nie jest w przyszłości.
+  - Test SQL nie obejmuje kilku rzadkich przypadków (np. różny e-mail w profilu i w logowaniu, rozliczenie o 23:30, granica roku). Przegląd sprawdził te trzy osobno i wyniki były dobre.
+
 ## 22.12.2026 — Na żywo: migracje 0071–0076 i aktualizacja na telefony (partie 2–7 „edycji na maxa” i uwagi Pawła nr 39–42)
 
 - Za zgodą budującego wgrane na żywą bazę migracje 0071–0076 (0075 i 0076 w dwóch częściach, bo łącznik zerwał jedną próbę; ta próba nic nie zmieniła) i o 16:48 wysłana aktualizacja na kanał `preview` (wersja 1.1.0, commit `a4f58e6`).
@@ -12,7 +40,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - Grupa OTA: 00c47897-e7f3-42d9-96b3-8e19475fc950; poprzednia (do wycofania): 772b11d5-cabc-4964-b601-3bf5bb7e3d9b. Awaria = aplikacja nie otwiera się albo klient nie może zarezerwować masażu lub wysłać prośby o wynajem → `npx eas-cli@latest update:rollback 00c47897-e7f3-42d9-96b3-8e19475fc950`. Baza działa też ze starszą aplikacją.
 - Do sprawdzenia na telefonie: zamknąć aplikację całkiem i otworzyć (najwyżej 2 razy), na dole Konta „Wersja 1.1.0 · aktualizacja 22.12.2026”; Panel → Godziny pracy sauny → dowolny dzień → własne godziny; Konto → Moje wizyty → „Usuń” przy odwołanym wynajmie; Wynajem → godziny danego dnia.
 - **Nie są na żywo:** 0077 (ceny wg dnia, partia 8) i 0078 (klienci, partia 9). Są w `main`, więc przed następną aktualizacją z `main` trzeba je najpierw wgrać, za osobną zgodą.
-- **Poprawka po przeglądzie, jeszcze nie na żywo (migracja 0080):** poszerzenie godzin zwykłego tygodnia mogło nałożyć dzień z zapisanymi gośćmi na potwierdzony wynajem na wyłączność. Przy zmianie jednego dnia baza tego pilnowała, przy zapisie tygodnia nie. Teraz odmawia i podaje dzień oraz godziny wynajmu. Nie wymaga aktualizacji na telefonach. 22.12 na żywo żaden przyszły dzień nie miał gości, więc nic się nie nałożyło. Test `sauna_hours.sql` 79 ok (bez 0080: 3 × FAIL).
+- **Poprawka po przeglądzie, na żywo od 22.12, 17:05 (migracja 0080, za zgodą budującego):** poszerzenie godzin zwykłego tygodnia mogło nałożyć dzień z zapisanymi gośćmi na potwierdzony wynajem na wyłączność. Przy zmianie jednego dnia baza tego pilnowała, przy zapisie tygodnia nie. Teraz odmawia i podaje dzień oraz godziny wynajmu. Nie wymaga aktualizacji na telefonach. Przed wgraniem żaden przyszły dzień nie miał gości, więc nic się nie nałożyło. Test `sauna_hours.sql` 79 ok (bez 0080: 3 × FAIL). Kontrola na żywo: treść funkcji i uprawnienia takie same jak w testach, te same rodzaje uwag Security Advisor; próba w wycofanej transakcji (z gośćmi i wynajmem 13:00–16:00 poszerzony piątek odrzucony, bez gości, przy niezmienionym tygodniu i po ustawieniu własnych godzin dnia przyjęty), po niej dni, godziny i rezerwacje bez zmian. Wgrana przed 0077–0079, które dalej czekają na osobną zgodę.
 
 ## 22.12.2026 — Edycja na maxa, partia 9: klienci u właściciela — lista, notatki, etykiety, nieobecności, blokada, eksport CSV (w kodzie; migracja 0078 jeszcze nie na żywo)
 

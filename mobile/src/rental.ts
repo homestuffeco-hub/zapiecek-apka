@@ -12,6 +12,7 @@ export type RentalPackage = {
   key: string; name: string; description: string; visible: boolean; price: number; hours: number;
   includedPeople: number | null; extraPerson: number; freeEvery: number | null; maxPeople: number | null;
   whisks: WhiskMode; whiskSetPrice: number; whiskSetCount: number; whiskExtra: number; fullPeople: number | null; fullHours: number | null;
+  resourceId?: string | null; // 0081: linked sauna / jacuzzi (informational); null = none, no key = the database keeps the stored link
 };
 /** Najpóźniejszy koniec godzin wynajmu w Panelu (minuty od północy): 24:00, czyli do północy. */
 export const RENTAL_END_MAX = 24 * 60;
@@ -226,6 +227,7 @@ export const parsePackage = (r: Raw): RentalPackage => ({
   price: n(r.price, 0), hours: n(r.hours, 3), includedPeople: nn(r.includedPeople), extraPerson: n(r.extraPerson, 0), freeEvery: nn(r.freeEvery),
   maxPeople: nn(r.maxPeople), whisks: r.whisks === 'free' || r.whisks === 'paid' ? r.whisks : 'none', whiskSetPrice: n(r.whiskSetPrice, 0),
   whiskSetCount: n(r.whiskSetCount, 2), whiskExtra: n(r.whiskExtra, 0), fullPeople: nn(r.fullPeople), fullHours: nn(r.fullHours),
+  ...(r.resourceId === undefined ? {} : { resourceId: r.resourceId ? String(r.resourceId) : null }),
 });
 // hoursByDay z bazy — ostrożnie: tylko klucze '1'..'7', wartość null albo dwie godziny „HH:MM” (od przed do); reszta pominięta = godziny ogólne.
 const parseHoursByDay = (v: unknown): Record<string, DayHours> => {

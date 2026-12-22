@@ -48,4 +48,10 @@ await assert.rejects(setTherapistPrice('t-ania', v60.id, true, -1), /od 0 do 500
   assert.equal(M.serviceText(shared, { ...ann, texts: { 's-relaks': { short: 'Moje', description: '' } } }).short, 'Moje'); assert.equal(M.serviceText(shared, { ...ann, texts: { 's-relaks': { short: 'Moje', description: '' } } }).description, shared.description);
   assert.deepEqual(validateService({ id: 'x', providerId: 't-siergiej', categoryId: null, name: 'Masaż miodem', short: '', description: '', variants: [{ id: 'v', minutes: 60, price: 1 }] }), []);
   ok('20 własny masaż, czas i opis: tylko u autora, ta sama nazwa u kogoś innego dozwolona');
+  // saunas (0081)
+  assert.deepEqual(getCatalog().saunas.map((s) => s.name), ['Sauna sucha']);
+  assert.deepEqual(M.parseSaunas(undefined), []); assert.deepEqual(M.parseSaunas({}), []);
+  assert.deepEqual(M.parseSaunas([{ id: 'b', name: 'Mokra', kind: 'sauna', capacity: '6' }, null, { id: 'x', name: 'Gabinet', kind: 'massage_room' }, { id: 'a', name: 'Balia', kind: 'other', capacity: 4 }]),
+    [{ id: 'b', name: 'Mokra', kind: 'sauna', capacity: 6 }, { id: 'a', name: 'Balia', kind: 'other', capacity: 4 }]);
+  ok('21 sauny w katalogu: kolejność z bazy, starsza baza = pusta lista');
 }
