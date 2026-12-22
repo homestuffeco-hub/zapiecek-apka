@@ -58,6 +58,7 @@ function TherapistPanel({ name }: { name: string }) {
     { label: 'Moi klienci', sub: 'stali klienci i notatki', to: '/moi-klienci' },
     { label: 'Mój profil', sub: 'zdjęcie, opis, kolor, tło i Twój link do rezerwacji', to: '/profil' },
     { label: 'Moje masaże i ceny', sub: 'dodaj swój masaż, opis, czas i cenę', to: '/cennik' },
+    { label: 'Moje ceny wg dnia', sub: 'weekend drożej, dni taniej', to: '/ceny-dni' },
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },

@@ -135,6 +135,7 @@ function AdminTherapistEdit() {
             <Label hint="Zdjęcie, zdjęcie w tle, opis „o mnie” i kolor. Masażysta z kontem zmienia to sam w swoim panelu.">Profil dla klientów</Label>
             <Btn label="Otwórz profil" kind="secondary" onPress={() => router.push({ pathname: '/profil', params: { id: t.id } })} />
             <Btn label="Masaże i ceny tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/cennik', params: { id: t.id } })} />
+            <Btn label="Ceny wg dnia" kind="secondary" accessibilityLabel={`Ceny wg dnia: ${t.name}`} onPress={() => router.push({ pathname: '/ceny-dni', params: { id: t.id } })} />
             <Btn label="Przerwy tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/przerwy', params: { id: t.id } })} />
             <Btn label="Wolne i limity tej osoby" kind="secondary" accessibilityLabel={`Wolne i limity: ${t.name}`} onPress={() => router.push({ pathname: '/wolne', params: { id: t.id } })} />
             <Btn label="Klienci i notatki" kind="secondary" accessibilityLabel={`Klienci i notatki: ${t.name}`} onPress={() => router.push({ pathname: '/moi-klienci', params: { id: t.id } })} />

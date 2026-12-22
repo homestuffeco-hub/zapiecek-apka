@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
-import { formatPrice, isBookable, offersVariant, priceFor, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { formatPrice, hasRulesFor, isBookable, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { closureOn, useClosures } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
@@ -12,6 +12,7 @@ import { cancelText } from '@/src/massage-rules';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
+import { pickRule, plZl } from '@/src/price-rules';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
@@ -21,6 +22,18 @@ import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { Button, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
+// An hour to pick, with the price when it depends on the day or hour (0077). Looks like Chip; a bit narrower with a price,
+// so that three fit in a row, and with its own label for the screen reader.
+function HourChip({ time, price, selected, onPress }: { time: string; price: number | null; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={price == null ? `Godzina ${time}` : `Godzina ${time}, cena ${plZl(price)}`} onPress={onPress}
+      style={{ minHeight: 48, justifyContent: 'center' }}>
+      <View style={[st.chip, price != null && { paddingHorizontal: 10 }, selected && { backgroundColor: C.accent, borderColor: C.accent }]}>
+        <Text style={[st.chipText, selected && { color: C.onAccent }]}>{price == null ? time : `${time} · ${plZl(price)}`}</Text>
+      </View>
+    </Pressable>
+  );
+}
 
 export default function MassageScreen() {
   const DAYS = useDays(14);
@@ -86,6 +99,13 @@ export default function MassageScreen() {
   const slot = slots.find((s) => s.time === time) ?? null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId)! : null;
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId)! : null;
+  // price rules (0077): hours carry a price only on a day when some rule really applies; „Dowolna osoba” = the price of the person free at that hour
+  const priced = !!service && !!variant && pricedBy.some((t) => hasRulesFor(service, cat.priceRules, t.id))
+    && slots.some((s) => pickRule(cat.priceRules, { providerId: s.therapistId, serviceId: service.id, variantId: variant.id }, s.start) !== null);
+  // the lengths show the usual price; when a rule falls within the days on the list, a note says that the price may differ
+  const firstDay = isoDate(DAYS[0].date), lastDay = isoDate(DAYS[DAYS.length - 1].date);
+  const rulesNow = cat.priceRules.filter((r) => (!r.startsOn || r.startsOn <= lastDay) && (!r.endsOn || r.endsOn >= firstDay));
+  const priceVaries = !!service && doers.some((t) => (who === 'any' || t.id === who) && hasRulesFor(service, rulesNow, t.id));
   // karnet u masażysty (0027) liczy się tylko u tej osoby: wybrana godzina → jej masażysta, inaczej wybrana osoba
   const passTherapist = slot?.therapistId ?? (who !== 'any' ? who : null);
   const pass = useBestPass(service && variant ? { serviceId: service.id, variantId: variant.id, entries: 1, day: isoDate(day.date), therapistId: passTherapist } : null);
@@ -168,6 +188,7 @@ export default function MassageScreen() {
               ))}
             </View>
           ) : <Text style={st.body}>{variantLabel(variant)} · {priceText(pricedBy, variant)}</Text>}
+          {priceVaries ? <Text style={st.muted}>To zwykła cena. W niektóre dni lub godziny może być inna — zobaczysz ją przy wyborze godziny.</Text> : null}
         </View>
 
         {langs.length ? (
@@ -214,7 +235,8 @@ export default function MassageScreen() {
         <SectionTitle>4. Godzina</SectionTitle>
         {dayClosure ? <ClosureBanner closure={dayClosure} /> : slots.length ? (
           <View style={st.wrap}>
-            {slots.map((s) => <Chip key={s.time} label={s.time} selected={s.time === time} onPress={() => setTime(s.time)} />)}
+            {slots.map((s) => <HourChip key={s.time} time={s.time} price={priced ? priceForAt(staff.find((t) => t.id === s.therapistId), service, variant, s.start, cat.priceRules) : null}
+              selected={s.time === time} onPress={() => setTime(s.time)} />)}
           </View>
         ) : (
           <View style={st.card}>
@@ -259,7 +281,7 @@ export default function MassageScreen() {
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceFor(therapist, variant))}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceForAt(therapist, service, variant, slot.start, cat.priceRules))}</Text>
           </View>
         ) : null}
 
