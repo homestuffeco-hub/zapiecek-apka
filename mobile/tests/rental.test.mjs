@@ -127,9 +127,14 @@ const week = (h) => Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((
   assert.ok(!('resourceId' in r.parsePackage(raw)));
   ok('31 pozycja cennika pamięta powiązany zasób');
   const a = await r.loadRentalAdmin(), total = r.quote(a, ['dry'], 11, 0).total;
-  const saved = await r.saveRentalAdmin({ ...a, packages: a.packages.map((p) => (p.key === 'dry' ? { ...p, resourceId: 'abc' } : p)) });
-  assert.equal(saved.packages.find((p) => p.key === 'dry').resourceId, 'abc'); assert.equal(r.quote(saved, ['dry'], 11, 0).total, total);
-  ok('32 powiązanie zostaje po zapisie i nie zmienia ceny');
+  const link = async (resourceId) => { // undefined = no key
+    const s = await r.saveRentalAdmin({ ...a, packages: a.packages.map(({ resourceId: _, ...p }) => (p.key === 'dry' && resourceId !== undefined ? { ...p, resourceId } : p)) });
+    assert.equal(r.quote(s, ['dry'], 11, 0).total, total);
+    return s.packages.find((p) => p.key === 'dry').resourceId;
+  };
+  assert.equal(await link('sauna-sucha'), 'sauna-sucha'); assert.equal(await link(undefined), 'sauna-sucha'); assert.equal(await link(null), null);
+  await assert.rejects(link('abc'), { message: 'Wybierz saunę albo jacuzzi z listy zasobów.' });
+  ok('32 powiązanie jak w bazie: brak klucza zostawia, null czyści, nieznany zasób odrzucony; cena bez zmian');
 }
 // godziny wynajmu na dni tygodnia (0073): klucz '1'..'7' = ISO, brak = ogólne, null = bez wynajmu
 {

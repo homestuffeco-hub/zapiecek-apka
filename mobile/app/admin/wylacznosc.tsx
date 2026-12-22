@@ -119,7 +119,8 @@ function RentalAdmin() {
             <ToggleRow label="Widoczna dla klientów" value={p.visible} onChange={(v) => setPk(i, { visible: v })} />
             <Field label="Nazwa" value={p.name} max={60} onChangeText={(v) => setPk(i, { name: v })} />
             <Field label="Opis" value={p.description} max={300} multiline onChangeText={(v) => setPk(i, { description: v })} />
-            <Label hint={saunas.length ? 'Powiązanie służy opisowi; wynajem i tak blokuje całą strefę saun.' : 'Dodaj sauny w Panel → Zasoby, żeby je tu powiązać.'}>Który zasób?</Label>
+            <Label hint={saunas.length ? 'Powiązanie służy opisowi; wynajem i tak blokuje całą strefę saun.'
+              : p.resourceId ? 'Lista zasobów jeszcze się nie wczytała. Zapisane powiązanie zostaje.' : 'Dodaj sauny w Panel → Zasoby, żeby je tu powiązać.'}>Który zasób?</Label>
             {saunas.length ? (
               <View style={as.wrap}>
                 <Pill label="brak" selected={!p.resourceId} onPress={() => setPk(i, { resourceId: null })} />

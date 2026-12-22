@@ -23,6 +23,32 @@ Błędy z przeglądu 22.12. Większość widać dopiero, gdy właściciel zmieni
 - Do zrobienia: połączyć gałąź `poprawki-0083` z `main`, wgrać 0077–0079, 0081 i 0083 po zgodzie i po świeżej kopii bazy, potem OTA. Na telefonie sprawdzić: Masaż z wyłączoną „Dowolną osobą” i komunikat po zamknięciu dnia tygodnia.
 - Znane: podgląd wynajmu przy edycji w Panelu i godziny wizyt w Koncie dalej liczą się w strefie telefonu (w Polsce bez różnicy).
 
+## 22.12.2026 — Edycja na maxa, partia 11: zasoby — gabinety, sauny i jacuzzi w Panelu (w kodzie; migracja 0081 jeszcze nie na żywo)
+
+- **Panel → Oferta i ceny → „Zasoby”** (nowy ekran i kafelek), dwie listy:
+  - **Gabinety masażu:** dodawanie, nazwa, pojemność, czas sprzątania, kolejność strzałkami ↑↓, **„Ukryj”** i **„Przywróć”**. Przy gabinecie widać liczbę przyszłych wizyt. Nowy gabinet od razu jest zablokowany w terminach już przyjętych wynajmów całego obiektu.
+  - **Sauny i inne** (np. jacuzzi, balia): dodawanie, nazwa, pojemność, kolejność, ukrywanie i przywracanie. Widać, z którym pakietem wynajmu są powiązane.
+- **Panel → Sauna na wyłączność:** w każdym pakiecie jest wybór **„Który zasób?”**. Powiązanie służy opisowi. Wynajem dalej blokuje całą strefę saun, a cena i liczba osób dalej wynikają z pakietu.
+- **Klient:** widzi nowe nazwy gabinetów w rezerwacji i w planie. Kolejność gabinetów jest taka jak w Panelu. Katalog zwraca też listę saun; na ekranie Wynajem nic się na razie nie zmienia. Domyślny podpis pod przyciskiem masażu nie mówi już „2 gabinety”, bo ich liczba może się zmienić.
+- **Zasady:** nie da się ukryć gabinetu z przyszłymi wizytami, najpierw trzeba je przenieść albo odwołać. Zawsze zostaje przynajmniej jeden gabinet. Całego obiektu i strefy saun nie da się ukryć. Ukrycie sauny odpina ją od pakietu, a przywrócenie nie przywraca powiązania. Limit osób na wieczór w saunie dalej ustawia się w „Godziny pracy sauny”. Czas sprzątania dotyczy tylko gabinetów.
+- Migracja nie dodaje żadnych saun ani jacuzzi. Właściciel dopisuje je sam w Panelu.
+- Technicznie: migracja `0081_resources.sql`: kolumna `resources.sort`; funkcje właściciela `admin_resources`, `admin_save_resource`, `admin_move_resource`, `admin_archive_resource`; nowe wersje `admin_save_rental_settings` (pole `resourceId` w pakiecie) i `app_catalog` (gabinety wg `sort`, nowy klucz `saunas`); wewnętrzne `resource_renumber`, `resource_number`, `resource_name_taken`. Test `supabase/tests/resources.sql` 102 ok, 0 FAIL (bez 0081: 50 FAIL), w `run_local.sh` blok `t62` (sam blok nie był jeszcze uruchamiany). Sąsiednie testy bez FAIL: closures 90, massage_breaks 52, private_sauna 47, rental_options 41, rental_owner_add 37, sauna_hours 79, booking_rules 43, price_rules 122, therapist_stage2 60, owners_reports 85, client_flags 133; app_api 63 ok i 1 znany FAIL („duplikat nazwy odrzucony”); `rezerwacje.sql` daje ten sam wynik z 0081 i bez niej. Aplikacja: `src/resources.ts` (test `tests/resources.test.mjs` 18 OK), `src/rental.ts` (`tests/rental.test.mjs` 32 OK), `src/catalog.ts` (`tests/catalog.test.mjs` 22 OK), `src/panel-layout.ts`, `src/app-config.ts`, ekrany `admin/zasoby.tsx` (nowy), `admin/wylacznosc.tsx`, `(tabs)/panel.tsx`, `tests/prelaunch.cjs`. Bramka szybka PASS, pełna uruchomiona przed commitem.
+- Przeklikane w trybie przykładowym jako właściciel, przy szerokości 412 px: kafelek, dodanie gabinetu, sauny i jacuzzi, zmiana nazwy, kolejność, ukrycie i przywrócenie, odmowa ukrycia gabinetu z wizytą, błędne nazwy i liczby, pytanie „Porzucić zmiany?”, powiązanie pakietu z sauną i jego odpięcie po ukryciu, nazwa gabinetu w podsumowaniu masażu (bez wysyłania rezerwacji). Odmowy ukrycia ostatniego gabinetu nie da się tam wywołać, pilnują jej testy. Ekranów nie sprawdzano jeszcze razem z prawdziwą bazą.
+- Partia 11 powstała na agentach Opus, tak jak 7–10. Wersja sprzed poprawek po przeglądzie trafiła do `main` jako „fable” (`6043e54`); commit partii 11 dodaje poprawki i dokumenty.
+- Do zrobienia: 0081 w następnym wydaniu, za zgodą budującego, po kolei po 0077–0079, po `select public.backup_tick()` i przed OTA (0080 jest już na żywo). Na telefonie sprawdzić: dodanie gabinetu i czy widać go w Masażu, ukrycie i przywrócenie, powiązanie pakietu, długie nazwy na osi gabinetów w Panelu.
+- Znane drobiazgi:
+  - Wizyta wpisana przez właściciela bez masażysty nie liczy się do „przyszłych wizyt” gabinetu, więc taki gabinet da się ukryć. Przegląd nie znalazł w aplikacji miejsca, które tak zapisuje wizytę.
+  - Rezerwacja zrobiona dokładnie w chwili ukrywania gabinetu może jeszcze do niego trafić. Bardzo mało prawdopodobne.
+  - Kolejność saun i „innych” w katalogu dla klienta i w wyborze „Który zasób?” może różnić się od listy w „Zasobach”, bo numeracja jest osobna dla każdego rodzaju. Z tego samego powodu strzałki przesuwają tylko w obrębie rodzaju.
+  - Wizyta dodawana przez masażystę (`therapist_add_visit`) dostaje wolny gabinet wg nazwy, a nie wg kolejności z Panelu.
+  - Komunikat „są jeszcze 1 wizyt” ma złą odmianę (także przy 2–4).
+  - Znaczek „Ukryty” jest w rodzaju męskim także przy saunach.
+  - Długie nazwy gabinetów na osi w Panelu są ucinane do dwóch linii, więc dwie podobne nazwy mogą wyglądać tak samo.
+  - Gdy cennik wynajmu się nie wczyta, „Zasoby” pokazują skróty pakietów zamiast ich nazw.
+  - Jeśli właściciel ma zapisany własny podpis pod przyciskiem masażu, klient dalej widzi ten zapisany. Nie sprawdzono, czy taki jest na żywej bazie.
+  - Baza nie sprawdza, czy nazwa zasobu jest zwykłym tekstem. Z ekranu aplikacji nie da się wysłać niczego innego.
+  - Test SQL nie obejmuje kilku przypadków (np. odpięcie kilku pakietów naraz, kolejność saun, zmiany w tej samej chwili). Część z nich przegląd sprawdził osobno; kolejności saun nie.
+
 ## 22.12.2026 — Edycja na maxa, partia 10: współwłaściciele z Panelu i raporty z zakresem dat (w kodzie; migracja 0079 jeszcze nie na żywo)
 
 - **Panel → Treści → „Współwłaściciele”** (nowy ekran i kafelek): lista właścicieli z datą ostatniego logowania, przy Tobie znaczek **„Ty”**, przy pozostałych **„Odbierz dostęp”** (z pytaniem). Niżej zaproszenia i ich stan: czeka na pierwsze logowanie przez Google albo Facebooka, albo zablokowane, bo konto założono e-mailem i hasłem (takie konto nie może zostać właścicielem). Zaproszenie można wycofać przyciskiem **„Cofnij zaproszenie”**.
