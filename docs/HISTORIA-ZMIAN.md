@@ -1,14 +1,30 @@
 # Historia zmian aplikacji Sauna Zapiecek
 
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
-Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
+Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
+
+## 23.12.2026, wieczór — Krótka instrukcja dla Claude (`CLAUDE.md`)
+
+- **Po co:** instrukcja miała 81 tysięcy znaków. Tak długi tekst gorzej działa, a najważniejsze zasady były dopiero na jego końcu.
+- **Teraz ma niecałe 9 tysięcy znaków.** Na górze są zasady, których nie wolno łamać, potem sposób pracy, układ kodu, decyzje i adresy.
+- **Nic nie zginęło:** cały stary tekst jest słowo w słowo w `docs/24-szczegoly-techniczne.md`, ze spisem, czego gdzie szukać.
+- **Poprawione, bo było nieaktualne albo sprzeczne:** zmiany w żywej bazie tylko po zgodzie budującego (stary tekst mówił „rób sam”), opisy zapisów kodu po polsku, stan płatności online i logowania, kody SMS tylko z telefonu Pawła.
+- **W aplikacji, w bazie i na stronie nic się nie zmieniło.**
+
+## 23.12.2026, 21:30 — Nowy regulamin i cennik na żywo, klienci zawiadomieni
+
+- **Strona www opublikowana** (commit 78e916f): nowy regulamin, zasady bonów i karnetów, polityka prywatności, cookies, usuwanie danych, reklamacje i cennik. Wszystkie 12 podstron porównane na żywo z repo, zgodne. Cennik wczytuje ceny z bazy.
+- **Dzień wcześniej niż w planie, na polecenie budującego.** Dokumenty mają datę 24.12.2026 i tak zostaje: osób z kontem nowe zasady dotyczą od 7.01.2027, więc mają na zapoznanie 15 dni zamiast 14.
+- **Aktualności w aplikacji:** jeden wpis „Nowy regulamin Sauny Zapiecek od 7 stycznia 2027”, krótsza wersja. Bez powiadomienia na telefon.
+- **E-mail** z saunazapiecek@gmail.com do 6 osób z kontem, adresy w ukrytej kopii.
+- **Do zrobienia przed 7.01.2027:** wgrać 0088 (zasada 3 godzin w aplikacji). Stary tekst przy bonach („Bonu nie można wymienić na gotówkę”) poprawia dopiero 0087. Bon „Rytuał Zapiecek” na wyłączoną usługę i opisy bonów z „wieczorami w saunie” czekają na Pawła.
 
 ## 23.12.2026, wieczór — Płatności online: Przelewy24 jako drugi operator (w kodzie; nic nie jest na żywo)
 
 - **Przelewy24 obok PayU.** Klient przy bonie i karnecie wybiera BLIK, Google Pay, kartę albo inny sposób. Gdy właściciel włączy obu operatorów, klient wybiera też, przez kogo płaci. BLIK jest pierwszy na liście.
 - **Panel → Płatności online:** każdy operator ma osobny przełącznik (Wyłączone, Tylko dla mnie, Dla wszystkich) i osobny stan połączenia. Stan poczty jest w osobnej karcie. Awaria jednego operatora nie zasłania już drugiego.
 - **Bon uruchamia się dopiero, gdy nasz serwer sprawdzi wpłatę w Przelewy24 i ją zatwierdzi.** Rozpoczętej płatności nie da się tam zamknąć, więc przed drugą próbą serwer pyta, czy pierwsza nie jest opłacona. Gdyby klient zapłacił dwa razy, druga wpłata trafia do „Do wyjaśnienia” z przyciskiem zwrotu.
-- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, cookies, usuwanie danych) wymieniają od razu obu operatorów, żeby nie zawiadamiać klientów drugi raz, gdy Przelewy24 ruszą. Dalej czekają na zgodę na publikację.
+- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, cookies, usuwanie danych) wymieniają od razu obu operatorów, żeby nie zawiadamiać klientów drugi raz, gdy Przelewy24 ruszą.
 - **Migracja 0091** (tylko w kodzie): ustawienie `p24`, wyłączone na start. Wgrywana po 0087 i po poprawkach z audytu 0088–0090.
 - **Przegląd przed zapisaniem:** poprawione wszystkie potwierdzone uwagi. Najważniejsze dwie: spóźniona wpłata, której zapis akurat się nie udał (serwer pyta teraz o nią jeszcze 3 dni), i zwrot, o którym operator zamilkł (po 3 dniach właściciel może go zamknąć sam). Zmieniony też tekst, który mógł namówić klienta do drugiej zapłaty.
 - **Sprawdzone:** baza 3202 sprawdzenia bez nowych błędów (ten sam jeden znany FAIL w app_api.sql), funkcja serwerowa 61, płatności w aplikacji 28, szybka bramka PASS, odnośniki na stronie działają, Panel i zakup przeklikane w przeglądarce.
