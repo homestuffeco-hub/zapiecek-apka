@@ -23,6 +23,9 @@ select id as g2 from resources where name = 'Gabinet 2' \gset
 select id as venue from resources where kind = 'venue' \gset
 select zone_id as zone from sauna_config() \gset
 select s.id as sv from services s where s.category = 'masaz' and s.active and s.provider_id is null order by s.sort limit 1 \gset
+-- od 0090 czasu z oferty bonu albo karnetu nie da się skasować, więc najpierw znikają oferty z danych startowych
+delete from voucher_offers where service_id = :'sv';
+delete from pass_offers where service_id = :'sv';
 delete from service_variants v where v.service_id = :'sv' and not exists (select 1 from booking_items i where i.variant_id = v.id);
 insert into service_variants (service_id, duration_minutes, price, sort) values (:'sv', 60, 150, 0) returning id as v60 \gset
 -- wizyta sprzed 2 dni w Gabinecie 1 (historia)

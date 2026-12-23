@@ -84,8 +84,8 @@ select pg_temp.check((select concat_ws('|', contact_name, phone, email, message,
 \ir _helpers.sql
 set role anon;
 set "request.headers" = '{"cf-connecting-ip": "203.0.113.9"}';
-select pg_temp.check(bool_and(register_with_password('{"email": "ola@example.com", "password": "abcdefgh1", "name": "Ktoś Obcy"}') = 'exists'), 'zajęty adres: odpowiedź „exists”') from generate_series(1, 5);
-select pg_temp.expect_error($q$select register_with_password('{"email": "ola@example.com", "password": "abcdefgh1", "name": "Ktoś Obcy"}')$q$, 'Za dużo nowych kont', 'szósta próba zatrzymana');
+select pg_temp.check(bool_and(register_with_password('{"email": "ola@example.com", "password": "abcdefgh1", "name": "Ktoś Obcy"}') = 'exists'), 'zajęty adres: odpowiedź „exists”') from generate_series(1, 20);
+select pg_temp.expect_error($q$select register_with_password('{"email": "ola@example.com", "password": "abcdefgh1", "name": "Ktoś Obcy"}')$q$, 'Za dużo nowych kont', 'dwudziesta pierwsza próba zatrzymana');
 set "request.headers" = '{"cf-connecting-ip": "203.0.113.10"}';
 select pg_temp.check(register_with_password('{"email": "nowy@example.com", "password": "abcdefgh1", "name": "Nowa Osoba"}') = 'ok', 'nowe konto z innego adresu działa');
 

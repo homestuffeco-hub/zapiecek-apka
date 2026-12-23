@@ -25,6 +25,9 @@ update profiles set phone = '511222333' where id = :'DAREK';
 update profiles set created_at = now() - interval '200 days' where id in (:'OLA', :'EWA', :'IZA');
 select (now() at time zone 'Europe/Warsaw')::date as today, (now() at time zone 'Europe/Warsaw')::date + 1 as d1 \gset
 select s.id as sv from services s where s.category = 'masaz' and s.active and s.provider_id is null order by s.sort limit 1 \gset
+-- od 0090 czasu z oferty bonu albo karnetu nie da się skasować, więc najpierw znikają oferty z danych startowych
+delete from voucher_offers where service_id = :'sv';
+delete from pass_offers where service_id = :'sv';
 delete from service_variants v where v.service_id = :'sv' and not exists (select 1 from booking_items i where i.variant_id = v.id);
 insert into service_variants (service_id, duration_minutes, price, sort) values (:'sv', 60, 150, 0) returning id as v60 \gset
 select (array_agg(id order by name))[1] as room1, (array_agg(id order by name))[2] as room2 from resources where kind = 'massage_room' \gset

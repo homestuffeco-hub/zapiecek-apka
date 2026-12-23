@@ -50,6 +50,9 @@ select pg_temp.check(not exists (select 1 from auth.webauthn_credentials where u
 select pg_temp.check(not exists (select 1 from push_tokens where user_id = :'ofiara'), 'telefon obcej osoby nie dostaje powiadomień');
 select pg_temp.check((select count(*) from auth.identities where user_id = :'ofiara' and provider = 'google') = 1, 'logowanie przez Google zostaje');
 select pg_temp.check(admin_link_therapist_account(md5('zapiecek:t-darek')::uuid, 'Masazysta@example.com') = 'linked', 'po wejściu przez Google masażystę można połączyć');
+-- 0089: Google obcej osoby, dopięte wcześniej do tego samego konta, otwierałoby je dalej
+select pg_temp.check((select array_agg(provider_id order by provider_id) from auth.identities where user_id = :'masaz' and provider <> 'email') = array['g-2']
+  and (select count(*) from auth.identities where user_id = :'masaz' and provider = 'email') = 1, 'Google obcej osoby (inny adres) odpięte, prawdziwe zostaje');
 update auth.users set last_sign_in_at = now() where id = :'szef';
 select pg_temp.check((select role from profiles where id = :'szef') = 'client', 'konto zajęte wcześniej hasłem dalej nie zostaje właścicielem');
 
@@ -58,11 +61,26 @@ select pg_temp.check((select encrypted_password is not null from auth.users wher
   and (select count(*) from auth.sessions where user_id = :'zwykla') = 1 and exists (select 1 from push_tokens where user_id = :'zwykla'),
   'zwykłe konto z hasłem bez zmian');
 -- po potwierdzeniu przez Google właściciel konta ustawia własne hasło, potem dołącza Facebooka: hasło zostaje
+insert into push_tokens (token, user_id) values ('ExponentPushToken[telefonofiary]', :'ofiara');
 update auth.users set encrypted_password = 'nowe-haslo-wlasciciela' where id = :'ofiara';
+select pg_temp.check(exists (select 1 from push_tokens where user_id = :'ofiara'), 'pierwsze hasło na koncie z Google nie wyłącza powiadomień');
 insert into auth.sessions (user_id) values (:'ofiara');
 insert into auth.identities (user_id, provider, provider_id, identity_data) values (:'ofiara', 'facebook', 'f-1', '{"email": "ofiara@example.com"}');
 select pg_temp.check((select encrypted_password from auth.users where id = :'ofiara') = 'nowe-haslo-wlasciciela'
   and (select count(*) from auth.sessions where user_id = :'ofiara') = 1, 'hasło ustawione po potwierdzeniu adresu zostaje');
+-- 0089: „Nie pamiętam hasła” oddaje konto prawdziwej osobie bez udziału Google: telefony zapisane wcześniej milkną
+update auth.users set updated_at = now() where id = :'zwykla';
+select pg_temp.check(exists (select 1 from push_tokens where user_id = :'zwykla'), 'inna zmiana konta nie wyłącza powiadomień');
+update auth.users set encrypted_password = 'haslo-z-linku-w-mailu' where id = :'zwykla';
+select pg_temp.check(not exists (select 1 from push_tokens where user_id = :'zwykla'), 'po zmianie hasła dawne telefony nie dostają powiadomień');
+-- konto bez hasła: numer telefonu mógł dopiąć sam klient i może to być jego jedyna droga logowania
+insert into auth.users (id, email, email_confirmed_at, phone, raw_app_meta_data) values
+  ('00000000-0000-0000-0000-00000000f002', 'telefon@example.com', now(), '48600600600', '{"provider": "phone"}');
+insert into push_tokens (token, user_id) values ('ExponentPushToken[telefonklienta]', '00000000-0000-0000-0000-00000000f002');
+insert into auth.identities (user_id, provider, provider_id, identity_data) values ('00000000-0000-0000-0000-00000000f002', 'google', 'g-4', '{"email": "telefon@example.com"}');
+select pg_temp.check((select phone = '48600600600' from auth.users where id = '00000000-0000-0000-0000-00000000f002')
+  and (select count(*) from auth.identities where user_id = '00000000-0000-0000-0000-00000000f002') = 2
+  and exists (select 1 from push_tokens where user_id = '00000000-0000-0000-0000-00000000f002'), 'konto bez hasła: telefon klienta zostaje');
 insert into auth.users (id, email, email_confirmed_at, raw_app_meta_data) values ('00000000-0000-0000-0000-00000000f001', 'nowy@gmail.com', now(), '{"provider": "google"}');
 select pg_temp.check((select role from profiles where id = '00000000-0000-0000-0000-00000000f001') = 'client', 'nowe konto przez Google zakłada się jak dotąd');
 

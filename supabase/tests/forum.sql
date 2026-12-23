@@ -105,7 +105,7 @@ reset role; reset test.uid;
 \c - postgres
 \ir _helpers.sql
 select pg_temp.check(t_msgs(:'A', 'Nowa odpowiedź na forum%Ania%') = 1, 'Ala dostała powiadomienie o odpowiedzi Ani');
-select pg_temp.check(t_msgs(:'B', 'Nowa odpowiedź na forum%Jan K.%') = 0 and t_msgs(:'B', 'Nowa odpowiedź na forum%Sauna Zapiecek%') = 1,
+select pg_temp.check(t_msgs(:'B', 'Nowa odpowiedź na forum%Ktoś odpowiedział%') = 0 and t_msgs(:'A', 'Nowa odpowiedź na forum%Ktoś odpowiedział%') = 2 and t_msgs(:'B', 'Nowa odpowiedź na forum%Sauna Zapiecek%') = 1,
   'Ola: bez powiadomień od wyciszonego Jana, jest od Zapiecka');
 select pg_temp.check(t_msgs(:'OWNER', 'Zgłoszenie na forum%') >= 1, 'właściciel dostał powiadomienie o zgłoszeniu');
 -- usunięcie konta Ali: jej temat z odpowiedziami innych zostaje bez treści, jej puste tematy znikają

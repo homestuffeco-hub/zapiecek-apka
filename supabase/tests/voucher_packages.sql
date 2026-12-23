@@ -242,7 +242,7 @@ update sessions set starts_at = now() - interval '1 hour', ends_at = now() + int
 create function pg_temp.q(fn text, p jsonb) returns text language sql as $$ select format('select %I(%L::jsonb)', fn, p) $$;
 set role authenticated;
 set test.uid = :'A';
-select pg_temp.expect_error(format('select unpay_booking_voucher(%L)', :'m3'), 'już się zaczął', 'po rozpoczęciu wieczoru klientka nie odzyska bonu');
+select pg_temp.expect_error(format('select unpay_booking_voucher(%L)', :'m3'), 'Część tego pakietu już się zaczęła', 'po rozpoczęciu wieczoru klientka nie odzyska bonu');
 select pg_temp.check((select status = 'used' from t_vouchers() where id = :'v1') and (select promotion_group = :'m3' from t_bookings() where id = :'e5'), 'po odmowie nic się nie zmienia');
 set test.uid = :'OWNER';
 select admin_undo_voucher_redemption(:r5) as x \gset

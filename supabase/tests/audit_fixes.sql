@@ -276,4 +276,4 @@ reset role; reset test.uid;
 select pg_temp.check((select count(*) from push_messages where user_id = :'OWNER') = 1 and not exists (select 1 from push_messages where user_id = :'T1'), 'wyłączeni masażyści: wszystko dostaje tylko właściciel');
 select pg_temp.check(not has_function_privilege('authenticated', 'booking_package_sibling(uuid)', 'execute') and not has_function_privilege('authenticated', 'staff_change_notice(uuid,uuid,text,text)', 'execute')
   and not has_function_privilege('authenticated', 'reset_booking_reminders(uuid)', 'execute') and not has_function_privilege('anon', 'admin_delete_push(uuid)', 'execute')
-  and not has_function_privilege('anon', 'cancel_booking(uuid)', 'execute') and not has_function_privilege('authenticated', 'loyalty_check_card(uuid,uuid)', 'execute'), 'funkcje wewnętrzne nie wystają');
+  and not has_function_privilege('anon', 'cancel_booking(uuid, boolean)', 'execute') and not has_function_privilege('authenticated', 'loyalty_check_card(uuid,uuid)', 'execute'), 'funkcje wewnętrzne nie wystają');

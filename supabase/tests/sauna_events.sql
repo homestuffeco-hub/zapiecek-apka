@@ -235,8 +235,10 @@ set test.uid = :'OWNER';
 select pg_temp.check((admin_session_guests(:'ev2')->'waiting') @> '[{"email": "klient.b@example.com", "seats": 1}]'
   and (admin_session_guests(:'ev2')->'guests') @> '[{"email": "klient.a@example.com"}]', 'właściciel widzi gości i oczekujących');
 
--- usuwanie: z biletami → odwołane, bez biletów → znika
-select pg_temp.check(admin_remove_event(:'ev1') = '{"deleted": false, "cancelledBookings": 1}', 'wydarzenie z biletami zostaje odwołane');
+-- usuwanie: z biletami → odwołane, bez biletów → znika; od 0088 odpowiedź mówi też, do ilu osób dojdzie powiadomienie i do kogo zadzwonić
+-- (klient A ma konto, ale żadnego telefonu z powiadomieniami, więc trafia na listę do obdzwonienia)
+select admin_remove_event(:'ev1') as removed \gset
+select pg_temp.check(:'removed'::jsonb @> '{"deleted": false, "cancelledBookings": 1, "notified": 0}' and jsonb_array_length(:'removed'::jsonb->'toCall') = 1, 'wydarzenie z biletami zostaje odwołane');
 select pg_temp.check((select e->>'status' = 'cancelled' from jsonb_array_elements(app_events(true)->'events') e where e->>'id' = :'ev1'),
   'właściciel widzi odwołane wydarzenie');
 -- od 0047 właściciel poprawia także odwołane wydarzenie (nazwa, opis, cena); termin i limit zostają, wydarzenie zostaje odwołane
@@ -246,7 +248,7 @@ select pg_temp.check((select e->>'status' = 'cancelled' and e->>'title' = 'Noc (
   'odwołane wydarzenie: nazwę da się poprawić, nadal jest odwołane');
 select admin_save_event(jsonb_build_object('typeId', :'t_war', 'title', 'Warsztaty saunowania',
   'start', pg_temp.at(:'thu', '12:00'), 'end', pg_temp.at(:'thu', '14:00'), 'capacity', 12, 'price', 0)) as ev3 \gset
-select pg_temp.check(admin_remove_event(:'ev3') = '{"deleted": true, "cancelledBookings": 0}', 'wydarzenie bez biletów znika');
+select pg_temp.check(admin_remove_event(:'ev3') = '{"deleted": true, "cancelledBookings": 0, "notified": 0, "toCall": []}', 'wydarzenie bez biletów znika');
 set test.uid = :'A';
 select pg_temp.check(not exists (select 1 from jsonb_array_elements(app_events()->'events') e where e->>'id' in (:'ev1', :'ev3')),
   'klient nie widzi odwołanych ani usuniętych');

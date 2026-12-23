@@ -310,6 +310,18 @@ fresh zapiecek_t68 1
 out=$(psql -d zapiecek_t68 -f tests/payments.sql 2>&1)
 echo "payments.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t69 1
+out=$(psql -d zapiecek_t69 -f tests/visits_events_fixes.sql 2>&1)
+echo "visits_events_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t70 1
+out=$(psql -d zapiecek_t70 -f tests/accounts_forum_fixes.sql 2>&1)
+echo "accounts_forum_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t71 1
+out=$(psql -d zapiecek_t71 -f tests/vouchers_passes_fixes.sql 2>&1)
+echo "vouchers_passes_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
 fresh zapiecek_t20 1
 psql -q -d zapiecek_t20 -c "insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a1', 'wlasciciel@example.com', now()), ('00000000-0000-0000-0000-0000000000e3', 'dukaty@example.com', now())" >/dev/null

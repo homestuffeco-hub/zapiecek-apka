@@ -107,9 +107,8 @@ select pg_temp.check((select not all_services from providers where id = md5('zap
   and provider_does_service(md5('zapiecek:t-siergiej')::uuid, md5('zapiecek:s-relaks')::uuid), 'Siergiej bez kamieni, reszta zostaje');
 select admin_set_therapist_does(md5('zapiecek:t-siergiej')::uuid, md5('zapiecek:s-kamienie')::uuid, true);
 select pg_temp.check((select all_services from providers where id = md5('zapiecek:t-siergiej')::uuid), 'Siergiej znowu robi wszystkie');
-select pg_temp.check(admin_delete_therapist(md5('zapiecek:t-ania')::uuid) = 'deactivated', 'Ania z wizytą tylko wyłączona');
+select pg_temp.expect_error($q$select admin_delete_therapist(md5('zapiecek:t-ania')::uuid)$q$, 'zaplanowane wizyty: 1, najbliższa', 'Ania z zaplanowaną wizytą: odmowa (od 0089; wyłączenie osoby z historią: accounts_forum_fixes.sql)');
 select pg_temp.check(admin_delete_therapist(md5('zapiecek:t-nowy-8')::uuid) = 'deleted', 'pusty masażysta usunięty');
-update providers set active = true where id = md5('zapiecek:t-ania')::uuid;
 
 -- ===== Połączenie z aplikacji (nie właściciel bazy) =====
 \c - tester

@@ -38,9 +38,9 @@ reset role;
 \ir _helpers.sql
 select pg_temp.check((select p.role from profiles p join auth.users u on u.id = p.id where u.email = 'szef@zapiecek.test') = 'client',
   'zaproszony adres zarejestrowany hasłem — nie dostaje panelu');
--- limit: 5 kont na godzinę z jednego adresu
+-- limit: 20 kont na godzinę z jednego adresu (0089; wcześniej 5)
 set request.headers = '{"x-forwarded-for": "10.0.0.7"}';
-select register_with_password(format('{"email": "s%s@example.com", "password": "tajnehaslo1", "name": "Seria"}', g)::jsonb) from generate_series(1, 5) g \gset
-select pg_temp.expect_error($q$select register_with_password('{"email": "s6@example.com", "password": "tajnehaslo1", "name": "Seria"}')$q$,
-  'Za dużo nowych kont', 'limit 5 nowych kont na godzinę z jednego adresu');
+select register_with_password(format('{"email": "s%s@example.com", "password": "tajnehaslo1", "name": "Seria"}', g)::jsonb) from generate_series(1, 20) g \gset
+select pg_temp.expect_error($q$select register_with_password('{"email": "s21@example.com", "password": "tajnehaslo1", "name": "Seria"}')$q$,
+  'Za dużo nowych kont', 'limit 20 nowych kont na godzinę z jednego adresu');
 reset request.headers;

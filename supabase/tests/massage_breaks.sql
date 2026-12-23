@@ -21,6 +21,9 @@ update providers set all_services = true where id in (:'ta', :'td');
 select (array_agg(id order by name))[1] as room1, (array_agg(id order by name))[2] as room2 from resources where kind = 'massage_room' \gset
 -- masaż z czasem 60 i 90 min oraz reiki 180 min
 select s.id as sv from services s where s.category = 'masaz' and s.active and s.provider_id is null order by s.sort limit 1 \gset
+-- od 0090 czasu z oferty bonu albo karnetu nie da się skasować, więc najpierw znikają oferty z danych startowych
+delete from voucher_offers where service_id = :'sv';
+delete from pass_offers where service_id = :'sv';
 delete from service_variants v where v.service_id = :'sv' and not exists (select 1 from booking_items i where i.variant_id = v.id);
 insert into service_variants (service_id, duration_minutes, price, sort) values (:'sv', 60, 150, 0) returning id as v60 \gset
 insert into service_variants (service_id, duration_minutes, price, sort) values (:'sv', 90, 200, 1) returning id as v90 \gset
@@ -57,9 +60,9 @@ select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room2', :'d', '10:30', :'sv')
 select pg_temp.check(pg_temp.book(:'v60', :'td', :'room2', :'d', '15:00', :'sv') = 'ok', 'inna osoba w tym czasie: przechodzi');
 select pg_temp.check(pg_temp.book(:'v60', :'ta', :'room1', :'d', '12:00', :'sv') like '%właśnie się zajął%', 'ten sam termin: dotychczasowy komunikat');
 
--- aplikacja dostaje przerwy
+-- aplikacja dostaje przerwy; cancelHours od 0088 domyślnie 3 (wcześniej puste), a zapisane puste godziny dalej działają (niżej)
 select pg_temp.check((select count(*) from jsonb_array_elements(t_free(pg_temp.at(:'d'::date, '00:00'), pg_temp.at(:'d'::date, '23:00'))->'busy') b where b->>'therapistId' is not null and (b->>'breakMin')::int = 30) = 4, 'każda wizyta ma swoją przerwę');
-select pg_temp.check(t_free(now(), now() + interval '1 day')->'rules' @> '{"breakMin": 30, "stepMin": 30, "leadMin": 120, "cancelHours": null, "breaks": []}', 'zasady domyślne');
+select pg_temp.check(t_free(now(), now() + interval '1 day')->'rules' @> '{"breakMin": 30, "stepMin": 30, "leadMin": 120, "cancelHours": 3, "breaks": []}', 'zasady domyślne');
 
 -- masażysta ustawia u siebie, ktoś inny nie
 set test.uid = :'DAREK';

@@ -24,6 +24,9 @@ insert into provider_shifts (provider_id, during) select x, tstzrange(pg_temp.at
 update providers set all_services = true where id in (:'ta', :'td');
 select (array_agg(id order by name))[1] as room1, (array_agg(id order by name))[2] as room2 from resources where kind = 'massage_room' \gset
 select s.id as sv from services s where s.category = 'masaz' and s.active and s.provider_id is null order by s.sort limit 1 \gset
+-- od 0090 czasu z oferty bonu albo karnetu nie da się skasować, więc najpierw znikają oferty z danych startowych
+delete from voucher_offers where service_id = :'sv';
+delete from pass_offers where service_id = :'sv';
 delete from service_variants v where v.service_id = :'sv' and not exists (select 1 from booking_items i where i.variant_id = v.id);
 insert into service_variants (service_id, duration_minutes, price, sort) values (:'sv', 60, 150, 0) returning id as v60 \gset
 -- wydarzenie na 10 miejsc za 10 dni
@@ -45,9 +48,10 @@ create function pg_temp.book(p_prov uuid, p_room uuid, p_date date, p_time time)
 create function pg_temp.last_booking(p_uid uuid) returns uuid language sql as $$
   select id from bookings where client_id = p_uid order by created_at desc limit 1 $$;
 
--- ===== Zasady domyślne = dotychczasowe zachowanie
+-- ===== Zasady domyślne
+-- od 0088 (decyzja z 23.12.2026) odwołanie jest domyślnie pilnowane: najpóźniej 3 h przed; reszta bez zmian
 set test.uid = :'ALA';
-select pg_temp.check(t_free(now(), now() + interval '1 day')->'rules' @> '{"maxAheadDays": 180, "maxOpen": 8, "eventMaxSeats": 20, "anyPerson": true, "cancelEnforce": false}', 'domyślne zasady: 180 dni, 8 masaży, 20 miejsc, dowolna osoba, odwołanie bez pilnowania');
+select pg_temp.check(t_free(now(), now() + interval '1 day')->'rules' @> '{"maxAheadDays": 180, "maxOpen": 8, "eventMaxSeats": 20, "anyPerson": true, "cancelHours": 3, "cancelEnforce": true}', 'domyślne zasady: 180 dni, 8 masaży, 20 miejsc, dowolna osoba, odwołanie do 3 h przed');
 select pg_temp.check(t_free(now(), now() + interval '1 day')->'rules'->'therapists' = '[]'::jsonb, 'bez własnych zasad masażystów lista jest pusta');
 select pg_temp.expect_error($q$select admin_save_massage_rules('{"maxOpen": 1}')$q$, '', 'klientka nie zmieni zasad');
 
@@ -112,7 +116,7 @@ select therapist_time_off_add(jsonb_build_object('id', :'ta', 'start', pg_temp.a
 select pg_temp.check(jsonb_array_length(therapist_time_offs(jsonb_build_object('id', :'ta'))->'timeOffs') = 1, 'właściciel wpisuje i widzi wolne Ani (id)');
 select therapist_time_off_remove(jsonb_build_object('id', :'ta', 'timeOffId', :'off2'));
 
--- ===== Odwołanie pilnowane przez bazę (gdy właściciel włączy)
+-- ===== Odwołanie pilnowane przez bazę (godziny i przełącznik właściciela)
 set test.uid = :'OWNER';
 select admin_save_massage_rules('{"cancelHours": 72, "cancelEnforce": true}');
 set test.uid = :'ALA';
