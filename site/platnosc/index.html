@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Płatność — Sauna Zapiecek</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .back { text-align: center; padding: 28px 0 48px; }
+  .back .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; max-width: 420px; margin: 24px auto; font-size: 19px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><img src="/logo.svg" alt="" width="34" height="34">Sauna <span>Zapiecek</span></a>
+</div></header>
+
+<main class="wrap back">
+  <img class="hero-logo" src="/logo-pelne.png" alt="Sauna Zapiecek">
+  <h1>Wróć do aplikacji</h1>
+  <p>Wynik płatności zobaczysz w aplikacji Sauna Zapiecek.</p>
+  <p><a class="btn" id="back" href="saunazapiecek://platnosc">Wróć do aplikacji</a></p>
+  <p class="note">Nic się nie dzieje? Zamknij tę stronę i wróć do aplikacji Sauna Zapiecek. Jeśli płatność przeszła, bon albo karnet będzie już gotowy w zakładce <strong>Konto</strong>.</p>
+</main>
+
+<footer><div class="wrap">
+  <span>© Sauna Zapiecek · ul. Podgórna 11, 16-010 Studzianki</span>
+  <span><a href="/polityka-prywatnosci/">Polityka prywatności</a></span>
+</div></footer>
+<script>
+  // Operator odsyła tu klienta po płatności. Strona nie zna wyniku i niczego nie obiecuje: wynik sprawdza aplikacja na serwerze.
+  var id = new URLSearchParams(location.search).get('id') || '';
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    var link = 'saunazapiecek://platnosc?id=' + id;
+    document.getElementById('back').href = link;
+    // na większości telefonów aplikacja otworzy się sama; gdy przeglądarka to zablokuje, zostaje duży przycisk
+    location.href = link;
+  }
+</script>
+</body>
+</html>

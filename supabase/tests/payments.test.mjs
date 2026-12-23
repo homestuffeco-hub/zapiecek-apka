@@ -1,0 +1,326 @@
+// node --experimental-strip-types supabase/tests/payments.test.mjs
+// Testy funkcji serwerowej payments (payments.ts + payu.ts) z udawanym PayU i udawaną bazą.
+// Zasady księgowania w bazie sprawdza payments.sql.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { ForPerson, handle } from '../functions/payments/payments.ts';
+import { paidWith, payu } from '../functions/payments/payu.ts';
+
+let ok = 0;
+const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
+const res = (status, body) => new Response(body === undefined ? '' : JSON.stringify(body), { status });
+const ENV = { env: 'sandbox', posId: '1001', clientSecret: 'tajne', secondKey: 'drugi-klucz' };
+const SECRET = 's3kret-'.padEnd(40, 'x');
+
+// Udawane PayU: zamówienia w pamięci, dziennik wywołań, możliwość psucia.
+function fakePayu() {
+  const p = { orders: {}, calls: [], logins: 0, down: false, expireToken: false, off: [], slowCancel: 0, refundError: null, seq: 0 };
+  p.fetch = async (url, init = {}) => {
+    const u = new URL(url); const m = init.method ?? 'GET';
+    p.calls.push(`${m} ${u.pathname}`); p.last = { url, init, body: init.body };
+    if (p.down) throw new Error('ECONNRESET');
+    if (u.pathname.endsWith('/oauth/authorize')) { p.logins++; return String(init.body).includes('client_secret=tajne') ? res(200, { access_token: `T${p.logins}`, expires_in: 43199 }) : res(401, {}); }
+    if (p.expireToken && init.headers.Authorization === 'Bearer T1') return res(401, { status: { statusCode: 'UNAUTHORIZED' } });
+    const [, id, sub] = /\/api\/v2_1\/orders(?:\/([^/]+))?(?:\/(\w+))?$/.exec(u.pathname) ?? [];
+    if (m === 'POST' && !id) {
+      const b = JSON.parse(init.body);
+      if (p.off.includes(b.payMethods?.payMethod.value)) return res(400, { status: { statusCode: 'ERROR_VALUE_INVALID' } });
+      if (Object.values(p.orders).some((o) => o.extOrderId === b.extOrderId)) return res(400, { status: { statusCode: 'ERROR_ORDER_NOT_UNIQUE' } });
+      const orderId = `PU${++p.seq}`;
+      p.orders[orderId] = { ...b, orderId, status: b.payMethods?.payMethod.value === 'blik' ? 'PENDING' : 'NEW', refunds: [], value: b.payMethods?.payMethod.value ?? 'm' };
+      return new Response(JSON.stringify({ status: { statusCode: 'SUCCESS' }, orderId, redirectUri: `https://payu.example/${orderId}` }), { status: 302, headers: { Location: `https://payu.example/${orderId}` } });
+    }
+    const o = p.orders[id];
+    if (!o) return res(404, { status: { statusCode: 'DATA_NOT_FOUND' } });
+    if (sub === 'transactions') return res(200, { transactions: [{ payMethod: { value: o.value }, paymentFlow: o.flow ?? '' }] });
+    if (sub === 'refunds' && m === 'POST') {
+      const r = JSON.parse(init.body).refund;
+      if (p.refundError) return res(400, { status: { statusCode: 'BUSINESS_ERROR', code: p.refundError, codeLiteral: 'X' } });
+      if (!o.refunds.some((x) => x.extRefundId === r.extRefundId)) o.refunds.push({ ...r, status: 'PENDING' });
+      return res(200, { refund: r });
+    }
+    if (sub === 'refunds') return res(200, p.bareList ? o.refunds : { refunds: o.refunds });
+    if (m === 'DELETE') {
+      if (o.status === 'COMPLETED') return res(400, { status: { statusCode: 'ERROR_INCONSISTENT_CURRENCIES' } });
+      if (p.slowCancel > 0) o.closing = p.slowCancel; else o.status = 'CANCELED';
+      return res(200, { status: { statusCode: 'SUCCESS' } });
+    }
+    const reply = res(200, { orders: [{ orderId: id, extOrderId: o.extOrderId, status: o.status, totalAmount: o.totalAmount, currencyCode: o.currencyCode }] });
+    if (o.closing && --o.closing === 0) o.status = 'CANCELED';
+    return reply;
+  };
+  return p;
+}
+
+// Udawana baza: tylko tyle, ile trzeba funkcji.
+function fakeDb() {
+  const db = { rows: {}, calls: [], pay: null, started: { ok: true }, due: [], seq: 0 };
+  const pub = (r) => ({ id: r.id, kind: r.kind, itemId: r.itemId, provider: r.provider, method: r.method, status: r.status, problem: !!r.problem });
+  db.add = (x) => (db.rows[x.id] = { kind: 'voucher', itemId: 'V1', provider: 'payu', method: 'blik', status: 'started', problem: false, externalId: null, sandbox: true, grosze: 10000, currency: 'PLN', description: 'Bon podarunkowy nr 1001 · Sauna Zapiecek', refund: null, ...x });
+  db.rpc = async (name, a, user) => {
+    db.calls.push([name, a, user]);
+    if (name === 'start_online_payment') {
+      if (user !== 'ala') throw new ForPerson('Nie ma takiego zamówienia.');
+      const close = Object.values(db.rows).filter((r) => r.status === 'started');
+      const row = db.add({ id: `P${++db.seq}`, status: 'new', sandbox: false, kind: a.p.kind, itemId: a.p.id, provider: a.p.provider, method: a.p.method ?? 'any' });
+      return { ...row, close, email: 'ala@example.com' };
+    }
+    if (name === 'payment_started') { const r = db.rows[a.p_id]; if (db.started.ok) Object.assign(r, { status: 'started', externalId: a.p_external, sandbox: a.p_sandbox }); return db.started; }
+    if (name === 'payment_failed') { const r = db.rows[a.p_id]; if (r.status === 'new') Object.assign(r, { status: 'failed', error: a.p_error }); return null; }
+    if (name === 'app_payment') { const r = db.rows[a.p_id]; if (user !== 'ala' || !r) throw new ForPerson('Nie ma takiej płatności.'); return pub(r); }
+    if (name === 'payment_find') return db.rows[a.p.id] ?? Object.values(db.rows).find((r) => r.externalId === a.p.externalId) ?? null;
+    if (name === 'payment_settle') { const r = db.rows[a.p_id]; r.settled = a.p; if (r.status !== 'paid') r.status = a.p.state === 'paid' ? 'paid' : a.p.state === 'cancelled' ? 'cancelled' : r.status; return pub(r); }
+    if (name === 'payment_refund_result') { const r = db.rows[a.p_id]; r.refundResult = a.p; r.refund = { ...(r.refund ?? {}), status: a.p.state }; return r; }
+    if (name === 'admin_refund_begin') { if (user !== 'pawel') throw new ForPerson('Tylko właściciel'); const r = db.rows[a.p_id]; r.refund = { status: 'requested', ref: 'R1', grosze: a.p_amount ? a.p_amount * 100 : r.grosze }; return r; }
+    if (name === 'admin_payments_waiting') { if (user !== 'pawel') throw new ForPerson('Tylko właściciel'); return 0; }
+    if (name === 'payments_due') return db.due;
+    throw new Error('unexpected rpc ' + name);
+  };
+  return db;
+}
+function world(env = ENV) {
+  const p = fakePayu(); const db = fakeDb(); const logs = []; const slept = [];
+  const d = { rpc: db.rpc, operator: (x) => (x === 'payu' ? payu(env, p.fetch, () => world.clock) : null), checkSecret: async (s) => s === SECRET,
+    sleep: async (ms) => { slept.push(ms); }, log: (m) => logs.push(m), returnUrl: 'https://strona.example/platnosc/', selfUrl: 'https://fn.example/payments' };
+  const call = async (path, body, user, headers = {}) => {
+    const r = await handle(new Request(`http://x/payments${path}`, { method: 'POST', headers: { ...(user ? { Authorization: `Bearer ${user}` } : {}), ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body ?? {}) }), d);
+    return { http: r.status, ...(await r.json()) };
+  };
+  return { p, db, d, logs, slept, call };
+}
+world.clock = 1_000_000;
+const fresh = () => { world.clock += 1e9; }; // stary token z poprzedniego testu wygasa
+const sign = (raw, key = 'drugi-klucz', alg = 'MD5') => ({ 'OpenPayu-Signature': `sender=checkout;signature=${createHash(alg === 'MD5' ? 'md5' : 'sha256').update(raw + key).digest('hex')};algorithm=${alg};content=DOCUMENT` });
+
+await t('start: kwota, opis, adresy i BLIK trafiają do operatora, klient dostaje link', async () => {
+  fresh(); const w = world();
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik', grosze: 1 }, 'ala', { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' });
+  assert.equal(r.http, 200); assert.equal(r.url, 'https://payu.example/PU1'); assert.equal(r.payment.id, 'P1'); assert.equal(r.payment.status, 'started');
+  const o = w.p.orders.PU1;
+  assert.deepEqual([o.totalAmount, o.currencyCode, o.extOrderId, o.customerIp, o.merchantPosId, o.payMethods.payMethod.value, o.validityTime], ['10000', 'PLN', 'P1', '203.0.113.7', '1001', 'blik', '3600']);
+  assert.equal(o.continueUrl, 'https://strona.example/platnosc/?id=P1'); assert.equal(o.notifyUrl, 'https://fn.example/payments/notify/payu');
+  assert.deepEqual(o.buyer, { email: 'ala@example.com', language: 'pl' });
+  assert.equal(w.db.rows.P1.externalId, 'PU1'); assert.equal(w.db.rows.P1.sandbox, true);
+});
+await t('start: Google Pay i karta idą wprost na swoją stronę, „inaczej” na listę wszystkich', async () => {
+  for (const [m, v] of [['gpay', 'ap'], ['card', 'c'], ['any', undefined]]) {
+    fresh(); const w = world(); await w.call('/start', { kind: 'pass', id: 'K1', provider: 'payu', method: m }, 'ala');
+    assert.equal(w.p.orders.PU1.payMethods?.payMethod.value, v);
+  }
+});
+await t('start: metoda wyłączona u operatora → strona ze wszystkimi metodami', async () => {
+  fresh(); const w = world(); w.p.off = ['ap'];
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'gpay' }, 'ala');
+  assert.equal(r.http, 200); assert.equal(w.p.orders.PU1.payMethods, undefined);
+});
+await t('start: bez logowania 401, komunikat z bazy trafia do klienta, brak kluczy = „zapłać na miejscu”', async () => {
+  fresh(); const w = world();
+  assert.equal((await w.call('/start', {})).http, 401);
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'obcy');
+  assert.equal(r.http, 400); assert.equal(r.error, 'Nie ma takiego zamówienia.');
+  for (const env of [{}, { ...ENV, secondKey: '' }]) {
+    const n = world(env); const x = await n.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+    assert.equal(x.http, 400); assert.match(x.error, /zapłać na miejscu/); assert.equal(n.db.calls.length, 0);
+  }
+  assert.match((await w.call('/start', { provider: 'p24' }, 'ala')).error, /zapłać na miejscu/);
+});
+await t('start: operator nie odpowiada → próba zamknięta, zdanie dla klienta bez szczegółów', async () => {
+  fresh(); const w = world(); w.p.down = true;
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  assert.equal(r.http, 502); assert.match(r.error, /nie odpowiada/); assert.doesNotMatch(JSON.stringify(r), /ECONNRESET|tajne/);
+  assert.equal(w.db.rows.P1.status, 'failed'); assert.match(w.logs.join(), /ECONNRESET/); assert.doesNotMatch(w.logs.join(), /tajne|drugi-klucz/);
+});
+await t('start: baza odmawia (nowsza próba, środowisko testowe) → zamówienie u operatora zamknięte', async () => {
+  for (const [reason, text] of [['newer', /drugi raz/], ['sandbox', /w próbach/], ['item', /nie czeka już/]]) {
+    fresh(); const w = world(); w.db.started = { ok: false, reason };
+    const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+    assert.equal(r.http, 400); assert.match(r.error, text); assert.equal(r.url, undefined); assert.equal(w.p.orders.PU1.status, 'CANCELED');
+  }
+});
+await t('druga próba: poprzednia zamknięta u operatora, zanim powstanie nowa (także gdy zamyka się z opóźnieniem)', async () => {
+  fresh(); const w = world(); w.p.slowCancel = 1;
+  await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'card' }, 'ala');
+  assert.equal(r.url, 'https://payu.example/PU2'); assert.equal(w.db.rows.P1.status, 'cancelled'); assert.equal(w.db.rows.P2.status, 'started');
+  assert.deepEqual(w.slept, [700, 1500]);
+  assert.ok(w.p.calls.indexOf('DELETE /api/v2_1/orders/PU1') < w.p.calls.lastIndexOf('POST /api/v2_1/orders'));
+});
+await t('druga próba, a pierwsza właśnie opłacona → bez nowej płatności', async () => {
+  fresh(); const w = world();
+  await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  w.p.orders.PU1.status = 'COMPLETED';
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  assert.equal(r.url, undefined); assert.equal(r.payment.id, 'P1'); assert.equal(r.payment.status, 'paid');
+  assert.equal(w.db.rows.P2.status, 'failed'); assert.equal(Object.keys(w.p.orders).length, 1);
+});
+await t('druga próba, a operator nie potwierdza zamknięcia pierwszej → nie otwieramy drugiej', async () => {
+  fresh(); const w = world();
+  await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala'); w.p.down = true;
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  assert.equal(r.http, 502); assert.equal(w.db.rows.P1.status, 'started'); assert.equal(w.db.rows.P2.status, 'failed');
+});
+await t('druga próba, a operator dalej trzyma pierwszą otwartą → nie otwieramy drugiej, potem już tak', async () => {
+  fresh(); const w = world(); w.p.slowCancel = 99;
+  await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'card' }, 'ala');
+  assert.equal(r.http, 400); assert.match(r.error, /jeszcze się zamyka/); assert.equal(r.url, undefined);
+  assert.deepEqual([w.db.rows.P1.status, w.db.rows.P2.status, w.db.rows.P2.error], ['started', 'failed', 'previous-open']); assert.equal(Object.keys(w.p.orders).length, 1);
+  w.p.orders.PU1.status = 'CANCELED';
+  assert.equal((await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'card' }, 'ala')).url, 'https://payu.example/PU2');
+});
+await t('druga próba, a pierwsza opłacona, lecz do wyjaśnienia → bez nowej płatności', async () => {
+  fresh(); const w = world(); await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  w.p.orders.PU1.status = 'COMPLETED'; w.db.rows.P1.problem = 'activation';
+  const r = await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  assert.deepEqual([r.url, r.payment.id, r.payment.status, r.payment.problem], [undefined, 'P1', 'paid', true]); assert.equal(Object.keys(w.p.orders).length, 1);
+});
+await t('check: operator milczy → klient, który zapłacił, nie czyta „zapłać na miejscu”', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1' }); w.p.down = true;
+  const r = await w.call('/check', { id: 'P1' }, 'ala');
+  assert.equal(r.http, 502); assert.match(r.error, /Sprawdzimy płatność sami/); assert.doesNotMatch(r.error, /na miejscu/);
+});
+await t('klucze testowe nie ruszają prawdziwej wpłaty', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PRAWDZIWA', sandbox: false });
+  const c = await w.call('/check', { id: 'P1' }, 'ala');
+  assert.equal(c.payment.status, 'started'); assert.equal(c.payment.externalId, undefined, 'telefon nie dostaje danych operatora');
+  Object.assign(w.db.rows.P1, { status: 'paid' });
+  const r = await w.call('/refund', { id: 'P1' }, 'pawel');
+  assert.deepEqual([r.refund.status, r.later, w.db.rows.P1.refundResult, w.p.calls.length], ['requested', true, undefined, 0]);
+  fresh(); const n = world(); n.db.add({ id: 'P1', externalId: 'PRAWDZIWA', sandbox: false }); await n.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  assert.equal(Object.keys(n.p.orders).length, 0, 'otwarta prawdziwa płatność blokuje nową');
+});
+await t('zwrot wpłaty próbnej po wpisaniu prawdziwych kluczy: od razu zdanie, co zrobić', async () => {
+  fresh(); const w = world({ ...ENV, env: 'production' }); w.db.add({ id: 'P1', externalId: 'PROBNA', status: 'paid', sandbox: true });
+  const r = await w.call('/refund', { id: 'P1' }, 'pawel');
+  assert.equal(r.refund.status, 'failed'); assert.match(w.db.rows.P1.refundResult.error, /na próbę.*Załatwione inaczej/); assert.equal(w.p.calls.length, 0);
+});
+await t('zwrot wpłaty, której to konto PayU nie zna: nie wisi bez końca; inny błąd ponawiamy', async () => {
+  fresh(); const w = world({ ...ENV, env: 'production' }); w.db.add({ id: 'P1', externalId: 'Z-INNEGO-KONTA', status: 'paid', sandbox: false });
+  const r = await w.call('/refund', { id: 'P1' }, 'pawel');
+  assert.equal(r.refund.status, 'failed'); assert.match(w.db.rows.P1.refundResult.error, /nie zna tej wpłaty/); assert.ok(!w.p.calls.some((c) => c.startsWith('POST') && c.endsWith('/refunds')));
+});
+await t('check: pyta operatora i księguje jego kwotę i metodę; cudzej nie sprawdzi', async () => {
+  fresh(); const w = world();
+  await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'started');
+  Object.assign(w.p.orders.PU1, { status: 'COMPLETED', totalAmount: '9900' });
+  assert.equal((await w.call('/check', { id: 'P1' }, 'obcy')).http, 400);
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'paid');
+  assert.deepEqual(w.db.rows.P1.settled, { state: 'paid', grosze: 9900, currency: 'PLN', with: 'blik', opStatus: 'COMPLETED', opMethod: 'blik', externalId: 'PU1' });
+  const n = w.p.calls.length; await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.p.calls.length, n, 'opłaconej nie sprawdzamy drugi raz');
+});
+await t('metody operatora → sposób płatności w aplikacji (Google Pay = karta)', async () => {
+  assert.deepEqual(['blik', 'c', 'ap', 'jp', 'm', 'o', 'dpp', ''].map(paidWith), ['blik', 'card', 'card', 'card', 'transfer', 'transfer', 'other', 'other']);
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1' });
+  w.p.orders.PU1 = { extOrderId: 'P1', status: 'COMPLETED', totalAmount: '10000', currencyCode: 'PLN', value: 'c', flow: 'GOOGLE_PAY_TOKENIZED', refunds: [] };
+  await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.db.rows.P1.settled.opMethod, 'ap'); assert.equal(w.db.rows.P1.settled.with, 'card');
+});
+await t('zamówienie o cudzym numerze niczego nie opłaci', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1' });
+  w.p.orders.PU1 = { extOrderId: 'KTOS-INNY', status: 'COMPLETED', totalAmount: '10000', currencyCode: 'PLN', refunds: [] };
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).http, 502); assert.equal(w.db.rows.P1.status, 'started');
+});
+await t('powiadomienie: zły podpis, brak podpisu i podrobiona treść nic nie robią', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1' });
+  const raw = JSON.stringify({ order: { orderId: 'PU1', extOrderId: 'P1', status: 'COMPLETED', totalAmount: '10000' } });
+  for (const h of [{}, sign(raw, 'zly'), sign(raw + ' '), { 'OpenPayu-Signature': 'signature=;algorithm=MD5' }, { 'OpenPayu-Signature': 'signature=abc;algorithm=CRC32' }]) {
+    assert.equal((await w.call('/notify/payu', raw, null, h)).http, 401);
+  }
+  assert.equal(w.db.calls.length, 0); assert.equal((await w.call('/notify/inny', raw, null, sign(raw))).http, 404);
+});
+await t('powiadomienie: dobrze podpisane „opłacone” i tak sprawdzamy u operatora', async () => {
+  fresh(); const w = world(); await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu', method: 'blik' }, 'ala');
+  const raw = JSON.stringify({ order: { orderId: 'PU1', extOrderId: 'P1', status: 'COMPLETED', totalAmount: '10000' } });
+  assert.equal((await w.call('/notify/payu', raw, null, sign(raw))).http, 200); assert.equal(w.db.rows.P1.status, 'started');
+  w.p.orders.PU1.status = 'COMPLETED';
+  assert.equal((await w.call('/notify/payu', raw, null, sign(raw, 'drugi-klucz', 'SHA-256'))).http, 200); assert.equal(w.db.rows.P1.status, 'paid');
+});
+await t('powiadomienie szybsze niż zapis numeru operatora: znajdujemy po naszym numerze', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', status: 'new', sandbox: false });
+  w.p.orders.PU9 = { extOrderId: 'P1', status: 'COMPLETED', totalAmount: '10000', currencyCode: 'PLN', value: 'blik', refunds: [] };
+  const raw = JSON.stringify({ order: { orderId: 'PU9', extOrderId: 'P1', status: 'COMPLETED' } });
+  await w.call('/notify/payu', raw, null, sign(raw)); assert.equal(w.db.rows.P1.status, 'paid'); assert.equal(w.db.rows.P1.settled.externalId, 'PU9');
+});
+await t('powiadomienie: nieznane zamówienie → 200, awaria → błąd, żeby operator ponowił', async () => {
+  fresh(); const w = world(); const raw = JSON.stringify({ order: { orderId: 'X', extOrderId: 'Y' } });
+  assert.equal((await w.call('/notify/payu', raw, null, sign(raw))).http, 200);
+  w.db.add({ id: 'Y', externalId: 'X' }); w.p.down = true;
+  assert.ok((await w.call('/notify/payu', raw, null, sign(raw))).http >= 500);
+});
+await t('zegar: tylko z sekretem; niepotrzebne zamyka, jedna awaria nie zatrzymuje reszty', async () => {
+  fresh(); const w = world(); assert.equal((await w.call('/tick', {})).http, 401);
+  const mk = (id, status) => { w.p.orders[`PU-${id}`] = { extOrderId: id, status, totalAmount: '10000', currencyCode: 'PLN', value: 'blik', refunds: [] }; return w.db.add({ id, externalId: `PU-${id}` }); };
+  w.db.due = [{ ...mk('A', 'COMPLETED'), close: false }, { ...mk('B', 'PENDING'), close: true }, { ...mk('C', 'NEW'), close: false }, { ...mk('D', 'NEW'), close: false }, { ...mk('E', 'CANCELED'), close: false }, { ...mk('F', 'COMPLETED'), close: true }];
+  w.p.orders['PU-D'].extOrderId = 'obce';
+  const r = await w.call('/tick', {}, null, { 'x-sync-secret': SECRET });
+  assert.deepEqual([r.http, r.checked, r.failed], [200, 6, 1]);
+  assert.deepEqual('ABCDEF'.split('').map((x) => w.db.rows[x].status), ['paid', 'cancelled', 'started', 'started', 'cancelled', 'paid']);
+  assert.equal(w.p.orders['PU-F'].status, 'COMPLETED');
+});
+await t('zwrot: tylko właściciel; zlecony, potem potwierdzony przez zegar', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1', status: 'paid' }); w.p.orders.PU1 = { extOrderId: 'P1', status: 'COMPLETED', refunds: [] };
+  assert.equal((await w.call('/refund', { id: 'P1' }, 'ala')).http, 400);
+  const r = await w.call('/refund', { id: 'P1', amount: 25.5 }, 'pawel');
+  assert.equal(r.refund.status, 'pending'); assert.deepEqual([w.p.orders.PU1.refunds[0].amount, w.p.orders.PU1.refunds[0].extRefundId, w.p.orders.PU1.refunds[0].currencyCode], ['2550', 'R1', 'PLN']);
+  w.p.orders.PU1.refunds[0].status = 'FINALIZED'; w.p.bareList = true;
+  w.db.rows.P1.refund = { status: 'pending', ref: 'R1', grosze: 2550 }; w.db.due = [{ ...w.db.rows.P1, close: false }];
+  await w.call('/tick', {}, null, { 'x-sync-secret': SECRET });
+  assert.deepEqual(w.db.rows.P1.refundResult, { state: 'done', grosze: 2550 }); assert.equal(w.p.orders.PU1.refunds.length, 1);
+});
+await t('zwrot: brak środków → zdanie po polsku; awaria sieci → ponowi zegar z tym samym numerem', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1', status: 'paid' }); w.p.orders.PU1 = { extOrderId: 'P1', status: 'COMPLETED', refunds: [] };
+  w.p.refundError = '9102'; await w.call('/refund', { id: 'P1' }, 'pawel'); assert.match(w.db.rows.P1.refundResult.error, /Za mało środków/);
+  w.p.refundError = null; w.p.down = true; delete w.db.rows.P1.refundResult;
+  const r = await w.call('/refund', { id: 'P1' }, 'pawel'); assert.equal(r.later, true); assert.equal(w.db.rows.P1.refundResult, undefined);
+  w.p.down = false; w.db.due = [{ ...w.db.rows.P1, close: false }]; await w.call('/tick', {}, null, { 'x-sync-secret': SECRET });
+  assert.equal(w.p.orders.PU1.refunds[0].extRefundId, 'R1'); assert.equal(w.db.rows.P1.refundResult.state, 'pending');
+});
+await t('zwrot zrobiony wprost w panelu PayU: zapisany po powiadomieniu', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1', status: 'paid' });
+  w.p.orders.PU1 = { extOrderId: 'P1', status: 'COMPLETED', refunds: [{ status: 'FINALIZED', amount: 4000 }, { status: 'CANCELED', amount: '100' }, { status: 'FINALIZED', amount: '6000' }] };
+  const raw = JSON.stringify({ orderId: 'PU1', extOrderId: 'P1', refund: { status: 'FINALIZED' } });
+  await w.call('/notify/payu', raw, null, sign(raw)); assert.deepEqual(w.db.rows.P1.refundResult, { state: 'done', grosze: 10000 });
+});
+await t('zwroty w panelu PayU w kilku częściach i obok naszego: zawsze suma', async () => {
+  fresh(); const w = world(); const raw = JSON.stringify({ orderId: 'PU1', extOrderId: 'P1', refund: { status: 'FINALIZED' } });
+  w.db.add({ id: 'P1', externalId: 'PU1', status: 'paid', refund: { status: 'done', ref: null, grosze: 5000 } });
+  w.p.orders.PU1 = { extOrderId: 'P1', status: 'COMPLETED', refunds: [{ status: 'FINALIZED', amount: 5000 }, { status: 'FINALIZED', amount: 15000 }] };
+  await w.call('/notify/payu', raw, null, sign(raw)); assert.deepEqual(w.db.rows.P1.refundResult, { state: 'done', grosze: 20000 });
+  Object.assign(w.db.rows.P1, { refund: { status: 'failed', ref: 'R1', grosze: 10000 } }); delete w.db.rows.P1.refundResult;
+  w.p.orders.PU1.refunds = [{ extRefundId: 'R1', status: 'CANCELED', amount: 10000 }, { status: 'FINALIZED', amount: 4000 }];
+  await w.call('/notify/payu', raw, null, sign(raw)); assert.deepEqual(w.db.rows.P1.refundResult, { state: 'done', grosze: 4000 });
+  w.p.orders.PU1.refunds.pop(); w.db.rows.P1.refund.status = 'failed'; delete w.db.rows.P1.refundResult;
+  await w.call('/notify/payu', raw, null, sign(raw)); assert.equal(w.db.rows.P1.refundResult, undefined, 'o tym samym nieudanym zwrocie nie piszemy drugi raz');
+});
+await t('powiadomienie ze złym podpisem zostawia ślad w dzienniku (bez treści)', async () => {
+  fresh(); const w = world(); const raw = JSON.stringify({ order: { orderId: 'PU1' } });
+  await w.call('/notify/payu', raw, null, {}); assert.equal(w.logs.length, 0, 'byle kto nie zapcha dziennika');
+  await w.call('/notify/payu', raw, null, sign(raw, 'zly')); assert.deepEqual(w.logs, ['notify payu: bad signature']);
+});
+await t('token operatora: jeden na wiele pytań, odnawiany po wygaśnięciu i po odrzuceniu', async () => {
+  fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1' }); w.p.orders.PU1 = { extOrderId: 'P1', status: 'NEW', refunds: [] };
+  await w.call('/check', { id: 'P1' }, 'ala'); await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.p.logins, 1);
+  w.p.expireToken = true; assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).http, 200); assert.equal(w.p.logins, 2);
+  world.clock += 43200 * 1000; await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.p.logins, 3);
+});
+await t('stan dla właściciela: brak kluczy, złe klucze, gotowe; klient nie zobaczy', async () => {
+  fresh(); assert.equal((await world().call('/status', {}, 'ala')).http, 400);
+  assert.deepEqual((await world({}).call('/status', {}, 'pawel')).payu, { ready: false });
+  assert.deepEqual((await world({ ...ENV, clientSecret: 'zle' }).call('/status', {}, 'pawel')).payu, { ready: false, sandbox: true, rejected: true });
+  assert.deepEqual((await world().call('/status', {}, 'pawel')).payu, { ready: true, sandbox: true });
+  fresh(); const w = world(); w.p.down = true; const r = await w.call('/status', {}, 'pawel'); // the keys may be fine: do not make anybody change them
+  assert.equal(r.http, 502); assert.equal(r.payu, undefined); assert.doesNotMatch(r.error, /na miejscu/);
+  assert.equal(payu({ ...ENV, env: 'production' }, fetch).sandbox, false);
+  for (const e of [undefined, '', 'prod', 'PRODUCTION']) assert.equal(payu({ ...ENV, env: e }, fetch).sandbox, true);
+});
+await t('środowisko prawdziwe i testowe mają inne adresy', async () => {
+  fresh(); const w = world({ ...ENV, env: 'production' }); await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
+  assert.match(w.p.last.url, /^https:\/\/secure\.payu\.com\//); assert.equal(w.db.rows.P1.sandbox, false);
+});
+await t('zła metoda, zła ścieżka, zła treść, zapytanie wstępne przeglądarki', async () => {
+  const w = world();
+  assert.equal((await handle(new Request('http://x/payments/start'), w.d)).status, 405);
+  const o = await handle(new Request('http://x/payments/start', { method: 'OPTIONS' }), w.d); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /authorization/);
+  assert.equal((await w.call('/nic', {}, 'ala')).http, 404); assert.equal((await w.call('/start', 'nie-json', 'ala')).http, 400);
+});
+console.log(`payments: ${ok} OK`);

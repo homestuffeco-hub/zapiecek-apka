@@ -18,6 +18,7 @@ import { TasksCard } from '@/src/tasks';
 import { useDays } from '@/src/clock';
 import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { passAdmin, usePasses } from '@/src/passes';
+import { paymentAdmin, usePayments } from '@/src/payments';
 import { confirmAsk, notify } from '@/src/ui';
 
 // Panel właściciela (jasny motyw). Kalendarz gabinetów z prawdziwej zajętości (app_availability).
@@ -89,6 +90,7 @@ function OwnerPanel() {
   const { posts, articles } = useContent();
   const { overview: vo } = useVouchers();
   const { overview: po } = usePasses();
+  const { waiting: payments } = usePayments();
   const [query, setQuery] = useState('');
   // zwinięcie grup zapamiętane na tym telefonie; `touched` — grupy dotknięte w tej wizycie (te nie otwierają się same)
   const [saved, setSaved] = useState<OpenState | null>(null);
@@ -101,7 +103,7 @@ function OwnerPanel() {
   // przy każdym wejściu w Panel: świeże liczniki, a grupa, w której coś czeka, znowu otwiera się sama
   useFocusEffect(useCallback(() => {
     setTouched(new Set());
-    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {});
+    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); paymentAdmin.waiting().catch(() => {});
   }, []));
   useEffect(() => {
     let cancelled = false;
@@ -134,7 +136,7 @@ function OwnerPanel() {
     vouchers: vo ? { pending: vo.pending, active: vo.active } : null,
     passes: po ? { pending: po.pending, active: po.active } : null,
     sauna: sauna ? { price: sauna.price, capacity: sauna.capacity } : null,
-    events: events.length, posts: posts.length, articles: articles.length,
+    events: events.length, posts: posts.length, articles: articles.length, payments,
   }).filter((x) => routeOn(cfg.features, x.to)), layout);
   const searching = query.trim().length > 0;
   const groups = groupTiles(searching ? filterTiles(tiles, query) : tiles);
