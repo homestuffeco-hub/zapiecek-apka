@@ -3,7 +3,7 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
-## 23.12.2026 — Płatności online za bony i karnety: PayU z BLIK-iem, Google Pay i kartą (w kodzie, na gałęzi `platnosci-online`; nic nie jest na żywo)
+## 23.12.2026 — Płatności online za bony i karnety: PayU z BLIK-iem, Google Pay i kartą (w głównej wersji kodu; nic nie jest na żywo)
 
 - **Klient** przy bonie albo karnecie Zapiecka wybiera „Zapłać teraz” (BLIK jest pierwszy, pod nim Google Pay, karta i inny sposób), płaci na stronie PayU i wraca do aplikacji. Bon lub karnet uruchamia się sam. „Na miejscu” i „Przelewem” zostają jak były. Bony i karnety masażystów dalej płaci się na miejscu.
 - **Właściciel** ma w Panelu nowy ekran „Płatności online”: Wyłączone / Tylko dla mnie (próba) / Dla wszystkich, czas na zapłatę, ostatnie wpłaty oraz listę „Do wyjaśnienia” (podwójna wpłata, wpłata po anulowaniu, anulowany opłacony bon) z przyciskiem „Oddaj pieniądze”. Przy karnecie aplikacja podpowiada wartość niewykorzystanych wejść.
@@ -11,6 +11,7 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Przegląd kodu przed zapisaniem:** ok. 20 potwierdzonych błędów, żaden krytyczny, wszystkie poprawione. Najważniejsze: druga strona płatności otwiera się dopiero, gdy PayU zamknie pierwszą (inaczej dało się zapłacić dwa razy); opłaconego przed chwilą bonu nie da się anulować z nieodświeżonego ekranu; zwrot w panelu PayU zapisuje się z prawdziwą kwotą; zwrot wpłaty, której PayU nie zna, od razu mówi, co zrobić, zamiast wisieć „w trakcie”; płatności dla wszystkich nie da się włączyć w podglądzie, który nie może sprawdzić konta PayU.
 - Przy okazji: ekran bonu i karnetu nie mówi już przez chwilę „Nie ma takiego bonu”, zanim aplikacja rozpozna zalogowaną osobę.
 - **Sprawdzone:** nowe testy bazy `payments.sql` 145 ok, wszystkie testy bazy razem 3143 ok (jedyny FAIL to znany „duplikat nazwy” w `app_api.sql`), funkcja serwerowa 32 OK, próby równoległe bez podwójnych opłaceń, pełna bramka PASS. W środowisku testowym PayU: płatność, odrzucony i ponowiony BLIK, druga próba, zwrot. Ekrany przeklikane w przeglądarce.
+- **Po dołączeniu do głównej wersji (`98b579e`)** sprawdzone jeszcze raz: pełna bramka PASS, funkcja serwerowa 32 OK, wszystkie testy bazy 3143 ok i ten sam jeden znany FAIL.
 - **Niesprawdzone, bo wymaga wdrożenia:** powiadomienia wysyłane przez PayU na nasz adres, automat w żywej bazie, powrót do aplikacji na prawdziwym telefonie i Google Pay.
 - **Przed startem:** konto PayU na firmę (Paweł), regulamin i ceny na stronie, wgranie migracji `0087`, funkcji i strony powrotu, klucze wpisane w Supabase, aktualizacja OTA (bez nowego APK). Kroki: `docs/22-platnosci-online.md`. Następna partia: Przelewy24.
 
