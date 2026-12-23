@@ -1,6 +1,6 @@
 # 21. Edycja na maxa: plan dla właściciela i masażystów
 
-Stan na 22.12.2026 (późny wieczór): partie 1–12 na żywo i na telefonach (migracje 0071–0085 na żywej bazie, OTA 22.12 22:32, grupa ed2e460c); partia 13 i płatności odłożone decyzją budującego. Zasada użytkownika: „daj właścicielowi i masażystom jak najwięcej edycji, niech się sami rządzą”.
+Stan na 22.12.2026 (późny wieczór): partie 1–12 na żywo i na telefonach (migracje 0071–0085 na żywej bazie, OTA 22.12 22:32, grupa ed2e460c). Płatności online: na żywo od 23.12, wyłączone (`docs/22-platnosci-online.md`). Partia 13 (jedna rola „Recepcja / Menedżer”): zatwierdzona 23.12, do zrobienia w czasie testów Google Play, opis niżej. Zasada użytkownika: „daj właścicielowi i masażystom jak najwięcej edycji, niech się sami rządzą”.
 Każda liczba to pole (nie lista), każdy tekst edytowalny, każda funkcja ma przełącznik z rozsądną wartością domyślną i podpisem, co widzi klient. Żadnych szablonów.
 
 Jak czytać tabelę:
@@ -28,7 +28,7 @@ Jak czytać tabelę:
 | W8 | Formularz rezerwacji: oświadczenie zdrowotne włączane osobno dla masażu, sauny i wydarzeń, z własną treścią; własne dodatkowe pytania (tekst albo tak/nie, wymagane albo nie), odpowiedzi w uwagach do wizyty | W | tak: `settings->'bookingForm'` w `app_config()` (0071; bez nowej migracji) | M | Oświadczenie przy masażu, saunie i wydarzeniu z tekstem na stałe w aplikacji (`masaz.tsx` i inne); kolumna `services.requires_health_statement` (przełącznik tylko dla rodzajów wydarzeń, 0045). Uwagi klienta do wizyty (`bookings.notes`, 0011). Własnych pytań nie ma | partia 3 | na telefonach (OTA 22.12, grupa 00c47897); w kodzie (22.12 noc, Panel → Formularz rezerwacji; pytania przy masażu, przy wydarzeniach samo oświadczenie) |
 | W9 | Klienci: lista wszystkich klientów, notatka właściciela, oznaczenia (VIP, własne etykiety), odnotowanie nieobecności, blokada rezerwacji po N nieobecnościach (N jako pole, z własnym komunikatem), eksport CSV (plik do udostępnienia) | W | tak: tabela `client_flags` (notatka, etykiety, blokada), `admin_mark_no_show`, `admin_clients`, `admin_export_clients`; `client_blocked_check` w `book_*` odrzuca zablokowanego (0078) | L | Karta klienta (Panel → Program lojalnościowy → szukaj → `admin/klient.tsx`): dukaty, pieczątki, wydatki, historia, edycja imienia / telefonu / daty urodzenia (0041). Liczby o użytkownikach (0040). Status `no_show` jest w typie, ale nic go nie ustawia. Notatek, oznaczeń, blokady, listy i eksportu nie ma; `expo-sharing` i `expo-file-system` już są (bony), bez nowej biblioteki | partia 9 | na żywo i na telefonach (OTA 22.12 22:32, grupa ed2e460c; migracja 0078: Panel → Klienci → „Klienci”; karta klienta z notatką, etykietami, nieobecnościami i blokadą; CSV) |
 | W10a | Drugi właściciel: zaproszenie z Panelu (e-mail), lista współwłaścicieli, cofnięcie | W | tak: `admin_owner_invites`, `admin_revoke_owner` (0079) | M | Właściciel tylko z zaproszenia (`owner_invites`, 0016/0030); `admin_invite_owner` jest dostępna dla zalogowanego właściciela, ale bez ekranu w aplikacji; dziś dopisuje Claude przez connector | partia 10 | na żywo i na telefonach (OTA 22.12 22:32, grupa ed2e460c; migracja 0079: Panel → Treści → „Współwłaściciele”) |
-| W10b | Role: recepcja i menedżer z ograniczonym panelem (właściciel zaznacza, co kto może: rozliczanie, plan dnia, bony, wynajem…) | W | tak: `profiles.permissions`, `assert_can(klucz)` w funkcjach właściciela (kilkadziesiąt funkcji) (0081+) | L | W typie `user_role` są `staff`, `sauna_master`, nieużywane. Uprawnienia dwustopniowe: właściciel (`is_owner`) i masażysta (`provider_target`, `self_manage`, 0058) | partia 13, po decyzji (ostatnia) | planowane |
+| W10b | Jedna rola „Recepcja / Menedżer” z ograniczonym Panelem (ok. 15 ekranów); podział i przełączniki w części „Partia 13” niżej | W | tak: rola i przełączniki przy osobie, osobna kontrola uprawnień tylko w funkcjach otwieranych dla tej roli, reszta zostaje przy `assert_owner()`; pierwszy wolny numer migracji w chwili pracy (0088–0090 zajmuje audyt) | L | W typie `user_role` są `staff`, `sauna_master`, nieużywane. Uprawnienia dwustopniowe: właściciel (`is_owner`) i masażysta (`provider_target`, `self_manage`, 0058) | partia 13, w czasie testów Google Play | zatwierdzone 23.12 przez budującego, nie zaczęte |
 | W11 | Bony i karnety: własna grafika PDF bonu (logo, tło, kolor, nagłówek, stopka), własny regulamin bonów i karnetów, regulamin w sklepie i na karcie | W | tak: `settings->'documents'` w `app_config()` (0071; bez nowej migracji) | M | Regulamin bonów edytowalny (0015, klucz `terms`, Panel → Bony → oferta i ustawienia). Karta i PDF bonu generowane w `src/voucher-ui.tsx` (expo-print) bez logo i grafiki właściciela. Karnety bez regulaminu | partia 3 | na telefonach (OTA 22.12, grupa 00c47897); w kodzie (22.12 noc, Oferta bonów → Wygląd bonu; Karnety w ofercie → Regulamin karnetu) |
 | W12 | Raporty z wyborem zakresu dat (dziś, tydzień, miesiąc, własny): utarg wg rodzaju, sposobu zapłaty i masażysty; nowi i powracający klienci; obłożenie i puste godziny masażystów; skuteczność promocji (rezerwacje, utarg); bony i karnety sprzedane i wykorzystane | W | tak: `admin_report(p_from, p_to)` z istniejących tabel, bez nowych kolumn (0079) | L | Utarg z zakresem dat (`admin_revenue(p_from, p_to)`, Panel → Program lojalnościowy; `app/utarg.tsx` u masażysty), liczby o użytkownikach (0040), statystyki kampanii push, podsumowania bonów i karnetów. Brak: powroty, puste terminy, skuteczność promocji, jeden ekran raportów | partia 10 | na żywo i na telefonach (OTA 22.12 22:32, grupa ed2e460c; migracja 0079: Panel → Klienci → „Raporty”, zakresy dat, utarg, klienci, obłożenie, promocje, bony, karnety, wynajmy) |
 
@@ -68,12 +68,31 @@ Jak czytać tabelę:
 10. **Partia 10, migracja 0079:** W10a (współwłaściciele z Panelu) + W12 (raporty z zakresem dat).
 11. **Partia 11, migracja 0081 (0080 zajęły poprawki godzin sauny z innej sesji):** W6 (zasoby).
 12. **Partia 12, migracje 0082 i 0084:** 12a = 0082: M4a (bony masażysty); 12b = 0084: M4b (bon pakietowy masaż + sauna z podziałem kwoty, decyzja Pawła 22.12).
-13. **Partia 13, po decyzji:** W10b (recepcja, menedżer).
+13. **Partia 13, w czasie testów Google Play (decyzja budującego 23.12):** W10b, jedna rola „Recepcja / Menedżer”. Opis w części „Partia 13” niżej.
 - **Po 1.2.0:** W2c (ikona i ekran startowy), M7b (App Links https).
 - **Osobno:** W7 (płatności).
 - **Komercyjna:** K1–K4 tylko w tabeli.
 
 Dlaczego tak: najpierw to, co nie rusza bazy i widać od razu (partia 1); potem jedna mała migracja, na której opiera się połowa listy (konfiguracja: teksty, marka, przełączniki, formularz, dokumenty), potem punkty z jedną migracją każdy, a role, raporty, zasoby i płatności na końcu, bo dotykają wielu funkcji.
+
+## Partia 13: jedna rola „Recepcja / Menedżer”
+
+Podział zatwierdzony przez budującego 23.12.2026. Jedna wspólna rola zamiast dwóch osobnych.
+
+| Recepcja / Menedżer może | Tylko właściciel |
+|---|---|
+| rezerwacje: wpisać, przenieść, odwołać | ceny, masaże i cała oferta |
+| rozliczyć wizytę na miejscu | płatności online i zwroty |
+| sprzedać i przyjąć bon lub karnet | raporty i zarobki (chyba że włączy przełącznik) |
+| znaleźć klienta i jego wizyty | wygląd, teksty, marka |
+| zobaczyć listę gości na wydarzeniu (bez zmiany wydarzenia) | powiadomienia i promocje do klientów |
+| obsłużyć zapytania o wynajem | masażyści, współwłaściciele, nadawanie i odbieranie roli |
+
+- **Przełączniki przy każdej osobie, ustawia właściciel:** widzi telefony klientów; może cofać rozliczenia; widzi raporty.
+- **Historia:** przy rezerwacjach, rozliczeniach, bonach i karnetach zapisuje się, kto to zrobił.
+- **Bezpieczeństwo:** otwieramy wybrane funkcje, a wszystko inne zostaje zamknięte jak dziś. Ukrycie numeru telefonu i raportów robi baza, nie ekran. Odebranie roli działa od razu. Test SQL sprawdza każdą funkcję Panelu na koncie z tą rolą: dozwolone działają, reszta odmawia.
+- **Kiedy zacząć:** po scaleniu poprawek z audytu (te same funkcje bazy) i po wgraniu aplikacji do Google Play, w czasie testu zamkniętego. Wgranie na żywo jak zawsze za osobną zgodą.
+- **Przy okazji sprawdzić:** czy polityka prywatności w `site/` mówi o dostępie obsługi do danych klientów.
 
 ## Zasady wspólne dla każdej partii
 
@@ -104,3 +123,4 @@ Dlaczego tak: najpierw to, co nie rusza bazy i widać od razu (partia 1); potem 
 - 22.12.2026: partia 12a w kodzie (migracja 0082). Decyzja Pawła (WhatsApp 18:00): przy bonie „masaż + wejście na saunę” podział kwoty ustala właściciel → partia 12b (0084).
 - 22.12.2026 wieczór: partia 12b w kodzie (migracja 0084) — koniec planu w tej edycji; do wgrania 0077–0079, 0081, 0082, 0084 (0080 na żywo, 0083 inna sesja); partia 13 i płatności online po wgraniu (przypomnienie 23–24.12).
 - 22.12.2026, 22:32: migracje 0077–0079 i 0081–0085 na żywej bazie (po kopiach nr 18 i 19, treść i uprawnienia funkcji zgodne z testami, Security Advisor bez nowych uwag) i OTA na `preview`, grupa ed2e460c (poprzednia 00c47897), commit `852db5c`: partie 8–12, poprawki 0083 (scalone 64abdde), uwagi Pawła 44–47 i poprawki logowania. Wszystkie punkty partii 1–12 są na żywo i na telefonach. Reguły cen włącza teraz sam właściciel. Zostały: partia 13 (role) i płatności online.
+- 23.12.2026: budujący wybrał jedną rolę „Recepcja / Menedżer” zamiast dwóch i zatwierdził podział uprawnień; robota w czasie testów Google Play. Sam plan, kod bez zmian.
