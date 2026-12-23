@@ -51,8 +51,9 @@ for (const [name, params, , lie] of SCREENS) await check(`start bez zasięgu, ${
   const view = await open(name, params);
   assert.deepEqual([has(view, FAILED, NO_NETWORK, lie, 'Wczytuję…'), !!button(view(), AGAIN)], [[true, true, false, false], true]);
 });
-await check('start bez zasięgu: skrzynka odsyła do Konta i nie twierdzi, że jest pusta', async () => {
-  assert.deepEqual(has(await open('wiadomosci'), 'Nie udało się wczytać Twojego konta', 'Na razie pusto'), [true, false]);
+for (const [name, lie] of [['wiadomosci', 'Na razie pusto'], ['powiadomienia', 'Wiadomości od Zapiecka']]) await check(`start bez zasięgu, ${name}: „Spróbuj ponownie” na miejscu, bez odsyłania do Konta`, async () => {
+  const view = await open(name);
+  assert.deepEqual([has(view, FAILED, NO_NETWORK, lie, 'Przejdź do konta'), !!button(view(), AGAIN)], [[true, true, false, false], true]);
 });
 await check('po powrocie zasięgu „Spróbuj ponownie” na jednym ekranie wczytuje dane na wszystkich', async () => {
   const view = await open('bon', { id: 'v1' });
@@ -126,6 +127,12 @@ await check('forum: skasowany temat to odpowiedź bazy, a nie brak sieci', async
   close(); const real = globalThis.__FAKE__.rpc;
   globalThis.__FAKE__.rpc = async (fn, args) => (fn === 'app_forum_topic' ? { data: null, error: { message: 'Tego tematu już nie ma.', code: 'P0001' } } : real(fn, args));
   try { assert.deepEqual(has(await open('lawka-temat', { id: 'q1' }), 'Tego tematu już nie ma.', FAILED, AGAIN), [true, false, false]); } finally { globalThis.__FAKE__.rpc = real; }
+});
+await check('forum: chwilowy błąd serwera to nie „nie ma”, więc jest „Spróbuj ponownie”', async () => {
+  close(); const real = globalThis.__FAKE__.rpc; let view;
+  globalThis.__FAKE__.rpc = async (fn, args) => (fn === 'app_forum_topic' ? { data: null, error: { message: 'canceling statement due to statement timeout', code: '57014' } } : real(fn, args));
+  try { view = await open('lawka-temat', { id: 'q1' }); assert.deepEqual(has(view, FAILED, AGAIN), [true, true]); } finally { globalThis.__FAKE__.rpc = real; }
+  await press(view, AGAIN); assert.deepEqual(has(view, 'Jak długo?', FAILED), [true, false]);
 });
 await check('forum: zmiana działu bez sieci nie zostawia tematów poprzedniego działu pod nową nazwą', async () => {
   const view = await open('lawka');

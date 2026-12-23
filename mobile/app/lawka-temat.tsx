@@ -40,7 +40,7 @@ function Thread() {
       const x = await loadThread(id);
       if (person === getForumState().person) { setT(x); setRefused(''); }
     } catch (e) {
-      if ((e as ApiError).code === 'network') throw e;
+      if ((e as ApiError).code !== 'P0001') throw e; // P0001 = nasz komunikat z bazy
       setRefused((e as Error).message);
     }
   }, [id, person], !!id);
