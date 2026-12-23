@@ -26,9 +26,9 @@ const deps = (net, env = {}) => ({
   fetch: net.fetch, checkSecret: async (s) => s === SECRET, sleep: async () => {},
   env: { smsgateUser: 'ZAPIEC', smsgatePass: 'haslo', waitMs: 6, pollMs: 2, ...env },
 });
-const isSend = (u, i) => u.endsWith('/3rdparty/v1/message') && i.method === 'POST';
-const isState = (u, i) => /\/message\/m1$/.test(u) && (i.method ?? 'GET') === 'GET';
-const isCancel = (u, i) => /\/message\/m1$/.test(u) && i.method === 'DELETE';
+const isSend = (u, i) => u.endsWith('/3rdparty/v1/messages') && i.method === 'POST';
+const isState = (u, i) => /\/messages\/m1$/.test(u) && (i.method ?? 'GET') === 'GET';
+const isCancel = (u, i) => /\/messages\/m1$/.test(u) && i.method === 'DELETE';
 const isSmsApi = (u) => u === 'https://api.smsapi.pl/sms.do';
 const BODY = { phone: '48600100200', text: 'Sauna Zapiecek - kod logowania: 123456. Nie podawaj go nikomu.' };
 
@@ -61,7 +61,7 @@ await t('telefon od razu przyjął → 200 przez smsgate, poprawne zapytanie', a
   assert.equal(r.status, 200);
   assert.equal(b.via, 'smsgate');
   const c = net.calls[0];
-  assert.equal(c.url, 'https://api.sms-gate.app/3rdparty/v1/message');
+  assert.equal(c.url, 'https://api.sms-gate.app/3rdparty/v1/messages');
   assert.equal(c.headers.Authorization, 'Basic ' + btoa('ZAPIEC:haslo'));
   const sent = JSON.parse(c.body);
   assert.deepEqual(sent.phoneNumbers, ['+48600100200']);

@@ -40,7 +40,7 @@ async function viaSmsGate(phone: string, text: string, d: Deps): Promise<Attempt
   const auth = { Authorization: `Basic ${btoa(`${u}:${p}`)}` };
   let res: Response;
   try {
-    res = await d.fetch(`${base}/message`, {
+    res = await d.fetch(`${base}/messages`, {
       method: 'POST',
       headers: { ...auth, 'Content-Type': 'application/json' },
       // ttl: a login code older than 5 minutes is useless; priority > 99 skips the app's own delays/limits
@@ -63,7 +63,7 @@ async function viaSmsGate(phone: string, text: string, d: Deps): Promise<Attempt
   for (let t = 0; t < wait; t += step) {
     await d.sleep(step);
     try {
-      const r = await d.fetch(`${base}/message/${id}`, { headers: auth });
+      const r = await d.fetch(`${base}/messages/${id}`, { headers: auth });
       if (r.ok) state = ((await r.json()) as { state?: string }).state ?? state;
     } catch { /* keep waiting */ }
     if (OK_STATES.includes(state)) return { ok: true, via: 'smsgate', id, state };
@@ -71,7 +71,7 @@ async function viaSmsGate(phone: string, text: string, d: Deps): Promise<Attempt
   }
   // Still pending (phone off / no signal): cancel so the code does not arrive twice later, then let the caller fall back.
   if (d.env.smsapiToken) {
-    try { await d.fetch(`${base}/message/${id}`, { method: 'DELETE', headers: auth }); } catch { /* ignore */ }
+    try { await d.fetch(`${base}/messages/${id}`, { method: 'DELETE', headers: auth }); } catch { /* ignore */ }
     return { ok: false, via: 'smsgate', id, state, error: 'phone-not-responding' };
   }
   return { ok: true, via: 'smsgate', id, state: 'Pending' };
