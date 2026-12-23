@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026, 18:15 — Logowanie przez Facebooka: Meta zatwierdziła, aplikacja opublikowana
+
+- Meta zatwierdziła `email` i `public_profile` 23.12 o 01:03, niecałe dwie godziny po wysłaniu. O 18:15 budujący kliknął Publish, status w panelu Meta: „Published”.
+- **Publikację blokował wpis Android** w ustawieniach aplikacji Meta: Meta sprawdza stronę w Google Play, a aplikacji tam jeszcze nie ma. Wpis usunięty, dodany Website `https://sauna-zapiecek.expo.app/`. Logowanie idzie przez przeglądarkę, więc wpis Android nie jest potrzebny. Można go dodać z powrotem, gdy aplikacja będzie publicznie w Google Play.
+- Przycisk Facebooka w aplikacji był już widoczny. Bez zmian w kodzie i w bazie.
+- **Do sprawdzenia:** jedno logowanie kontem Facebook bez roli w aplikacji Meta. Dotąd w bazie jest tylko konto budującego, które działało też przed publikacją.
+
 ## 23.12.2026 — Płatności online: część prawna (w kodzie; nic nie jest na żywo ani na stronie)
 
 - **Przed zapłatą klient widzi**, co dokładnie kupuje, kto sprzedaje, że ma 14 dni na rezygnację, co trafia do PayU i linki do dokumentów. Przy płatności online zaznacza zgodę na regulamin, a baza zapisuje jej wersję i czas. Bez zgody płatność się nie zacznie. „Na miejscu” działa jak dotąd, bez pola zgody.
