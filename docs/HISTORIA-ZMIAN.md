@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026, 13:36 — Strona www: komplet dokumentów (regulamin, bony, reklamacje, forum, cookies) i nowa polityka prywatności
+
+- **Nowe strony** na https://sauna-zapiecek.expo.app: regulamin aplikacji i usług (`/regulamin/`), zasady bonów i karnetów (`/bony-i-karnety/`), reklamacje i zwroty z formularzem odstąpienia od umowy (`/reklamacje/`), zasady forum i opinii (`/zasady-forum/`), cookies i pamięć telefonu (`/cookies/`). Polityka prywatności i usuwanie danych napisane od nowa. Każda strona ma tę samą stopkę z linkami i danymi firmy.
+- **Po co:** Google Play, reklamy na Facebooku, Instagramie, w Google i na YouTube oraz polskie prawo wymagają tych dokumentów. Firma w dokumentach: PG HORYZONT Sp. z o.o.
+- **Najważniejsza zasada (decyzja budującego):** masaż i wydarzenie klient odwołuje najpóźniej 3 godziny przed, później wpłata przepada; wyjątki są w regulaminie, punkt 7.
+- **Strona główna i pobieranie:** dopisany telefon, „Strefa saun” zamiast pojedynczych wieczorów, bez obietnicy Dukatów, iPhone „w planach”. Generator `tools/site-download.mjs` ma te same teksty.
+- **Nie opublikowane:** standardy ochrony małoletnich (projekt czeka na decyzję Pawła).
+- **W aplikacji nic się nie zmieniło.** Co trzeba w niej poprawić, żeby robiła dokładnie to, co mówią dokumenty, jest spisane w `0_SPIS.md`, punkty 7a–7d (do zrobienia przed Google Play).
+
 ## 22.12.2026, 23:50 — Porządki w Supabase: codzienna kopia poza Supabase znów działa, migracja 0086 (wydajność: polityki RLS i indeksy)
 
 - **Kopia poza Supabase:** od 18.12 nie było żadnej, bo zadanie w aplikacji Claude zniknęło z listy. Dziś zrobiona od ręki (`zapiecek-baza-2026-12-22-2320.json.gz`, 45 KB, w `kopie-bazy\` na komputerze budującego i na Dysku Google w folderze „Sauna Zapiecek — kopie bazy”, komplet 16 zdjęć) i założone na nowo zadanie `zapiecek-kopia-bazy`: codziennie o 10:01, gdy komputer budującego jest włączony. Nowa droga bez przeglądarki: eksport z bazy przez łącznik → `supabase/tools/save-backup.mjs` (suma SHA-256 policzona w bazie, nic nie przechodzi przez czat) → Dysk przez odwołanie do pliku. Zostaje 60 ostatnich kopii. Opis w `docs/15-kopia-bazy.md`. Pierwszy automatyczny bieg (23.12 po 10:00) może raz zapytać o zgody na łączniki.
