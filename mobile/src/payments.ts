@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { ApiError, call, callFunction, getMode, type Mode } from './backend';
+import { DOCS_VERSION } from './config';
 import { plural } from './plural';
 import type { Raw } from './sauna';
 
@@ -76,9 +77,10 @@ export const hoursText = (n: number) => `${n} ${plural(n, 'godzinę', 'godziny',
 // ---------- strona operatora ----------
 // Adres trzymamy tylko w pamięci, nigdy w parametrach ekranu: link saunazapiecek:// może otworzyć każda strona,
 // więc obcy link mógłby podstawić klientowi fałszywą stronę płatności.
-const pages = new Map<string, { url: string; opened: boolean }>();
-export function keepPage(id: string, url: unknown) {
-  if (typeof url === 'string' && /^https:\/\/\S+$/.test(url)) pages.set(id, { url, opened: false });
+// once = strona raz opuszczona już się nie otworzy (Przelewy24): potem tylko nowa próba, bez przycisku „Otwórz stronę płatności”.
+const pages = new Map<string, { url: string; opened: boolean; once: boolean }>();
+export function keepPage(id: string, url: unknown, provider = 'payu') {
+  if (typeof url === 'string' && /^https:\/\/\S+$/.test(url)) pages.set(id, { url, opened: false, once: provider === 'p24' });
 }
 export const hasPage = (id: string) => pages.has(id);
 export function dropPage(id: string) { pages.delete(id); }
@@ -103,20 +105,28 @@ export async function openPage(id: string): Promise<void> {
     console.warn('Strona płatności:', (e as Error)?.message);
     throw new ApiError('Nie udało się otworzyć strony płatności. Dotknij „Otwórz stronę płatności” albo wybierz inny sposób.');
   }
+  if (p.once) pages.delete(id);
 }
 
 // ---------- klient ----------
 const NO_PREVIEW = 'W podglądzie płacenie jest wyłączone. Klient płaci w aplikacji po zalogowaniu.';
+const NO_TERMS = 'Zaznacz zgodę na regulamin i spróbuj jeszcze raz.';
 const NO_ANSWER = 'Serwer odpowiedział w nieoczekiwany sposób. Spróbuj ponownie za chwilę.';
+
+// Zamówienia, przy których klient zaznaczył zgodę na regulamin (do zamknięcia aplikacji): przy ponownej próbie nie pytamy drugi raz.
+const accepted = new Set<string>();
+export const acceptTerms = (itemId: string) => { accepted.add(itemId); };
+export const termsAccepted = (itemId: string) => accepted.has(itemId);
 
 /** Rozpoczyna płatność. Wynik „paid” od razu = poprzednia próba właśnie się udała. */
 export async function beginPayment(kind: PayKind, itemId: string, provider: string, method: PayMethod): Promise<Payment> {
   if (getMode() === 'preview') throw new ApiError(NO_PREVIEW);
+  if (!accepted.has(itemId)) throw new ApiError(NO_TERMS);
   if (getMode() === 'demo') return demoStart(kind, itemId, provider, method);
-  const r = await callFunction<Raw>('payments/start', { kind, id: itemId, provider, method });
+  const r = await callFunction<Raw>('payments/start', { kind, id: itemId, provider, method, terms: DOCS_VERSION });
   const p = parsePayment(r?.payment as Raw);
   if (!p) throw new ApiError(NO_ANSWER);
-  keepPage(p.id, r?.url);
+  keepPage(p.id, r?.url, p.provider);
   return p;
 }
 
@@ -144,17 +154,24 @@ export async function checkPayment(id: string): Promise<Payment> {
 
 // ---------- właściciel: Panel → Płatności online ----------
 export type PayMode = 'off' | 'test' | 'on';
-export type PaySettings = { payu: PayMode; expireHours: number };
+/** Operatorzy, których właściciel może włączyć; każdy ma swój przełącznik i swoje konto. */
+export const OPERATORS = ['payu', 'p24'] as const;
+export type OperatorId = (typeof OPERATORS)[number];
+export type PaySettings = Record<OperatorId, PayMode> & { expireHours: number };
 export type RefundStatus = 'requested' | 'pending' | 'done' | 'failed';
 export type AdminPayment = {
   id: string; kind: PayKind; itemId: string | null; label: string; provider: string; client: string | null; clientPhone: string | null; amount: number;
   method: PayMethod; status: Payment['status']; opStatus: string | null; sandbox: boolean; externalId: string | null; error: string | null;
   problem: string | null; resolvedAt: string | null; resolvedNote: string | null;
-  refundStatus: RefundStatus | null; refundAmount: number | null; refundError: string | null; refundAt: string | null;
+  refundStatus: RefundStatus | null; refundAmount: number | null; refundError: string | null; refundAt: string | null; refundStuck: boolean;
   createdAt: string; paidAt: string | null; itemStatus: string | null; // itemStatus = stan bonu albo karnetu
   balance: number | null; entries: number | null; left: number | null; // niewykorzystane: złote (bon na kwotę, karnet) i wejścia
+  receipt: 'sent' | 'waiting' | 'failed' | null; receiptError: string | null; // e-mail z potwierdzeniem zakupu
 };
-export type OperatorState = { ready: boolean; sandbox: boolean; rejected: boolean };
+export type MailState = 'ok' | 'none' | 'rejected' | 'down';
+/** ready = klucze działają; rejected = operator ich nie przyjmuje; down = nie odpowiada, więc nie wiemy. */
+export type OperatorState = { ready: boolean; sandbox: boolean; rejected: boolean; down: boolean };
+export type ServerState = Record<OperatorId, OperatorState> & { mail: MailState };
 type Admin = { settings: PaySettings; review: AdminPayment[]; recent: AdminPayment[] };
 
 const refundOf = (v: unknown) => (['requested', 'pending', 'done', 'failed'] as const).find((x) => x === v) ?? null;
@@ -163,12 +180,19 @@ export const parseAdminPayment = (r: Raw): AdminPayment => ({
   client: str(r.client), clientPhone: str(r.clientPhone), amount: num(r.amount) ?? 0, method: methodOf(r.method), status: statusOf(r.status),
   opStatus: str(r.opStatus), sandbox: r.sandbox === true, externalId: str(r.externalId), error: str(r.error), problem: str(r.problem),
   resolvedAt: str(r.resolvedAt), resolvedNote: str(r.resolvedNote), refundStatus: refundOf(r.refundStatus), refundAmount: num(r.refundAmount),
-  refundError: str(r.refundError), refundAt: str(r.refundAt), createdAt: String(r.createdAt ?? ''), paidAt: str(r.paidAt),
+  refundError: str(r.refundError), refundAt: str(r.refundAt), refundStuck: r.refundStuck === true, createdAt: String(r.createdAt ?? ''), paidAt: str(r.paidAt),
   itemStatus: str(r.itemStatus), balance: num(r.balance), entries: num(r.entries), left: num(r.left),
+  receipt: (['sent', 'waiting', 'failed'] as const).find((x) => x === r.receipt) ?? null, receiptError: str(r.receiptError),
 });
-const parseSettings = (r: Raw | null | undefined): PaySettings => ({
-  payu: r?.payu === 'on' || r?.payu === 'test' ? r.payu : 'off', expireHours: num(r?.expireHours) ?? 48,
+const operatorOf = (v: unknown): OperatorState => {
+  const p = v as Raw | null | undefined;
+  return { ready: p?.ready === true, sandbox: p?.sandbox === true, rejected: p?.rejected === true, down: p?.down === true };
+};
+export const parseServer = (r: Raw | null | undefined): ServerState => ({
+  payu: operatorOf(r?.payu), p24: operatorOf(r?.p24), mail: (['ok', 'rejected', 'down'] as const).find((x) => x === r?.mail) ?? 'none',
 });
+const modeOf = (v: unknown): PayMode => (v === 'on' || v === 'test' ? v : 'off');
+export const parseSettings = (r: Raw | null | undefined): PaySettings => ({ payu: modeOf(r?.payu), p24: modeOf(r?.p24), expireHours: num(r?.expireHours) ?? 48 });
 
 const zl = (n: number) => `${n.toLocaleString('pl-PL', Number.isInteger(n) ? undefined : { minimumFractionDigits: 2 })} zł`;
 const thing = (x: { kind: PayKind }) => (x.kind === 'pass' ? 'karnet' : 'bon');
@@ -197,18 +221,30 @@ export function paymentState(x: AdminPayment): { text: string; tone: 'ok' | 'bad
   if (x.status === 'started') return { text: 'Klient jeszcze nie dokończył płatności', tone: 'wait' };
   return { text: 'Nieudana', tone: 'bad' };
 }
+/** Czy klient dostał e-mail z potwierdzeniem zakupu; null = nie ma czego wysyłać. `again` = można wysłać jeszcze raz. */
+export function receiptState(x: AdminPayment): { text: string; bad: boolean; again: boolean } | null {
+  if (x.receipt === 'sent') return { text: 'Potwierdzenie zakupu wysłane e-mailem', bad: false, again: true };
+  if (x.receipt === 'waiting') {
+    return { text: x.receiptError ? `Potwierdzenie zakupu jeszcze nie wyszło: ${x.receiptError} Spróbujemy ponownie.` : 'Potwierdzenie zakupu wyślemy e-mailem za kilka minut', bad: false, again: false };
+  }
+  if (x.receipt === 'failed') return { text: `Potwierdzenie zakupu nie wyszło: ${x.receiptError ?? 'nie wiemy dlaczego.'} Wyślij je klientowi ze swojej poczty.`, bad: true, again: true };
+  return null;
+}
 /** Jak klient chciał zapłacić za zamówienie (listy bonów i karnetów w Panelu). */
 export const choiceText = (c: PayChoice | null | undefined) => (c === 'transfer' ? 'przelew' : c === 'online' ? 'płatność online' : 'płatność na miejscu');
 /** Dlaczego nie można jeszcze włączyć danego trybu; null = można. Klient nie może dostać przycisku, który nie zadziała. */
-export function modeBlock(mode: PayMode, op: OperatorState | null, app: Mode = 'live'): string | null {
+export function modeBlock(id: OperatorId, mode: PayMode, op: OperatorState | null, app: Mode = 'live'): string | null {
+  const name = providerName(id);
   if (mode === 'off' || app === 'demo') return null;
-  if (app === 'preview') return 'Płatności online włączysz w aplikacji na telefonie. Podgląd nie może sprawdzić konta PayU.';
-  if (!op) return 'Nie wiemy, czy PayU działa. Sprawdź połączenie i spróbuj ponownie.';
-  if (op.rejected) return 'PayU nie przyjmuje kluczy wpisanych na serwerze. Najpierw trzeba je poprawić.';
-  if (!op.ready) return 'Konto PayU nie jest jeszcze podłączone.';
-  if (mode === 'on' && op.sandbox) return 'Podłączone jest środowisko testowe PayU, w którym płaci się na niby. Dla klientów potrzebne są klucze prawdziwego konta.';
+  if (app === 'preview') return `Płatności online włączysz w aplikacji na telefonie. Podgląd nie może sprawdzić konta ${name}.`;
+  if (!op || op.down) return `Nie wiemy, czy ${name} działa. Sprawdź połączenie i spróbuj ponownie.`;
+  if (op.rejected) return `${keysRejected(id)} Najpierw trzeba to poprawić.`;
+  if (!op.ready) return `Konto ${name} nie jest jeszcze podłączone.`;
+  if (mode === 'on' && op.sandbox) return `Podłączone jest środowisko testowe ${name}, w którym płaci się na niby. Dla klientów potrzebne są klucze prawdziwego konta.`;
   return null;
 }
+/** Przelewy24 odpowiada tak samo na zły klucz i na serwer, którego adresu nie wpisano w ich panelu. */
+export const keysRejected = (id: OperatorId) => `${providerName(id)} nie przyjmuje kluczy wpisanych na serwerze.${id === 'p24' ? ' Powodem może być też puste pole „Adres IP” w panelu Przelewy24.' : ''}`;
 /** Proponowana kwota zwrotu: po anulowaniu to, czego klient jeszcze nie wykorzystał; null = wykorzystał wszystko, kwotę wpisuje właściciel. */
 export const refundHint = (x: AdminPayment) => (x.problem !== 'item_cancelled' || x.balance == null ? x.amount : x.balance > 0 ? Math.min(x.balance, x.amount) : null);
 /** Ile klient już wykorzystał z anulowanego bonu albo karnetu; null = nic (albo nie ma to znaczenia). */
@@ -256,7 +292,15 @@ export const paymentAdmin = {
   /** Wpłaty online za jeden bon albo karnet. */
   async forItem(itemId: string): Promise<AdminPayment[]> {
     if (getMode() === 'demo') return demoPays().filter((x) => x.itemId === itemId && (x.status === 'started' || x.status === 'paid')).map((x) => ({ ...x }));
-    return (((await call<Raw>('admin_payments', { p: { itemId } }))?.items as Raw[]) ?? []).map(parseAdminPayment);
+    // baza sprzed 0087 nie zna tej funkcji: wpłat online po prostu nie ma
+    const r = await call<Raw>('admin_payments', { p: { itemId } }).catch((e) => { if ((e as ApiError).code === 'PGRST202') return null; throw e; });
+    return ((r?.items as Raw[]) ?? []).map(parseAdminPayment);
+  },
+  /** Potwierdzenie zakupu jeszcze raz; serwer wyśle je w ciągu kilku minut. */
+  async resendReceipt(id: string) {
+    if (getMode() === 'preview') throw new ApiError('W podglądzie wysyłanie jest wyłączone. Zrób to w aplikacji.');
+    if (getMode() === 'demo') Object.assign(demoFind(id), { receipt: 'waiting', receiptError: null });
+    else await call('admin_resend_receipt', { p_id: id });
   },
   async saveSettings(p: Partial<PaySettings>) {
     if (getMode() === 'demo') {
@@ -286,11 +330,10 @@ export const paymentAdmin = {
     await refresh((a) => ({ ...a, review: a.review.map((x) => (x.id === id ? { ...x, refundStatus: out.status, refundAmount: amount } : x)) }));
     return out;
   },
-  /** Czy klucze operatora są wpisane na serwerze i działają. */
-  async operator(): Promise<OperatorState> {
-    if (getMode() !== 'live') return { ready: getMode() === 'demo', sandbox: getMode() === 'demo', rejected: false };
-    const r = (await callFunction<Raw>('payments/status', {}))?.payu as Raw | undefined;
-    return { ready: r?.ready === true, sandbox: r?.sandbox === true, rejected: r?.rejected === true };
+  /** Czy klucze operatorów są wpisane na serwerze i działają oraz czy działa poczta. */
+  async server(): Promise<ServerState> {
+    const example = { ready: getMode() === 'demo', sandbox: getMode() === 'demo' };
+    return parseServer(getMode() === 'live' ? await callFunction<Raw>('payments/status', {}) : { payu: example, p24: example, mail: 'ok' });
   },
 };
 
@@ -299,8 +342,8 @@ type DemoItem = { label: string; amount: number; status: string; therapist: bool
 const demoItems: Partial<Record<PayKind, (id: string) => DemoItem | null>> = {};
 export function registerDemoItem(kind: PayKind, find: (id: string) => DemoItem | null) { demoItems[kind] = find; }
 
-const demoSettings: PaySettings = { payu: 'on', expireHours: 48 };
-export const demoShopPay = () => ({ payOnline: demoSettings.payu === 'off' ? [] : ['payu'], payHours: demoSettings.expireHours });
+const demoSettings: PaySettings = { payu: 'on', p24: 'off', expireHours: 48 };
+export const demoShopPay = () => ({ payOnline: OPERATORS.filter((id) => demoSettings[id] !== 'off') as string[], payHours: demoSettings.expireHours });
 export const NO_ONLINE = 'Płatność online jest chwilowo niedostępna — zapłać na miejscu.';
 
 let demoSeq = 1;
@@ -315,7 +358,7 @@ function demoPays(): AdminPayment[] {
     demoList = [
       demoPay({ label: 'Bon podarunkowy nr 1042', amount: 200, method: 'blik', client: 'Ola Kowalska', clientPhone: '600 500 600', problem: 'double', createdAt: ago(5), paidAt: ago(5) }),
       demoPay({ kind: 'pass', label: 'Karnet nr 533', amount: 316, method: 'card', client: 'Marek Nowak', clientPhone: '600 300 400', problem: 'cancelled', createdAt: ago(20), paidAt: ago(20) }),
-      demoPay({ label: 'Bon podarunkowy nr 1039', amount: 170, method: 'gpay', client: 'Ewa Lis', createdAt: ago(30), paidAt: ago(30) }),
+      demoPay({ label: 'Bon podarunkowy nr 1039', amount: 170, method: 'gpay', client: 'Ewa Lis', createdAt: ago(30), paidAt: ago(30), receipt: 'sent' }),
       demoPay({ kind: 'pass', label: 'Karnet nr 528', amount: 765, method: 'blik', client: 'Ala Nowak', createdAt: ago(75), paidAt: ago(75) }),
     ];
   }
@@ -357,7 +400,7 @@ function demoCheck(id: string): Payment {
   if (x.status === 'started' && n >= 3 && i) {
     if (i.status === 'pending') i.markPaid(x.method === 'blik' ? 'blik' : x.method === 'any' ? 'other' : 'card');
     else x.problem = i.status === 'cancelled' ? 'cancelled' : 'double';
-    Object.assign(x, { status: 'paid', paidAt: new Date().toISOString() });
+    Object.assign(x, { status: 'paid', paidAt: new Date().toISOString(), receipt: x.problem ? null : 'waiting' });
   }
   return demoPublic(x);
 }

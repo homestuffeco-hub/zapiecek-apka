@@ -145,7 +145,7 @@ function PaymentBody({ id }: { id: string }) {
   const show = () => router.replace(p.itemId ? { pathname: isPass ? '/karnet' : '/bon', params: { id: p.itemId } } : isPass ? '/karnety' : '/bony');
   const phase = payPhase(p, checks);
   const again = order?.state === 'pending' ? (
-    <PayOrder kind={p.kind} replace method={p.method} online={isPass ? payOnline : shop?.payOnline ?? []} hours={isPass ? payHours : shop?.payHours ?? null}
+    <PayOrder kind={p.kind} replace method={p.method} provider={p.provider} online={isPass ? payOnline : shop?.payOnline ?? []} hours={isPass ? payHours : shop?.payHours ?? null}
       item={{ id: order.id, amount: amount ?? 0, payChoice: order.payChoice, payment: p.waiting ? p : null, createdAt: order.createdAt }}
       onChanged={() => (isPass ? loadMyPasses(true) : loadMyVouchers(true))} />
   ) : null;
@@ -174,7 +174,7 @@ function PaymentBody({ id }: { id: string }) {
   if (phase === 'bank') {
     return (
       <>
-        <Wait title="Czekamy na potwierdzenie" text={p.method === 'blik' ? 'Wpisz kod BLIK na stronie płatności i potwierdź go w aplikacji swojego banku.' : 'Bank potwierdza płatność. Zwykle trwa to kilka sekund.'} />
+        <Wait title="Czekamy na potwierdzenie" text={p.method === 'blik' ? 'Wpisz kod BLIK na stronie płatności i potwierdź go w aplikacji swojego banku.' : 'Bank potwierdza płatność. Zwykle trwa to chwilę, czasem kilka minut.'} />
         {offline}
         {hasPage(id) ? <Button label="Otwórz stronę płatności" onPress={open} /> : null}
         <Button label="Sprawdź teraz" variant={hasPage(id) ? 'ghost' : 'primary'} onPress={askNow} />
@@ -185,14 +185,18 @@ function PaymentBody({ id }: { id: string }) {
     );
   }
   const refused = phase === 'refused';
+  // starsza próba za coś, co jest już opłacone inną albo anulowane: nie namawiamy do płacenia
+  const settled = !!order && order.state !== 'pending';
+  const page = !settled && hasPage(id);
   return (
     <>
       <Result mark={refused ? '×' : '…'} title={refused ? 'Płatność nie doszła do skutku' : 'Płatność jeszcze niedokończona'} color={refused ? C.danger : C.accent}>
         <Text style={st.body}>{refused
           ? order?.state === 'pending' ? 'Bank ją odrzucił albo została przerwana. Zamówienie dalej czeka, więc możesz spróbować ponownie.' : 'Bank ją odrzucił albo została przerwana.'
-          : 'Wróć na stronę płatności i dokończ albo wybierz inny sposób.'}</Text>
+          : settled ? 'To zamówienie nie czeka już na zapłatę. Nic więcej nie musisz robić.'
+          : `Jeśli płatność jest potwierdzona w banku, poczekaj: wynik pokaże się tu sam i nie płać drugi raz. Jeśli nie jest potwierdzona, ${page ? 'wróć na stronę płatności i dokończ albo wybierz inny sposób' : 'zapłać jeszcze raz'}.`}</Text>
         {offline}
-        {!refused && hasPage(id) ? <Button label="Otwórz stronę płatności" onPress={open} /> : null}
+        {!refused && page ? <Button label="Otwórz stronę płatności" onPress={open} /> : null}
         {!refused ? <Button label="Sprawdź ponownie" variant="ghost" onPress={askNow} /> : null}
       </Result>
       {again}

@@ -1,7 +1,63 @@
 # Historia zmian aplikacji Sauna Zapiecek
 
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
-Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
+Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
+
+## 23.12.2026, wieczór — Krótka instrukcja dla Claude (`CLAUDE.md`)
+
+- **Po co:** instrukcja miała 81 tysięcy znaków. Tak długi tekst gorzej działa, a najważniejsze zasady były dopiero na jego końcu.
+- **Teraz ma niecałe 9 tysięcy znaków.** Na górze są zasady, których nie wolno łamać, potem sposób pracy, układ kodu, decyzje i adresy.
+- **Nic nie zginęło:** cały stary tekst jest słowo w słowo w `docs/24-szczegoly-techniczne.md`, ze spisem, czego gdzie szukać.
+- **Poprawione, bo było nieaktualne albo sprzeczne:** zmiany w żywej bazie tylko po zgodzie budującego (stary tekst mówił „rób sam”), opisy zapisów kodu po polsku, stan płatności online i logowania, kody SMS tylko z telefonu Pawła.
+- **W aplikacji, w bazie i na stronie nic się nie zmieniło.**
+
+## 23.12.2026, 21:30 — Nowy regulamin i cennik na żywo, klienci zawiadomieni
+
+- **Strona www opublikowana** (commit 78e916f): nowy regulamin, zasady bonów i karnetów, polityka prywatności, cookies, usuwanie danych, reklamacje i cennik. Wszystkie 12 podstron porównane na żywo z repo, zgodne. Cennik wczytuje ceny z bazy.
+- **Dzień wcześniej niż w planie, na polecenie budującego.** Dokumenty mają datę 24.12.2026 i tak zostaje: osób z kontem nowe zasady dotyczą od 7.01.2027, więc mają na zapoznanie 15 dni zamiast 14.
+- **Aktualności w aplikacji:** jeden wpis „Nowy regulamin Sauny Zapiecek od 7 stycznia 2027”, krótsza wersja. Bez powiadomienia na telefon.
+- **E-mail** z saunazapiecek@gmail.com do 6 osób z kontem, adresy w ukrytej kopii.
+- **Do zrobienia przed 7.01.2027:** wgrać 0088 (zasada 3 godzin w aplikacji). Stary tekst przy bonach („Bonu nie można wymienić na gotówkę”) poprawia dopiero 0087. Bon „Rytuał Zapiecek” na wyłączoną usługę i opisy bonów z „wieczorami w saunie” czekają na Pawła.
+
+## 23.12.2026, wieczór — Płatności online: Przelewy24 jako drugi operator (w kodzie; nic nie jest na żywo)
+
+- **Przelewy24 obok PayU.** Klient przy bonie i karnecie wybiera BLIK, Google Pay, kartę albo inny sposób. Gdy właściciel włączy obu operatorów, klient wybiera też, przez kogo płaci. BLIK jest pierwszy na liście.
+- **Panel → Płatności online:** każdy operator ma osobny przełącznik (Wyłączone, Tylko dla mnie, Dla wszystkich) i osobny stan połączenia. Stan poczty jest w osobnej karcie. Awaria jednego operatora nie zasłania już drugiego.
+- **Bon uruchamia się dopiero, gdy nasz serwer sprawdzi wpłatę w Przelewy24 i ją zatwierdzi.** Rozpoczętej płatności nie da się tam zamknąć, więc przed drugą próbą serwer pyta, czy pierwsza nie jest opłacona. Gdyby klient zapłacił dwa razy, druga wpłata trafia do „Do wyjaśnienia” z przyciskiem zwrotu.
+- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, cookies, usuwanie danych) wymieniają od razu obu operatorów, żeby nie zawiadamiać klientów drugi raz, gdy Przelewy24 ruszą.
+- **Migracja 0091** (tylko w kodzie): ustawienie `p24`, wyłączone na start. Wgrywana po 0087 i po poprawkach z audytu 0088–0090.
+- **Przegląd przed zapisaniem:** poprawione wszystkie potwierdzone uwagi. Najważniejsze dwie: spóźniona wpłata, której zapis akurat się nie udał (serwer pyta teraz o nią jeszcze 3 dni), i zwrot, o którym operator zamilkł (po 3 dniach właściciel może go zamknąć sam). Zmieniony też tekst, który mógł namówić klienta do drugiej zapłaty.
+- **Sprawdzone:** baza 3202 sprawdzenia bez nowych błędów (ten sam jeden znany FAIL w app_api.sql), funkcja serwerowa 61, płatności w aplikacji 28, szybka bramka PASS, odnośniki na stronie działają, Panel i zakup przeklikane w przeglądarce.
+- **Czego nie da się sprawdzić bez konta:** prawdziwa strona Przelewy24, BLIK i Google Pay na telefonie, ich powiadomienia i zwroty. To będzie próba „Tylko dla mnie”.
+
+## 23.12.2026, 18:15 — Logowanie przez Facebooka: Meta zatwierdziła, aplikacja opublikowana
+
+- Meta zatwierdziła `email` i `public_profile` 23.12 o 01:03, niecałe dwie godziny po wysłaniu. O 18:15 budujący kliknął Publish, status w panelu Meta: „Published”.
+- **Publikację blokował wpis Android** w ustawieniach aplikacji Meta: Meta sprawdza stronę w Google Play, a aplikacji tam jeszcze nie ma. Wpis usunięty, dodany Website `https://sauna-zapiecek.expo.app/`. Logowanie idzie przez przeglądarkę, więc wpis Android nie jest potrzebny. Można go dodać z powrotem, gdy aplikacja będzie publicznie w Google Play.
+- Przycisk Facebooka w aplikacji był już widoczny. Bez zmian w kodzie i w bazie.
+- **Do sprawdzenia:** jedno logowanie kontem Facebook bez roli w aplikacji Meta. Dotąd w bazie jest tylko konto budującego, które działało też przed publikacją.
+
+## 23.12.2026 — Płatności online: część prawna (w kodzie; nic nie jest na żywo ani na stronie)
+
+- **Przed zapłatą klient widzi**, co dokładnie kupuje, kto sprzedaje, że ma 14 dni na rezygnację, co trafia do PayU i linki do dokumentów. Przy płatności online zaznacza zgodę na regulamin, a baza zapisuje jej wersję i czas. Bez zgody płatność się nie zacznie. „Na miejscu” działa jak dotąd, bez pola zgody.
+- **E-mail z potwierdzeniem zakupu** z pełną treścią regulaminu, zasad bonów i karnetów oraz reklamacji. Wychodzi z saunazapiecek@gmail.com, zwykle w ciągu kilku minut. Kodu bonu w nim nie ma. Gdy poczta nie działa, serwer próbuje 5 razy, a potem zawiadamia właściciela. W Panelu widać stan poczty i przycisk „Wyślij potwierdzenie jeszcze raz”.
+- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, usuwanie danych, cookies): dopisana płatność online przez PayU, w tym BLIK, e-mail z potwierdzeniem i to, jakie dane dostaje PayU. Wersja z 24 grudnia, dla kont założonych wcześniej od 7 stycznia 2027. Z zapasowej tabeli cennika (widocznej bez połączenia z bazą) zszedł bon „Rytuał Zapiecek”, bo usługa jest wyłączona. Zwykły cennik pokazuje go nadal, dopóki Paweł nie ukryje bonu w Panelu.
+- **Regulamin bonu** (tekst domyślny) nie mówi już „nie można wymienić na gotówkę” ani o wieczorach w saunie, bo to przeczyło prawu do zwrotu i ofercie. Własny tekst właściciela zostaje nietknięty.
+- **Karnet u masażysty** opłaca się tylko na miejscu, tak jak bon. Dotąd dało się go zamówić przelewem na konto Zapiecka.
+- **Poprawki z audytu w kodzie płatności:** kilka zabezpieczeń na wypadek błędów operatora, podwójnych wpłat i zwrotów bez kluczy.
+- **Przegląd przed zapisaniem:** 20 potwierdzonych uwag, żadna nie groziła utratą pieniędzy, wszystkie do tej zmiany poprawione albo zapisane jako warunek startu. Najważniejsza: potwierdzenie bonu „masaż + sauna” nie wspominało o saunie.
+- **Sprawdzone:** baza 3175 sprawdzeń bez nowych błędów (jeden znany FAIL w `app_api.sql`, ten sam co przed zmianą), funkcja serwerowa 42, płatności w aplikacji 26, szybka bramka PASS, odnośniki na stronie działają, zakup przeklikany w przeglądarce w ciemnych i jasnych kolorach.
+- **Niesprawdzone, bo wymaga wdrożenia:** prawdziwy e-mail z Gmaila i powiadomienia od PayU.
+- **Do zrobienia przed włączeniem dla wszystkich:** lista warunków oraz podział „Paweł, księgowa, prawnik” w `docs/22-platnosci-online.md`.
+
+## 23.12.2026 — Strona www: cennik bonów i karnetów (`/cennik/`; w kodzie, jeszcze nieopublikowany)
+
+- Nowa strona z cenami, ważnością i sposobem zakupu. Do tej pory ceny były tylko w aplikacji, a operator płatności ogląda stronę sprzedawcy.
+- **Ceny pobierają się same z aplikacji:** po zmianie w Panelu strona pokazuje nową cenę od razu, bez poprawiania strony. Gdy pobranie się nie uda, widać ceny z podaną datą i zdanie, że najnowsze są w aplikacji.
+- BLIK, karta i gotówka na miejscu są opisane od razu. Zdanie o zapłacie w aplikacji pojawi się samo, gdy Paweł włączy płatności online dla wszystkich.
+- Odnośnik do cennika jest na stronie głównej i w stopce każdej strony. Strona „Cookies” mówi o połączeniu z bazą; żadne cookies się przy tym nie zapisują.
+- Sprawdzone w przeglądarce na telefonie i szerokim ekranie: prawdziwa oferta, brak sieci, błąd serwera, pusta oferta, karnety, bon u masażysty, długie nazwy i próba wstrzyknięcia kodu w nazwie. 254 odnośniki na 12 stronach bez błędu.
+- Do decyzji Pawła: bon „Rytuał Zapiecek” jest w sprzedaży, a sam rytuał jest wyłączony z oferty. Cennik pokazuje to, co aplikacja.
 
 ## 23.12.2026, 13:36 — Strona www: komplet dokumentów (regulamin, bony, reklamacje, forum, cookies) i nowa polityka prywatności
 

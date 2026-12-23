@@ -41,7 +41,8 @@ function VoucherOffers() {
     setBusy(true);
     try {
       await voucherAdmin.saveSettings({ validMonths: draft.validMonths, onlineOrders: draft.onlineOrders, customAmount: draft.customAmount,
-        minAmount: min, maxAmount: max, transferName: draft.transferName, transferAccount: draft.transferAccount, terms: draft.terms });
+        minAmount: min, maxAmount: max, transferName: draft.transferName, transferAccount: draft.transferAccount,
+        ...(draft.terms !== settings?.terms ? { terms: draft.terms } : {}) }); // nietknięty tekst domyślny nie staje się własnym tekstem właściciela
       await saveConfig('documents', { voucherLogoOn: docDraft.logoOn, voucherHeadline: docDraft.headline.trim() || null, voucherFooter: docDraft.footer.trim() || null, voucherAccent: docDraft.accent.toUpperCase() });
       setD(null);
       setDoc(null);

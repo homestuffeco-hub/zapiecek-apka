@@ -313,10 +313,10 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/p-karnety-panel.png', fullPage: true });
     await go('/karnety');
     t = await body();
-    check(t.includes('karnet 5 × wieczór w saunie') && t.includes('oszczędzasz 79 zł'), 'klient: karnety z bazy z oszczędnością');
+    check(t.includes('karnet 5 × wieczór w saunie') && t.includes('o 79 zł taniej niż osobno'), 'klient: karnety z bazy z oszczędnością');
     await pg.screenshot({ path: out + '/p-karnety.png', fullPage: true });
     await pg.getByLabel('Wybierz Karnet 5 × wieczór w saunie').click(); await pg.waitForTimeout(400);
-    await pg.getByText(/^Kupuję · /).click(); await pg.waitForTimeout(800);
+    await pg.getByText(/^Zamawiam · /).click(); await pg.waitForTimeout(800);
     check(lastDialog().toLowerCase().includes('w podglądzie kupowanie karnetów jest wyłączone'), 'w podglądzie kupowanie karnetu jasno wyłączone');
     // --- program lojalnościowy: rozliczenie wizyty, utarg, dukaty, karta wizyt, kampania ---
     const EWA = '00000000-0000-4000-8000-0000000000e1';

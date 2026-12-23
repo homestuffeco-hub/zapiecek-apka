@@ -123,7 +123,7 @@ await check('zamówienie bonu przez klienta', async () => {
 await check('zamówienie karnetu przez klienta: po błędzie lista „Moje karnety” wczytuje się od nowa', async () => {
   const view = await open('karnety');
   await press(view, all(view(), 'Pressable').map((x) => x.props.accessibilityLabel).find((l) => l?.startsWith('Wybierz Karnet 5 wejść'))); // dalej w etykiecie bywa cena i opis
-  await twice(view, 'order_pass', p, () => press(view, 'Kupuję · 316 zł'));
+  await twice(view, 'order_pass', p, () => press(view, 'Zamawiam · 316 zł'));
   assert.ok(db.calls.findIndex((c) => c.fn === 'app_my_passes') < db.calls.findLastIndex((c) => c.fn === 'order_pass'), 'świeża lista jeszcze przed ponowieniem');
 });
 await check('bony masażysty: sprzedaż i użycie bonu', async () => {

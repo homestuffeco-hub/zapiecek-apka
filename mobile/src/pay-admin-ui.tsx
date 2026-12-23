@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field } from './admin-ui';
-import { methodLabel, parseRefund, paymentAdmin, paymentState, problemText, providerName, refundHint, usedText, type AdminPayment } from './payments';
+import { methodLabel, parseRefund, paymentAdmin, paymentState, problemText, providerName, receiptState, refundHint, usedText, type AdminPayment } from './payments';
 import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
 import { money } from './vouchers';
@@ -55,7 +55,8 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
       {x.refundStatus === 'done' ? <Text style={[as.body, { fontWeight: '700' }]}>Oddano już {money(x.refundAmount ?? 0)} w panelu {providerName(x.provider)}. Resztę oddaj też tam, a tutaj wybierz „Załatwione inaczej”.</Text> : null}
       {x.clientPhone ? <Btn kind="link" label={`Zadzwoń: ${x.clientPhone}`} onPress={() => Linking.openURL(`tel:${x.clientPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
       {x.refundStatus === 'failed' ? <Text style={[as.body, { color: A.danger }]}>Zwrot się nie udał{x.refundError ? `: ${x.refundError}` : '.'}</Text> : null}
-      {running ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest w trakcie. Sprawdzamy go sami co kilka minut.</Text> : form === 'refund' ? (
+      {x.refundStuck ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest zlecony, ale od kilku dni nie wiemy, czy doszedł. Sprawdź go w panelu {providerName(x.provider)}. Gdy pieniądze wróciły do klienta, wybierz „Załatwione inaczej”.</Text> : null}
+      {running && !x.refundStuck ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest w trakcie. Sprawdzamy go sami, zwykle trwa to do kilku dni.</Text> : form === 'refund' ? (
         <>
           <Field label="Ile oddać (zł)" hint={`Najwyżej ${money(x.amount)}.`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
           <Btn label={busy ? 'Zlecam zwrot…' : 'Oddaj pieniądze'} disabled={busy} onPress={askRefund} />
@@ -69,7 +70,7 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
         </>
       ) : (
         <>
-          {x.refundStatus === 'done' ? null : <Btn label="Oddaj pieniądze" disabled={busy} onPress={() => { setAmount(String(refundHint(x) ?? '').replace('.', ',')); setForm('refund'); }} />}
+          {x.refundStatus === 'done' || x.refundStuck ? null : <Btn label="Oddaj pieniądze" disabled={busy} onPress={() => { setAmount(String(refundHint(x) ?? '').replace('.', ',')); setForm('refund'); }} />}
           <Btn label="Załatwione inaczej" kind="secondary" disabled={busy} onPress={() => setForm('resolve')} />
         </>
       )}
@@ -78,9 +79,9 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
   );
 }
 
-/** Jedna wpłata na liście (bez działań). */
-export function PaymentLine({ x, title }: { x: AdminPayment; title: string }) {
-  const s = paymentState(x);
+/** Jedna wpłata na liście (bez działań poza `children`). */
+export function PaymentLine({ x, title, children }: { x: AdminPayment; title: string; children?: React.ReactNode }) {
+  const s = paymentState(x), mail = receiptState(x);
   return (
     <View style={{ gap: 2 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
@@ -91,8 +92,21 @@ export function PaymentLine({ x, title }: { x: AdminPayment; title: string }) {
       <Text style={[as.hint, { fontWeight: '700', color: s.tone === 'ok' ? A.ok : s.tone === 'bad' ? A.danger : A.muted }]}>{s.text}</Text>
       {x.resolvedNote ? <Text style={as.hint}>Notatka: {x.resolvedNote}</Text> : null}
       {x.externalId ? <Text selectable style={as.hint}>Numer w {providerName(x.provider)}: {x.externalId}</Text> : null}
+      {mail ? <Text style={[as.hint, mail.bad && { color: A.danger, fontWeight: '700' }]}>{mail.text}</Text> : null}
+      {children}
     </View>
   );
+}
+
+function Resend({ x, onDone }: { x: AdminPayment; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (!receiptState(x)?.again) return null;
+  const send = async () => {
+    setBusy(true);
+    try { await paymentAdmin.resendReceipt(x.id); notify('Gotowe', 'E-mail z potwierdzeniem wyjdzie w ciągu kilku minut.'); onDone(); }
+    catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
+  };
+  return <Btn kind="link" label={busy ? 'Chwileczkę…' : 'Wyślij potwierdzenie jeszcze raz'} disabled={busy} onPress={send} style={{ alignSelf: 'flex-start' }} />;
 }
 
 /** Wpłaty online za jeden bon albo karnet; nic nie pokazuje, gdy ich nie było. Świeże przy każdym wejściu na ekran i po zmianie bonu (`stamp`). */
@@ -114,7 +128,7 @@ export function ItemPayments({ itemId, stamp }: { itemId: string; stamp: string 
   return (
     <Card style={waits ? { borderColor: A.danger } : undefined}>
       <Text style={as.h2}>Wpłaty online</Text>
-      {list.map((x) => <PaymentLine key={x.id} x={x} title={when(x)} />)}
+      {list.map((x) => <PaymentLine key={x.id} x={x} title={when(x)}><Resend x={x} onDone={again} /></PaymentLine>)}
       {waits ? <Btn label="Do wyjaśnienia" onPress={() => router.push('/admin/platnosci')} /> : null}
     </Card>
   );

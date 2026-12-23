@@ -70,7 +70,9 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 
 ---
 
-## 3. Facebook (ok. 15 minut, przy komputerze) — zaktualizowane 11.12.2026
+## 3. Facebook — ZROBIONE, działa dla wszystkich od 23.12.2026, 18:15
+Tego kroku nie trzeba powtarzać. Opis zostaje na wypadek zakładania aplikacji Meta od nowa.
+
 Aplikacja jest gotowa: przycisk „Kontynuuj z Facebookiem” pojawi się sam, gdy Facebook zostanie włączony w Supabase
 (bez nowego APK i bez aktualizacji). Nazwy w panelu Meta podane po polsku / angielsku.
 
@@ -93,7 +95,10 @@ potwierdzenie telefonu lub e-maila — to darmowe konto twórcy).
    - ikona aplikacji (jeśli wymaga): plik `mobile/assets/images/icon.png` — Claude prześle go do pobrania;
    - **Zapisz zmiany**.
 4. **Opublikuj** (Publish — w menu po lewej albo przełącznik „Tryb: Programowanie → Na żywo” u góry).
-   `email` i `public_profile` nie wymagają przeglądu przez Meta. Bez publikacji zalogują się tylko osoby z rolą w aplikacji.
+   Przed publikacją Meta zatwierdza `email` i `public_profile` (weryfikacja firmy, pytania o dane, nagranie ekranu; u nas odpowiedź
+   przyszła 23.12 po niecałych dwóch godzinach). Bez publikacji zalogują się tylko osoby z rolą w aplikacji.
+   Publikację blokuje wpis **Android** w ustawieniach, dopóki aplikacji nie ma publicznie w Google Play. Wystarczy wpis **Website**:
+   `https://sauna-zapiecek.expo.app/`, bo logowanie idzie przez przeglądarkę.
 5. W **Ustawienia aplikacji → Podstawowe** skopiuj **Identyfikator aplikacji** (App ID) i **Klucz tajny aplikacji**
    (App Secret → „Pokaż”, Facebook zapyta o hasło). **Klucza tajnego nie wysyłaj do czatu** — tylko wklej w Supabase.
 

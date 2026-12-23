@@ -56,8 +56,10 @@ export default function MyVoucherScreen() {
                 <Text selectable style={st.body}>Tytuł: <Text style={{ fontWeight: '700' }}>{t.title}</Text></Text>
                 <Text style={st.muted}>Gdy przelew dotrze, pokażemy tu kod i wyślemy powiadomienie.</Text>
               </>
+            ) : v.payment ? null : v.payChoice === 'online' ? (
+              <Text style={st.body}>Dokończ płatność. Kod bonu pojawi się tu, gdy bank potwierdzi wpłatę, zwykle w kilka minut.</Text>
             ) : (
-              <Text style={st.body}>{v.payChoice === 'online' ? 'Dokończ płatność' : v.therapistId ? `Zapłać na miejscu ${voucherAt(v) ?? 'u masażysty'}` : 'Zapłać przy wizycie w Zapiecku'} — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
+              <Text style={st.body}>{v.therapistId ? `Zapłać na miejscu ${voucherAt(v) ?? 'u masażysty'}` : 'Zapłać przy wizycie w Zapiecku'} — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
             )}
             {v.payment ? null : <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Zatwierdź anulowanie',
               () => run(async () => { await cancelMyOrder(v.id); notify('Zamówienie anulowane'); router.back(); }))} />}

@@ -1,36 +1,7 @@
-// PayU (REST API 2.1) behind the common `Operator` interface; Przelewy24 will be the second implementation.
+// PayU (REST API 2.1) behind the common `Operator` interface.
 // Docs: https://developers.payu.com/europe/docs/  Tests with a fake PayU: supabase/tests/payments.test.mjs
 import { createHash } from 'node:crypto';
-
-export type Method = 'blik' | 'gpay' | 'card' | 'any';
-export type State = {
-  state: 'open' | 'cancelled' | 'paid';
-  grosze?: number;
-  currency?: string;
-  with?: 'blik' | 'card' | 'transfer' | 'other'; // = vouchers.paid_with
-  opStatus?: string;
-  opMethod?: string;
-};
-export type Refund = { ref: string | null; state: 'pending' | 'done' | 'failed'; grosze: number };
-export type NewOrder = {
-  id: string; grosze: number; currency: string; description: string; method: Method;
-  email?: string; ip: string; returnUrl: string; notifyUrl: string;
-};
-export type Notice = { externalId?: string; id?: string; refund: boolean };
-export interface Operator {
-  sandbox: boolean;
-  start(o: NewOrder): Promise<{ externalId: string; url: string }>;
-  status(externalId: string, id: string): Promise<State>;
-  cancel(externalId: string): Promise<void>;
-  refund(externalId: string, r: { ref: string; grosze: number; currency: string; description: string }): Promise<{ ok: boolean; error?: string }>;
-  refunds(externalId: string): Promise<Refund[] | null>; // null = this account has never had such an order
-  notice(headers: Headers, raw: string): Notice | null; // null = not signed by the operator
-  check(): Promise<void>;                               // are the keys good?
-}
-
-export class OperatorError extends Error {
-  rejected = false; // the operator does not accept our keys (anything else may be a passing failure)
-}
+import { OperatorError, same, type Operator, type State } from './operator.ts';
 
 export type PayuEnv = { env?: string; posId?: string; clientId?: string; clientSecret?: string; secondKey?: string };
 
@@ -42,18 +13,13 @@ const REFUND_ERRORS: Record<string, string> = {
   '9103': 'PayU: kwota zwrotu jest za duża (część mogła być już zwrócona).',
   '9104': 'PayU: kwota zwrotu jest za mała.',
   '9108': 'PayU: ta wpłata jest już zwrócona.',
+  '9113': 'PayU jeszcze rozlicza tę wpłatę. Spróbuj ponownie później.',
 };
 
 export function paidWith(value: string): NonNullable<State['with']> {
   if (value === 'blik') return 'blik';
   if (['c', 'ap', 'jp', 'vm', 'ma'].includes(value)) return 'card';
   return BANKS.includes(value) ? 'transfer' : 'other';
-}
-
-function same(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ (b.charCodeAt(i % (b.length || 1)) || 0);
-  return diff === 0;
 }
 
 let token: { key: string; value: string; until: number } | null = null; // lives as long as the function instance
@@ -148,7 +114,7 @@ export function payu(env: PayuEnv, fetchFn: typeof fetch, now: () => number = Da
       if (r.http === 200 || r.http === 201) return { ok: true };
       if (r.http >= 500 || r.http === 401 || r.http === 429) return fail('refund', r);
       const code = String(r.j?.status?.code ?? '');
-      return { ok: false, error: REFUND_ERRORS[code] ?? `PayU odrzuciło zwrot (${code || r.http} ${r.j?.status?.codeLiteral ?? ''}).` };
+      return { ok: false, error: REFUND_ERRORS[code] ?? `PayU nie przyjęło zwrotu (kod ${code || r.http}). Spróbuj ponownie później albo zrób zwrot w panelu PayU.` };
     },
     async refunds(externalId) {
       const r = await api('GET', `/orders/${encodeURIComponent(externalId)}/refunds`);

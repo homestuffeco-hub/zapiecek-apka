@@ -7,6 +7,9 @@
 --     "do wyjaśnienia", from which it can be refunded.
 --   * Settings: locations.settings->'payments': payu = off | test (owners only) | on, expireHours. Everything is off by default.
 --   * The keys of the operator live only in Supabase (Edge Functions -> Secrets), never here.
+--   * The client accepts the terms at every payment (version and time saved) and gets a confirmation of the purchase by e-mail:
+--     the Edge Function sends it, this file says to whom and when (consumer law: a durable medium, a link is not enough).
+--   * Every section takes the rights to its own functions away at its end: uploaded in parts, nothing is open even for a minute.
 -- Lock order everywhere: the voucher/pass row first, then online_payments (otherwise cancelling and settling could deadlock).
 
 -- =====================================================================
@@ -22,6 +25,8 @@ create table if not exists online_payments (
   label text not null,                              -- „Bon podarunkowy nr 1023”: for the payer and for the Panel
   amount numeric(10,2) not null check (amount > 0),
   method text not null default 'any' check (method in ('blik', 'gpay', 'card', 'any')), -- what the client tapped
+  terms_version text,                               -- the terms the client accepted: the date printed on them
+  terms_accepted_at timestamptz,
   status text not null default 'new' check (status in ('new', 'started', 'paid', 'cancelled', 'failed')),
   sandbox boolean not null default false,           -- the operator's test environment: owners only
   external_id text,
@@ -42,6 +47,10 @@ create table if not exists online_payments (
   started_at timestamptz,
   checked_at timestamptz,
   paid_at timestamptz,
+  receipt_sent_at timestamptz,                      -- the confirmation of the purchase by e-mail
+  receipt_next_at timestamptz,                      -- when to try (again); null = nothing planned
+  receipt_tries int not null default 0,
+  receipt_error text,
   updated_at timestamptz not null default now()
 );
 create unique index if not exists online_payments_external on online_payments (provider, external_id) where external_id is not null;
@@ -50,6 +59,7 @@ create index if not exists online_payments_voucher on online_payments (voucher_i
 create index if not exists online_payments_pass on online_payments (pass_id);
 create index if not exists online_payments_user on online_payments (user_id, created_at desc);
 create index if not exists online_payments_open on online_payments (status) where status in ('new', 'started');
+create index if not exists online_payments_receipt on online_payments (receipt_next_at) where receipt_next_at is not null;
 
 alter table online_payments enable row level security;
 revoke all on online_payments from public, anon, authenticated; -- no policies: only through functions
@@ -117,6 +127,13 @@ language sql stable security definer set search_path = public as $$
                                                                             'grosze', round(x.refund_amount * 100)::bigint) end);
 $$;
 
+-- Is there a purchase to confirm: money for a voucher or a pass that works, nothing given back, an account to write to.
+create or replace function payment_receipt_ok(x online_payments) returns boolean
+language sql stable security definer set search_path = public as $$
+  select x.status = 'paid' and x.refund_status is null and x.user_id is not null and coalesce(x.problem, 'activation') = 'activation'
+    and coalesce((select v.status from vouchers v where v.id = x.voucher_id), (select ps.status from passes ps where ps.id = x.pass_id), '') in ('active', 'used');
+$$;
+
 -- For the owner.
 create or replace function payment_admin_json(x online_payments) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -127,7 +144,10 @@ language sql stable security definer set search_path = public as $$
     'amount', x.amount, 'method', x.method, 'opMethod', x.op_method, 'opStatus', x.op_status, 'status', x.status, 'sandbox', x.sandbox,
     'externalId', x.external_id, 'error', x.error, 'problem', x.problem, 'resolvedAt', x.resolved_at, 'resolvedNote', x.resolved_note,
     'refundStatus', x.refund_status, 'refundAmount', x.refund_amount, 'refundError', x.refund_error, 'refundAt', x.refund_at,
-    'createdAt', x.created_at, 'paidAt', x.paid_at,
+    'createdAt', x.created_at, 'paidAt', x.paid_at, 'termsVersion', x.terms_version, 'termsAt', x.terms_accepted_at,
+    'receipt', case when x.receipt_sent_at is not null then 'sent' when not payment_receipt_ok(x) then null
+                    when x.receipt_next_at is not null then 'waiting' else 'failed' end,
+    'receiptAt', x.receipt_sent_at, 'receiptError', x.receipt_error,
     'itemStatus', coalesce((select v.status from vouchers v where v.id = x.voucher_id), (select ps.status from passes ps where ps.id = x.pass_id)),
     -- what is still unused (money on a voucher, the value of the entries left on a pass): a hint for the refund
     'balance', coalesce((select v.balance from vouchers v where v.id = x.voucher_id and v.kind = 'amount'),
@@ -149,7 +169,7 @@ begin
   if not found then raise exception 'Ten karnet nie czeka na płatność.'; end if;
   if x.client_id is not null then
     perform push_personal(x.client_id, 'info', 'Karnet gotowy 🎟️',
-      x.title || ' — opłacony, ważny do ' || to_char(x.valid_until, 'DD.MM.YYYY') || '. Płacisz nim przy rezerwacji w aplikacji.',
+      x.title || ' — opłacony, ważny do ' || to_char(x.valid_until, 'DD.MM.YYYY') || '. Czeka w aplikacji: Moje karnety.',
       '/karnety', 'ppaid:' || x.id);
   end if;
   return pass_json(x, true);
@@ -164,9 +184,22 @@ begin
 end;
 $$;
 
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'payment_settings()', 'payment_options()', 'payment_function_url()', 'payment_lock_item(text, uuid)', 'payment_public_json(online_payments)',
+    'payment_row_json(online_payments)', 'payment_receipt_ok(online_payments)', 'payment_admin_json(online_payments)', 'pass_paid_core(uuid, text, uuid)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+  end loop;
+  revoke all on function admin_mark_pass_paid(uuid, text) from public, anon;
+  grant execute on function admin_mark_pass_paid(uuid, text) to authenticated;
+end $$;
+
 -- =====================================================================
 -- 3. THE CLIENT: starting a payment and asking about it
--- {kind: voucher | pass, id, provider, method: blik | gpay | card | any}. The Edge Function calls it with the client's own token.
+-- {kind: voucher | pass, id, provider, method: blik | gpay | card | any, terms: the date of the accepted terms}.
+-- The Edge Function calls it with the client's own token.
 -- „close” = earlier attempts for the same order that are still open: the function cancels them at the operator first,
 -- so that one order cannot be paid twice.
 create or replace function start_online_payment(p jsonb) returns jsonb
@@ -197,11 +230,12 @@ begin
   if (select count(*) from online_payments where user_id = v_uid and created_at > now() - interval '1 hour') >= 20 then
     raise exception 'Za dużo prób płatności. Spróbuj ponownie za godzinę albo zapłać na miejscu.';
   end if;
+  if coalesce(p->>'terms', '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Zaznacz zgodę na regulamin i spróbuj jeszcze raz.'; end if;
   select coalesce(jsonb_agg(payment_row_json(o) order by o.created_at), '[]'::jsonb) into v_close
     from online_payments o where o.status = 'started' and v_item in (o.voucher_id, o.pass_id);
-  insert into online_payments (location_id, provider, kind, voucher_id, pass_id, user_id, label, amount, method)
+  insert into online_payments (location_id, provider, kind, voucher_id, pass_id, user_id, label, amount, method, terms_version, terms_accepted_at)
     values (current_location(), p->>'provider', v_kind, case when v_kind = 'voucher' then v_item end, case when v_kind = 'pass' then v_item end,
-            v_uid, i.o_label, i.o_amount, v_method)
+            v_uid, i.o_label, i.o_amount, v_method, p->>'terms', now())
     returning * into x;
   return payment_row_json(x) || jsonb_build_object('close', v_close, 'email', (select email from profiles where id = v_uid));
 end;
@@ -227,6 +261,18 @@ language sql stable security definer set search_path = public as $$
                    where p_item in (o.voucher_id, o.pass_id) and o.status = 'started' and coalesce(o.op_status, 'NEW') <> 'NEW'
                    order by o.created_at desc limit 1), '{}'::jsonb);
 $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['payment_waiting_json(uuid)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+  end loop;
+  foreach f in array array['start_online_payment(jsonb)', 'app_payment(uuid)'] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
 
 -- =====================================================================
 -- 4. THE EDGE FUNCTION (service_role only)
@@ -318,7 +364,8 @@ begin
   end if;
   update online_payments set status = 'paid', paid_at = push_clock(), op_status = left(p->>'opStatus', 60), op_method = left(p->>'opMethod', 60),
          external_id = coalesce(external_id, left(p->>'externalId', 100)), -- a notification faster than payment_started()
-         redirect_url = null, checked_at = now(), problem = v_problem, error = left(v_err, 300), updated_at = now()
+         redirect_url = null, checked_at = now(), problem = v_problem, error = left(v_err, 300), updated_at = now(),
+         receipt_next_at = case when coalesce(v_problem, 'activation') = 'activation' then now() end -- waits until the order really works
     where id = p_id returning * into x;
 
   v_route := case x.kind when 'voucher' then '/admin/bony' else '/admin/karnety' end;
@@ -389,8 +436,19 @@ begin
 end;
 $$;
 
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'payment_find(jsonb)', 'payment_started(uuid, text, text, boolean)', 'payment_failed(uuid, text)', 'payment_settle(uuid, jsonb)',
+    'payment_refund_result(uuid, jsonb)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+
 -- =====================================================================
--- 5. LOST CONFIRMATIONS (pg_cron, every 5 minutes)
+-- 5. LOST CONFIRMATIONS AND E-MAILS (pg_cron, every 5 minutes)
 create or replace function payment_is_due(x online_payments) returns boolean
 language sql stable set search_path = public as $$
   select (x.status = 'started' or x.refund_status in ('requested', 'pending'))
@@ -417,6 +475,51 @@ language sql security definer set search_path = public as $$
   from upd u;
 $$;
 
+-- The confirmations to send now. Taking one is already an attempt with the next one planned, so a crash of the function
+-- neither sends an e-mail twice in a row nor loses it. No code of the voucher here: it stays in the app.
+create or replace function payment_receipts_due(p_limit int default 10) returns jsonb
+language sql security definer set search_path = public as $$
+  with due as (
+    select o.id from online_payments o where o.receipt_next_at <= now() and o.receipt_sent_at is null and o.receipt_tries < 5 and payment_receipt_ok(o)
+    order by o.receipt_next_at limit greatest(1, least(coalesce(p_limit, 10), 50)) for update skip locked
+  ), upd as (
+    update online_payments o set receipt_tries = o.receipt_tries + 1,
+           receipt_next_at = now() + case o.receipt_tries when 0 then interval '5 minutes' when 1 then interval '15 minutes'
+                                                          when 2 then interval '1 hour' when 3 then interval '6 hours' else interval '10 minutes' end
+      from due where o.id = due.id returning o.*
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'kind', u.kind, 'provider', u.provider, 'sandbox', u.sandbox, 'amount', u.amount, 'paidAt', u.paid_at,
+      'terms', u.terms_version, 'email', nullif(btrim(pr.email), ''), 'name', nullif(btrim(pr.full_name), ''))
+    || coalesce((select jsonb_build_object('number', v.number, 'title', v.title, 'validUntil', v.valid_until, 'paidWith', v.paid_with, 'people', v.people, 'evening', v.evening,
+                   'minutes', (select sv.duration_minutes from service_variants sv where sv.id = v.variant_id),
+                   'service', case when v.kind = 'service' then coalesce((select s.name from services s where s.id = v.service_id), v.title) end)
+                 from vouchers v where v.id = u.voucher_id), '{}'::jsonb)
+    || coalesce((select jsonb_build_object('number', ps.number, 'title', ps.title, 'validUntil', ps.valid_until, 'paidWith', ps.paid_with, 'entries', ps.entries_total,
+                   'minutes', (select sv.duration_minutes from service_variants sv where sv.id = ps.variant_id),
+                   'service', (select s.name from services s where s.id = ps.service_id))
+                 from passes ps where ps.id = u.pass_id), '{}'::jsonb)), '[]'::jsonb)
+  from upd u left join profiles pr on pr.id = u.user_id;
+$$;
+
+-- What happened to the e-mail. stop = no use in trying again (no address). After the last attempt the owner has to send it.
+create or replace function payment_receipt_result(p_id uuid, p_ok boolean, p_error text default null, p_stop boolean default false) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  x online_payments;
+begin
+  update online_payments set receipt_sent_at = case when p_ok then now() end,
+         receipt_error = case when not p_ok then left(coalesce(nullif(btrim(p_error), ''), receipt_error, 'Brak odpowiedzi serwera poczty.'), 300) end,
+         receipt_next_at = case when not p_ok and not p_stop and receipt_tries < 5 then receipt_next_at end, updated_at = now()
+    where id = p_id and receipt_sent_at is null and (p_ok or receipt_next_at is not null)
+    returning * into x;
+  if found and not p_ok and x.receipt_next_at is null then
+    perform notify_owners('Potwierdzenie zakupu nie wyszło ✉️', x.label || ' · ' || pl_money(x.amount) || '. ' || x.receipt_error
+        || ' Wyślij je klientowi ze swojej poczty albo spróbuj ponownie: Panel → Płatności online.',
+      '/admin/platnosci', 'payrc:' || x.id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISSUS'));
+  end if;
+end;
+$$;
+
 create or replace function payments_tick() returns text
 language plpgsql security definer set search_path = public as $$
 declare
@@ -429,6 +532,8 @@ begin
   -- the operators close unpaid orders within 10 days themselves
   update online_payments set status = 'cancelled', op_status = 'TIMEOUT', redirect_url = null, updated_at = now()
     where status = 'started' and created_at < now() - interval '15 days';
+  -- attempts without money are kept for a year (the privacy policy says so); payments stay with the accounts
+  delete from online_payments where status in ('failed', 'cancelled') and created_at < now() - interval '12 months';
   -- „Zapłać teraz” orders that nobody has paid; one that is still being paid is left alone
   for r in select id, 'voucher' as kind from vouchers where status = 'pending' and pay_choice = 'online' and created_at < now() - make_interval(hours => v_hours)
            union all
@@ -436,12 +541,19 @@ begin
     perform payment_lock_item(r.kind, r.id);
     if exists (select 1 from online_payments where r.id in (voucher_id, pass_id) and (status in ('new', 'started') or (status = 'paid' and resolved_at is null))) then continue; end if;
     if r.kind = 'voucher' then
-      update vouchers set status = 'cancelled', cancelled_at = now(), cancel_reason = 'Nieopłacone w terminie', updated_at = now() where id = r.id and status = 'pending';
+      update vouchers set status = 'cancelled', cancelled_at = now(), cancel_reason = 'Nieopłacone w terminie', updated_at = now()
+        where id = r.id and status = 'pending' and pay_choice = 'online'; -- once more: „zapłacę na miejscu” could have come a moment ago
     else
-      update passes set status = 'cancelled', cancelled_at = now(), cancel_reason = 'Nieopłacone w terminie', updated_at = now() where id = r.id and status = 'pending';
+      update passes set status = 'cancelled', cancelled_at = now(), cancel_reason = 'Nieopłacone w terminie', updated_at = now()
+        where id = r.id and status = 'pending' and pay_choice = 'online';
     end if;
   end loop;
-  if not exists (select 1 from online_payments o where payment_is_due(o)) then return 'idle'; end if;
+  -- the last attempt to send a confirmation got no answer
+  for r in select id from online_payments where receipt_next_at <= now() and receipt_sent_at is null and receipt_tries >= 5 loop
+    perform payment_receipt_result(r.id, false, null, true);
+  end loop;
+  if not exists (select 1 from online_payments o where payment_is_due(o))
+     and not exists (select 1 from online_payments o where o.receipt_next_at <= now() and o.receipt_sent_at is null and payment_receipt_ok(o)) then return 'idle'; end if;
   v_secret := calendar_secret(); -- the one shared secret of the database and the Edge Functions (Vault)
   if v_secret is null then return 'no-secret'; end if;
   perform net.http_post(url := payment_function_url() || '/tick', body := '{}'::jsonb,
@@ -452,7 +564,7 @@ $$;
 
 -- An order paid online and cancelled later: the money waits for the owner's decision. This also takes a payment given back only
 -- in part (in the operator's panel) and one sorted out earlier, unless another payment paid for the order: then the sorted-out one
--- was the surplus, and showing it again could make the owner give it back twice.
+-- was the surplus, and showing it again could make the owner give it back twice (a payment given back in full pays for nothing).
 create or replace function payments_item_cancelled() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -461,7 +573,8 @@ begin
     where new.id in (o.voucher_id, o.pass_id) and o.status = 'paid'
       and (o.refund_status is null or o.refund_status = 'failed' or (o.refund_status = 'done' and o.problem is null and o.refund_amount < o.amount))
       and (o.problem is null or (o.resolved_at is not null and not exists (
-        select 1 from online_payments n where new.id in (n.voucher_id, n.pass_id) and n.status = 'paid' and n.problem is null)));
+        select 1 from online_payments n where new.id in (n.voucher_id, n.pass_id) and n.status = 'paid' and n.problem is null
+          and not (n.refund_status is not distinct from 'done' and n.refund_amount >= n.amount))));
   return null;
 end;
 $$;
@@ -471,6 +584,19 @@ create trigger vouchers_payment_review after update of status on vouchers for ea
 drop trigger if exists passes_payment_review on passes;
 create trigger passes_payment_review after update of status on passes for each row
   when (new.status = 'cancelled' and old.status in ('active', 'used')) execute function payments_item_cancelled();
+
+do $$
+declare f text;
+begin
+  foreach f in array array['payment_is_due(online_payments)', 'payments_tick()', 'payments_item_cancelled()'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+  end loop;
+  foreach f in array array[
+    'payments_due(int)', 'payment_receipts_due(int)', 'payment_receipt_result(uuid, boolean, text, boolean)'] loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
 
 -- =====================================================================
 -- 6. THE OWNER
@@ -572,8 +698,54 @@ begin
 end;
 $$;
 
+-- „Wyślij jeszcze raz”: the confirmation goes out with the next tick.
+create or replace function admin_resend_receipt(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  x online_payments;
+begin
+  perform assert_owner();
+  select * into x from online_payments where id = p_id and location_id = current_location() for update;
+  if not found then raise exception 'Nie ma takiej płatności.'; end if;
+  if not payment_receipt_ok(x) then raise exception 'Ten zakup nie jest już ważny albo klient usunął konto, więc potwierdzenia nie wyślemy.'; end if;
+  update online_payments set receipt_sent_at = null, receipt_error = null, receipt_tries = 0, receipt_next_at = now(), updated_at = now() where id = p_id;
+end;
+$$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'admin_payments(jsonb)', 'admin_payments_waiting()', 'admin_save_payment_settings(jsonb)', 'admin_resolve_payment(uuid, text)',
+    'admin_refund_begin(uuid, numeric)', 'admin_resend_receipt(uuid)'] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
 -- =====================================================================
 -- 7. THE SHOP AND ORDERS (0082, 0017 + payOnline and payChoice = online)
+-- The default terms of a voucher said „cannot be exchanged for cash” and „sauna evenings”: neither is true
+-- (14 days to withdraw, evenings are sold only in promotions). The owner's own terms, if any, still win.
+create or replace function voucher_settings() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+      'validMonths', 6, 'onlineOrders', true, 'customAmount', true, 'minAmount', 50, 'maxAmount', 2000,
+      'transferName', null, 'transferAccount', null, 'codePrefix', 'ZAP',
+      'terms', 'Bon można wykorzystać na masaże, wydarzenia i promocje w Saunie Zapiecek. '
+            || 'Termin wizyty ustal wcześniej w aplikacji albo telefonicznie. '
+            || 'Bon na kwotę można wykorzystywać w częściach aż do końca ważności. '
+            || 'Bon na usługę obejmuje wskazaną usługę bez dopłat. '
+            || 'Zwroty opisują zasady bonów i karnetów na naszej stronie.')
+    || coalesce((select settings->'vouchers' from locations where id = current_location()), '{}'::jsonb);
+$$;
+-- The settings screen used to send the default text back with every save, so it could have been stored as the owner's own.
+update locations set settings = settings #- '{vouchers,terms}'
+  where settings #>> '{vouchers,terms}' = 'Bon można wykorzystać na masaże, wieczory w saunie i wydarzenia w Saunie Zapiecek. '
+    || 'Termin wizyty ustal wcześniej w aplikacji albo telefonicznie. '
+    || 'Bon na kwotę można wykorzystywać w częściach aż do końca ważności. '
+    || 'Bon na usługę obejmuje wskazaną usługę bez dopłat. Bonu nie można wymienić na gotówkę.';
+
 create or replace function app_voucher_shop() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
@@ -678,10 +850,10 @@ begin
   if v_uid is null then raise exception 'Zaloguj się, żeby kupić karnet.'; end if;
   if not (s->>'onlineOrders')::boolean then raise exception 'Karnety kupisz teraz na miejscu w Zapiecku.'; end if;
   if v_choice not in ('onsite', 'transfer', 'online') then raise exception 'Wybierz sposób płatności.'; end if;
-  if v_choice = 'transfer' and (s->>'transferAccount') is null then raise exception 'Płatność przelewem jest chwilowo niedostępna — zapłać na miejscu.'; end if;
-  if v_choice = 'online' and exists (select 1 from pass_offers x2 where x2.id = try_uuid(p->>'offerId') and x2.provider_id is not null) then
+  if v_choice <> 'onsite' and exists (select 1 from pass_offers x2 where x2.id = try_uuid(p->>'offerId') and x2.provider_id is not null) then
     raise exception 'Karnet u masażysty opłacisz na miejscu.';
   end if;
+  if v_choice = 'transfer' and (s->>'transferAccount') is null then raise exception 'Płatność przelewem jest chwilowo niedostępna — zapłać na miejscu.'; end if;
   if v_choice = 'online' and jsonb_array_length(payment_options()) = 0 then raise exception 'Płatność online jest chwilowo niedostępna — zapłać na miejscu.'; end if;
   if (select count(*) from passes where client_id = v_uid and status = 'pending') >= 3 then
     raise exception 'Masz już 3 karnety czekające na płatność. Opłać je albo anuluj, zanim zamówisz kolejny.';
@@ -736,6 +908,15 @@ begin
     case v_kind when 'voucher' then '/admin/bony' else '/admin/karnety' end, case v_kind when 'voucher' then 'vord:' else 'pord:' end || v_item);
 end;
 $$;
+
+do $$
+declare f text;
+begin
+  foreach f in array array['order_voucher(jsonb)', 'order_pass(jsonb)', 'order_pay_onsite(jsonb)'] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
 
 -- =====================================================================
 -- 8. LISTS (0015, 0017, 0021 + the payment in progress; orders „Zapłać teraz” are not the owner's „do opłacenia”)
@@ -810,32 +991,19 @@ end;
 $$;
 
 -- =====================================================================
--- 9. GRANTS AND CRON (functions that existed before keep theirs; repeated to be safe)
 do $$
 declare f text;
 begin
-  -- internal
-  foreach f in array array[
-    'payment_settings()', 'payment_options()', 'payment_function_url()', 'payment_lock_item(text, uuid)', 'payment_public_json(online_payments)',
-    'payment_row_json(online_payments)', 'payment_admin_json(online_payments)', 'pass_paid_core(uuid, text, uuid)', 'payment_waiting_json(uuid)',
-    'payment_is_due(online_payments)', 'payments_tick()', 'payments_item_cancelled()'] loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-  end loop;
-  -- the Edge Function `payments`
-  foreach f in array array[
-    'payment_find(jsonb)', 'payment_started(uuid, text, text, boolean)', 'payment_failed(uuid, text)', 'payment_settle(uuid, jsonb)',
-    'payment_refund_result(uuid, jsonb)', 'payments_due(int)'] loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-    execute format('grant execute on function %s to service_role', f);
-  end loop;
-  -- the app
-  foreach f in array array[
-    'start_online_payment(jsonb)', 'app_payment(uuid)', 'admin_payments(jsonb)', 'admin_payments_waiting()', 'admin_save_payment_settings(jsonb)',
-    'admin_resolve_payment(uuid, text)', 'admin_refund_begin(uuid, numeric)', 'admin_mark_pass_paid(uuid, text)', 'order_voucher(jsonb)',
-    'order_pass(jsonb)', 'order_pay_onsite(jsonb)', 'app_my_vouchers()', 'app_my_passes()', 'admin_voucher_overview()', 'admin_pass_overview()'] loop
+  foreach f in array array['app_my_vouchers()', 'app_my_passes()', 'admin_voucher_overview()', 'admin_pass_overview()'] loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
+end $$;
+
+-- =====================================================================
+-- 9. CRON
+do $$
+begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.unschedule('zapiecek-payments') where exists (select 1 from cron.job where jobname = 'zapiecek-payments');
     perform cron.schedule('zapiecek-payments', '*/5 * * * *', 'select public.payments_tick()');

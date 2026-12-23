@@ -1,11 +1,13 @@
 // node --experimental-strip-types --import ./tests/register.mjs tests/payments.test.mjs
 // Online payments in the app (0087): parsing, choosing how to pay, asking the server after coming back, the example mode.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 const { ApiError, functionError, initBackend } = await import('../src/backend.ts');
 const P = await import('../src/payments.ts');
 const V = await import('../src/vouchers.ts');
 const K = await import('../src/passes.ts');
+const { DOCS_VERSION } = await import('../src/config.ts');
 await initBackend();
 
 let ok = 0;
@@ -21,6 +23,12 @@ await t('odpowiedź serwera: pełna, uboga i dziwna', () => {
   assert.equal(P.parsePayment({ id: 'a', status: 'settled' }).status, 'started');
   assert.equal(P.parsePayment(null), null);
   assert.equal(P.parsePayment({}), null);
+});
+
+await t('klient akceptuje tę wersję regulaminu, która jest na stronie', () => {
+  const day = `${new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${DOCS_VERSION}T12:00:00Z`))} r.`;
+  for (const page of ['regulamin', 'bony-i-karnety'])
+    assert.ok(readFileSync(new URL(`../../site/${page}/index.html`, import.meta.url), 'utf8').includes(`<p class="date">Wersja z ${day}`), `${page}: ${day}`);
 });
 
 await t('lista operatorów: tylko znani, stara baza nie podaje nic', () => {
@@ -70,6 +78,24 @@ await t('strona operatora: tylko https, otwiera się sama raz, potem na przycisk
   assert.equal(P.firstOpen('a'), false);
 });
 
+await t('strona Przelewy24 jest na jeden raz: po otwarciu znika przycisk, nieudane otwarcie ją zostawia', async () => {
+  const opened = []; let broken = true;
+  globalThis.__OPENED__ = (url) => { if (broken) throw new Error('brak przeglądarki'); opened.push(url); };
+  const warn = console.warn; console.warn = () => {};
+  P.keepPage('r', 'https://p24.example/1', 'p24');
+  await fails(() => P.openPage('r'), /Nie udało się otworzyć strony/);
+  assert.equal(P.hasPage('r'), true);
+  broken = false; console.warn = warn;
+  await P.openPage('r');
+  assert.equal(P.hasPage('r'), false);
+  await P.openPage('r'); // nie ma już czego otwierać
+  P.keepPage('s', 'https://payu.example/1', 'payu');
+  await P.openPage('s');
+  assert.equal(P.hasPage('s'), true, 'strona PayU otworzy się jeszcze raz');
+  assert.deepEqual(opened, ['https://p24.example/1', 'https://payu.example/1']);
+  P.dropPage('s'); delete globalThis.__OPENED__;
+});
+
 await t('do kiedy czeka zamówienie', () => {
   const until = P.payUntil('2026-12-23T18:00:00Z', 48);
   assert.equal(until.toISOString(), '2026-12-25T18:00:00.000Z');
@@ -100,6 +126,10 @@ await t('przykład: sklepy podają operatora i czas na zapłatę', () => {
 await t('przykład: bon „Zapłać teraz” staje się aktywny dopiero po potwierdzeniu', async () => {
   bon = await V.orderVoucher(form);
   assert.deepEqual([bon.payChoice, bon.state, bon.code], ['online', 'pending', null]);
+  assert.equal(P.termsAccepted(bon.id), false);
+  await fails(() => P.beginPayment('voucher', bon.id, 'payu', 'blik'), /Zaznacz zgodę na regulamin/);
+  P.acceptTerms(bon.id);
+  assert.equal(P.termsAccepted(bon.id), true);
   let p = await P.beginPayment('voucher', bon.id, 'payu', 'blik');
   assert.deepEqual([p.status, p.amount, p.itemId], ['started', 120, bon.id]);
   let n = 0;
@@ -112,9 +142,10 @@ await t('przykład: bon „Zapłać teraz” staje się aktywny dopiero po potwi
 });
 await t('przykład: drugi raz tego samego nie da się opłacić', () => fails(() => P.beginPayment('voucher', bon.id, 'payu', 'card'), /już opłacone/));
 await t('przykład: nie ma płatności za cudze, anulowane i nieznane', async () => {
+  P.acceptTerms('nie-ma');
   await fails(() => P.beginPayment('voucher', 'nie-ma', 'payu', 'blik'), /Nie ma takiego zamówienia/);
   const v = await V.orderVoucher(form);
-  await V.cancelMyOrder(v.id);
+  await V.cancelMyOrder(v.id); P.acceptTerms(v.id);
   await fails(() => P.beginPayment('voucher', v.id, 'payu', 'blik'), /anulowane/);
   await fails(() => P.checkPayment('nie-ma'), /Nie ma takiej płatności/);
 });
@@ -123,9 +154,11 @@ await t('przykład: bon i karnet u masażysty tylko na miejscu', async () => {
   await fails(() => V.orderVoucher({ ...form, offerId: 'vo-ania-150' }), /na miejscu/);
   const id = await K.passAdmin.saveOffer({ title: 'Karnet u Ani', description: '', serviceId: 's-relaks', variantId: null, entries: 5, price: '700', validMonths: 3, visible: true, providerId: 't-ania' });
   await fails(() => K.orderPass(id, 'online'), /na miejscu/);
+  await fails(() => K.orderPass(id, 'transfer'), /u masażysty opłacisz na miejscu/);
 });
 await t('przykład: karnet opłacony Google Pay', async () => {
   const k = await K.orderPass('po-sauna-5', 'online');
+  P.acceptTerms(k.id);
   let p = await P.beginPayment('pass', k.id, 'payu', 'gpay');
   // „płatność w toku” is visible on the pass before the bank answers
   p = await P.checkPayment(p.id);
@@ -142,6 +175,7 @@ await t('przykład: „zapłacę jednak na miejscu”, ale nie wtedy, gdy bank j
   await P.payOnsite('voucher', v.id);
   await V.loadMyVouchers(true);
   assert.equal(V.getVoucherState().mine.find((x) => x.id === v.id).payChoice, 'onsite');
+  P.acceptTerms(v.id);
   const p = await P.beginPayment('voucher', v.id, 'payu', 'blik');
   await P.checkPayment(p.id);
   await fails(() => P.payOnsite('voucher', v.id), /w toku/);
@@ -161,22 +195,52 @@ await t('Panel: stan wpłaty jednym zdaniem', async () => {
   assert.deepEqual(['onsite', 'transfer', 'online', null].map(P.choiceText), ['płatność na miejscu', 'przelew', 'płatność online', 'płatność na miejscu']);
 });
 
-await t('Panel: klientom nie da się włączyć płatności, które nie zadziałają', async () => {
-  const ok = { ready: true, sandbox: false, rejected: false };
-  assert.equal(P.modeBlock('on', ok), null);
-  assert.equal(P.modeBlock('test', { ...ok, sandbox: true }), null);
-  assert.match(P.modeBlock('on', { ...ok, sandbox: true }), /na niby/);
-  assert.match(P.modeBlock('on', null), /Sprawdź połączenie/);
-  assert.match(P.modeBlock('test', { ready: false, sandbox: false, rejected: true }), /kluczy/);
-  assert.match(P.modeBlock('test', { ready: false, sandbox: false, rejected: false }), /nie jest jeszcze podłączone/);
-  assert.equal(P.modeBlock('off', null), null);
-  // the preview works on the live database but cannot ask PayU; the example has nothing to protect
-  assert.match(P.modeBlock('on', { ready: false, sandbox: false, rejected: false }, 'preview'), /w aplikacji na telefonie/);
-  assert.equal(P.modeBlock('off', null, 'preview'), null);
-  assert.equal(P.modeBlock('on', { ...ok, sandbox: true }, 'demo'), null);
+await t('Panel: potwierdzenie zakupu e-mailem', () => {
+  const x = (o) => P.receiptState(P.parseAdminPayment({ id: '1', status: 'paid', amount: 80, ...o }));
+  assert.equal(x({}), null, 'stara baza i wpłaty bez potwierdzenia: nic nie piszemy');
+  assert.equal(x({ receipt: 'cos-nowego' }), null);
+  assert.deepEqual(x({ receipt: 'sent' }), { text: 'Potwierdzenie zakupu wysłane e-mailem', bad: false, again: true });
+  assert.deepEqual(x({ receipt: 'waiting' }), { text: 'Potwierdzenie zakupu wyślemy e-mailem za kilka minut', bad: false, again: false });
+  assert.match(x({ receipt: 'waiting', receiptError: 'Serwer poczty nie odpowiada.' }).text, /jeszcze nie wyszło: Serwer poczty nie odpowiada\. Spróbujemy ponownie/);
+  const f = x({ receipt: 'failed', receiptError: 'Adres e-mail klienta nie działa.' });
+  assert.match(f.text, /nie wyszło: Adres e-mail klienta nie działa\. Wyślij je/); assert.deepEqual([f.bad, f.again], [true, true]);
+});
+await t('Panel: stan operatorów i poczty z serwera, każdy osobno', () => {
+  const none = { ready: false, sandbox: false, rejected: false, down: false };
+  assert.deepEqual(P.parseServer({ payu: { ready: true, sandbox: true }, p24: { ready: false, down: true }, mail: 'ok' }),
+    { payu: { ...none, ready: true, sandbox: true }, p24: { ...none, down: true }, mail: 'ok' });
+  for (const [mail, want] of [['rejected', 'rejected'], ['none', 'none'], ['down', 'down'], ['cos', 'none'], [undefined, 'none']]) assert.equal(P.parseServer({ mail }).mail, want);
+  for (const v of [null, undefined, {}, { payu: null, p24: 'tak' }]) assert.deepEqual(P.parseServer(v), { payu: none, p24: none, mail: 'none' });
+});
+await t('Panel: ustawienia z bazy, także starszej, bez Przelewy24', () => {
+  assert.deepEqual(P.parseSettings({ payu: 'on', p24: 'test', expireHours: 24 }), { payu: 'on', p24: 'test', expireHours: 24 });
+  assert.deepEqual(P.parseSettings({ payu: 'on', expireHours: 24 }), { payu: 'on', p24: 'off', expireHours: 24 });
+  for (const v of [null, {}, { payu: true, p24: 'tak' }]) assert.deepEqual(P.parseSettings(v), { payu: 'off', p24: 'off', expireHours: 48 });
+});
+
+await t('Panel: klientom nie da się włączyć płatności, które nie zadziałają', () => {
+  const none = { ready: false, sandbox: false, rejected: false, down: false }, ok = { ...none, ready: true };
+  for (const [id, name] of [['payu', 'PayU'], ['p24', 'Przelewy24']]) {
+    const says = (mode, op, re, app) => { const m = P.modeBlock(id, mode, op, app); assert.match(m, re); assert.ok(m.includes(name), m); };
+    assert.equal(P.modeBlock(id, 'on', ok), null);
+    assert.equal(P.modeBlock(id, 'test', { ...ok, sandbox: true }), null);
+    says('on', { ...ok, sandbox: true }, /na niby/);
+    says('on', null, /Sprawdź połączenie/);
+    says('test', { ...none, down: true }, /Sprawdź połączenie/);
+    says('test', { ...none, rejected: true }, /kluczy/);
+    says('test', none, /nie jest jeszcze podłączone/);
+    assert.equal(P.modeBlock(id, 'off', null), null);
+    // the preview works on the live database but cannot ask the operator; the example has nothing to protect
+    says('on', none, /w aplikacji na telefonie/, 'preview');
+    assert.equal(P.modeBlock(id, 'off', null, 'preview'), null);
+    assert.equal(P.modeBlock(id, 'on', { ...ok, sandbox: true }, 'demo'), null);
+  }
+  assert.match(P.modeBlock('p24', 'on', { ...none, rejected: true }), /„Adres IP”/);
+  assert.doesNotMatch(P.modeBlock('payu', 'on', { ...none, rejected: true }), /Adres IP/);
 });
 
 await t('Panel: wpłata z bazy ze wszystkimi polami i bez nich', () => {
+  assert.deepEqual([true, false, undefined, 'tak'].map((refundStuck) => P.parseAdminPayment({ id: '1', refundStuck }).refundStuck), [true, false, false, false]);
   const a = P.parseAdminPayment({ id: '1', kind: 'voucher', label: 'Bon nr 5', provider: 'payu', amount: '80.5', method: 'blik', status: 'paid', problem: 'double', refundStatus: 'failed', refundError: 'Brak środków', balance: 20 });
   assert.deepEqual([a.amount, a.problem, a.refundStatus, a.refundError, a.balance, a.client, a.sandbox], [80.5, 'double', 'failed', 'Brak środków', 20, null, false]);
   assert.match(P.problemText(a), /już opłacone/);
@@ -213,7 +277,12 @@ await t('Panel, przykład: wyłączenie chowa płatności w sklepach, złe godzi
   await V.loadShop(); await K.loadPassShop();
   assert.deepEqual([V.getVoucherState().shop.payOnline, K.getPassState().payOnline, K.getPassState().payHours], [[], [], 24]);
   await fails(() => V.orderVoucher(form), /chwilowo niedostępna/);
-  await P.paymentAdmin.saveSettings({ payu: 'on' });
+  await P.paymentAdmin.saveSettings({ payu: 'on', p24: 'on' });
+  await V.loadShop(); await K.loadPassShop();
+  assert.deepEqual([V.getVoucherState().shop.payOnline, K.getPassState().payOnline], [['payu', 'p24'], ['payu', 'p24']]);
+  await P.paymentAdmin.saveSettings({ p24: 'off' });
+  await V.loadShop();
+  assert.deepEqual([V.getVoucherState().shop.payOnline, P.getPayments().admin.settings.payu], [['payu'], 'on']);
 });
 await t('Panel, przykład: zwrot i „Załatwione” zdejmują wpłatę z listy', async () => {
   await P.paymentAdmin.load();
