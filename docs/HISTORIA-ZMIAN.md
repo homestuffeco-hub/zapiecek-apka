@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026, wieczór — Płatności online: Przelewy24 jako drugi operator (w kodzie; nic nie jest na żywo)
+
+- **Przelewy24 obok PayU.** Klient przy bonie i karnecie wybiera BLIK, Google Pay, kartę albo inny sposób. Gdy właściciel włączy obu operatorów, klient wybiera też, przez kogo płaci. BLIK jest pierwszy na liście.
+- **Panel → Płatności online:** każdy operator ma osobny przełącznik (Wyłączone, Tylko dla mnie, Dla wszystkich) i osobny stan połączenia. Stan poczty jest w osobnej karcie. Awaria jednego operatora nie zasłania już drugiego.
+- **Bon uruchamia się dopiero, gdy nasz serwer sprawdzi wpłatę w Przelewy24 i ją zatwierdzi.** Rozpoczętej płatności nie da się tam zamknąć, więc przed drugą próbą serwer pyta, czy pierwsza nie jest opłacona. Gdyby klient zapłacił dwa razy, druga wpłata trafia do „Do wyjaśnienia” z przyciskiem zwrotu.
+- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, cookies, usuwanie danych) wymieniają od razu obu operatorów, żeby nie zawiadamiać klientów drugi raz, gdy Przelewy24 ruszą. Dalej czekają na zgodę na publikację.
+- **Migracja 0091** (tylko w kodzie): ustawienie `p24`, wyłączone na start. Wgrywana po 0087 i po poprawkach z audytu 0088–0090.
+- **Przegląd przed zapisaniem:** poprawione wszystkie potwierdzone uwagi. Najważniejsze dwie: spóźniona wpłata, której zapis akurat się nie udał (serwer pyta teraz o nią jeszcze 3 dni), i zwrot, o którym operator zamilkł (po 3 dniach właściciel może go zamknąć sam). Zmieniony też tekst, który mógł namówić klienta do drugiej zapłaty.
+- **Sprawdzone:** baza 3202 sprawdzenia bez nowych błędów (ten sam jeden znany FAIL w app_api.sql), funkcja serwerowa 61, płatności w aplikacji 28, szybka bramka PASS, odnośniki na stronie działają, Panel i zakup przeklikane w przeglądarce.
+- **Czego nie da się sprawdzić bez konta:** prawdziwa strona Przelewy24, BLIK i Google Pay na telefonie, ich powiadomienia i zwroty. To będzie próba „Tylko dla mnie”.
+
 ## 23.12.2026, 18:15 — Logowanie przez Facebooka: Meta zatwierdziła, aplikacja opublikowana
 
 - Meta zatwierdziła `email` i `public_profile` 23.12 o 01:03, niecałe dwie godziny po wysłaniu. O 18:15 budujący kliknął Publish, status w panelu Meta: „Published”.
