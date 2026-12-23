@@ -9,13 +9,13 @@ import { useCatalog } from '@/src/catalog';
 import { filterClients, isRegular, loadTherapistClients, NOTE_MAX, notePreview, plDate, prefsProblem, REGULAR_MAX, REGULAR_MIN, saveClientNote, saveClientPrefs, visitsLine,
   type ClientsFilter, type ClientsPage, type TherapistClient } from '@/src/clients';
 import { plural } from '@/src/plural';
-import { retry, useSession } from '@/src/session';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function MyClientsScreen() {
   const s = useSession();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Klienci masażystów' : 'Moi klienci', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Listę klientów widzą masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Listę klientów widzą masażyści i właściciel. Zaloguj się swoim kontem.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}><Clients owner={s.isOwner} /></View>;
 }

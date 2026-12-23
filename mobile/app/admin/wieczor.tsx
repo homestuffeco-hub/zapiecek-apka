@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
 import { GuestsCard } from '@/src/guests';
+import { moneyFromText } from '@/src/number-text';
 import { plural } from '@/src/plural';
 import { hoursError, hoursOf, hoursText, reloadSauna, saunaAdmin, useSauna, weekHoursOn, type Evening, type Hours, type Sauna } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
@@ -146,7 +147,7 @@ function DayEntry({ ev }: { ev: Evening }) {
   };
   const saveCap = () => run(async () => { await saunaAdmin.setEvening(ev.date, true, capacity); setCap(null); }, `Limit na ten dzień: ${capacity} os.`, 'Nie udało się zmienić limitu');
   const savePrice = () => {
-    const value = priceValue.trim() ? Number(priceValue.replace(',', '.')) : null;
+    const value = moneyFromText(priceValue);
     if (value != null && (!Number.isFinite(value) || value < 0)) return notify('Sprawdź cenę', 'Wpisz kwotę w złotych, np. 79.');
     return run(async () => { await saunaAdmin.setPrice(ev.date, value); setPriceText(null); }, value == null ? 'Ten dzień nie ma własnej ceny.' : `Cena na ten dzień: ${value} zł.`, 'Nie udało się zapisać ceny');
   };

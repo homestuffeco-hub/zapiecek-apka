@@ -1,10 +1,13 @@
 // Mój portfel: dukaty (saldo, ważność, historia), karta wizyt, trwające kampanie, polecanie znajomych, urodziny, zasady programu.
 import { router, Stack } from 'expo-router';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Share, Text, TextInput, View } from 'react-native';
+import { useAvailability } from '@/src/availability';
+import { dukatyReturnText } from '@/src/dukaty-pay';
 import { claimReferral, dukaty, ENTRY_LABEL, KIND_LABEL, loadWallet, mult, plDate, referralShareText, setBirthDate, useWallet, zl, type WalletEntry } from '@/src/loyalty';
-import { CampaignBanner, cardHint, StampDots } from '@/src/loyalty-ui';
+import { CampaignBanner, cardHint, paidVisits, StampDots } from '@/src/loyalty-ui';
+import { NotHere, useMine } from '@/src/no-connection';
 import { plural } from '@/src/plural';
 import { Avatar } from '@/src/profile-ui';
 import { useSession } from '@/src/session';
@@ -36,14 +39,15 @@ export default function WalletScreen() {
 function WalletBody() {
   const s = useSession();
   const w = useWallet();
+  const { rules } = useAvailability();
   const [code, setCode] = useState('');
   const [birth, setBirth] = useState('');
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
-  useEffect(() => { loadWallet(!!s.me).catch(() => {}); }, [s.me]);
+  const { error, again } = useMine((on) => loadWallet(on));
   const header = <Stack.Screen options={{ title: 'Mój portfel', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
 
-  if (!w) return <View style={[st.screen, st.content]}>{header}<Text style={st.muted}>Wczytuję…</Text></View>;
+  if (!w) return <View style={[st.screen, st.content]}>{header}<NotHere loaded={false} gone="" error={error} again={again} /></View>;
   const r = w.rules;
   const loggedIn = w.loggedIn || s.mode === 'demo';
   const now = w.campaigns.filter((c) => c.status === 'now');
@@ -104,7 +108,7 @@ function WalletBody() {
         {r.stampsEnabled ? (
           <Card>
             <Text style={st.label}>Karta wizyt</Text>
-            <Text style={st.h2}>Co {r.cardSize}. wizyta — {r.rewardTitle.toLowerCase()}</Text>
+            <Text style={st.h2}>Po {paidVisits(r.cardSize)} — {r.rewardTitle.toLowerCase()}</Text>
             {loggedIn ? <StampDots count={w.card.count} size={w.card.size} /> : <StampDots count={0} size={r.cardSize} />}
             {loggedIn ? <Text style={st.muted}>{cardHint(w)}</Text> : null}
             <Text style={st.muted}>Pieczątka za każdą opłaconą wizytę ({kinds}). Nagroda: bon do {zl(r.rewardValue)} w Moich bonach.{w.card.rewards ? ` Zdobyte nagrody: ${w.card.rewards}.` : ''}</Text>
@@ -123,7 +127,7 @@ function WalletBody() {
                   {t.rules.enabled ? (
                     <>
                       {loggedIn && t.rules.stampsEnabled ? <StampDots count={t.card.count} size={t.card.size} /> : null}
-                      <Text style={st.muted}>{String(t.rules.earnPerZloty).replace('.', ',')} {plural(Math.ceil(t.rules.earnPerZloty), 'dukat', 'dukaty', 'dukatów')} za 1 zł · 100 dukatów = {zl(t.rules.valuePer100)}{t.rules.stampsEnabled ? ` · co ${t.rules.cardSize}. wizyta: ${t.rules.rewardTitle.toLowerCase()}` : ''}</Text>
+                      <Text style={st.muted}>{String(t.rules.earnPerZloty).replace('.', ',')} {plural(Math.ceil(t.rules.earnPerZloty), 'dukat', 'dukaty', 'dukatów')} za 1 zł · 100 dukatów = {zl(t.rules.valuePer100)}{t.rules.stampsEnabled ? ` · po ${paidVisits(t.rules.cardSize)}: ${t.rules.rewardTitle.toLowerCase()}` : ''}</Text>
                     </>
                   ) : <Text style={st.muted}>Program wstrzymany — zebrane dukaty są bezpieczne.</Text>}
                 </View>
@@ -183,7 +187,7 @@ function WalletBody() {
           <Text style={st.body}>• {dukaty(100)} = {zl(r.valuePer100)} rabatu na kolejną wizytę.</Text>
           <Text style={st.body}>• Dukaty są ważne {r.validMonths} {plural(r.validMonths, 'miesiąc', 'miesiące', 'miesięcy')} od zdobycia — najpierw wydajemy te najstarsze.</Text>
           {r.multiplierNow > 1 ? <Text style={st.body}>• Teraz trwa kampania: {mult(r.multiplierNow)} dukatów!</Text> : null}
-          <Text style={st.muted}>Dukaty i pieczątki dopisujemy po opłaceniu wizyty na miejscu. Odwołana wizyta — dukaty wracają. Dukatów nie wymieniamy na gotówkę.</Text>
+          <Text style={st.muted}>Dukaty i pieczątki dopisujemy po opłaceniu wizyty na miejscu. {dukatyReturnText(rules)} Dukatów nie wymieniamy na gotówkę.</Text>
         </Card>
 
         {loggedIn && w.history.length ? (

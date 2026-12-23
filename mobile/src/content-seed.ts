@@ -79,7 +79,7 @@ W Zapiecku ceremonie odbywają się podczas nocy saunowych i wydarzeń — termi
 • Po masażu wypij wodę i nie planuj od razu wysiłku.
 • Łączysz masaż z sauną? Najlepiej najpierw sauna, potem masaż — rozgrzane mięśnie lepiej się rozluźniają.
 
-Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) — termin od razu wróci do puli dla innych.`,
+Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) najpóźniej 3 godziny przed. Później zadzwoń do nas.`,
   },
 ];
 

@@ -7,9 +7,10 @@ import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, BottomBar, Btn, Card, Label, ModeBadge, Pill, ToggleRow } from '@/src/admin-ui';
 import { saveBreak, saveMassageRules, useAvailability } from '@/src/availability';
+import { refreshed } from '@/src/backend';
 import { isBookable, offersVariant, reloadCatalog, roomsOf, useCatalog } from '@/src/catalog';
 import { nextAfter, ownBreak, type MassageRules } from '@/src/massage-rules';
-import { retry, useSession } from '@/src/session';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { fmtMinutes } from '@/src/time-input';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -18,8 +19,8 @@ export default function BreaksScreen() {
   const { loadedAt } = useAvailability();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Przerwy i godziny' : 'Moje przerwy', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   const missing = s.mode !== 'demo' && !loadedAt;
-  const problem = !s.ready || (missing && !s.error) ? 'Wczytuję…' : missing ? `Nie udało się wczytać przerw. ${s.error}` : !s.isOwner && !s.me?.therapistId ? 'Przerwy ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
-  if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && missing && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
+  const problem = !s.ready || (missing && !s.error) ? 'Wczytuję…' : missing ? `Nie udało się wczytać przerw. ${s.error}` : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Przerwy ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}>{header}<Breaks owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }
 
@@ -28,7 +29,7 @@ const RULES: { key: RuleKey; label: string; hint: string; unit: string }[] = [
   { key: 'breakMin', label: 'Przerwa po każdym masażu', hint: 'Tyle czasu ma masażysta, zanim klient może zarezerwować następny masaż. 0 = bez przerwy', unit: 'min' },
   { key: 'stepMin', label: 'Co ile minut pokazywać godziny', hint: '30 = 12:00, 12:30, 13:00. 15 = częściej', unit: 'min' },
   { key: 'leadMin', label: 'Najpóźniej przed wizytą', hint: 'Bliższych godzin klient nie zobaczy. 120 = dwie godziny', unit: 'min' },
-  { key: 'cancelHours', label: 'Bezpłatne odwołanie', hint: 'Do ilu godzin przed wizytą, klient widzi to przy rezerwacji. Puste = nic nie piszemy', unit: 'h' },
+  { key: 'cancelHours', label: 'Bezpłatne odwołanie', hint: 'Do ilu godzin przed masażem albo wydarzeniem. Klient widzi to przy rezerwacji. Puste = do rozpoczęcia i nic nie piszemy', unit: 'h' },
   // zasady rezerwacji jako pola (0072, edycja na maxa W4) — dotąd wpisane na stałe: 180 dni, 8 masaży, 20 miejsc
   { key: 'maxAheadDays', label: 'Najdalej naprzód', hint: 'Tyle dni do przodu klient może zarezerwować masaż. Aplikacja pokazuje najwyżej 60 dni', unit: 'dni' },
   { key: 'maxOpen', label: 'Zaplanowane masaże na klienta', hint: 'Więcej umówi się tylko telefonicznie (ochrona przed blokowaniem terminów)', unit: 'szt.' },
@@ -37,7 +38,7 @@ const RULES: { key: RuleKey; label: string; hint: string; unit: string }[] = [
 // przełączniki zasad (0072): „Dowolna osoba” przy wyborze masażysty i pilnowanie okna odwołania przez bazę
 const FLAGS: { key: 'anyPerson' | 'cancelEnforce'; label: string; hint: string }[] = [
   { key: 'anyPerson', label: 'Klient może wybrać „Dowolna osoba”', hint: 'Wyłączone = klient zawsze wskazuje konkretną osobę' },
-  { key: 'cancelEnforce', label: 'Odwołania pilnuje aplikacja', hint: 'Po oknie „Bezpłatne odwołanie” klient nie odwoła sam — zobaczy prośbę o telefon. Wyłączone = klient odwołuje do rozpoczęcia wizyty' },
+  { key: 'cancelEnforce', label: 'Odwołania pilnuje aplikacja', hint: 'Dotyczy masaży i wydarzeń. Po terminie z pola „Bezpłatne odwołanie” klient nie odwoła sam, tylko zobaczy prośbę o telefon. Wyłączone = klient odwołuje do rozpoczęcia' },
 ];
 
 function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
@@ -93,7 +94,7 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
         for (const k of ruleKeys) { if (k === 'cancelHours') patch.cancelHours = edits[k] === '' ? null : Number(edits[k]); else patch[k] = Number(edits[k]); }
         for (const k of flagKeys) patch[k] = flags[k];
         await saveMassageRules({ ...patch, ...(roomKeys.length ? { rooms: roomKeys.map((r) => ({ id: r.id, bufferMin: Number(edits[`room:${r.id}`]) })) } : {}) });
-        if (roomKeys.length) await reloadCatalog(true).catch(() => {});
+        if (roomKeys.length) await refreshed(reloadCatalog(true));
         done([...ruleKeys, ...roomKeys.map((r) => `room:${r.id}`)]);
         setFlags({});
       }

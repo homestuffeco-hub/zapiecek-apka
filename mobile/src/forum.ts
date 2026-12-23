@@ -1,7 +1,7 @@
 // Forum „Ławka” (0029): działy, tematy, odpowiedzi, zgłoszenia, wyciszanie, moderacja właściciela.
 // Reguły (filtr słów, limity, blokady) pilnuje baza. Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import type { Raw } from './sauna';
 
 export type ForumSection = { key: string; name: string; description: string; topics: number; lastAt: string | null };
@@ -37,8 +37,9 @@ export function ago(iso: string | null, now = Date.now()): string {
 }
 
 // ---------- stan ----------
-type State = { home: ForumHome | null; topics: ForumTopic[]; section: string | null };
-let state: State = { home: null, topics: [], section: null };
+// person rośnie przy zmianie konta: spóźniona odpowiedź dla poprzedniej osoby nie wraca na ekran, a otwarte forum wczytuje się od nowa
+type State = { home: ForumHome | null; topics: ForumTopic[]; topicsLoaded: boolean; section: string | null; person: number };
+let state: State = { home: null, topics: [], topicsLoaded: false, section: null, person: 0 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -69,15 +70,22 @@ export const parseHome = (r: Raw): ForumHome => {
   };
 };
 
+/** Uprawnienia i tematy jednej osoby znikają razem z nią (session.ts → loadAll). */
+export function clearForum() { set({ home: null, topics: [], topicsLoaded: false, section: null, person: state.person + 1 }); }
 export async function loadForum() {
   if (isDemo()) { set({ home: demo.home() }); return; }
-  set({ home: parseHome(await call<Raw>('app_forum')) });
+  const p = state.person;
+  const home = parseHome(await call<Raw>('app_forum'));
+  if (p === state.person) set({ home });
 }
+/** Inny dział: tematy poprzedniego znikają od razu, żeby bez sieci nie stały pod nową nazwą. */
+export function pickSection(section: string | null) { if (section !== state.section) set({ section, topics: [], topicsLoaded: false }); }
 export async function loadTopics(section: string | null) {
-  set({ section });
-  if (isDemo()) { set({ topics: demo.topics(section) }); return; }
+  pickSection(section);
+  if (isDemo()) { set({ topics: demo.topics(section), topicsLoaded: true }); return; }
+  const p = state.person;
   const r = await call<Raw[]>('app_forum_topics', { p_section: section });
-  if (state.section === section) set({ topics: (r ?? []).map(parseTopic) });
+  if (p === state.person && state.section === section) set({ topics: (r ?? []).map(parseTopic), topicsLoaded: true });
 }
 export async function loadThread(id: string): Promise<ForumThread> {
   if (isDemo()) return demo.thread(id);
@@ -86,7 +94,7 @@ export async function loadThread(id: string): Promise<ForumThread> {
 }
 export async function newTopic(p: { section: string; title: string; body: string; asStaff?: boolean }): Promise<string> {
   const id = isDemo() ? demo.newTopic(p) : await call<string>('forum_new_topic', { p });
-  await Promise.all([loadForum().catch(() => {}), loadTopics(state.section).catch(() => {})]);
+  await refreshed(loadForum(), loadTopics(state.section));
   return id;
 }
 export async function reply(topicId: string, body: string, asStaff = false) {
@@ -94,8 +102,12 @@ export async function reply(topicId: string, body: string, asStaff = false) {
 }
 // Akceptacja zasad: raz na konto, data zostaje w bazie.
 export async function acceptRules() {
-  if (isDemo()) demo.accept(); else await call('forum_accept_rules');
-  await loadForum();
+  if (isDemo()) demo.accept();
+  else {
+    await call('forum_accept_rules');
+    if (state.home) set({ home: { ...state.home, me: { ...state.home.me, acceptedRules: true } } }); // od razu pole do pisania zamiast zasad
+  }
+  await refreshed(loadForum());
 }
 // Zamiast formularza pokaż zasady: zalogowany klient, który ich jeszcze nie zaakceptował (właściciel sam je pisze).
 export const mustAcceptRules = (home: ForumHome | null) => !!home && home.me.loggedIn && !home.owner && !home.me.acceptedRules;
@@ -108,7 +120,7 @@ export async function report(kind: 'topic' | 'post', id: string, reason: string)
 }
 export async function mute(userId: string, on: boolean) {
   if (!isDemo()) await call('forum_mute', { p_user: userId, p_on: on });
-  await Promise.all([loadForum().catch(() => {}), loadTopics(state.section).catch(() => {})]);
+  await refreshed(loadForum(), loadTopics(state.section));
 }
 
 // ---------- właściciel ----------
@@ -151,7 +163,7 @@ export const forumAdmin = {
   },
   async saveSettings(p: ForumSettings) {
     if (isDemo()) demo.saveSettings(p); else await call('admin_save_forum_settings', { p });
-    await loadForum().catch(() => {});
+    await refreshed(loadForum());
   },
 };
 

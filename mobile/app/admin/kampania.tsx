@@ -24,7 +24,7 @@ const TEMPLATES: { key: string; label: string; make: () => Campaign }[] = [
     multiplier: 2, weekdays: [1, 2, 3, 4], hourFrom: 10, hourTo: 16 }) },
   { key: 'weekend', label: 'Weekend ×1,5', make: () => ({ ...empty(), title: 'Weekend z dukatami', description: 'W weekend za każdą złotówkę półtora dukata.',
     multiplier: 1.5, weekdays: [5, 6, 7], endsOn: endOfMonth(today) }) },
-  { key: 'card', label: 'Krótsza karta', make: () => ({ ...empty(), title: 'Co 5. wizyta gratis', description: 'Do końca miesiąca karta wizyt jest krótsza.',
+  { key: 'card', label: 'Krótsza karta', make: () => ({ ...empty(), title: 'Wizyta gratis po 5 opłaconych', description: 'Do końca miesiąca karta wizyt jest krótsza.',
     multiplier: 1, stampsVisits: 5, endsOn: endOfMonth(today) }) },
 ];
 
@@ -131,7 +131,7 @@ function CampaignForm() {
             onChange={(v) => up({ stampsVisits: v ? 5 : null })} />
           {c.stampsVisits != null ? (
             <Row right={<Stepper label="Wizyt na karcie" value={c.stampsVisits} step={1} min={2} max={20} format={String} onChange={(v) => up({ stampsVisits: v })} compact />}>
-              <Label hint={`${c.stampsVisits - 1} opłaconych, ${c.stampsVisits}. gratis`}>Wizyt na karcie</Label>
+              <Label hint={`Opłacone wizyty: ${c.stampsVisits}, następna gratis`}>Wizyt na karcie</Label>
             </Row>
           ) : null}
           <ToggleRow label="Kampania włączona" value={c.active} onChange={(v) => up({ active: v })} />

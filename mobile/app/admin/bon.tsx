@@ -2,7 +2,11 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { moneyFromText } from '@/src/number-text';
 import { ItemPayments } from '@/src/pay-admin-ui';
+import type { ApiError } from '@/src/backend';
+import { futureVisitsText, undoneText, undoQuestion, usedText, voucherRefund } from '@/src/refund-text';
+import { failTitle, newSaver } from '@/src/request-id';
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
@@ -24,6 +28,7 @@ function AdminVoucher() {
   const [note, setNote] = useState('');
   const [edit, setEdit] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     voucherAdmin.get(id).then((r) => { if (!cancelled) setV(r); }, (e) => { if (!cancelled) setError((e as Error).message); });
@@ -32,14 +37,15 @@ function AdminVoucher() {
   const header = <Stack.Screen options={{ title: v ? `Bon nr ${v.number}` : 'Bon', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!v) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
 
-  const run = async (fn: () => Promise<Voucher | void>, ok?: [string, string?]) => {
+  const run = async (fn: () => Promise<Voucher | void>, ok?: [string, string?] | ((r: Voucher | void) => [string, string?])) => {
     setBusy(true);
     try {
       const r = await fn();
       if (r) setV(r);
-      if (ok) notify(ok[0], ok[1]);
+      if (ok) notify(...(typeof ok === 'function' ? ok(r) : ok));
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
+      if ((e as ApiError).code !== 'unsure') voucherAdmin.get(id).then(setV, () => {}); // prawdziwy stan z bazy; przy „unsure” przeczytaliśmy go przed chwilą
     } finally {
       setBusy(false);
     }
@@ -54,16 +60,20 @@ function AdminVoucher() {
   const redeem = () => {
     let a: number | null = null;
     if (v.kind === 'amount') {
-      a = amount.trim() ? Number(amount.replace(',', '.')) : v.balance;
+      a = amount.trim() ? moneyFromText(amount) : v.balance;
       if (a == null || !Number.isFinite(a) || a <= 0) return notify('Wpisz kwotę', 'Ile złotych klient płaci bonem?');
     }
     const what = v.kind === 'amount' ? `${money(a)} z bonu (zostanie ${money(Math.max(0, (v.balance ?? 0) - (a ?? 0)))})` : [`${v.title} — w całości.`, deskEveningHint(v, true)].filter(Boolean).join(' ');
     confirmAsk('Wykorzystać bon?', what, 'Wykorzystaj', () => run(async () => {
-      const r = await voucherAdmin.redeem(v.id, a, note);
+      const r = await once({ id: v.id, amount, note }, (requestId) => voucherAdmin.redeem(v.id, a, note, requestId), {
+        seen: v.redemptions.map((x) => x.requestId),
+        check: async (requestId) => { const now = await voucherAdmin.get(v.id); setV(now); return now.redemptions.some((x) => x.requestId === requestId) ? now : null; },
+      });
       setAmount(''); setNote('');
       return r;
-    }, ['Gotowe', v.kind === 'amount' ? 'Kwota odjęta od bonu.' : 'Bon wykorzystany.']));
+    }, (r) => ['Gotowe', usedText(r)]));
   };
+  const future = futureVisitsText(v.futureVisits, 'bon'), refund = voucherRefund(v);
   const base = v.validUntil && v.validUntil > isoDate(new Date()) ? v.validUntil : isoDate(new Date());
   const extend = (m: number) => {
     const d = addMonths(base, m);
@@ -166,18 +176,25 @@ function AdminVoucher() {
                   {plDate(r.at.slice(0, 10))} · {r.amount == null ? 'w całości' : money(r.amount)}{r.note ? ` · ${r.note}` : ''}
                 </Text>
                 {!r.undone && v.state !== 'cancelled' ? (
-                  <Btn kind="link" label="Cofnij" onPress={() => confirmAsk('Cofnąć?', 'Jeśli to była pomyłka — kwota wróci na bon.', 'Cofnij',
-                    () => run(() => voucherAdmin.undo(r.id), ['Cofnięte']))} />
+                  <Btn kind="link" label="Cofnij" onPress={() => confirmAsk('Cofnąć użycie bonu?', undoQuestion(v, r), 'Cofnij',
+                    () => run(() => voucherAdmin.undo(r.id), (x) => ['Cofnięte', x ? undoneText(x) : undefined]))} />
                 ) : null}
               </View>
             ))}
           </Card>
         ) : null}
 
+        {v.state === 'active' && (future || refund) ? (
+          <Card>
+            <Text style={as.h2}>Zwrot pieniędzy</Text>
+            {future ? <Text style={[as.body, { fontWeight: '700' }]}>{future}</Text> : null}
+            {refund ? <Text style={as.body}>{refund}</Text> : null}
+          </Card>
+        ) : null}
         {v.state === 'pending' || v.state === 'active' ? (
           <Btn kind="danger" label={v.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj bon (zwrot pieniędzy)'}
             onPress={() => confirmAsk(v.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować bon?',
-              v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Kod przestanie działać. Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.',
+              v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : ['Kod przestanie działać.', future, refund ?? 'Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.'].filter(Boolean).join(' '),
               'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {v.cancelReason && v.state === 'cancelled' ? <Text style={as.hint}>Powód: {v.cancelReason}</Text> : null}

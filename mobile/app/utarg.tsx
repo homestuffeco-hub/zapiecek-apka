@@ -21,7 +21,14 @@ export default function MyRevenueScreen() {
   const [range, setRange] = useState<Range>('today');
   const [rev, setRev] = useState<Revenue | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { const [f, t] = rangeDates(range); loadTherapistRevenue(f, t).then((r) => { setRev(r); setError(null); }).catch((e) => setError((e as Error).message)); }, [range]);
+  // liczy się tylko najnowszy odczyt: spóźniona kwota za dziś nie stanie pod „Ten miesiąc”
+  const request = useRef(0);
+  const load = useCallback(() => {
+    const [f, t] = rangeDates(range), mine = ++request.current;
+    loadTherapistRevenue(f, t).then((r) => { if (mine === request.current) { setRev(r); setError(null); } })
+      .catch((e) => { if (mine === request.current) setError((e as Error).message); });
+  }, [range]);
+  const pick = (r: Range) => { if (r !== range) { setRange(r); setRev(null); setError(null); } };
   useEffect(() => { if (s.me?.therapistId || s.mode === 'demo') load(); }, [load, s.me?.therapistId, s.mode]);
   const seen = useRef(false);
   useFocusEffect(useCallback(() => { if (seen.current) load(); seen.current = true; }, [load]));
@@ -33,7 +40,7 @@ export default function MyRevenueScreen() {
         <Text style={as.h1}>Mój utarg</Text>
         {!s.me?.therapistId && s.mode !== 'demo' ? <Card><Text style={as.body}>{s.ready ? 'Utarg masażysty widzi zalogowany masażysta.' : 'Wczytuję…'}</Text></Card> : (
           <Card>
-            <View style={as.wrap}>{(Object.keys(RANGE_LABEL) as Range[]).map((r) => <Pill key={r} label={RANGE_LABEL[r]} selected={range === r} onPress={() => setRange(r)} />)}</View>
+            <View style={as.wrap}>{(Object.keys(RANGE_LABEL) as Range[]).map((r) => <Pill key={r} label={RANGE_LABEL[r]} selected={range === r} onPress={() => pick(r)} />)}</View>
             {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
             {rev ? (
               <>

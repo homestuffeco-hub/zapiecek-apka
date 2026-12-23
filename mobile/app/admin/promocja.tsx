@@ -7,6 +7,7 @@ import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Steppe
 import { isBookable, serviceLabel, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
+import { moneyFromText, numberFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
 import { draftOf, EVENT_MODE_LABEL, MODE_LABEL, promoAdmin, TIMING_LABEL, validDate, type EveningMode, type EventMode, type MassageTiming, type PromoDraft } from '@/src/promotions';
 import { reloadEvents, useSauna } from '@/src/sauna';
@@ -64,7 +65,7 @@ function AdminPromotion() {
 
   const save = async (sure = false) => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
-    const num = (t: string) => (t.trim() ? Number(t.replace(',', '.')) : NaN);
+    const num = (t: string) => moneyFromText(t) ?? NaN;
     const okPrice = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10000;
     if (!d.title.trim()) return notify('Wpisz tytuł promocji');
     const opts = (options ?? []).map((o) => ({ label: o.label.trim(), people: o.people, price: num(o.price) }));
@@ -74,8 +75,8 @@ function AdminPromotion() {
     if (!d.serviceId && part === 'none') return notify('Co jest w promocji', 'Wybierz masaż, wieczór w saunie albo wydarzenie.');
     if (d.eventMode === 'types' && !d.eventTypes.length) return notify('Wydarzenia', 'Zaznacz co najmniej jeden rodzaj wydarzenia.');
     if (d.eventMode === 'events' && !d.eventIds.length) return notify('Wydarzenia', 'Zaznacz co najmniej jedno wydarzenie.');
-    const max = limit.trim() === '' ? null : Math.floor(Number(limit));
-    if (max !== null && (!Number.isFinite(max) || max < 1)) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
+    const max = numberFromText(limit);
+    if (max !== null && !(Number.isInteger(max) && max >= 1)) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
     for (const v of [d.validFrom, d.validTo]) if (v && !validDate(v)) return notify('Data', 'Wpisz prawdziwą datę w formie 2026-12-31 albo zostaw puste.');
     if (d.serviceId && pickDays && !d.massageDates.length) return notify('Dni masażu', 'Zaznacz w kalendarzu co najmniej jeden dzień albo wybierz „Każdy dzień w okresie promocji”.');
     // częsta pomyłka: opis mówi o masażu, a masaż nie jest wybrany — klient rezerwuje wtedy samą saunę

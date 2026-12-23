@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
+import { moneyFromText } from '@/src/number-text';
 import { acceptInquiry, canHideInquiry, cancelRental, editRental, hideInquiry, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus, type RentalEdit } from '@/src/owner';
 import { RentalEditForm, TermPicker, termDates, termOf, type Term } from '@/src/rental-edit';
 import { loadRentalMessages, type RentalMessageKey, type RentalMessages } from '@/src/rental-messages';
@@ -84,10 +85,19 @@ function AdminInquiry() {
       ) : <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text>}
     </Card>
   );
-  const saveNote = () => run(async () => { await updateInquiry(q.id, accepted ? { ownerNote: noteText } : { ownerNote: noteText, price: priceText }); setNote(null); setPrice(null); }, ['Zapisano']);
-  const parsedPrice = priceText.trim() === '' ? null : Number(priceText.replace(',', '.'));
+  const parsedPrice = moneyFromText(priceText);
+  const badPrice = () => { // true = cena nie do przeczytania, już o tym powiedzieliśmy
+    if (parsedPrice == null || parsedPrice >= 0) return false;
+    notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 2500 albo 2500,50.');
+    return true;
+  };
+  const saveNote = () => {
+    const newPrice = !accepted && price != null; // sama notatka nie rusza ceny
+    if (newPrice && badPrice()) return;
+    return run(async () => { await updateInquiry(q.id, { ownerNote: noteText, ...(newPrice ? { price: priceText } : {}) }); setNote(null); setPrice(null); }, ['Zapisano']);
+  };
   const accept = () => {
-    if (parsedPrice != null && (!Number.isFinite(parsedPrice) || parsedPrice < 0)) return notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 2500.');
+    if (badPrice()) return;
     confirmAsk('Zablokować termin?', `${dayLabel(dayOf(term.day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\n${what}${tells('accepted')}`,
       'Zablokuj', () => run(async () => { await acceptInquiry(q.id, start, end, parsedPrice, choice); clearChoice(); }, ['Termin zablokowany', ['Wynajem jest w planie dnia.', told('accepted')].filter(Boolean).join(' ')]));
   };

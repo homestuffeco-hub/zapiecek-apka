@@ -16,7 +16,7 @@ export default function MyLookScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Wygląd' }} />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
         <Text style={{ color: C.text, fontSize: 22, fontWeight: '800' }}>Kolory aplikacji</Text>
         <Text style={{ color: C.muted }}>Wybierz kolory, które lubisz. Zmiana dotyczy tylko tego telefonu — aplikacja odświeży się na chwilę.</Text>
         <ThemePicker value={ap.mine} onChange={choose} allowDefault ownerChoice={ap.owner} frame={C.accent} textColor={C.text} mutedColor={C.muted} />

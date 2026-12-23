@@ -4,16 +4,20 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
+import { refreshed } from '@/src/backend';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays, useToday } from '@/src/clock';
-import { DAYS_FETCHED, daysShown, pickedWho } from '@/src/massage-rules';
+import { cancelText, DAYS_FETCHED, daysShown, pickedWho, tooLate } from '@/src/massage-rules';
 import { MonthCalendar } from '@/src/month-calendar';
+import { needAccount } from '@/src/need-account';
+import { NotHere, useStartLoad } from '@/src/no-connection';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { promoContents, promoPrice } from '@/src/promo-ui';
 import { bookPromotion, eveningDaysNeeded, massageDayAllowed, massageFits, periodText, promoEvents, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
 import { eventDuring, fetchEvenings, reloadEvents, reloadSauna, seatsNote, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatTime, freeSlots, isoDate, timeRange, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
+import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { C } from '@/src/theme';
 import { Button, Card, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
 
@@ -23,28 +27,31 @@ const CAL = { text: C.text, muted: C.muted, accent: C.accent, onAccent: C.onAcce
 export default function PromotionScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { list, loaded } = usePromotions();
-  const promo = list.find((p) => p.id === id) ?? null;
+  const start = useStartLoad();
+  // w trakcie zapisu promocja zostaje na ekranie, choć ostatnia sztuka znika już z listy
+  const [held, setHeld] = useState<Promotion | null>(null);
+  const promo = held ?? list.find((p) => p.id === id) ?? null;
   const header = <Stack.Screen options={{ title: 'Promocja', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!promo) {
     return (
       <View style={st.screen}>
         {header}
         <View style={st.content}>
-          <Text style={st.body}>{loaded ? 'Ta promocja nie jest już dostępna.' : 'Wczytuję…'}</Text>
+          <NotHere loaded={loaded} gone="Ta promocja nie jest już dostępna." {...start} />
           <Button label="Wróć na Start" onPress={() => router.replace('/')} />
         </View>
       </View>
     );
   }
-  return <PromotionBooking key={promo.id} promo={promo} />;
+  return <PromotionBooking key={promo.id} promo={promo} onHold={setHeld} />;
 }
 
-function PromotionBooking({ promo }: { promo: Promotion }) {
+function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Promotion | null) => void }) {
   const DAYS = useDays(DAYS_SHOWN);
   const cat = useCatalog();
   const [avail, setAvail] = useState<Awaited<ReturnType<typeof fetchAvailability>> | null>(null);
   const [availError, setAvailError] = useState(false);
-  const current = useAvailability().rules;
+  const { rules: current, loadedAt } = useAvailability();
   const rules = avail?.rules ?? current;
   // masaż: najdalej tyle dni naprzód, ile pozwala właściciel; wieczory i wydarzenia mają własne terminy
   const massageDays = DAYS.slice(0, daysShown(rules));
@@ -126,6 +133,10 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
   const therapist = slot ? staff.find((t) => t.id === slot.therapistId) ?? null : null;
   const room = slot ? rooms.find((r) => r.id === slot.roomId) ?? null : null;
   const period = periodText(promo);
+  // termin odwołania dotyczy masażu i wydarzenia (sam wieczór go nie ma); dopiero po wczytaniu zasad właściciela, nigdy z domyślnych
+  const starts = [slot?.start, needEvent ? event?.start : null].filter((x): x is Date => !!x), first = starts.length ? new Date(Math.min(...starts.map(Number))) : null;
+  const cancelRule = (withMassage || needEvent) && (session.mode === 'demo' || avail || loadedAt) ? cancelText(rules, first) : '';
+  const cancelNote = cancelRule && withMassage && needEvent && !tooLate(rules, first) ? `${cancelRule} Liczy się wcześniejsza część pakietu.` : cancelRule;
 
   const ready = !(needOption && !option) && !(needEvent && !event) && !(needEvening && !evening) && !(withMassage && !slot);
   const confirm = async () => {
@@ -135,19 +146,20 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
     if (withMassage && !slot) return notify('Wybierz godzinę masażu');
     if (needEvening && !evening) return notify('Wybierz wieczór w saunie');
     if (healthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
-    if (session.mode === 'live' && !session.me) {
-      notify('Zaloguj się', 'Żeby zarezerwować promocję, zaloguj się albo załóż konto — zajmie to minutę.');
-      return router.push('/konto');
-    }
+    if (needAccount('Żeby zarezerwować promocję, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
+    onHold(promo); // po udanej rezerwacji zostaje do wyjścia na Start
     try {
-      const r = await bookPromotion({ promoId: promo.id, roomId: slot?.roomId ?? null, therapistId: slot?.therapistId ?? null, start: slot?.start ?? null, eveningDate: evening?.date ?? null,
-        eventId: event?.id ?? null, option: needOption ? optionIdx : null, price });
-      await Promise.all([refreshBookings(), reloadSauna(), reloadEvents(), reloadAvailability()].map((x) => x.catch(() => {})));
-      notify('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(Number(r.price))}, płatność na miejscu.`);
+      // po zerwanej sieci (sureBooking) bierzemy cenę z ekranu: rezerwację z inną baza by odrzuciła
+      const paid = await sureBooking(async () => Number((await bookPromotion({ promoId: promo.id, roomId: slot?.roomId ?? null, therapistId: slot?.therapistId ?? null, start: slot?.start ?? null,
+        eveningDate: evening?.date ?? null, eventId: event?.id ?? null, option: needOption ? optionIdx : null, price })).price),
+        (b) => b.promotion === promo.title && startsAt(b, (slot ?? event ?? evening)?.start), () => price);
+      await Promise.all([refreshBookings(), refreshed(reloadSauna(), reloadEvents(), reloadAvailability())]);
+      notify('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(paid)}, płatność na miejscu.`);
       router.replace('/');
     } catch (e) {
-      notify('Nie udało się zarezerwować', (e as Error).message);
+      onHold(null);
+      notify(failTitle(e), (e as Error).message);
       // ktoś mógł zająć termin albo właściciel zmienić promocję — pokaż aktualny stan
       reloadPromotions();
       if (needEvent) reloadEvents().catch(() => {});
@@ -252,6 +264,7 @@ function PromotionBooking({ promo }: { promo: Promotion }) {
         ) : null}
 
         <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
+        {cancelNote ? <Text style={st.muted}>{cancelNote}</Text> : null}
         <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm}
           style={(healthOn && !healthOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>

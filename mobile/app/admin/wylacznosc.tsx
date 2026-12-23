@@ -3,7 +3,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, AdminSwitch, as, Btn, BottomBar, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { A, AdminSwitch, as, Btn, BottomBar, Card, Field, Label, ModeBadge, NumberField, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { useCatalog } from '@/src/catalog';
 import {
   clampHoursByDay, dayHoursLabel, loadRentalAdmin, packageSummary, quote, RENTAL_END_MAX, saveRentalAdmin, WEEKDAYS, type DayHours, type RentalPackage, type RentalSettings, type WhiskMode,
@@ -14,9 +14,6 @@ const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h
 const toHHMM = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const NEW: RentalPackage = { key: '', name: '', description: '', visible: true, price: 0, hours: 3, includedPeople: null, extraPerson: 0, freeEvery: null,
   maxPeople: null, whisks: 'none', whiskSetPrice: 0, whiskSetCount: 2, whiskExtra: 0, fullPeople: null, fullHours: null };
-// pole liczbowe: pusty tekst = brak (null)
-const numText = (v: number | null) => (v == null ? '' : String(v));
-const parseNum = (t: string) => { const x = t.replace(',', '.').replace(/[^\d.]/g, ''); return x === '' ? null : Number(x); };
 
 export default function RentalAdminScreen() {
   return <OwnerGate title="Sauna na wyłączność"><RentalAdmin /></OwnerGate>;
@@ -127,22 +124,22 @@ function RentalAdmin() {
                 {saunas.map((r) => <Pill key={r.id} label={r.name} selected={p.resourceId === r.id} onPress={() => setPk(i, { resourceId: r.id })} />)}
               </View>
             ) : null}
-            <Field label="Cena (zł)" value={numText(p.price)} keyboardType="decimal-pad" onChangeText={(v) => setPk(i, { price: parseNum(v) ?? 0 })} />
+            <NumberField label="Cena" hint="Pełne złote" suffix="zł" integer value={p.price} onChange={(price) => setPk(i, { price })} />
             <Row right={<Stepper compact label="Godziny" value={p.hours} step={1} min={1} max={12} format={(v) => `${v} h`} onChange={(v) => setPk(i, { hours: v })} />}>
               <Label>Czas wynajmu</Label>
             </Row>
-            <Field label="Osób w cenie" hint="puste = cena bez względu na liczbę osób" value={numText(p.includedPeople)} keyboardType="number-pad"
-              onChangeText={(v) => setPk(i, { includedPeople: parseNum(v) })} />
+            <NumberField label="Osób w cenie" hint="Puste = cena bez względu na liczbę osób" integer optional value={p.includedPeople}
+              onChange={(includedPeople) => setPk(i, { includedPeople })} />
             {p.includedPeople != null ? (
               <>
-                <Field label="Dopłata za każdą kolejną osobę (zł)" value={numText(p.extraPerson)} keyboardType="decimal-pad" onChangeText={(v) => setPk(i, { extraPerson: parseNum(v) ?? 0 })} />
-                <Field label="Co która osoba gratis" hint="np. 11 = 11. osoba gratis; puste = brak" value={numText(p.freeEvery)} keyboardType="number-pad"
-                  onChangeText={(v) => setPk(i, { freeEvery: parseNum(v) })} />
+                <NumberField label="Dopłata za każdą kolejną osobę" hint="Pełne złote" suffix="zł" integer emptyAs={0} value={p.extraPerson} onChange={(extraPerson) => setPk(i, { extraPerson })} />
+                <NumberField label="Co która osoba gratis" hint="Np. 11 = 11. osoba gratis; puste = brak" integer optional value={p.freeEvery}
+                  onChange={(freeEvery) => setPk(i, { freeEvery })} />
               </>
             ) : null}
-            <Field label="Najwięcej osób" hint="puste = bez limitu" value={numText(p.maxPeople)} keyboardType="number-pad" onChangeText={(v) => setPk(i, { maxPeople: parseNum(v) })} />
-            <Field label="Komplet osób" hint="np. 6 = przy 6 osobach dłużej i witki gratis; puste = brak" value={numText(p.fullPeople)} keyboardType="number-pad"
-              onChangeText={(v) => setPk(i, { fullPeople: parseNum(v), fullHours: parseNum(v) == null ? null : p.fullHours ?? p.hours + 1 })} />
+            <NumberField label="Najwięcej osób" hint="Puste = bez limitu" integer optional value={p.maxPeople} onChange={(maxPeople) => setPk(i, { maxPeople })} />
+            <NumberField label="Komplet osób" hint="Np. 6 = przy 6 osobach dłużej i witki gratis; puste = brak" integer optional value={p.fullPeople}
+              onChange={(fullPeople) => setPk(i, { fullPeople, fullHours: p.fullHours ?? (fullPeople == null ? null : p.hours + 1) })} />
             {p.fullPeople != null ? (
               <Row right={<Stepper compact label="Godziny w komplecie" value={p.fullHours ?? p.hours} step={1} min={1} max={12} format={(v) => `${v} h`} onChange={(v) => setPk(i, { fullHours: v })} />}>
                 <Label>Czas w komplecie</Label>
@@ -159,8 +156,8 @@ function RentalAdmin() {
                 <Row right={<Stepper compact label="Witek w zestawie" value={p.whiskSetCount} step={1} min={1} max={20} format={(v) => `${v} szt.`} onChange={(v) => setPk(i, { whiskSetCount: v })} />}>
                   <Label>Zestaw</Label>
                 </Row>
-                <Field label="Cena zestawu (zł)" value={numText(p.whiskSetPrice)} keyboardType="decimal-pad" onChangeText={(v) => setPk(i, { whiskSetPrice: parseNum(v) ?? 0 })} />
-                <Field label="Każda kolejna witka (zł)" value={numText(p.whiskExtra)} keyboardType="decimal-pad" onChangeText={(v) => setPk(i, { whiskExtra: parseNum(v) ?? 0 })} />
+                <NumberField label="Cena zestawu" hint="Pełne złote" suffix="zł" integer emptyAs={0} value={p.whiskSetPrice} onChange={(whiskSetPrice) => setPk(i, { whiskSetPrice })} />
+                <NumberField label="Każda kolejna witka" hint="Pełne złote" suffix="zł" integer emptyAs={0} value={p.whiskExtra} onChange={(whiskExtra) => setPk(i, { whiskExtra })} />
               </>
             ) : null}
             <Btn kind="danger" label="Usuń pozycję" onPress={() => confirmAsk('Usunąć pozycję?', `${p.name} zniknie z cennika (wysłane prośby zostają).`, 'Usuń',

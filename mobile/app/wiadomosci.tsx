@@ -1,8 +1,8 @@
 import { router, Stack } from 'expo-router';
-import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { NotHere, useMine } from '@/src/no-connection';
 import { deleteMessage, markRead, reloadInbox, useInbox, type InboxItem } from '@/src/push';
-import { useSession } from '@/src/session';
+import { accountMissing, useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
@@ -17,8 +17,8 @@ const ago = (iso: string) => {
 // Skrzynka: wszystkie wiadomości od Zapiecka (także te, które nie przyszły jako powiadomienie na telefon).
 export default function InboxScreen() {
   const s = useSession();
-  const { items, unread, loaded } = useInbox();
-  useEffect(() => { reloadInbox(!!s.me).catch(() => {}); }, [s.me?.id, s.mode]);
+  const { items, unread } = useInbox();
+  const { done, error, again } = useMine((on) => reloadInbox(on));
   const open = (m: InboxItem) => {
     if (!m.read) markRead(m.id).catch(() => {});
     if (m.route === '/artykul' && m.routeId) router.push({ pathname: '/artykul', params: { id: m.routeId } });
@@ -39,13 +39,13 @@ export default function InboxScreen() {
       <ScrollView contentContainerStyle={st.content}>
         {s.mode === 'live' && !s.me ? (
           <Card>
-            <Text style={st.body}>Zaloguj się, żeby zobaczyć swoje wiadomości.</Text>
+            <Text style={st.body}>{accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta, spróbujesz jeszcze raz w zakładce Konto.' : 'Zaloguj się, żeby zobaczyć swoje wiadomości.'}</Text>
             <Button label="Przejdź do konta" onPress={() => router.push('/konto')} />
           </Card>
         ) : null}
         {s.mode === 'preview' ? <Text style={st.muted}>W podglądzie skrzynka jest pusta — klienci widzą tu swoje wiadomości po zalogowaniu.</Text> : null}
         {unread > 0 ? <Button label="Oznacz wszystkie jako przeczytane" variant="ghost" onPress={() => { markRead().catch((e) => notify('Nie udało się', (e as Error).message)); }} /> : null}
-        {loaded && !items.length && (s.mode !== 'live' || s.me) ? <Text style={st.muted}>Na razie pusto. Tu pojawią się wiadomości o wydarzeniach, wolnych miejscach i przypomnienia o wizytach.</Text> : null}
+        {!items.length && (s.mode !== 'live' || s.me) ? <NotHere loaded={done} gone="Na razie pusto. Tu pojawią się wiadomości o wydarzeniach, wolnych miejscach i przypomnienia o wizytach." error={error} again={again} /> : null}
         {items.map((m) => (
           // „Usuń” stoi obok przycisku wiadomości, nie w nim (przycisk w przycisku myli czytnik ekranu)
           <Card key={m.id} style={{ borderColor: m.read ? C.line : C.accent }}>

@@ -168,7 +168,7 @@ async function prepare() {
   // 7: Konto — pakiet z masażem pojutrze, okno odwołania 96 h
   await ala.go('/konto');
   t = await ala.body();
-  const calls = t.split('Odwołanie: zadzwoń').length - 1, offs = await ala.btn('Odwołaj').count();
+  const calls = t.split('Termin bezpłatnego odwołania minął. Zadzwoń do nas.').length - 1, offs = await ala.btn('Odwołaj').count();
   check(calls === 2 && offs === 1, 'Konto: obie części pakietu po oknie masażu „zadzwoń”, samo wydarzenie nadal „Odwołaj”', `zadzwoń ${calls}, odwołaj ${offs}`);
   await ala.shot('konto');
 

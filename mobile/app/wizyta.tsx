@@ -4,12 +4,14 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill, ToggleRow } from '@/src/admin-ui';
-import { fetchAvailability, withBreak } from '@/src/availability';
+import { fetchAvailability, useAvailability, withBreak } from '@/src/availability';
+import { askCancel } from '@/src/cancel-ask';
 import { formatPrice, isBookable, offersVariant, priceFor, priceForAt, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { breakFor, missingBreak } from '@/src/massage-rules';
+import { moneyFromText } from '@/src/number-text';
 import { pickRule } from '@/src/price-rules';
-import { refreshIfStale, useSession } from '@/src/session';
+import { accountMissing, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { addVisit, cancelVisit, editVisit, isOutsideSchedule, type VisitEdit } from '@/src/visits';
@@ -26,7 +28,7 @@ export default function VisitScreen() {
   useFocusEffect(useCallback(() => { refreshIfStale(); }, [])); // the price counted here is saved with the visit, so it needs fresh price rules
   const header = <Stack.Screen options={{ title: p.bookingId ? 'Zmień wizytę' : 'Wpisz klienta', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   const mine = cat.therapists.find((t) => t.id === s.me?.therapistId);
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !mine ? 'Wizyty zmieniają masażyści i właściciel. Zaloguj się swoim kontem.'
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !mine ? 'Wizyty zmieniają masażyści i właściciel. Zaloguj się swoim kontem.'
     : !s.isOwner && mine?.selfManage === false ? 'Samodzielna zmiana wizyt jest teraz wyłączona — napisz do właściciela Zapiecka.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text></Card></View>;
   return <View style={as.screen}>{header}<VisitForm p={p} owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
@@ -53,6 +55,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const [tell, setTell] = useState(true);
   const [clientNote, setClientNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const { rules } = useAvailability();
   const [avail, setAvail] = useState<Awaited<ReturnType<typeof fetchAvailability>> | null>(null);
   useEffect(() => { let on = true; fetchAvailability(DAYS_AHEAD + 1).then((a) => { if (on) setAvail(a); }).catch(() => {}); return () => { on = false; }; }, []);
 
@@ -98,7 +101,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const save = () => {
     if (!at) return notify('Godzina', 'Wybierz wolną godzinę albo wpisz ją w formie 14:30.');
     const start = at;
-    const cost = price.trim() === '' ? null : Number(price.replace(',', '.'));
+    const cost = moneyFromText(price);
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 10000)) return notify('Cena', 'Wpisz kwotę od 0 do 10 000 zł.');
     // przerwa jest dla klientów; tutaj tylko pytamy
     const ownRow = old ? avail?.busy.find((b) => b.roomId && b.therapistId === t?.id && +b.start === +old) : null;
@@ -129,8 +132,9 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
     const warn = gap && (e.start || e.serviceId) ? `\n\nUwaga: ${gapText}` : '';
     confirmAsk('Zapisać zmiany?', lines + warn + info, 'Zapisz', () => run((outside) => editVisit(p.bookingId!, e, { clientNote: tell ? clientNote : '', notify: tell }, outside), ['Zapisano']));
   };
-  const cancel = () => confirmAsk('Odwołać wizytę?', `${p.what ?? ''}\n\nTermin będzie znowu wolny. ${!hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.'}`, 'Odwołaj wizytę',
-    () => run(() => cancelVisit(p.bookingId!, { clientNote: tell ? clientNote : '', notify: tell }), ['Wizyta odwołana']));
+  const cancel = () => askCancel({ bookingId: p.bookingId!, title: 'Odwołać wizytę?', yes: 'Odwołaj wizytę', rules, hasAccount,
+    message: `${p.what ?? ''}\n\nTermin będzie znowu wolny. ${!hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.'}` },
+    (byClient) => run(() => cancelVisit(p.bookingId!, { clientNote: tell ? clientNote : '', notify: tell }, byClient), ['Wizyta odwołana']));
 
   return (
     <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
@@ -171,7 +175,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
 
           <Card>
             <Label>Dzień</Label>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
               {days.map((d) => {
                 const iso = isoDate(d.date), on = iso === day;
                 return (

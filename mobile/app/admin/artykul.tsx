@@ -20,14 +20,15 @@ function AdminArticle() {
     : { id: null, title: '', topic: '', body: '', published: false });
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
-  const set = (patch: Partial<ArticleDraft>) => setD((x) => ({ ...x, ...patch }));
+  const [changed, setChanged] = useState<Partial<ArticleDraft>>({}); // zapis istniejącego artykułu bierze resztę świeżo z bazy
+  const set = (patch: Partial<ArticleDraft>) => { setD((x) => ({ ...x, ...patch })); setChanged((x) => ({ ...x, ...patch })); };
 
   const save = async () => {
     if (!d.title.trim()) return notify('Wpisz tytuł');
     if (!d.body.trim()) return notify('Wpisz treść');
     setSaving(true);
     try {
-      const id = await contentAdmin.saveArticle(d);
+      const id = existing ? await contentAdmin.editArticle(existing.id, changed) : await contentAdmin.saveArticle(d);
       if (existing || !d.published) { router.back(); return; }
       confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym artykule do osób, które lubią czytać. Przed wysłaniem zobaczysz ją i poprawisz.',
         'Przygotuj wiadomość', () => router.replace({ pathname: '/admin/push-nowa', params: {

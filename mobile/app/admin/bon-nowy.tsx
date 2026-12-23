@@ -2,6 +2,8 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
+import { moneyFromText } from '@/src/number-text';
+import { failTitle, newSaver } from '@/src/request-id';
 import { notify } from '@/src/ui';
 import { money, PAID_WITH, useVouchers, voucherAdmin, voucherAt, type PaidWith, type VoucherKind } from '@/src/vouchers';
 
@@ -31,6 +33,7 @@ function SellVoucher() {
   const [paidWith, setPaidWith] = useState<PaidWith>('cash');
   const [months, setMonths] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   const offer = offers.find((o) => o.id === offerId) ?? null;
   const defMonths = offer?.validMonths ?? settings?.validMonths ?? 6;
   const m = months ?? defMonths;
@@ -39,11 +42,12 @@ function SellVoucher() {
     if (!offer && !custom) return notify('Wybierz bon', 'Z oferty albo „Inny bon”.');
     setBusy(true);
     try {
-      const v = await voucherAdmin.sell({ offerId: offer?.id ?? null, kind, title, value, recipientName, fromName, message, buyerName, buyerPhone, note,
-        paid, paidWith, validMonths: months });
+      const sale = { offerId: offer?.id ?? null, kind, title, value, recipientName, fromName, message, buyerName, buyerPhone, note,
+        paid, paidWith, validMonths: months };
+      const v = await once(sale, (requestId) => voucherAdmin.sell(sale, requestId));
       router.replace({ pathname: '/admin/bon', params: { id: v.id } });
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -100,7 +104,7 @@ function SellVoucher() {
         </Card>
       </ScrollView>
       <BottomBar>
-        <Btn label={busy ? 'Chwileczkę…' : `Sprzedaj${offer ? ` · ${money(offer.price)}` : custom && value ? ` · ${money(Number(value.replace(',', '.')) || 0)}` : ''}`}
+        <Btn label={busy ? 'Chwileczkę…' : `Sprzedaj${offer ? ` · ${money(offer.price)}` : custom && value ? ` · ${money(moneyFromText(value) || 0)}` : ''}`}
           onPress={busy ? undefined : sell} style={{ flex: 1 }} />
       </BottomBar>
     </View>

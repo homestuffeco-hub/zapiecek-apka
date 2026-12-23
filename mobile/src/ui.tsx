@@ -6,13 +6,13 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
   return <View style={[st.card, style]}>{children}</View>;
 }
 
-export function Button({ label, onPress, variant = 'primary', style }: {
-  label: string; onPress?: () => void; variant?: 'primary' | 'ghost'; style?: ViewStyle;
+export function Button({ label, onPress, variant = 'primary', style, disabled }: {
+  label: string; onPress?: () => void; variant?: 'primary' | 'ghost'; style?: ViewStyle; disabled?: boolean;
 }) {
   const primary = variant === 'primary';
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [st.btn, primary ? st.btnPrimary : st.btnGhost, pressed && { opacity: 0.8 }, style]}>
+    <Pressable accessibilityRole="button" accessibilityState={disabled ? { disabled } : undefined} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [st.btn, primary ? st.btnPrimary : st.btnGhost, pressed && { opacity: 0.8 }, style, disabled && { opacity: 0.5 }]}>
       <Text style={[st.btnText, { color: primary ? C.onAccent : C.text }]}>{label}</Text>
     </Pressable>
   );
@@ -88,6 +88,15 @@ export function confirmAsk(title: string, message: string, yesLabel: string, onY
     if (window.confirm(`${title}\n\n${message}`)) onYes(); else onNo?.();
   } else {
     Alert.alert(title, message, [{ text: 'Nie', style: 'cancel', onPress: onNo }, { text: yesLabel, style: 'destructive', onPress: onYes }]);
+  }
+}
+
+// Pytanie z dwiema odpowiedziami i „Wróć”. Okno w przeglądarce ma tylko dwa przyciski, więc tam pytamy o odpowiedzi po kolei.
+export function chooseAsk(title: string, message: string, options: { label: string; onPress: () => void }[]) {
+  if (Platform.OS === 'web') {
+    options.find((o) => window.confirm(`${title}\n\n${message}\n\n${o.label}?`))?.onPress();
+  } else {
+    Alert.alert(title, message, [{ text: 'Wróć', style: 'cancel' }, ...options.map((o) => ({ text: o.label, onPress: o.onPress }))]);
   }
 }
 

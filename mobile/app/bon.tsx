@@ -1,8 +1,9 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AppState, Platform, ScrollView, Text, View } from 'react-native';
+import { CallUs } from '@/src/call-us';
+import { NotHere, useMine } from '@/src/no-connection';
 import { PayInProgress, PayOrder } from '@/src/pay-ui';
-import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, VoucherCard } from '@/src/voucher-ui';
@@ -12,15 +13,13 @@ import { cancelMyOrder, loadMyVouchers, loadShop, massageParams, money, plDate, 
 // Mój bon: karta z kodem, wysyłka (PDF / WhatsApp), druk, historia wykorzystania, dane do przelewu.
 export default function MyVoucherScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useSession();
   const { mine, mineLoaded, shop } = useVouchers();
   const v = mine.find((x) => x.id === id) ?? null;
   const [busy, setBusy] = useState(false);
   // a voucher for one length of a massage that has several: the booking screen opens on the first length, so say which one to pick
   const lengths = useCatalog().services.find((x) => x.id === v?.serviceId)?.variants ?? [];
   const minutes = lengths.length > 1 ? lengths.find((x) => x.id === v?.variantId)?.minutes : undefined;
-  // dopiero gdy wiadomo, kto jest zalogowany: inaczej ekran przez chwilę twierdzi „Nie ma takiego bonu”
-  useEffect(() => { if (s.ready && !mineLoaded) loadMyVouchers(!!s.me).catch(() => {}); }, [s.ready, mineLoaded, s.me?.id]);
+  const { lost, error, again } = useMine(async (on) => { if (!mineLoaded) await loadMyVouchers(on); });
   // zapłata mogła dojść, gdy ekran leżał pod spodem albo aplikacja była w tle
   const pending = v?.state === 'pending';
   useFocusEffect(useCallback(() => {
@@ -31,7 +30,7 @@ export default function MyVoucherScreen() {
     return () => sub.remove();
   }, [pending]));
   const header = <Stack.Screen options={{ title: 'Bon podarunkowy', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
-  if (!v) return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{mineLoaded ? 'Nie ma takiego bonu.' : 'Wczytuję…'}</Text></View>;
+  if (!v) return <View style={[st.screen, st.content]}>{header}<NotHere loaded={mineLoaded && !lost} gone="Nie ma takiego bonu." error={error} again={again} /></View>;
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -100,7 +99,7 @@ export default function MyVoucherScreen() {
         ) : null}
 
         {v.state === 'expired' ? (
-          <Card><Text style={st.body}>Ten bon był ważny do {plDate(v.validUntil)}. Zadzwoń do nas — porozmawiamy, co da się zrobić.</Text></Card>
+          <Card><Text style={st.body}>Ten bon był ważny do {plDate(v.validUntil)}. Zadzwoń do nas — porozmawiamy, co da się zrobić.</Text><CallUs /></Card>
         ) : null}
         {v.state === 'cancelled' ? <Card><Text style={st.body}>Bon anulowany{v.cancelReason ? `: ${v.cancelReason}` : ''}.</Text></Card> : null}
 

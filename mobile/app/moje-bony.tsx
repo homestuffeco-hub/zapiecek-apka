@@ -4,14 +4,18 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, NumberField, Pill, Row, ToggleRow } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, Label, ModeBadge, Pill, Row, ToggleRow } from '@/src/admin-ui';
 import { offersVariant, priceFor, therapistDoes, useCatalog, variantLabel, type Service, type Therapist, type Variant } from '@/src/catalog';
-import { retry, useSession } from '@/src/session';
+import { moneyFromText } from '@/src/number-text';
+import { undoneText, undoQuestion, usedText } from '@/src/refund-text';
+import { failTitle, newSaver } from '@/src/request-id';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 import { shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
 import {
   deskEveningHint, money, PAID_WITH, plDate, therapistVouchers, voucherWorth,
   type PaidWith, type TherapistVoucherLists, type TherapistVoucherSettings, type Voucher, type VoucherKind, type VoucherOffer,
+  TIME_OFF,
 } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
@@ -20,7 +24,7 @@ const line = { gap: 6, borderTopWidth: 1, borderColor: A.line, paddingTop: 10 } 
 export default function MyVouchersScreen() {
   const s = useSession();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Bony masażysty' : 'Moje bony', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Ten ekran jest dla masażystów i właściciela. Zaloguj się swoim kontem.' : null;
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Ten ekran jest dla masażystów i właściciela. Zaloguj się swoim kontem.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}>{header}<Person owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }
@@ -133,7 +137,7 @@ function VoucherDetails({ v, owner, canEdit, busy, onRedeem, onUndo, onShare, on
   v: Voucher; owner: boolean; canEdit: boolean; busy: boolean; onRedeem: (amount: number | null, note: string) => void; onUndo: (redemptionId: number) => void;
   onShare: (how: 'pdf' | 'whatsapp') => void; onClose: () => void;
 }) {
-  const [amount, setAmount] = useState(v.balance ?? 0);
+  const [amount, setAmount] = useState(String(v.balance ?? '').replace('.', ','));
   const [note, setNote] = useState('');
   const last = v.redemptions.filter((r) => !r.undone).reduce<Voucher['redemptions'][number] | null>((m, r) => (!m || r.id > m.id ? r : m), null);
   const what = (r: { amount: number | null; note: string | null }) => `${r.amount == null ? 'w całości' : money(r.amount)}${r.note ? ` · ${r.note}` : ''}`;
@@ -145,11 +149,11 @@ function VoucherDetails({ v, owner, canEdit, busy, onRedeem, onUndo, onShare, on
       {v.state === 'active' && canEdit ? (
         <>
           {v.kind === 'amount'
-            ? <NumberField label="Kwota do odjęcia" hint={`Na bonie: ${money(v.balance)}`} value={amount} onChange={setAmount} suffix="zł" />
+            ? <Field label="Kwota do odjęcia" hint={`Na bonie: ${money(v.balance)}`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="np. 100" />
             : <Text style={as.hint}>Bon na masaż wykorzystuje się w całości.</Text>}
           {v.evening ? <Text style={as.body}>{deskEveningHint(v, owner)}</Text> : null}
           <Field label="Za co (opcjonalnie)" value={note} onChangeText={setNote} max={200} placeholder="np. masaż 60 min" />
-          <Btn label={busy ? 'Zapisuję…' : 'Wykorzystaj'} disabled={busy} onPress={() => onRedeem(v.kind === 'amount' ? amount : null, note)} />
+          <Btn label={busy ? 'Zapisuję…' : 'Wykorzystaj'} disabled={busy} onPress={() => onRedeem(v.kind === 'amount' ? moneyFromText(amount) ?? 0 : null, note)} />
         </>
       ) : null}
       {v.redemptions.length ? (
@@ -161,7 +165,7 @@ function VoucherDetails({ v, owner, canEdit, busy, onRedeem, onUndo, onShare, on
         </View>
       ) : null}
       {last && canEdit && v.state !== 'cancelled' ? (
-        <Btn label="Cofnij ostatnie użycie" kind="secondary" disabled={busy} onPress={() => confirmAsk('Cofnąć ostatnie użycie?', `${what(last)}. ${v.kind === 'amount' ? 'Kwota wróci na bon.' : 'Bon znowu będzie aktywny.'}`, 'Cofnij użycie', () => onUndo(last.id))} />
+        <Btn label="Cofnij ostatnie użycie" kind="secondary" disabled={busy} onPress={() => confirmAsk('Cofnąć ostatnie użycie?', `${what(last)}. ${undoQuestion(v, last)}`, 'Cofnij użycie', () => onUndo(last.id))} />
       ) : null}
       {v.state === 'active' && v.code ? (
         <>
@@ -211,6 +215,8 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false); // two quick taps: the second one comes before `busy` is on the screen
   const turn = useRef(0);
+  const [onceSale] = useState(newSaver);
+  const [onceUse] = useState(newSaver);
 
   const load = useCallback(async () => {
     const mine = ++turn.current;
@@ -226,7 +232,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    try { await fn(); } catch (e) { notify(fail, (e as Error).message); } finally { lock.current = false; setBusy(false); }
+    try { await fn(); } catch (e) { notify(failTitle(e, fail), (e as Error).message); load(); } finally { lock.current = false; setBusy(false); }
   };
   const refreshOpened = (v: Voucher) => setOpened((cur) => (cur && cur.v.id === v.id ? { ...cur, v } : cur));
 
@@ -260,9 +266,9 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
     if (bad) return notify('Popraw bon', bad);
     run('Nie udało się sprzedać', async () => {
       const own = !sale.offerId;
-      const v = await therapistVouchers.sell(target, { offerId: sale.offerId, kind: sale.kind, title: own ? sale.title : '', value: own ? String(amountOf(sale.price)) : '',
+      const v = await onceSale(sale, (requestId) => therapistVouchers.sell(target, { offerId: sale.offerId, kind: sale.kind, title: own ? sale.title : '', value: own ? String(amountOf(sale.price)) : '',
         serviceId: own ? sale.serviceId : null, variantId: own ? sale.variantId : null, recipientName: sale.recipientName, fromName: '', message: '',
-        buyerName: sale.buyerName, buyerPhone: sale.buyerPhone, note: '', paid: sale.paid, paidWith: sale.paidWith, validMonths: null });
+        buyerName: sale.buyerName, buyerPhone: sale.buyerPhone, note: '', paid: sale.paid, paidWith: sale.paidWith, validMonths: null }, requestId));
       setSale(null);
       setOpened({ where: 'sold', v });
       await load();
@@ -288,20 +294,30 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
     });
   };
   const redeem = (v: Voucher, amount: number | null, note: string) => {
+    if (Number.isNaN(amount)) return notify('Popraw kwotę', 'Nie rozumiem kwoty. Wpisz np. 1200 albo 1200,50.'); // „1.200” to nie 1,20 zł
     if (amount != null && amount <= 0) return notify('Popraw kwotę', 'Podaj kwotę większą od zera.');
     if (amount != null && amount > (v.balance ?? 0)) return notify('Popraw kwotę', `Na bonie zostało tylko ${money(v.balance)}.`);
     const name = `${v.title}, nr ${v.number}`;
     const what = amount != null ? `${name}: ${money(amount)} (zostanie ${money(Math.round(((v.balance ?? 0) - amount) * 100) / 100)}).` : [`${name}, w całości.`, deskEveningHint(v, owner)].filter(Boolean).join(' ');
     confirmAsk('Wykorzystać bon?', what, 'Wykorzystaj', () => run('Nie udało się', async () => {
-      refreshOpened(await therapistVouchers.redeem(target, v.id, amount, note));
+      const r = await onceUse([v.id, amount, note], (requestId) => therapistVouchers.redeem(target, v.id, amount, note, requestId), {
+        seen: v.redemptions.map((x) => x.requestId),
+        check: async (requestId) => {
+          const now = Object.values(await therapistVouchers.list(target)).flat().find((x) => x.id === v.id);
+          if (now) refreshOpened(now);
+          return now?.redemptions.some((x) => x.requestId === requestId) ? now : null;
+        },
+      });
+      refreshOpened(r);
       await load();
-      notify('Gotowe', amount != null ? 'Kwota odjęta od bonu.' : 'Bon wykorzystany.');
+      notify('Gotowe', usedText(r));
     }));
   };
   const undo = (redemptionId: number) => run('Nie udało się cofnąć', async () => {
-    refreshOpened(await therapistVouchers.undo(target, redemptionId));
+    const v = await therapistVouchers.undo(target, redemptionId);
+    refreshOpened(v);
     await load();
-    notify('Cofnięte', 'Bon znowu można wykorzystać.');
+    notify('Cofnięte', [undoneText(v), 'Bon znowu można wykorzystać.'].filter(Boolean).join(' '));
   });
   const share = (v: Voucher, how: 'pdf' | 'whatsapp') => run('Nie udało się wysłać', async () => { await (how === 'pdf' ? shareVoucherPdf(v) : shareVoucherWhatsApp(v)); });
 
@@ -351,6 +367,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
               <Row right={<Text style={[as.h2, { color: A.accent }]}>{money(o.price)}</Text>}><Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text></Row>
               <Text style={as.hint}>{[o.kind === 'amount' ? 'na kwotę' : `${o.service ?? 'na masaż'}${o.minutes ? ` ${o.minutes} min` : ''}`, o.people > 1 ? `${o.people} os.` : null, validity(o), o.visible ? 'w sklepie' : 'UKRYTY'].filter(Boolean).join(' · ')}</Text>
               {o.evening ? <Text style={as.hint}>{splitText(o)}</Text> : null}
+              {o.timeOff && o.visible ? <Text style={[as.hint, { color: A.danger }]}>{TIME_OFF}</Text> : null}
               {canEdit ? (
                 <View style={as.wrap}>
                   <Pill label="Edytuj" accessibilityLabel={`Edytuj: ${o.title}`} disabled={busy} onPress={() => setForm(formOf(o))} />

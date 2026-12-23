@@ -1,7 +1,7 @@
 // Wizyty prowadzone przez masażystę (0061): zmiana terminu, masażu i ceny, odwołanie, klient z telefonu.
 // Właściciel może to samo u każdej osoby (therapistId). Reguły i granice pilnuje baza.
 import { reloadAvailability } from './availability';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 
 export type VisitEdit = { start?: Date; resourceId?: string; serviceId?: string; variantId?: string; price?: number; forName?: string; phone?: string; note?: string };
 export type VisitTell = { clientNote?: string; notify?: boolean };
@@ -10,7 +10,8 @@ export type NewVisit = { therapistId?: string; serviceId: string; variantId: str
 // Poza otwartym grafikiem baza odmawia tym kodem — ekran pyta i ponawia z allowOutside.
 export const isOutsideSchedule = (e: unknown) => e instanceof ApiError && e.code === 'ZV001';
 const noDemo = () => { if (getMode() === 'demo') throw new ApiError('W trybie przykładowym nie da się zmieniać wizyt.'); };
-const refresh = () => reloadAvailability().catch(() => {});
+// Wizyta jest już zapisana: kłopot z odczytem zajętości nie może wyglądać jak nieudany zapis (backend.ts → refreshed).
+const refresh = () => refreshed(reloadAvailability());
 
 export async function editVisit(id: string, e: VisitEdit, tell: VisitTell = {}, allowOutside = false) {
   noDemo();
@@ -27,8 +28,9 @@ export async function addVisit(v: NewVisit, allowOutside = false): Promise<strin
   await refresh();
   return id;
 }
-export async function cancelVisit(id: string, tell: VisitTell = {}) {
+/** `byClient`: to klient zrezygnował, więc po terminie bon albo wejście z karnetu nie wraca (0088). Bez tego odwołujemy my. */
+export async function cancelVisit(id: string, tell: VisitTell = {}, byClient = false) {
   noDemo();
-  await call('therapist_cancel_visit', { p_booking: id, p_client_note: tell.clientNote?.trim() || null, p_notify: tell.notify ?? true });
+  await call('therapist_cancel_visit', { p_booking: id, p_client_note: tell.clientNote?.trim() || null, p_notify: tell.notify ?? true, ...(byClient ? { p_by_client: true } : {}) });
   await refresh();
 }

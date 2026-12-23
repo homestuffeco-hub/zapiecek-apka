@@ -34,7 +34,7 @@ function AdminLook() {
   return (
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Wygląd aplikacji', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
-      <ScrollView contentContainerStyle={as.content}>
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.h1}>Kolory aplikacji</Text>
         <Card>

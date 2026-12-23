@@ -6,6 +6,9 @@ import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { entriesText, leftText, PAID_WITH, passAdmin, willRemainText, type Pass } from '@/src/passes';
 import { ItemPayments } from '@/src/pay-admin-ui';
 import { plural } from '@/src/plural';
+import { futureVisitsText, passRefund } from '@/src/refund-text';
+import type { ApiError } from '@/src/backend';
+import { failTitle, newSaver } from '@/src/request-id';
 import { formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { addMonths, money, plDate, type PaidWith } from '@/src/vouchers';
@@ -26,6 +29,7 @@ function AdminPass() {
   const [note, setNote] = useState('');
   const [edit, setEdit] = useState<{ holderName: string; holderPhone: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   useFocusEffect(useCallback(() => {
     let cancelled = false;
     passAdmin.get(id).then((r) => { if (!cancelled) setP(r); }, (e) => { if (!cancelled) setError((e as Error).message); });
@@ -34,14 +38,15 @@ function AdminPass() {
   const header = <Stack.Screen options={{ title: p ? `Karnet nr ${p.number}` : 'Karnet', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!p) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
 
-  const run = async (fn: () => Promise<Pass | void>, ok?: [string, string?]) => {
+  const run = async (fn: () => Promise<Pass | void>, ok?: [string, string?] | ((r: Pass | void) => [string, string?])) => {
     setBusy(true);
     try {
       const r = await fn();
       if (r) setP(r);
-      if (ok) notify(ok[0], ok[1]);
+      if (ok) notify(...(typeof ok === 'function' ? ok(r) : ok));
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
+      if ((e as ApiError).code !== 'unsure') passAdmin.get(id).then(setP, () => {}); // prawdziwy stan z bazy; przy „unsure” przeczytaliśmy go przed chwilą
     } finally {
       setBusy(false);
     }
@@ -52,7 +57,17 @@ function AdminPass() {
     if (now.state !== p.state) { setP(now); throw new Error('Stan tego karnetu właśnie się zmienił. Sprawdź go i zdecyduj jeszcze raz.'); }
     return passAdmin.cancel(p.id, p.state === 'pending' ? 'Brak wpłaty' : 'Zwrot');
   };
+  // saldo w komunikacie jest z bazy, nie z ekranu: po zerwanej sieci ekran mógł jeszcze pokazywać stan sprzed zapisu
+  const useEntries = () => run(async () => {
+    const r = await once({ id: p.id, entries, note }, (requestId) => passAdmin.use(p.id, n, note, requestId), {
+      seen: p.uses.map((u) => u.requestId),
+      check: async (requestId) => { const now = await passAdmin.get(p.id); setP(now); return now.uses.some((u) => u.requestId === requestId) ? now : null; },
+    });
+    setNote(''); setEntries(1);
+    return r;
+  }, (r) => ['Odbite', r ? `Na karnecie ${leftText(r.left)}.` : undefined]);
   const n = Math.min(entries, Math.max(1, p.left));
+  const future = futureVisitsText(p.futureVisits, 'karnet'), refund = passRefund(p);
   const base = p.validUntil && p.validUntil > isoDate(new Date()) ? p.validUntil : isoDate(new Date());
   const extend = (m: number) => {
     const d = addMonths(base, m);
@@ -96,8 +111,7 @@ function AdminPass() {
               <Label hint="np. 2 — gdy klient przyszedł z kimś">Ile wejść</Label>
             </Row>
             <Field label="Za co (opcjonalnie)" value={note} onChangeText={setNote} max={200} placeholder="np. wieczór w saunie" />
-            <Btn label={`Odbij ${entriesText(n)}`} onPress={busy ? undefined : () => confirmAsk('Odbić wejście?', `${p.holderName ?? 'Karnet'}: ${entriesText(n)} (${willRemainText(p.left - n)})`, 'Odbij',
-              () => run(async () => { const r = await passAdmin.use(p.id, n, note); setNote(''); setEntries(1); return r; }, ['Odbite', `Na karnecie ${leftText(p.left - n)}.`]))} />
+            <Btn label={`Odbij ${entriesText(n)}`} onPress={busy ? undefined : () => confirmAsk('Odbić wejście?', `${p.holderName ?? 'Karnet'}: ${entriesText(n)} (${willRemainText(p.left - n)})`, 'Odbij', useEntries)} />
           </Card>
         ) : null}
 
@@ -114,14 +128,16 @@ function AdminPass() {
             {p.uses.map((u) => (
               <View key={u.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={[as.body, { flex: 1 }, u.undone && { textDecorationLine: 'line-through', color: A.muted }]}>
-                  {u.visit ? formatDateTime(new Date(u.visit)) : plDate(u.at.slice(0, 10))} · {entriesText(u.entries)}{u.bookingId ? ' · rezerwacja' : ' · recepcja'}{u.note ? ` · ${u.note}` : ''}
+                  {u.visit ? formatDateTime(new Date(u.visit)) : plDate(u.at.slice(0, 10))} · {entriesText(u.entries)}{u.bookingCancelled && !u.undone ? ' · odwołana po terminie' : u.bookingId ? ' · rezerwacja' : ' · recepcja'}{u.note ? ` · ${u.note}` : ''}
                 </Text>
-                {!u.undone && !u.bookingId && p.state !== 'cancelled' ? (
-                  <Btn kind="link" label="Cofnij" onPress={() => confirmAsk('Cofnąć?', 'Jeśli to była pomyłka — wejście wróci na karnet.', 'Cofnij', () => run(() => passAdmin.undo(u.id), ['Cofnięte']))} />
+                {!u.undone && (!u.bookingId || u.bookingCancelled) && p.state !== 'cancelled' ? (
+                  <Btn kind="link" label="Cofnij" onPress={() => (u.bookingCancelled
+                    ? confirmAsk('Oddać wejście za odwołaną wizytę?', `Klient zrezygnował po terminie, więc wejście przepadło. Po cofnięciu ${entriesText(u.entries)} ${plural(u.entries, 'wróci', 'wrócą', 'wróci')} na karnet.`, 'Oddaj', () => run(() => passAdmin.undo(u.id), ['Oddane']))
+                    : confirmAsk('Cofnąć?', 'Jeśli to była pomyłka — wejście wróci na karnet.', 'Cofnij', () => run(() => passAdmin.undo(u.id), ['Cofnięte'])))} />
                 ) : null}
               </View>
             ))}
-            <Text style={as.hint}>Wejście za rezerwację wraca samo, gdy rezerwacja zostanie odwołana.</Text>
+            <Text style={as.hint}>Wejście za rezerwację wraca samo, gdy odwołasz wizytę. Gdy klient zrezygnował po terminie, oddasz je przez „Cofnij”.</Text>
           </Card>
         ) : null}
 
@@ -148,10 +164,17 @@ function AdminPass() {
           )}
         </Card>
 
+        {p.state === 'active' && (future || refund) ? (
+          <Card>
+            <Text style={as.h2}>Zwrot pieniędzy</Text>
+            {future ? <Text style={[as.body, { fontWeight: '700' }]}>{future}</Text> : null}
+            {refund ? <Text style={as.body}>{refund}</Text> : null}
+          </Card>
+        ) : null}
         {p.state === 'pending' || p.state === 'active' ? (
           <Btn kind="danger" label={p.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj karnet (zwrot pieniędzy)'}
             onPress={() => confirmAsk(p.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować karnet?',
-              p.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Karnetem nie da się już płacić. Zrób to tylko przy zwrocie pieniędzy albo pomyłce.',
+              p.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : ['Karnetem nie da się już płacić.', future, refund ?? 'Zrób to tylko przy zwrocie pieniędzy albo pomyłce.'].filter(Boolean).join(' '),
               'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {p.state === 'cancelled' && p.cancelReason ? <Text style={as.hint}>Powód: {p.cancelReason}</Text> : null}

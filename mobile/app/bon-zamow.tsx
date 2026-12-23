@@ -1,8 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { needAccount } from '@/src/need-account';
+import { NotHere, useMine } from '@/src/no-connection';
+import { moneyFromText } from '@/src/number-text';
 import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
-import { useSession } from '@/src/session';
+import { failTitle, newSaver } from '@/src/request-id';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
 import { loadShop, money, orderVoucher, packageLine, useVouchers, voucherAt, type Voucher } from '@/src/vouchers';
@@ -12,7 +15,6 @@ const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius
 // Zamówienie bonu: dla kogo, od kogo, życzenia, sposób płatności. Kod pojawi się po opłaceniu.
 export default function OrderVoucherScreen() {
   const { offer } = useLocalSearchParams<{ offer: string }>();
-  const s = useSession();
   const { offers, shop } = useVouchers();
   const o = offers.find((x) => x.id === offer) ?? null;
   const custom = offer === 'kwota';
@@ -23,8 +25,9 @@ export default function OrderVoucherScreen() {
   const [message, setMessage] = useState('');
   const pay = usePay({ online: shop?.payOnline ?? [], transfer: !!shop?.transfer, onsiteOnly: !!o?.therapistId }); // a therapist's voucher is paid on site only
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   const [done, setDone] = useState<Voucher | null>(null);
-  useEffect(() => { if (!shop) loadShop().catch(() => {}); }, [shop]);
+  const { error, again } = useMine(async () => { if (!shop) await loadShop(); });
   const header = <Stack.Screen options={{ title: 'Zamów bon', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
 
   if (done) {
@@ -62,24 +65,21 @@ export default function OrderVoucherScreen() {
     );
   }
 
-  if (!o && !custom) {
-    return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{offers.length ? 'Tego bonu nie ma już w ofercie.' : 'Wczytuję…'}</Text></View>;
+  if (custom ? !shop : !o) { // bez sklepu nie znamy ani kwot, ani sposobów zapłaty
+    return <View style={[st.screen, st.content]}>{header}<NotHere loaded={!!shop} gone="Tego bonu nie ma już w ofercie." error={error} again={again} /></View>;
   }
 
-  const price = o ? o.price : Number(amount.replace(',', '.')) || 0;
+  const price = o ? o.price : moneyFromText(amount) || 0;
   const submit = async () => {
-    if (s.mode === 'live' && !s.me) {
-      notify('Zaloguj się', 'Bon zamówisz po zalogowaniu — wtedy pokażemy Ci go w aplikacji z kodem i przypomnimy o płatności.');
-      router.push('/konto');
-      return;
-    }
+    if (needAccount('Bon zamówisz po zalogowaniu — wtedy pokażemy Ci go w aplikacji z kodem i przypomnimy o płatności.')) return;
     if (custom && !amount.trim()) return notify('Wpisz kwotę bonu');
     setBusy(true);
     try {
-      const v = await orderVoucher({ offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice: pay.choice });
+      const order = { offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice: pay.choice };
+      const v = await once(order, (requestId) => orderVoucher(order, requestId));
       if (pay.choice === 'online') await payNewOrder('voucher', v.id, pay); else setDone(v);
     } catch (e) {
-      notify('Nie udało się zamówić', (e as Error).message);
+      notify(failTitle(e, 'Nie udało się zamówić'), (e as Error).message);
     } finally {
       setBusy(false);
     }

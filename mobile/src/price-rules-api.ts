@@ -1,6 +1,6 @@
 // Price rules (0077): reading and saving. A therapist changes their own rules, the owner Zapiecek's and (with `id`) anybody's.
 // The database guards access and values; matching and counting live in src/price-rules.ts.
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { getCatalog, refreshCatalog, setDemoPriceRules, variantLabel } from './catalog';
 import { parseRules, ruleProblem, sortRules, type PriceRule, type PriceRuleInput } from './price-rules';
 
@@ -10,8 +10,8 @@ export type RuleScope = { id?: string } | 'zapiecek';
 export type PriceRulesView = { providerId: string | null; canEdit: boolean; rules: PriceRule[]; zapiecek: PriceRule[] };
 
 const target = (scope: { id?: string }) => (scope.id ? { id: scope.id } : {});
-// The rule is already saved when this runs: a failed catalog refresh must not look like a failed save.
-const refresh = () => refreshCatalog().catch(() => {});
+// The rule is already saved when this runs: a failed catalog refresh must not look like a failed save (backend.ts → refreshed).
+const refresh = () => refreshed(refreshCatalog());
 
 export async function loadPriceRules(scope: RuleScope): Promise<PriceRulesView> {
   if (getMode() === 'demo') return demoView(scope);

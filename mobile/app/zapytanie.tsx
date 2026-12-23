@@ -1,8 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { sureWrite } from '@/src/backend';
 import { submitInquiry, type InquiryForm } from '@/src/owner';
 import { useSession } from '@/src/session';
+import { failTitle } from '@/src/sure-booking';
 import { C } from '@/src/theme';
 import { Button, st, notify } from '@/src/ui';
 
@@ -28,11 +30,12 @@ export default function InquiryScreen() {
     if (!form.phone.trim() && !form.email.trim()) return notify('Podaj telefon albo e-mail', 'Inaczej nie będziemy mogli odpowiedzieć.');
     setSending(true);
     try {
-      await submitInquiry(form);
+      // tych zapytań klient nie ma na żadnej liście, więc po zerwanej sieci nie da się sprawdzić, czy doszło
+      await sureWrite(() => submitInquiry(form), null, 'Nie wiemy, czy zapytanie do nas dotarło. Zadzwoń albo wyślij je jeszcze raz, gdy wróci internet.');
       notify('Dziękujemy!', 'Zapytanie dotarło do nas. Odezwiemy się z ofertą — zwykle tego samego albo następnego dnia.');
       router.back();
     } catch (e) {
-      notify('Nie udało się wysłać', (e as Error).message);
+      notify(failTitle(e, 'Nie udało się wysłać'), (e as Error).message);
     } finally {
       setSending(false);
     }

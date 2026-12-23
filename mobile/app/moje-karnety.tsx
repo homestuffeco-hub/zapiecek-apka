@@ -6,12 +6,13 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { offersVariant, priceFor, therapistDoes, useCatalog } from '@/src/catalog';
 import {
-  DEMO_THERAPIST, entriesText, leftText, loadTherapistPasses, PAID_WITH, saveTherapistPassOffer, therapistMarkPassPaid, therapistPassOfferAction,
+  DEMO_THERAPIST, entriesText, leftText, loadTherapistPasses, PAID_WITH, passTitleQuestion, saveTherapistPassOffer, therapistMarkPassPaid, therapistPassOfferAction,
+  withPassTitle,
   type PassOffer, type PassOfferDraft, type TherapistPasses,
 } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
-import { money, plDate, type PaidWith } from '@/src/vouchers';
+import { money, plDate, TIME_OFF, type PaidWith } from '@/src/vouchers';
 
 const EMPTY: PassOfferDraft = { id: null, title: '', description: '', serviceId: null, variantId: null, entries: 5, price: '', validMonths: 3, visible: true };
 const draftOf = (o: PassOffer): PassOfferDraft => ({ id: o.id, title: o.title, description: o.description, serviceId: o.serviceId, variantId: o.variantId,
@@ -38,10 +39,15 @@ export default function MyPassesScreen() {
   const variant = variants.find((v) => v.id === form?.variantId) ?? null;
   const single = variant ? priceFor(me, variant) : null;
   const set = (p: Partial<PassOfferDraft>) => form && setForm({ ...form, ...p });
-  const autoTitle = (name: string, minutes: number | null, n: number) => `Karnet ${n} × ${name}${minutes ? ` ${minutes} min` : ''}`.slice(0, 60);
+  // na co jest karnet: ten sam opis w nazwie nadanej samoczynnie i w pytaniu przed zapisem (jak w Panelu, admin/karnet-rodzaj)
+  const minutesOf = (x: PassOfferDraft) => cat.services.find((s) => s.id === x.serviceId)?.variants.find((v) => v.id === x.variantId)?.minutes ?? null;
+  const what = (x: PassOfferDraft) => { const s = cat.services.find((m) => m.id === x.serviceId), min = minutesOf(x); return s ? `${s.name}${min ? ` ${min} min` : ''}` : ''; };
+  const change = (p: Partial<PassOfferDraft>) => form && setForm(withPassTitle(form, { ...form, ...p }, what));
 
-  const save = async () => {
+  const save = async (sure = false) => {
     if (!form) return;
+    const ask = sure ? null : passTitleQuestion(form, what(form), { kind: 'massage', minutes: minutesOf(form) }, data?.offers.find((o) => o.id === form.id) ?? null);
+    if (ask) return confirmAsk('Nazwa pasuje do karnetu?', ask, 'Zapisz', () => { save(true); });
     setBusy(true);
     try { await saveTherapistPassOffer(form); setForm(null); load(); notify('Zapisano', form.visible ? 'Karnet jest w sklepie w aplikacji.' : 'Karnet jest ukryty — klienci go nie widzą.'); }
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(false); }
@@ -99,6 +105,7 @@ export default function MyPassesScreen() {
                   <Text style={as.body}>{o.title}</Text>
                 </Row>
                 <Text style={as.hint}>{entriesText(o.entries)} · {o.service ?? ''}{o.minutes ? ` ${o.minutes} min` : ' — każdy czas'} · ważny {o.validMonths} mies.{o.visible ? '' : ' · UKRYTY'}</Text>
+                {o.timeOff && o.visible ? <Text style={[as.hint, { color: A.danger }]}>{TIME_OFF}</Text> : null}
                 <View style={as.wrap}>
                   <Pill label="Edytuj" onPress={() => setForm(draftOf(o))} />
                   <Pill label={o.visible ? 'Ukryj' : 'Pokaż w sklepie'} onPress={() => action(o, o.visible ? 'hide' : 'show')} />
@@ -116,17 +123,17 @@ export default function MyPassesScreen() {
                   {massages.map((m) => (
                     <Pill key={m.id} label={m.name} selected={form.serviceId === m.id} onPress={() => {
                       const v = m.variants.find((x) => me && offersVariant(me, x)) ?? null;
-                      set({ serviceId: m.id, variantId: v?.id ?? null, title: form.title || autoTitle(m.name, v?.minutes ?? null, form.entries) });
+                      change({ serviceId: m.id, variantId: v?.id ?? null });
                     }} />
                   ))}
                 </View>
                 {massage ? (
                   <View style={as.wrap}>
-                    {variants.map((v) => <Pill key={v.id} label={`${v.minutes} min`} selected={form.variantId === v.id} onPress={() => set({ variantId: v.id })} />)}
-                    <Pill label="Każdy czas" selected={form.variantId == null} onPress={() => set({ variantId: null })} />
+                    {variants.map((v) => <Pill key={v.id} label={`${v.minutes} min`} selected={form.variantId === v.id} onPress={() => change({ variantId: v.id })} />)}
+                    <Pill label="Każdy czas" selected={form.variantId == null} onPress={() => change({ variantId: null })} />
                   </View>
                 ) : null}
-                <Row right={<Stepper value={form.entries} onChange={(x) => set({ entries: x })} step={1} min={2} max={50} format={(x) => entriesText(x)} compact label="Liczba wejść" />}>
+                <Row right={<Stepper value={form.entries} onChange={(x) => change({ entries: x })} step={1} min={2} max={50} format={(x) => entriesText(x)} compact label="Liczba wejść" />}>
                   <Label>Ile masaży</Label>
                 </Row>
                 <Field label="Nazwa" value={form.title} onChangeText={(x) => set({ title: x })} max={60} placeholder="np. Karnet 5 × masaż relaksacyjny" />
@@ -145,7 +152,7 @@ export default function MyPassesScreen() {
                 <ToggleRow label="Widoczny w sklepie" value={form.visible} onChange={(x) => set({ visible: x })} />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Btn label="Anuluj" kind="secondary" onPress={() => setForm(null)} style={{ flex: 1 }} />
-                  <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} disabled={busy} onPress={save} style={{ flex: 2 }} />
+                  <Btn label={busy ? 'Zapisuję…' : 'Zapisz'} disabled={busy} onPress={() => save()} style={{ flex: 2 }} />
                 </View>
               </Card>
             ) : <Btn label="+ Nowy karnet" kind="secondary" onPress={() => setForm({ ...EMPTY })} />}

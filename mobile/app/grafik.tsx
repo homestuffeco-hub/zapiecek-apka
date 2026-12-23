@@ -2,8 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { addShift, removeShift, useAvailability } from '@/src/availability';
-import { roomsOf, useCatalog } from '@/src/catalog';
-import { useSession } from '@/src/session';
+import { isCatalogLoaded, roomsOf, useCatalog } from '@/src/catalog';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { dayLabel, nextDays, worksOn } from '@/src/slots';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
@@ -36,21 +36,33 @@ export default function ScheduleScreen() {
   const [from, setFrom] = useState(14 * 60);
   const [to, setTo] = useState(20 * 60);
   const [saving, setSaving] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const day = DAYS[idx];
   const t = therapists.find((x) => x.id === me);
 
   if (!t) {
+    // konto albo lista masażystów się nie wczytały: to nie jest brak logowania ani brak powiązania z masażystą
+    const missing = accountMissing(session) || ((!!own || session.isOwner) && !isCatalogLoaded());
+    const waiting = !session.ready || retrying || (missing && !session.error);
     return (
       <View style={st.screen}>
         <Stack.Screen options={{ title: 'Mój grafik', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
         <View style={st.content}>
-          <View style={st.card}>
-            <Text style={st.h2}>Grafik dla masażystów</Text>
-            <Text style={st.muted}>{session.me
-              ? 'To konto nie jest jeszcze powiązane z masażystą. Poproś właściciela, żeby je połączył z Twoim grafikiem.'
-              : 'Zaloguj się kontem masażysty, żeby otwierać swoje dyżury.'}</Text>
-            {!session.me ? <Button label="Przejdź do konta" onPress={() => router.push('/konto')} /> : null}
-          </View>
+          {waiting ? <Text style={st.muted}>Wczytuję…</Text> : missing ? (
+            <View style={st.card}>
+              <Text style={st.h2}>Brak połączenia</Text>
+              <Text style={st.muted}>{session.error}</Text>
+              <Button label="Spróbuj ponownie" onPress={() => { setRetrying(true); retry().finally(() => setRetrying(false)); }} />
+            </View>
+          ) : (
+            <View style={st.card}>
+              <Text style={st.h2}>Grafik dla masażystów</Text>
+              <Text style={st.muted}>{session.me
+                ? 'To konto nie jest jeszcze powiązane z masażystą. Poproś właściciela, żeby je połączył z Twoim grafikiem.'
+                : 'Zaloguj się kontem masażysty, żeby otwierać swoje dyżury.'}</Text>
+              {!session.me ? <Button label="Przejdź do konta" onPress={() => router.push('/konto')} /> : null}
+            </View>
+          )}
         </View>
       </View>
     );
@@ -87,7 +99,7 @@ export default function ScheduleScreen() {
           <Text style={st.h2}>{t.name}</Text>
         )}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {DAYS.map((d, i) => {
             const on = i === idx;
             const works = worksOn(t, d.date, shifts);

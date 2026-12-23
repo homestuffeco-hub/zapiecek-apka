@@ -3,10 +3,11 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { loadForum, loadTopics, mute, useForum } from '@/src/forum';
+import { getForumState, loadForum, loadTopics, mute, pickSection, useForum } from '@/src/forum';
 import { TopicRow } from '@/src/forum-ui';
+import { needAccount } from '@/src/need-account';
+import { LoadFailed, useAttempt } from '@/src/no-connection';
 import { plural } from '@/src/plural';
-import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, Chip, notify, st, TextLink } from '@/src/ui';
 
@@ -16,18 +17,15 @@ export default function ForumScreen() {
 }
 
 function ForumBody() {
-  const s = useSession();
-  const { home, topics, section } = useForum();
+  const { home, topics, topicsLoaded, section, person } = useForum();
   const [rules, setRules] = useState(false);
-  useFocusEffect(useCallback(() => {
-    loadForum().catch((e) => notify('Nie udało się wczytać forum', (e as Error).message));
-    loadTopics(section).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.me?.id]));
-  const pick = (key: string | null) => { loadTopics(key).catch((e) => notify('Nie udało się', (e as Error).message)); };
+  const { error, again } = useAttempt(() => Promise.all([loadForum(), loadTopics(getForumState().section)]));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { again(); }, [person]));
+  const pick = (key: string | null) => { pickSection(key); again(); };
   const name = (key: string) => home?.sections.find((x) => x.key === key)?.name ?? 'Inne';
   const write = () => {
-    if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Czytać może każdy, pisać — po zalogowaniu.'); return router.push('/konto'); }
+    if (needAccount('Czytać może każdy, pisać — po zalogowaniu.')) return;
     if (home?.me.banned) return notify('Blokada pisania', home.me.bannedUntil ? `Możesz znowu pisać od ${new Date(home.me.bannedUntil).toLocaleString('pl-PL')}.` : 'Twoje konto ma blokadę pisania na forum.');
     router.push({ pathname: '/lawka-nowy', params: section ? { s: section } : {} });
   };
@@ -62,8 +60,9 @@ function ForumBody() {
           {(home?.sections ?? []).map((x) => <Chip key={x.key} label={`${x.name}${x.topics ? ` · ${x.topics}` : ''}`} selected={section === x.key} onPress={() => pick(x.key)} />)}
         </ScrollView>
         {section ? <Text style={st.muted}>{home?.sections.find((x) => x.key === section)?.description}</Text> : null}
+        {error ? <LoadFailed why={error} again={again} /> : null}
         {topics.map((t) => <TopicRow key={t.id} t={t} sectionName={section ? undefined : name(t.section)} />)}
-        {!topics.length ? <Text style={st.muted}>{home ? 'Jeszcze nic tu nie ma — zacznij pierwszy temat!' : 'Wczytuję…'}</Text> : null}
+        {topics.length || error ? null : <Text style={st.muted}>{topicsLoaded ? 'Jeszcze nic tu nie ma — zacznij pierwszy temat!' : 'Wczytuję…'}</Text>}
       </ScrollView>
     </View>
   );

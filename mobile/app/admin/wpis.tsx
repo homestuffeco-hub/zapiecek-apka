@@ -24,13 +24,14 @@ function AdminPost() {
         published: existing.state === 'live', showUntil: existing.state === 'expired' ? null : existing.showUntil }
     : { id: null, kind: 'promo', title: '', body: '', ctaTarget: '/masaz', published: true, showUntil: null });
   const [saving, setSaving] = useState(false);
-  const set = (patch: Partial<PostDraft>) => setD((x) => ({ ...x, ...patch }));
+  const [changed, setChanged] = useState<Partial<PostDraft>>({}); // zapis istniejącego wpisu bierze resztę świeżo z bazy
+  const set = (patch: Partial<PostDraft>) => { setD((x) => ({ ...x, ...patch })); setChanged((x) => ({ ...x, ...patch })); };
 
   const save = async () => {
     if (!d.title.trim()) return notify('Wpisz tytuł');
     setSaving(true);
     try {
-      await contentAdmin.savePost(d);
+      if (existing) await contentAdmin.editPost(existing.id, changed); else await contentAdmin.savePost(d);
       router.back();
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);

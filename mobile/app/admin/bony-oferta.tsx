@@ -3,9 +3,10 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { DOCUMENTS_DEFAULTS, saveConfig, useSavedConfig } from '@/src/app-config';
+import { moneyFromText } from '@/src/number-text';
 import { SWATCHES } from '@/src/theme-ui';
 import { notify } from '@/src/ui';
-import { money, useVouchers, voucherAdmin, voucherAt, type VoucherSettings } from '@/src/vouchers';
+import { money, TIME_OFF, useVouchers, voucherAdmin, voucherAt, type VoucherSettings } from '@/src/vouchers';
 
 // Oferta bonów (co klient może kupić) i ustawienia: ważność, dowolna kwota, dane do przelewu, regulamin,
 // a od 0071 także wygląd bonu do druku i PDF (logo, nagłówek, stopka, kolor) — zapis w ustawieniach aplikacji (documents).
@@ -34,8 +35,8 @@ function VoucherOffers() {
   const edit = (id: string) => router.push({ pathname: '/admin/bon-rodzaj', params: { id } });
   const save = async () => {
     if (!draft) return;
-    const min = Number(draft.minAmount), max = Number(draft.maxAmount);
-    if (!Number.isInteger(min) || !Number.isInteger(max)) return notify('Popraw kwoty', 'Najmniejsza i największa kwota — pełne złote.');
+    const min = moneyFromText(draft.minAmount), max = moneyFromText(draft.maxAmount);
+    if (min == null || max == null || !Number.isInteger(min) || !Number.isInteger(max)) return notify('Popraw kwoty', 'Najmniejsza i największa kwota — pełne złote.');
     if (!/^#[0-9A-Fa-f]{6}$/.test(docDraft.accent)) return notify('Kolor bonu', 'Wybierz kolor z listy albo wpisz w zapisie #RRGGBB, np. #9A5F24.');
     setBusy(true);
     try {
@@ -66,6 +67,7 @@ function VoucherOffers() {
               <Text style={as.hint}>{o.kind === 'amount' ? 'Na kwotę' : 'Na usługę'}{o.evening ? ' · z sauną' : ''}{o.people > 1 ? ` · ${o.people} os.` : ''} · ważny {o.validMonths} mies.{o.therapist ? ` · ${voucherAt(o)}` : ''}</Text>
               <Text style={[as.body, { fontWeight: '700' }]}>{o.title}</Text>
               <Text style={as.hint}>{money(o.price)}</Text>
+              {o.timeOff && o.visible ? <Text style={[as.hint, { color: A.danger }]}>{TIME_OFF}</Text> : null}
             </Pressable>
             <View style={{ gap: 2 }}>
               <Btn kind="link" label="↑" onPress={i > 0 ? () => act(voucherAdmin.moveOffer(o.id, -1)) : undefined} disabled={i === 0} />

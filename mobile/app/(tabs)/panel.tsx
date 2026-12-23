@@ -3,10 +3,10 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { LayoutAnimation, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { A, as, Btn, Card, Field, ModeBadge, TileGrid } from '@/src/admin-ui';
+import { A, as, Btn, Card, Field, ModeBadge, NoConnection, TileGrid } from '@/src/admin-ui';
 import { routeOn, useConfig } from '@/src/app-config';
 import { applyLayout, EMPTY_LAYOUT, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, ownerTiles, PANEL_LAYOUT_KEY, PANEL_STORE_KEY, parseLayout, parseSaved, togglePin, waitingLabel, type GroupId, type OpenState, type PanelLayout, type PanelTile } from '@/src/panel-layout';
-import { useSession } from '@/src/session';
+import { accountMissing, useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useContent } from '@/src/content';
@@ -38,6 +38,7 @@ export default function StaffPanelScreen() {
         <Text style={as.h1}>{s.me?.therapistId ? 'Panel masażysty' : 'Panel'}</Text>
         {!s.ready ? <Text style={as.hint}>Wczytuję…</Text>
           : s.me?.therapistId ? <TherapistPanel name={s.me.fullName || s.me.email || ''} />
+          : accountMissing(s) ? <NoConnection />
           : (
             <Card>
               <Text style={as.h2}>Dla obsługi Zapiecka</Text>
@@ -232,7 +233,7 @@ function OwnerPanel() {
 
         {searching ? null : <>
         <Text style={[t, { fontWeight: '800' }]}>Gabinety</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {DAYS.map((d, i) => (
             <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={dayLabel(d)} onPress={() => setDayIdx(i)}
               style={{ paddingHorizontal: 12, minHeight: 36, borderRadius: 18, justifyContent: 'center', backgroundColor: i === dayIdx ? '#9A5F24' : '#fff', borderWidth: 1, borderColor: '#E6DCCF' }}>

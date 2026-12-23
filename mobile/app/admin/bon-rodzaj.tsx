@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, NumberField, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { offersVariant, priceFor, serviceLabel, therapistDoes, useCatalog } from '@/src/catalog';
+import { moneyFromText } from '@/src/number-text';
 import { useSauna } from '@/src/sauna';
 import { confirmAsk, notify } from '@/src/ui';
 import { money, packageSplitDefault, packageSplitProblem, useVouchers, voucherAdmin, type OfferDraft } from '@/src/vouchers';
@@ -35,7 +36,7 @@ function VoucherOffer() {
   const picked = massages.find((s) => s.id === d.serviceId) ?? null;
   const isSauna = !!sauna && d.serviceId === sauna.serviceId;
   const evening = d.kind === 'service' && !isSauna && !!d.evening;
-  const price = Number(d.price.replace(',', '.')) || 0;
+  const price = moneyFromText(d.price) || 0;
   const typed = typeof splitBy === 'object' ? splitBy : null;
   const stored = splitBy === 'stored' && existing?.evening && existing.massagePart != null && existing.saunaPart != null
     && price === existing.price && d.people === existing.people ? { massage: existing.massagePart, sauna: existing.saunaPart } : null;
@@ -60,7 +61,7 @@ function VoucherOffer() {
     const s = visible.find((x) => x.id === d.serviceId), v = s?.variants.find((x) => x.id === d.variantId);
     if (!t || d.kind === 'amount' || (s && v && therapistDoes(t, s.id) && offersVariant(t, v))) {
       const old = v ? priceFor(provider, v) : null, next = v ? priceFor(t, v) : null;
-      return setD({ ...d, providerId: id, price: old != null && next != null && Number(d.price.replace(',', '.')) === old ? String(next).replace('.', ',') : d.price });
+      return setD({ ...d, providerId: id, price: old != null && next != null && moneyFromText(d.price) === old ? String(next).replace('.', ',') : d.price });
     }
     setD({ ...d, providerId: id, serviceId: null, variantId: null, people: 1 });
   };
@@ -169,7 +170,7 @@ function VoucherOffer() {
       </ScrollView>
       <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label={busy ? 'Zapisuję…' : `Zapisz${d.price ? ` · ${money(Number(d.price.replace(',', '.')) || 0)}` : ''}`} onPress={busy ? undefined : save} style={{ flex: 2 }} />
+        <Btn label={busy ? 'Zapisuję…' : `Zapisz${d.price ? ` · ${money(price)}` : ''}`} onPress={busy ? undefined : save} style={{ flex: 2 }} />
       </BottomBar>
     </View>
   );

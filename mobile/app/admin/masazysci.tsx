@@ -34,7 +34,7 @@ function AdminTherapists() {
               <Pressable disabled={i === 0} onPress={() => act(catalog.moveTherapist(t.id, -1))} accessibilityLabel="Wyżej" hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: i === 0 ? A.line : A.muted }}>▲</Text></Pressable>
               <Pressable disabled={i === cat.therapists.length - 1} onPress={() => act(catalog.moveTherapist(t.id, 1))} accessibilityLabel="Niżej" hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: i === cat.therapists.length - 1 ? A.line : A.muted }}>▼</Text></Pressable>
             </View>
-            <AdminSwitch value={t.active} onChange={(v) => act(catalog.saveTherapist({ ...t, active: v }))} label={`${t.name} przyjmuje klientów`} />
+            <AdminSwitch value={t.active} onChange={(v) => act(catalog.editTherapist(t.id, { active: v }))} label={`${t.name} przyjmuje klientów`} />
           </Card>
         ))}
         <Text style={as.hint}>Kolejność tutaj = kolejność wyboru „Kto masuje” u klienta.</Text>

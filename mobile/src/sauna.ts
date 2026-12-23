@@ -1,8 +1,9 @@
 // Wieczory w saunie i wydarzenia. Dane z bazy (app_sauna_evenings, app_events) albo przykładowe (tryb bez połączenia).
 // Limitu miejsc, terminów zapisów i uprawnień pilnuje baza — tu jest odczyt, wywołania i prosta symulacja dla trybu przykładowego.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed, sureWrite } from './backend';
 import { warsawAt, warsawHM } from './closures';
+import { parseEventPeople, parseRemoved, type EventPeople, type RemovedEvent } from './event-people';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
 import { DEMO_RULES } from './massage-rules';
 import { demoSpendPass } from './passes';
@@ -50,7 +51,7 @@ export type GuestList = { guests: Guest[]; waiting: Waiting[] };
 export const PREVIEW_NO_BOOKING = 'W podglądzie rezerwacje są wyłączone — klient rezerwuje w aplikacji po zalogowaniu.';
 
 // ---------- stan ----------
-type State = { sauna: Sauna | null; types: EventType[]; events: SaunaEvent[]; ownerEvents: SaunaEvent[]; loaded: boolean };
+type State = { sauna: Sauna | null; types: EventType[]; events: SaunaEvent[]; ownerEvents: SaunaEvent[]; loaded: boolean }; // loaded = lista wydarzeń przyszła z bazy
 let state: State = { sauna: null, types: [], events: [], ownerEvents: [], loaded: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
@@ -94,9 +95,9 @@ function parseEvent(r: Raw): SaunaEvent {
 
 export async function reloadSauna(days?: number) {
   if (days) loadDays = Math.min(62, Math.max(loadDays, days));
-  if (getMode() === 'demo') { set({ sauna: demoSauna(), loaded: true }); return; }
+  if (getMode() === 'demo') { set({ sauna: demoSauna() }); return; }
   const r = await call<Raw | null>('app_sauna_evenings', { p_from: null, p_days: loadDays });
-  set({ sauna: r ? parseSauna(r) : null, loaded: true });
+  set({ sauna: r ? parseSauna(r) : null });
 }
 
 // Wieczory na dłuższy okres (promocje) — bez zmieniania listy na ekranie Sauna.
@@ -142,7 +143,7 @@ export async function hideEvent(id: string) {
     await call('admin_hide_event', { p_id: id });
   }
   dropOwnerEvents((x) => x.id === id); // karta znika od razu, lista z bazy zaraz potem
-  await reloadOwnerEvents();
+  await refreshed(reloadOwnerEvents());
 }
 
 // „Usuń wszystkie minione”: zwraca, ile wydarzeń zniknęło z listy (te, które lista pokazuje: 30 dni wstecz).
@@ -157,11 +158,31 @@ export async function hideOldEvents(): Promise<number> {
     n = Number((await call<number>('admin_hide_old_events')) ?? 0);
   }
   if (n > 0) dropOwnerEvents((x) => x.status === 'past' || x.status === 'cancelled');
-  await reloadOwnerEvents();
+  await refreshed(reloadOwnerEvents());
   return n;
 }
 
-const reloadAll = () => Promise.all([reloadSauna(), reloadEvents(), state.ownerEvents.length ? reloadOwnerEvents() : null]);
+const refreshAll = () => refreshed(reloadSauna(), reloadEvents(), state.ownerEvents.length ? reloadOwnerEvents() : null);
+
+// ---------- zmiana na ekranie zaraz po udanym zapisie (świeże dane z bazy zaraz ją zastąpią; bez sieci zostaje ona) ----------
+type Seats = Pick<Evening, 'taken' | 'left' | 'mine' | 'waiting' | 'meWaiting'> & { status: 'full' };
+function patchEvening(match: (e: Evening) => boolean, change: (e: Evening) => Partial<Evening>) {
+  if (state.sauna) set({ sauna: { ...state.sauna, evenings: state.sauna.evenings.map((e) => (match(e) ? { ...e, ...change(e) } : e)) } });
+}
+// termin = wydarzenie albo wieczór (po numerze, a wieczór bez numeru po dacie)
+function patchTerm(sessionId: string | null, day: string | null, change: (t: Evening | SaunaEvent) => Partial<Seats>) {
+  patchEvening((e) => (sessionId ? e.sessionId === sessionId : e.date === day), change);
+  const up = (e: SaunaEvent) => (e.id === sessionId ? { ...e, ...change(e) } : e);
+  set({ events: state.events.map(up), ownerEvents: state.ownerEvents.map(up) });
+}
+const takeSeats = (t: Evening | SaunaEvent, n: number): Partial<Seats> =>
+  ({ taken: t.taken + n, left: Math.max(0, t.left - n), ...(t.status === 'open' && t.left <= n ? { status: 'full' as const } : {}) });
+// Zapisane wydarzenie na obu listach: właściciela zawsze, klienta tylko nadchodzące.
+function putEvent(e: SaunaEvent) {
+  const put = (list: SaunaEvent[]) => [...list.filter((x) => x.id !== e.id), e].sort((a, b) => +a.start - +b.start);
+  set({ ownerEvents: put(state.ownerEvents), events: e.status === 'open' || e.status === 'full' ? put(state.events) : state.events.filter((x) => x.id !== e.id) });
+}
+const knownEvent = (id: string | null | undefined) => state.ownerEvents.find((x) => x.id === id) ?? state.events.find((x) => x.id === id);
 
 // ---------- pomocnicze do ekranów ----------
 export const includedList = (s: Sauna | null) => (s?.description ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -175,6 +196,7 @@ const minutes = (hm: string) => { const [h, m] = hm.split(':').map(Number); retu
 export const endHM = (to: string) => (to === '00:00' ? '24:00' : to);
 export const hoursError = ([from, to]: Hours) => (minutes(endHM(to)) <= minutes(from) ? 'Koniec musi być później niż początek (tego samego dnia).' : null);
 export const hoursOf = (e: Pick<Evening, 'start' | 'end'>): Hours | null => (e.start && e.end ? [warsawHM(e.start), endHM(warsawHM(e.end))] : null);
+const hoursPatch = (day: string, [from, to]: Hours) => ({ start: warsawAt(day, from), end: warsawAt(day, endHM(to)) });
 /** „10:00–24:00” — północ tak samo jak w polach godzin (nie „00:00”). */
 export const hoursText = (e: Pick<Evening, 'start' | 'end'>) => hoursOf(e)?.join('–') ?? '';
 /** Demo: the day closed by hand by the owner (the "Sauna czynna" switch of that day), as rental_closed_days() in the database.
@@ -232,7 +254,8 @@ export async function bookEvening(day: string, seats: number, passId: string | n
     return 'demo';
   }
   const id = await call<string>('book_sauna_evening', { p_date: day, p_seats: seats, ...(passId ? { p_pass: passId } : {}) });
-  await reloadSauna();
+  patchTerm(null, day, (t) => ({ ...takeSeats(t, seats), mine: t.mine + seats, meWaiting: false }));
+  await refreshed(reloadSauna());
   return id;
 }
 
@@ -252,7 +275,8 @@ export async function bookEvent(id: string, seats: number, passId: string | null
     return 'demo';
   }
   const bookingId = await call<string>('book_session', { p_session: id, p_seats: seats, ...(passId ? { p_pass: passId } : {}) });
-  await reloadEvents();
+  patchTerm(id, null, (t) => ({ ...takeSeats(t, seats), mine: t.mine + seats, meWaiting: false }));
+  await refreshed(reloadEvents());
   return bookingId;
 }
 
@@ -264,8 +288,9 @@ export async function joinWaitlist(sessionId: string, seats: number) {
     if (t && !t.meWaiting) { t.meWaiting = true; t.waiting += 1; }
   } else {
     await call('join_waitlist', { p_session: sessionId, p_seats: seats });
+    patchTerm(sessionId, null, (t) => (t.meWaiting ? {} : { meWaiting: true, waiting: t.waiting + 1 }));
   }
-  await reloadAll();
+  await refreshAll();
 }
 
 export async function leaveWaitlist(sessionId: string) {
@@ -276,8 +301,9 @@ export async function leaveWaitlist(sessionId: string) {
     if (t && t.meWaiting) { t.meWaiting = false; t.waiting = Math.max(0, t.waiting - 1); }
   } else {
     await call('leave_waitlist', { p_session: sessionId });
+    patchTerm(sessionId, null, (t) => (t.meWaiting ? { meWaiting: false, waiting: Math.max(0, t.waiting - 1) } : {}));
   }
-  await reloadAll();
+  await refreshAll();
 }
 
 // ---------- panel właściciela ----------
@@ -300,7 +326,8 @@ export const saunaAdmin = {
       return kept;
     }
     const r = await call<Partial<KeptDays> | null>('admin_save_sauna_settings', { p });
-    await reloadSauna();
+    if (state.sauna) set({ sauna: { ...state.sauna, ...p } });
+    await refreshed(reloadSauna());
     return { keptWithGuests: r?.keptWithGuests ?? 0, keptByHand: r?.keptByHand ?? 0 }; // baza sprzed 0083 nie liczy dni ustawionych ręcznie
   },
 
@@ -313,8 +340,11 @@ export const saunaAdmin = {
       if (capacity != null) s.capacity = capacity;
     } else {
       await call('admin_set_sauna_evening', { p_date: day, p_open: open, p_capacity: capacity });
+      const usual = state.sauna && weekHoursOn(state.sauna, day);
+      patchEvening((e) => e.date === day, (e) => ({ status: open ? 'open' : 'closed', override: true,
+        ...(open && !e.start && usual ? hoursPatch(day, usual) : {}), ...(capacity == null ? {} : { capacity, left: Math.max(0, capacity - e.taken) }) }));
     }
-    await reloadSauna();
+    await refreshed(reloadSauna());
   },
 
   // Godziny pracy tylko tego dnia (otwierają dzień); null = z powrotem zwykłe godziny tygodnia (0075).
@@ -334,15 +364,20 @@ export const saunaAdmin = {
       }
     } else {
       await call('admin_set_sauna_hours', { p_date: day, p_from: hours?.[0] ?? null, p_to: hours ? endHM(hours[1]) : null });
+      const now = hours ?? (state.sauna && weekHoursOn(state.sauna, day)); // bez własnych godzin wraca zwykły tydzień
+      patchEvening((e) => e.date === day, (e) => ({ ownHours: !!hours, ...(now ? { ...hoursPatch(day, now), ...(e.status === 'closed' ? { status: 'open' } : {}) } : { status: 'closed' }) }));
     }
-    await reloadSauna();
+    await refreshed(reloadSauna());
   },
 
   // Cena za osobę tylko na ten jeden wieczór (null = bez własnej ceny).
   async setPrice(day: string, value: number | null) {
     if (getMode() === 'demo') demoSession(day).price = value;
-    else await call('admin_set_evening_price', { p_date: day, p_price: value });
-    await reloadSauna();
+    else {
+      await call('admin_set_evening_price', { p_date: day, p_price: value });
+      patchEvening((e) => e.date === day, () => ({ price: value ?? state.sauna?.price ?? null }));
+    }
+    await refreshed(reloadSauna());
   },
 
   // Ceny z 7 dni od podanego wieczoru na te same dni tydzień później. Zwraca liczbę ustawionych wieczorów.
@@ -358,7 +393,7 @@ export const saunaAdmin = {
     } else {
       n = await call<number>('admin_copy_week_prices', { p_from: from });
     }
-    await reloadSauna();
+    await refreshed(reloadSauna());
     return n;
   },
 
@@ -376,7 +411,8 @@ export const saunaAdmin = {
     };
   },
 
-  async addGuest(a: { sessionId: string | null; day: string | null; seats: number; name: string; phone: string }) {
+  // known: rezerwacje widoczne na liście przed dopisaniem. Gdy odpowiedź zginie w sieci, sprawdzamy, czy doszła nowa, żeby gość nie zajął miejsc dwa razy.
+  async addGuest(a: { sessionId: string | null; day: string | null; seats: number; name: string; phone: string; known?: string[] }) {
     if (getMode() === 'demo') {
       const name = a.name.trim();
       demoCheck(!name, 'Wpisz imię i nazwisko gościa.');
@@ -388,9 +424,13 @@ export const saunaAdmin = {
       t.guests.push({ bookingId: `g-${Date.now().toString(36)}`, name, bookedBy: null, email: null, phone: a.phone.trim() || null,
         note: a.phone.trim() ? `tel. ${a.phone.trim()}` : null, seats: a.seats, source: 'admin', createdAt: new Date().toISOString() });
     } else {
-      await call('admin_add_guest', { p_session: a.sessionId, p_date: a.day, p_seats: a.seats, p_name: a.name, p_phone: a.phone });
+      const { known } = a, name = a.name.trim();
+      await sureWrite<unknown>(() => call('admin_add_guest', { p_session: a.sessionId, p_date: a.day, p_seats: a.seats, p_name: a.name, p_phone: a.phone }),
+        known ? async () => (await saunaAdmin.guests(a.sessionId, a.day)).guests.some((g) => !known.includes(g.bookingId) && g.source === 'admin' && g.seats === a.seats && g.name === name) || null : null,
+        'Nie wiemy, czy gość został dopisany. Sprawdź na liście, zanim dopiszesz go drugi raz.');
+      patchTerm(a.sessionId, a.day, (t) => takeSeats(t, a.seats));
     }
-    await reloadAll();
+    await refreshAll();
   },
 
   // Część pakietu promocyjnego: co zniknie razem z tą rezerwacją (null = tylko ona).
@@ -398,16 +438,33 @@ export const saunaAdmin = {
     return getMode() === 'demo' ? null : call('booking_package_info', { p_booking: bookingId });
   },
 
-  async cancelGuest(bookingId: string) {
+  // byClient: to klient zrezygnował (0088), bez tego odwołujemy my
+  async cancelGuest(bookingId: string, byClient = false) {
     if (getMode() === 'demo') {
       for (const t of [...demo.evenings.values(), ...demoEvents()]) {
         const g = t.guests.find((x) => x.bookingId === bookingId);
         if (g) { t.guests = t.guests.filter((x) => x !== g); t.taken = Math.max(0, t.taken - g.seats); }
       }
     } else {
-      await call('cancel_booking', { p_booking: bookingId });
+      await call('cancel_booking', { p_booking: bookingId, ...(byClient ? { p_by_client: true } : {}) });
     }
-    await reloadAll();
+    await refreshAll();
+  },
+
+  // Kto dostanie wiadomość o zmianie albo odwołaniu, a do kogo zadzwonić (0088). Pytamy PRZED zapisem. null = baza jeszcze tego nie umie.
+  async eventContacts(id: string): Promise<EventPeople | null> {
+    if (getMode() === 'demo') {
+      const e = demoEvents().find((x) => x.id === id);
+      if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
+      const toCall = e.guests.map((g) => ({ name: g.name, phone: g.phone, seats: g.seats })); // w przykładzie goście z listy są dopisani ręcznie
+      return { guests: e.taken, notified: Math.max(0, e.taken - toCall.reduce((n, g) => n + g.seats, 0)), toCall, inPackage: 0 };
+    }
+    try {
+      return parseEventPeople(await call('admin_event_contacts', { p_session: id }));
+    } catch (e) {
+      if (['PGRST202', '42883'].includes((e as ApiError).code ?? '')) return null;
+      throw e;
+    }
   },
 
   async saveEvent(e: EventDraft, allowRental = false): Promise<string> {
@@ -439,7 +496,15 @@ export const saunaAdmin = {
       start: e.start.toISOString(), end: e.end.toISOString(), capacity: e.capacity, price: e.price, ...(e.photos ? { photos: e.photos } : {}),
       ...(e.hideSeats === undefined ? {} : { hideSeats: e.hideSeats }), ...(allowRental ? { allowRental: true } : {}),
     } });
-    await Promise.all([reloadEvents(), reloadOwnerEvents()]);
+    // nowe wydarzenie musi być na liście także bez świeżych danych, inaczej właściciel dodałby je drugi raz
+    const old = knownEvent(id), taken = old?.taken ?? 0, left = Math.max(0, e.capacity - taken);
+    putEvent({
+      id, typeId: e.typeId, type: state.types.find((t) => t.id === e.typeId)?.name ?? old?.type ?? '', title: e.title.trim(), description: e.description.trim(),
+      start: e.start, end: e.end, capacity: e.capacity, taken, left, price: e.price, cancelled: old?.cancelled ?? false,
+      mine: old?.mine ?? 0, waiting: old?.waiting ?? 0, meWaiting: old?.meWaiting ?? false, photos: e.photos ?? old?.photos ?? [], hideSeats: e.hideSeats ?? old?.hideSeats ?? true,
+      withRental: old?.withRental || allowRental, status: old && old.status !== 'open' && old.status !== 'full' ? old.status : left > 0 ? 'open' : 'full',
+    });
+    await refreshed(reloadEvents(), reloadOwnerEvents());
     return id;
   },
 
@@ -452,21 +517,31 @@ export const saunaAdmin = {
       return saunaAdmin.saveEvent({ id: null, typeId: e.typeId, title: e.title, description: e.description, start: shift(e.start), end: shift(e.end), capacity: e.capacity, price: e.price, hideSeats: e.hideSeats }, allowRental);
     }
     const copy = await call<string>('admin_duplicate_event', { p_id: id, p_days: days, ...(allowRental ? { p_allow_rental: true } : {}) });
-    await Promise.all([reloadEvents(), reloadOwnerEvents()]);
+    const from = knownEvent(id);
+    if (from) {
+      const later = (d: Date) => { const n = new Date(d); n.setDate(n.getDate() + days); return n; };
+      putEvent({ ...from, id: copy, start: later(from.start), end: later(from.end), taken: 0, left: from.capacity, mine: 0, waiting: 0, meWaiting: false,
+        cancelled: false, status: 'open', withRental: allowRental });
+    }
+    await refreshed(reloadEvents(), reloadOwnerEvents());
     return copy;
   },
-  async removeEvent(id: string): Promise<{ deleted: boolean; cancelledBookings: number }> {
-    let r: { deleted: boolean; cancelledBookings: number };
+  async removeEvent(id: string): Promise<RemovedEvent> {
+    let r: RemovedEvent;
     if (getMode() === 'demo') {
+      const { notified, toCall } = (await saunaAdmin.eventContacts(id))!;
       const list = demoEvents();
       const e = list.find((x) => x.id === id);
       if (!e) throw new ApiError('Nie ma takiego wydarzenia.');
       if (e.taken === 0) { list.splice(list.indexOf(e), 1); r = { deleted: true, cancelledBookings: 0 }; }
-      else { e.cancelled = true; r = { deleted: false, cancelledBookings: e.guests.length || 1 }; }
+      else { e.cancelled = true; r = { deleted: false, cancelledBookings: e.guests.length || 1, notified, toCall }; }
     } else {
-      r = await call<{ deleted: boolean; cancelledBookings: number }>('admin_remove_event', { p_id: id });
+      r = parseRemoved(await call('admin_remove_event', { p_id: id }));
+      const e = knownEvent(id);
+      if (r.deleted) { dropOwnerEvents((x) => x.id === id); set({ events: state.events.filter((x) => x.id !== id) }); }
+      else if (e) putEvent({ ...e, cancelled: true, status: 'cancelled' });
     }
-    await Promise.all([reloadEvents(), reloadOwnerEvents()]);
+    await refreshed(reloadEvents(), reloadOwnerEvents());
     return r;
   },
 };

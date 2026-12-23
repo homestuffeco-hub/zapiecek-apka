@@ -99,12 +99,12 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(psql("select display_name || ' ' || active from providers where id = md5('zapiecek:t-nowy-4')::uuid") === 'Kasia true', 'masażystka Kasia zapisana i włączona');
 
     await pg.getByLabel('Edytuj Darek').click(); await pg.waitForTimeout(1200);
-    await pg.getByLabel('E-mail albo telefon (WhatsApp)', { exact: true }).fill('darek@example.com');
+    await pg.getByLabel('E-mail albo telefon', { exact: true }).fill('darek@example.com');
     await pg.getByText('Powiąż konto', { exact: true }).click(); await pg.waitForTimeout(1500);
     check(lastDialog().includes('Nie ma konta z adresem darek@example.com'), 'powiązanie z nieistniejącym kontem — jasny komunikat z bazy');
-    await pg.getByLabel('E-mail albo telefon (WhatsApp)', { exact: true }).fill('511 222 333');
+    await pg.getByLabel('E-mail albo telefon', { exact: true }).fill('511 222 333');
     await pg.getByText('Powiąż konto', { exact: true }).click(); await pg.waitForTimeout(1500);
-    check(lastDialog().includes('przez WhatsApp'), 'masażysta po numerze telefonu (WhatsApp) — jasny komunikat, gdy konta jeszcze nie ma');
+    check(lastDialog().includes('wpisz e-mail tego konta'), 'masażysta po numerze telefonu — jasny komunikat, gdy konta jeszcze nie ma');
 
     await go('/grafik');
     await pg.getByText('Siergiej (dochodzi)', { exact: true }).click(); await pg.waitForTimeout(300);
@@ -131,23 +131,16 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     // --- sauna: ustawienia, pojedynczy wieczór, gość z telefonu ---
     await go('/admin/sauna');
     t = await body();
-    check(t.includes('wieczory w saunie') && t.includes('ustaw cenę'), 'panel sauny: z bazy, przypomina o cenie');
+    check(t.includes('godziny pracy sauny'), 'panel sauny: godziny pracy z bazy');
     await pg.screenshot({ path: out + '/p-sauna-top.png' });
-    await pg.getByLabel('Cena wejścia').fill('79');
-    await pg.getByText('Zapisz ustawienia', { exact: true }).click(); await pg.waitForTimeout(1800);
+    await pg.getByLabel('Cena za osobę (zł)').fill('79');
+    await pg.getByText('Zapisz wejście', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select price from services where id = md5('zapiecek:s-sauna-wieczor')::uuid") === '79.00', 'cena wieczoru zapisana w bazie (79 zł)');
-    await pg.getByLabel(`${inDays(3)} otwarte`).click(); await pg.waitForTimeout(1500);
+    await pg.getByLabel(`${inDays(3)}: sauna czynna`).click(); await pg.waitForTimeout(1500);
     check(psql(`select cancelled from sessions where kind = 'sauna_evening' and evening_date = (now() at time zone 'Europe/Warsaw')::date + 3`) === 't',
       'przełącznik zamyka jeden wieczór w bazie');
     await pg.screenshot({ path: out + '/p-sauna-panel.png', fullPage: true });
-    await pg.getByLabel(`Wieczór ${inDays(2)}`).click(); await pg.waitForTimeout(1500);
-    await pg.getByLabel('Imię i nazwisko', { exact: true }).fill('Jan Telefon');
-    await pg.getByLabel('Telefon', { exact: true }).fill('600 100 200');
-    await pg.getByText('Dopisz gościa', { exact: true }).last().click(); await pg.waitForTimeout(1800);
-    check(psql(`select bi.seats || ' ' || b.notes from bookings b join booking_items bi on bi.booking_id = b.id join sessions s on s.id = bi.session_id
-      where b.booked_for_name = 'Jan Telefon' and s.evening_date = (now() at time zone 'Europe/Warsaw')::date + 2`) === '2 tel. 600 100 200', 'gość z telefonu zapisany (2 os.)');
-    check((await body()).includes('jan telefon · 2 osoby'), 'gość widoczny na liście gości');
-    await pg.screenshot({ path: out + '/p-wieczor.png', fullPage: true });
+
 
     // --- wydarzenia: nowe wydarzenie w panelu ---
     await go('/admin/wydarzenia');
@@ -158,18 +151,18 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(psql("select capacity || ' ' || price || ' ' || to_char(starts_at at time zone 'Europe/Warsaw', 'HH24:MI') from sessions where kind = 'event' and title = 'Noc saunowa testowa'") === '20 120.00 19:00',
       'wydarzenie zapisane w bazie (20 miejsc, 120 zł, 19:00)');
     check((await body()).includes('noc saunowa testowa'), 'wydarzenie na liście w panelu');
+    await pg.getByText('Noc saunowa testowa', { exact: true }).last().click(); await pg.waitForTimeout(1500);
+    await pg.getByLabel('Imię i nazwisko', { exact: true }).fill('Jan Telefon');
+    await pg.getByLabel('Telefon', { exact: true }).fill('600 100 200');
+    await pg.getByRole('button', { name: 'Dopisz gościa', exact: true }).click(); await pg.waitForTimeout(1800);
+    check(psql(`select bi.seats || ' ' || b.notes from bookings b join booking_items bi on bi.booking_id = b.id join sessions s on s.id = bi.session_id
+      where b.booked_for_name = 'Jan Telefon' and s.title = 'Noc saunowa testowa'`) === '2 tel. 600 100 200', 'gość z telefonu zapisany (2 os.)');
+    check((await body()).includes('jan telefon · 2 osoby'), 'gość widoczny na liście gości');
+    await pg.screenshot({ path: out + '/p-wydarzenie-goscie.png', fullPage: true });
 
     // --- klient: sauna i wydarzenia z bazy ---
     await go('/sauna');
-    t = await body();
-    check(t.includes('79 zł za osobę') && t.includes('sauna sucha'), 'klient: cena i „co w cenie” z bazy');
-    check(await pg.locator(`[aria-label="${inDays(3)}, nieczynne"]`).count() === 1, 'klient: zamknięty wieczór oznaczony „nieczynne”');
-    await pg.locator(`[aria-label^="${inDays(2)},"]`).click(); await pg.waitForTimeout(300);
-    check((await body()).includes('21 wolnych miejsc'), 'klient: gość z telefonu zajął miejsca (21 wolnych)');
-    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
-    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
-    check(lastDialog().toLowerCase().includes('w podglądzie rezerwacje są wyłączone'), 'sauna: w podglądzie rezerwacja jasno wyłączona');
-    await pg.screenshot({ path: out + '/p-sauna.png', fullPage: true });
+    check(/\/wydarzenia/.test(pg.url()), 'klient: /sauna prowadzi do Wydarzeń (0052)');
     await go('/wydarzenia');
     t = await body();
     check(t.includes('noc saunowa testowa') && t.includes('120 zł') && t.includes('są wolne miejsca') && !t.includes('20 z 20'), 'klient: wydarzenie z bazy z ceną, bez liczby wolnych miejsc');
@@ -206,8 +199,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
       && psql('select count(*) from resource_reservations rr join venue_inquiries q on q.booking_id = rr.booking_id where rr.active') === '4',
       'przyjęcie blokuje cały obiekt (4 zasoby)');
     await pg.screenshot({ path: out + '/p-zapytanie.png' });
-    await go('/sauna');
-    check(await pg.locator(`[aria-label="${inDays(1)}, wynajęte"]`).count() === 1, 'klient: jutrzejszy wieczór wynajęty');
+
     await go('/plan');
     await pg.getByText('Jutro', { exact: true }).click(); await pg.waitForTimeout(1500);
     t = await body();
@@ -245,10 +237,10 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/admin/push');
     t = await body();
     check(t.includes('osób z aplikacją') && t.includes('przypomnienie dzień przed wizytą'), 'panel: statystyki i automaty z bazy');
-    await pg.getByLabel('Wolne miejsca dziś wieczorem').click(); await pg.waitForTimeout(1200);
-    check(psql("select enabled from push_automations where key = 'last_minute'") === 'f', 'przełącznik automatu zapisany w bazie');
-    check(t.includes('dla ciebie i masażystów') && t.includes('rezerwacja wieczoru w saunie'), 'panel: powiadomienia dla obsługi (0022)');
-    await pg.getByLabel('Rezerwacja wieczoru w saunie').click(); await pg.waitForTimeout(1200);
+    await pg.getByLabel('Karnet wkrótce wygasa').click(); await pg.waitForTimeout(1200);
+    check(psql("select enabled from push_automations where key = 'pass_expiry'") === 'f', 'przełącznik automatu zapisany w bazie');
+    check(t.includes('dla ciebie (właściciel)') && t.includes('dla masażystów') && t.includes('sauna w promocji'), 'panel: powiadomienia dla obsługi (0022)');
+    await pg.getByLabel('Sauna w promocji').click(); await pg.waitForTimeout(1200);
     check(psql("select enabled from push_automations where key = 'staff_sauna'") === 'f', 'przełącznik powiadomień obsługi zapisany w bazie');
     await pg.getByText('+ Nowa wiadomość', { exact: true }).click(); await pg.waitForTimeout(1500);
     await pg.getByText('Wolne miejsca dziś', { exact: true }).last().click(); await pg.waitForTimeout(800);
@@ -260,7 +252,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(psql("select count(*) from push_messages m join push_campaigns c on c.id = m.campaign_id where c.title = 'Dziś wieczorem są wolne miejsca 🔥'") ===
       psql("select case when status = 'sent' then (select count(*) from profiles)::text else '0' end from push_campaigns where title = 'Dziś wieczorem są wolne miejsca 🔥'"),
       'rozesłana do wszystkich kont (albo czeka na rano)');
-    await go('/admin/push');
+    await go('/admin/push'); await pg.getByText('Dziś wieczorem są wolne miejsca').first().waitFor();
     check((await body()).includes('dziś wieczorem są wolne miejsca'), 'historia wysłanych w panelu');
     await pg.screenshot({ path: out + '/p-push.png', fullPage: true });
     // --- bony podarunkowe ---
@@ -302,7 +294,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/admin/karnety-oferta');
     check((await body()).includes('karnet 5 masaży relaksacyjnych 60 min'), 'oferta karnetów z bazy');
     await pg.getByText('+ Dodaj karnet', { exact: true }).click(); await pg.waitForTimeout(1200);
-    await pg.getByText('Wieczór w saunie', { exact: true }).first().click(); await pg.waitForTimeout(200);
+    await pg.getByText('Wejście na saunę', { exact: true }).first().click(); await pg.waitForTimeout(200);
     await pg.getByText('5 w cenie 4 = 316 zł', { exact: true }).click();
     await pg.getByText('Zapisz', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select title || ' ' || entries || ' ' || price from pass_offers where service_id = md5('zapiecek:s-sauna-wieczor')::uuid") === 'Karnet 5 × wieczór w saunie 5 316.00',
@@ -330,34 +322,34 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     const EWA = '00000000-0000-4000-8000-0000000000e1';
     psql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('${EWA}', 'ewa@example.com', now(), '{"full_name": "Ewa Klientka"}')`);
     check(psql(`select dukat_balance('${EWA}')`) === '50', 'nowe konto klientki: 50 dukatów na powitanie');
-    psql(`set test.uid = '${EWA}'; set role authenticated; select book_sauna_evening((now() at time zone 'Europe/Warsaw')::date + 2, 2)`);
-    await go('/admin/sauna');
-    await pg.getByLabel(`Wieczór ${inDays(2)}`).click(); await pg.waitForTimeout(1500);
+    psql(`set test.uid = '${EWA}'; set role authenticated; select book_session((select id from sessions where title = 'Noc saunowa testowa'), 2)`);
+    await go('/admin/wydarzenia');
+    await pg.getByText('Noc saunowa testowa', { exact: true }).last().click(); await pg.waitForTimeout(1500);
     t = await body();
-    check(t.includes('ewa klientka · 2 osoby') && t.includes('do zapłaty: 158 zł'), 'lista gości: do zapłaty 2 × 79 zł');
+    check(t.includes('ewa klientka · 2 osoby') && t.includes('do zapłaty: 240 zł'), 'lista gości: do zapłaty 2 × 120 zł');
     const rows = ['jan telefon', 'ewa klientka'].sort((a, x) => t.indexOf(a) - t.indexOf(x));
     await pg.getByText('Rozlicz', { exact: true }).nth(rows.indexOf('ewa klientka')).click(); await pg.waitForTimeout(1200);
-    check((await body()).includes('do zapłaty na miejscu: 158 zł'), 'rozliczenie: kwota do zapłaty podpowiedziana');
+    check((await body()).includes('do zapłaty na miejscu: 240 zł'), 'rozliczenie: kwota do zapłaty podpowiedziana');
     await pg.getByText('Karta', { exact: true }).click();
     await pg.screenshot({ path: out + '/p-rozlicz.png', fullPage: true });
-    await pg.getByText(/^Rozlicz 158/).click(); await pg.waitForTimeout(1800);
-    check(lastDialog().includes('+158 dukatów') && lastDialog().includes('Karta wizyt: 1/7'), 'rozliczone: klientka dostała dukaty i pieczątkę');
-    check(psql(`select paid_amount || ' ' || paid_with || ' ' || dukat_balance(client_id) || ' ' || loyalty_card_count(client_id) from bookings where client_id = '${EWA}'`) === '158.00 card 208 1',
-      'w bazie: 158 zł kartą, 208 dukatów, 1 pieczątka');
+    await pg.getByText(/^Rozlicz 240/).click(); await pg.waitForTimeout(1800);
+    check(lastDialog().includes('+240 dukatów'), 'rozliczone: klientka dostała dukaty');
+    check(psql(`select paid_amount || ' ' || paid_with || ' ' || dukat_balance(client_id) || ' ' || loyalty_card_count(client_id) from bookings where client_id = '${EWA}'`) === '240.00 card 290 0',
+      'w bazie: 240 zł kartą, 290 dukatów, bez pieczątki (jest za masaż i saunę)');
     check(psql(`select count(*) from push_messages where user_id = '${EWA}' and title like 'Dukaty dodane%'`) === '1', 'klientka dostała powiadomienie „Dukaty dodane”');
-    check((await body()).includes('✓ rozliczona: 158 zł · karta'), 'lista gości po powrocie: rozliczona');
+    check((await body()).includes('✓ rozliczona: 240 zł · karta'), 'lista gości po powrocie: rozliczona');
     await go('/admin/lojalnosc');
     t = await body();
-    check(t.includes('utarg') && t.includes('158 zł') && t.includes('1 rozliczona wizyta') && t.includes('karta 158 zł'), 'utarg dziś: 158 zł kartą');
+    check(t.includes('utarg') && t.includes('240 zł') && t.includes('1 rozliczona wizyta') && t.includes('karta 240 zł'), 'utarg dziś: 240 zł kartą');
     await pg.screenshot({ path: out + '/p-lojalnosc.png', fullPage: true });
     await pg.getByLabel('Szukaj klienta').fill('ewa'); await pg.waitForTimeout(1500);
     await pg.getByText('Ewa Klientka', { exact: true }).click(); await pg.waitForTimeout(1500);
     t = await body();
-    check(t.includes('208 dukatów = 20,80 zł') && t.includes('karta wizyt 1/7'), 'portfel klientki w panelu');
+    check(t.includes('290 dukatów = 29 zł') && t.includes('karta wizyt 0/7'), 'portfel klientki w panelu');
     await pg.getByRole('button', { name: '50', exact: true }).click();
     await pg.getByLabel('Powód (klient go zobaczy)').fill('Przeprosiny za czekanie');
     await pg.getByText('Dodaj', { exact: true }).click(); await pg.waitForTimeout(1800);
-    check(psql(`select dukat_balance('${EWA}')`) === '258' && (await body()).includes('przeprosiny za czekanie'), 'ręczne +50 dukatów z powodem (saldo 258)');
+    check(psql(`select dukat_balance('${EWA}')`) === '340' && (await body()).includes('przeprosiny za czekanie'), 'ręczne +50 dukatów z powodem (saldo 340)');
     await pg.screenshot({ path: out + '/p-klient.png', fullPage: true });
     await go('/admin/kampania');
     await pg.getByText('Martwy sezon', { exact: true }).click(); await pg.waitForTimeout(300);
@@ -369,7 +361,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(psql(`select loyalty_card_size((now() at time zone 'Europe/Warsaw')::date)`) === '5', 'w czasie kampanii karta ma 5 wizyt');
     await go('/portfel');
     t = await body();
-    check(t.includes('program dukaty') && t.includes('lato w zapiecku') && t.includes('co 5. wizyta'), 'portfel (bez logowania): zasady i trwająca kampania');
+    check(t.includes('program dukaty') && t.includes('lato w zapiecku') && t.includes('po 5 opłaconych wizytach'), 'portfel (bez logowania): zasady i trwająca kampania');
     await pg.screenshot({ path: out + '/p-portfel.png', fullPage: true });
     check(calls > 10, `zapytania szły przez connector (${calls})`);
 
@@ -438,14 +430,14 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
       && psql("select to_char(lower(wanted) at time zone 'Europe/Warsaw', 'HH24:MI') || '-' || to_char(upper(wanted) at time zone 'Europe/Warsaw', 'HH24:MI') from venue_inquiries where contact_name = 'Grupa Testowa'") === '12:00-16:00',
       'przyjęcie: termin z prośby, zablokowana tylko strefa saun');
     await go('/admin/wylacznosc');
-    await pg.getByLabel('Cena (zł)').nth(2).fill('350'); await pg.waitForTimeout(300);
+    await pg.getByLabel('Cena', { exact: true }).nth(2).fill('350'); await pg.waitForTimeout(300);
     await pg.getByText('Zapisz cennik', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select settings->'rental'->'packages'->2->>'price' from locations") === '350', 'cennik: właściciel zmienia cenę jacuzzi');
 
     // --- Ławka (0029): tematy na start, nowy temat i odpowiedź jako „Sauna Zapiecek”, moderacja ---
     await go('/lawka');
     t = await body();
-    check(t.includes('ławka') && t.includes('witamy na ławce') && t.includes('pierwszy raz w saunie?'), 'Ławka: tematy na start od Zapiecka');
+    check(t.includes('forum') && t.includes('witamy na forum') && t.includes('pierwszy raz w saunie?'), 'Ławka: tematy na start od Zapiecka');
     await pg.getByText('+ Nowy temat', { exact: true }).click(); await pg.waitForTimeout(1200);
     await pg.locator('text="Masaże" >> visible=true').first().click(); await pg.waitForTimeout(200); // „Masaże” jest też na ukrytym Panelu
     await pg.getByLabel('Tytuł tematu').fill('Nowość: masaż gorącymi kamieniami');
@@ -458,7 +450,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
       && (await body()).includes('zapisy w zakładce masaż'), 'Ławka: odpowiedź zapisana i widoczna');
     await go('/admin/lawka');
     t = await body();
-    check(t.includes('brak zgłoszeń') && t.includes('zasady ławki') && (await pg.getByLabel('Nazwa działu').count()) === 8, 'Ławka: panel moderacji (zgłoszenia, zasady, 8 działów)');
+    check(t.includes('brak zgłoszeń') && t.includes('zasady forum') && (await pg.getByLabel('Nazwa działu').count()) === 8, 'Ławka: panel moderacji (zgłoszenia, zasady, 8 działów)');
 
     // --- wygląd: właściciel wybiera kolory dla wszystkich (0023) ---
     await go('/admin/wyglad');
@@ -483,11 +475,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Nie mam przeciwwskazań do masażu').click();
     await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
     check(lastDialog().startsWith('Zarezerwowano'), 'demo: rezerwacja lokalna działa');
-    await go('/sauna');
-    await pg.locator(`[aria-label^="${inDays(4)},"]`).click(); await pg.waitForTimeout(300);
-    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
-    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
-    check(lastDialog().startsWith('Zarezerwowano') && (await body()).includes('masz rezerwację: 2 osoby'), 'demo: wieczór w saunie zarezerwowany');
+
     await go('/wydarzenia');
     await pg.getByText('Zarezerwuj bilet', { exact: true }).first().click(); await pg.waitForTimeout(300);
     await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
@@ -514,13 +502,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.screenshot({ path: out + '/d-bon.png', fullPage: true });
     await go('/karnety');
     check((await body()).includes('moje karnety') && (await body()).includes('zostały 3 wejścia'), 'demo: moje karnety (ile wejść zostało)');
-    await go('/sauna');
-    await pg.locator(`[aria-label^="${inDays(5)},"]`).click(); await pg.waitForTimeout(300);
-    check((await body()).includes('zapłać karnetem'), 'demo: przy rezerwacji sauny — „Zapłać karnetem”');
-    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
-    await pg.screenshot({ path: out + '/d-sauna-karnet.png', fullPage: true });
-    await pg.getByText('Rezerwuję', { exact: true }).click(); await pg.waitForTimeout(800);
-    check(lastDialog().includes('Opłacone karnetem — na karnecie zostało 1 wejście'), 'demo: wieczór dla 2 osób opłacony karnetem');
+
     await pg.screenshot({ path: out + '/d-wydarzenia.png', fullPage: true });
     // --- kalendarz Google (0032) ---
     await go('/admin/kalendarz');
@@ -587,7 +569,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     const tw = await body();
     check(tw.includes('moje prośby') && tw.includes('czeka na potwierdzenie'), 'demo: prośba wysłana — „Moje prośby”');
     await go('/lawka');
-    check((await body()).includes('witamy na ławce'), 'demo: Ławka — tematy');
+    check((await body()).includes('witamy na forum'), 'demo: Ławka — tematy');
     await pg.getByLabel('Temat: Jaki masaż na zmęczone plecy po pracy przy biurku?').click(); await pg.waitForTimeout(1200);
     check((await body()).includes('masażysta'), 'demo: Ławka — odpowiedź masażystki z oznaczeniem');
     await pg.getByLabel('Twoja odpowiedź').fill('Dzięki za radę!');
@@ -614,8 +596,8 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     check(!t.includes('masaż relaksacyjny'), 'live bez sieci: brak przykładowych masaży udających prawdziwe');
     await go('/konto');
     const tl = await body();
-    check(['kontynuuj z facebookiem', 'kontynuuj z google', 'kontynuuj z whatsappem', 'kontynuuj e-mailem'].every((x) => tl.includes(x))
-      && tl.includes('klienci, masażyści i właściciel logują się tak samo'), 'live: 4 drogi logowania, te same dla wszystkich');
+    check(['kontynuuj z google', 'kontynuuj e-mailem'].every((x) => tl.includes(x))
+      && tl.includes('klienci, masażyści i właściciel logują się tak samo'), 'live: 2 drogi logowania, te same dla wszystkich');
     check(!(await body()).includes('panel właściciela'), 'live niezalogowany: brak panelu');
     await pg.getByLabel(/^Kontynuuj e-mailem/).click(); await pg.waitForTimeout(400);
     await pg.getByText('Nowe konto', { exact: true }).click(); await pg.waitForTimeout(400);

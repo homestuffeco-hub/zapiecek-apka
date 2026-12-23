@@ -5,7 +5,7 @@ import { A, act, AdminSwitch, as, Btn, Card, Field, ModeBadge, OwnerGate, Bottom
 import { saveConfig, useSavedConfig } from '@/src/app-config';
 import { entriesText, passAdmin, saving, usePasses } from '@/src/passes';
 import { notify } from '@/src/ui';
-import { money } from '@/src/vouchers';
+import { money, TIME_OFF } from '@/src/vouchers';
 
 // Karnety w ofercie: co klient może kupić. Przełącznik chowa karnet, strzałki zmieniają kolejność.
 // Od 0071 także regulamin karnetu (ustawienia aplikacji, documents.passRules) — klient widzi go w sklepie z karnetami.
@@ -40,7 +40,7 @@ function PassOffers() {
   return (
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Karnety w ofercie', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
-      <ScrollView contentContainerStyle={as.content}>
+      <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.h1}>Karnety w ofercie</Text>
         <Text style={as.hint}>Sprawdzony układ: 5 wejść w cenie 4, ważne 3 miesiące. Karnet na saunę obejmuje też osobę towarzyszącą (2 osoby = 2 wejścia).</Text>
@@ -54,6 +54,7 @@ function PassOffers() {
                 <Text style={as.hint}>{o.kind === 'sauna' ? 'Sauna' : o.kind === 'event' ? 'Wydarzenia' : 'Masaż'} · {entriesText(o.entries)} · ważny {o.validMonths} mies.</Text>
                 <Text style={[as.body, { fontWeight: '700' }]}>{o.title}{o.therapist ? ` · u: ${o.therapist}` : ''}</Text>
                 <Text style={as.hint}>{money(o.price)}{save ? ` · klient oszczędza ${money(save)}` : ''}</Text>
+                {o.timeOff && o.visible ? <Text style={[as.hint, { color: A.danger }]}>{TIME_OFF}</Text> : null}
               </Pressable>
               <View style={{ gap: 2 }}>
                 <Btn kind="link" label="↑" onPress={i > 0 ? () => act(passAdmin.moveOffer(o.id, -1)) : undefined} disabled={i === 0} />

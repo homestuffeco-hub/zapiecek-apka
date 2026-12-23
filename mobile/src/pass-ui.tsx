@@ -1,6 +1,8 @@
 // Karnet na ekranie: kropki wejść, przełącznik „Zapłać karnetem” przy rezerwacji.
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
+import { useAvailability } from './availability';
+import { lateText, returnText, tooLate } from './massage-rules';
 import { atTherapist, entriesText, leftText, passFits, PASS_STATE, usePasses, type Pass, type PassState } from './passes';
 import { C } from './theme';
 import { AppSwitch, Card, st } from './ui';
@@ -40,8 +42,9 @@ export function useBestPass(need: { serviceId: string | null | undefined; varian
   return fit[0] ?? null;
 }
 
-// „Zapłać karnetem” — przy rezerwacji sauny, wydarzenia, masażu.
-export function PassToggle({ pass, on, onChange, entries }: { pass: Pass | null; on: boolean; onChange: (v: boolean) => void; entries: number }) {
+// „Zapłać karnetem” — przy rezerwacji sauny, wydarzenia, masażu; `start` = wybrana godzina.
+export function PassToggle({ pass, on, onChange, entries, start }: { pass: Pass | null; on: boolean; onChange: (v: boolean) => void; entries: number; start?: Date | null }) {
+  const { rules } = useAvailability();
   if (!pass) return null;
   return (
     <Card style={{ borderColor: on ? C.accent : C.line }}>
@@ -50,7 +53,7 @@ export function PassToggle({ pass, on, onChange, entries }: { pass: Pass | null;
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[st.body, { fontWeight: '700' }]}>Zapłać karnetem</Text>
           <Text style={st.muted}>{pass.title}{pass.therapist ? ` (${atTherapist(pass)})` : ''} · {leftText(pass.left)}{pass.validUntil ? ` · ważny do ${plDate(pass.validUntil)}` : ''}</Text>
-          {on ? <Text style={[st.muted, { color: C.accent }]}>Zejdzie {entriesText(entries)}. Odwołasz rezerwację — wejścia wrócą.</Text> : null}
+          {on ? <Text style={[st.muted, { color: C.accent }]}>Zejdzie {entriesText(entries)}. {tooLate(rules, start) ? lateText(rules, entries === 1 ? 'wejście przepada' : 'wejścia przepadają') : returnText(rules, 'wejścia wrócą', 'przepadają')}</Text> : null}
         </View>
         <AppSwitch value={on} onChange={onChange} label="Zapłać karnetem" />
       </View>

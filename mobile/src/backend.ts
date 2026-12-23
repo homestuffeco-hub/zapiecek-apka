@@ -35,6 +35,18 @@ export const getMode = () => mode;
 // klient Supabase (tylko tryb live) — do wysyłania zdjęć w Storage (src/media.ts)
 export const getSupabase = () => client;
 
+const authFetch = async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  if (init?.signal || !String(url).includes('/auth/v1/')) return fetch(url, init);
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 15_000);
+  try {
+    return await fetch(url, { ...init, signal: stop.signal });
+  } catch (e) {
+    throw stop.signal.aborted ? new TypeError('Network request failed') : e; // każdy telefon nazywa przerwane zapytanie inaczej
+  } finally {
+    clearTimeout(t);
+  }
+};
+
 // ---------- start ----------
 export function initBackend(): Promise<Mode> {
   if (ready) return ready;
@@ -56,8 +68,14 @@ export function initBackend(): Promise<Mode> {
         // PKCE: po logowaniu Google/Facebook wraca jednorazowy kod (nie tokeny w adresie) — bezpieczniej na telefonie
         flowType: 'pkce',
       },
+      // Odpowiedź bazy, która nie wraca, kończy się po 30 s jak brak sieci; bez tego przycisk stałby na „Rezerwuję…” bez końca.
+      // Dotyczy tylko funkcji bazy: wysyłanie zdjęć (Storage) może trwać dłużej.
+      db: { timeout: 30_000 },
+      // Samo logowanie nie ma własnego limitu: wygasłe odświeżałoby się bez końca, a z nim każde zapytanie.
+      global: { fetch: authFetch },
     });
-    client.auth.onAuthStateChange(() => emit());
+    // INITIAL_SESSION znaczy tylko „sprawdziłem zapisane logowanie”; start aplikacji i tak wczytuje wszystko sam (session.ts)
+    client.auth.onAuthStateChange((event) => { if (event !== 'INITIAL_SESSION') emit(); });
     mode = 'live';
     return mode;
   })();
@@ -89,13 +107,20 @@ export class ApiError extends Error {
 }
 
 const FN_NAME = /^[a-z_][a-z0-9_]*$/;
+/** Limit z createClient kończy się, gdy zacznie przychodzić odpowiedź. Urwana w połowie trzymałaby przycisk bez końca, więc całość ma minutę. */
+const CALL_LIMIT = 60_000;
+function withinLimit<T>(work: PromiseLike<T>): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => { t = setTimeout(() => no(new ApiError(NO_NETWORK, 'network')), CALL_LIMIT); });
+  return Promise.race([work, late]).finally(() => clearTimeout(t));
+}
 
 export async function call<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   await initBackend();
   if (!FN_NAME.test(fn)) throw new ApiError('Nieprawidłowa nazwa funkcji');
   if (mode === 'live' && client) {
-    const { data, error } = await client.rpc(fn, args);
-    if (error) throw new ApiError(cleanMessage(error.message), error.code);
+    const { data, error } = await withinLimit(client.rpc(fn, args));
+    if (error) throw apiError(error.message, error.code);
     return data as T;
   }
   if (mode === 'preview' && mcp) {
@@ -113,7 +138,7 @@ export async function call<T = unknown>(fn: string, args: Record<string, unknown
         fallBackToDemo(err.code);
         throw new ApiError('Podgląd bez dostępu do bazy — pokazuję dane przykładowe.', err.code);
       }
-      throw new ApiError(cleanMessage(err.message ?? String(e)), err.code);
+      throw apiError(err.message ?? String(e), err.code);
     }
     const rows = parseSqlRows(res);
     return (rows[0]?.r ?? null) as T;
@@ -135,7 +160,7 @@ export async function callFunction<T = unknown>(path: string, body: Record<strin
 /** Zdanie dla człowieka z odpowiedzi serwera ({error: '…'}); kody i strony błędów zamieniamy na ogólny komunikat. */
 export async function functionError(error: unknown): Promise<ApiError> {
   const ctx = (error as { context?: { status?: number; json?: () => Promise<unknown> } } | null)?.context;
-  if (typeof ctx?.json !== 'function') return new ApiError('Brak połączenia z internetem. Spróbuj ponownie.', 'network');
+  if (typeof ctx?.json !== 'function') return new ApiError(NO_NETWORK, 'network');
   const said = ((await ctx.json().catch(() => null)) as { error?: unknown } | null)?.error;
   return new ApiError(typeof said === 'string' && /\S\s+\S/.test(said) ? said : NO_FUNCTION, String(ctx.status ?? ''));
 }
@@ -170,18 +195,65 @@ export function parseSqlRows(res: unknown): Record<string, unknown>[] {
   }
 }
 
-// Komunikaty z bazy po ludzku: bez kodów i technicznych dopisków.
-export function cleanMessage(msg: string): string {
+// ---------- komunikaty błędów ----------
+const NO_NETWORK = 'Brak połączenia z internetem. Spróbuj ponownie.';
+const UNKNOWN_ERROR = 'Coś poszło nie tak. Spróbuj ponownie.';
+// Przeglądarka, dawny fetch React Native, fetch z Expo („fetch failed: java.net…”), odpowiedź zerwana w połowie (samo „java.io…”), za długie
+// czekanie. „JWT” = logowanie wygasło, bo telefon nie zdążył go odświeżyć; pomaga to samo: spróbować ponownie.
+// Bez samego „timeout”: baza pisze tak o zbyt długim zapytaniu („statement timeout”), a to nie jest brak internetu.
+const NETWORK_RE = /failed to fetch|fetch failed|load failed|network ?error|network request failed|request timed out|(abort|timeout)error|java\.(net|io)\.|javax\.net\.ssl|\bjwt\b/i;
+const POLISH_RE = /[ąćęłńóśźż]/i;
+
+/** Błąd z bazy albo z sieci jako zdanie po polsku. Nasze komunikaty (P0001, kody Z…, 42501) zostają bez zmian, techniczne po angielsku nie trafiają na ekran. */
+export function apiError(msg: string, code?: string): ApiError {
   // „Failed to run sql query: ERROR:  P0001: Wpisz nazwę…\nCONTEXT: …” — także gdy całość jest zapisana w JSON (\n jako tekst)
-  const m = msg.match(/ERROR:\s+(?:[0-9A-Z]{5}:\s+)?(.+?)(?:\\n|\n|"|$)/);
-  let out = (m ? m[1] : msg).trim();
+  const m = msg.match(/ERROR:\s+(?:([0-9A-Z]{5}):\s+)?(.+?)(?:\\n|\n|"|$)/);
+  const text = (m ? m[2] : msg).trim();
+  const c = m?.[1] ?? code;
   try {
-    const j = JSON.parse(out);
-    if (j?.error?.message) out = cleanMessage(String(j.error.message));
+    const j = JSON.parse(text);
+    if (j?.error?.message) return apiError(String(j.error.message), c);
   } catch {}
-  if (/permission denied|42501/.test(out)) return 'Brak uprawnień do tej operacji.';
-  if (/Failed to fetch|Network request failed|NetworkError/i.test(out)) return 'Brak połączenia z internetem. Spróbuj ponownie.';
-  return out;
+  if (/permission denied|row-level security/i.test(text)) return new ApiError('Brak uprawnień do tej operacji.', c);
+  if (c === 'P0001' || c === '42501' || c?.startsWith('Z')) return new ApiError(text, c);
+  if (NETWORK_RE.test(text)) return new ApiError(NO_NETWORK, 'network');
+  // zdanie bez kodu bazy, ale już po polsku (np. odmowa wysyłki SMS-a z kodem)
+  if (POLISH_RE.test(text) && !/^(\d|PGRST)/.test(c ?? '')) return new ApiError(text, c);
+  return new ApiError(UNKNOWN_ERROR, c);
+}
+export const cleanMessage = (msg: string): string => apiError(msg).message;
+
+// Zapis już się udał, trzeba tylko wczytać świeże dane. Kłopot z siecią w tej chwili nie może wyglądać jak nieudany zapis
+// (klient zarezerwowałby albo zamówił drugi raz), więc refreshed() nigdy nie zgłasza błędu. Kolejność w plikach z danymi:
+// zapis → zmiana naniesiona na to, co jest na ekranie → refreshed(odczyt). Gdy odczyt padnie, session.ts pokazuje
+// „Brak połączenia” ze „Spróbuj ponownie” i przy najbliższej okazji wczytuje wszystko od nowa.
+let onStale: (message: string) => void = () => {};
+export const setOnStale = (f: (message: string) => void) => { onStale = f; };
+export async function refreshed(...reads: (Promise<unknown> | null)[]): Promise<void> {
+  const failed = (await Promise.allSettled(reads)).find((r) => r.status === 'rejected');
+  if (failed) onStale((failed.reason as Error).message);
+}
+
+// Zapis wysłany, a odpowiedź zginęła w sieci: baza mogła go przyjąć, więc „Nie udało się” byłoby zgadywaniem.
+// `saved` czyta wtedy stan z bazy: oddaje wynik jak po udanym zapisie albo null, gdy zapisu nie ma (zostaje błąd sieci).
+// Gdy odczyt też się nie uda albo nie ma czego odczytać (saved = null, gość bez konta, w trakcie zalogował się ktoś inny),
+// błąd ma kod 'unsure' i treść `unsure`.
+// Nowa rezerwacja ma swoją wersję: sureBooking w sure-booking.ts.
+export async function sureWrite<T>(send: () => Promise<T>, saved: (() => Promise<T | null>) | null, unsure: string): Promise<T> {
+  const who = await savedUserId(); // wygasłe logowanie bez sieci: zwykły „brak połączenia”, bo nic jeszcze nie poszło
+  try {
+    return await send();
+  } catch (e) {
+    if ((e as ApiError).code !== 'network') throw e;
+    let found: T | null;
+    try {
+      if (!saved || (mode === 'live' && !who)) throw e;
+      found = await saved();
+      if (await savedUserId() !== who) throw e;
+    } catch { throw new ApiError(unsure, 'unsure'); }
+    if (found === null) throw e;
+    return found;
+  }
 }
 
 // ---------- logowanie (tylko tryb live) ----------
@@ -192,6 +264,16 @@ export async function getSession(): Promise<Session | null> {
   return data.session;
 }
 
+/** Czyje logowanie jest zapisane w telefonie; null = nikogo. Błąd (code 'network') = logowanie jest, ale wygasło i bez sieci nie dało się go odświeżyć. */
+export async function savedUserId(): Promise<string | null> {
+  await initBackend();
+  if (mode !== 'live' || !client) return null;
+  const { data, error } = await client.auth.getSession();
+  // supabase-js oddaje wtedy pustą sesję, tak samo jak po wylogowaniu, choć zapisane logowanie nadal czeka na sieć
+  if (!data.session && error?.name === 'AuthRetryableFetchError') throw new ApiError(NO_NETWORK, 'network');
+  return data.session?.user.id ?? null;
+}
+
 export async function signIn(email: string, password: string) {
   await initBackend();
   if (!client) throw new ApiError('Logowanie działa w aplikacji, nie w podglądzie.');
@@ -199,7 +281,7 @@ export async function signIn(email: string, password: string) {
   if (error) {
     if (/Email not confirmed/i.test(error.message)) throw new ApiError('To konto czeka na potwierdzenie adresu. Wejdź przez Google.');
     if (/Invalid login credentials/i.test(error.message)) throw new ApiError('Zły e-mail albo hasło.');
-    throw new ApiError(cleanMessage(error.message));
+    throw apiError(error.message);
   }
   emit();
 }
@@ -235,6 +317,9 @@ export async function signUp(email: string, password: string, fullName: string, 
 // ---------- logowanie bez hasła: Google, Facebook, kod z e-maila; „Nie pamiętam hasła” ----------
 export type OAuthProvider = 'google' | 'facebook';
 const PROVIDER_NAME: Record<OAuthProvider, string> = { google: 'Google', facebook: 'Facebooka' };
+const LOGIN_FAILED = 'Nie udało się zalogować. Spróbuj ponownie.';
+const NO_EMAIL_RE = /user email from external provider|email.*not.*provided/i;
+const NO_EMAIL = 'Twoje konto na Facebooku nie ma adresu e-mail. Zaloguj się przez Google albo e-mailem.';
 // Sposoby logowania na ekranie (te same dla klientów, masażystów i właściciela).
 export type LoginMethod = 'facebook' | 'google' | 'phone' | 'email';
 
@@ -273,13 +358,13 @@ export function authRedirectUrl(): string {
 }
 
 function authError(e: { message?: string } | null | undefined, provider?: OAuthProvider): ApiError {
-  const msg = e?.message ?? '';
+  const msg = e?.message || LOGIN_FAILED;
+  if (NETWORK_RE.test(msg)) return new ApiError(NO_NETWORK, 'network');
   if (/provider is not enabled|Unsupported provider/i.test(msg))
     return new ApiError(provider ? `Logowanie przez ${PROVIDER_NAME[provider]} jeszcze nie jest włączone. Zaloguj się e-mailem.` : 'Ta metoda logowania jeszcze nie jest włączona.');
   if (/expired|invalid|Token has expired/i.test(msg)) return new ApiError('Kod jest nieprawidłowy albo wygasł. Wyślij nowy.');
   if (/rate limit|security purposes|only request this after/i.test(msg)) return new ApiError('Za dużo prób. Odczekaj minutę i spróbuj ponownie.');
-  if (/user email from external provider|email.*not.*provided/i.test(msg))
-    return new ApiError('Twoje konto na Facebooku nie ma adresu e-mail. Zaloguj się przez Google albo e-mailem.');
+  if (NO_EMAIL_RE.test(msg)) return new ApiError(NO_EMAIL);
   if (/Signups not allowed/i.test(msg)) return new ApiError('Nie ma konta z tym adresem. Załóż konto.');
   if (/should be different/i.test(msg)) return new ApiError('Nowe hasło musi być inne niż dotychczasowe.');
   if (/sending (confirmation|recovery|magic link)? ?e?mail|Error sending|smtp/i.test(msg))
@@ -287,7 +372,7 @@ function authError(e: { message?: string } | null | undefined, provider?: OAuthP
   if (/phone provider|Unsupported phone|sms provider/i.test(msg)) return new ApiError('Logowanie numerem telefonu jeszcze nie jest włączone.');
   if (/invalid phone|phone number/i.test(msg)) return new ApiError('Sprawdź numer telefonu.');
   if (/Password should be at least/i.test(msg)) return new ApiError('Hasło musi mieć co najmniej 8 znaków.');
-  return new ApiError(cleanMessage(msg || 'Nie udało się zalogować.'));
+  return apiError(msg);
 }
 
 // Co wolno wziąć z adresu powrotu: kod PKCE (działa tylko w telefonie, który zaczął logowanie) albo błąd.
@@ -324,10 +409,11 @@ export function authReturnUrl(params: Record<string, unknown>, launchUrl: string
   return launchUrl;
 }
 
+// Link saunazapiecek:// może otworzyć każda strona, więc tekst z adresu tylko rozpoznajemy, nigdy go nie pokazujemy.
 export function authReturnMessage(err: string): string {
   if (/cancel|denied/i.test(err)) return 'Logowanie przerwane.';
   if (/state.*expired/i.test(err)) return 'Logowanie trwało za długo. Spróbuj jeszcze raz.';
-  return cleanMessage(err.replace(/\+/g, ' '));
+  return NO_EMAIL_RE.test(err.replace(/\+/g, ' ')) ? NO_EMAIL : LOGIN_FAILED;
 }
 
 // Dokończenie logowania z adresu powrotu (kod PKCE w ?code=…).
@@ -456,15 +542,20 @@ export async function signOut() {
 }
 
 // Usunięcie konta (wymóg sklepów): baza odwołuje przyszłe wizyty i usuwa dane osobowe, potem wylogowanie.
-export async function deleteMyAccount() {
+// onDeleted: sprzątanie w telefonie zaraz po udanym usunięciu, zanim wylogowanie pokaże ekran logowania.
+export async function deleteMyAccount(onDeleted?: () => Promise<void>) {
   await call('delete_my_account');
+  await onDeleted?.();
   if (client) await client.auth.signOut({ scope: 'local' });
   emit();
 }
 
+// Konto zalogowanej osoby; pytaj dopiero, gdy savedUserId() mówi, że ktoś jest zalogowany.
+let therapistId: string | null = null;
 export async function fetchMe(): Promise<Me | null> {
-  if (mode !== 'live') return null;
-  const s = await getSession();
-  if (!s) return null;
-  return call<Me | null>('app_me');
+  const me = await call<Me | null>('app_me');
+  therapistId = me?.therapistId ?? null;
+  return me;
 }
+/** Zalogowany masażysta: jego zapisy idą do bazy bez `id`, a na ekranie trzeba wiedzieć, czyją pozycję zmienić. */
+export const myTherapistId = () => therapistId;

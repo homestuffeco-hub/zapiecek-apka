@@ -133,7 +133,7 @@ function AdminPushNew() {
           {night ? <Text style={as.hint}>Teraz jest pora nocna — wiadomość wyjdzie rano o 9:00.</Text> : null}
           {later ? (
             <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
                 {DAYS.map((d) => {
                   const iso = isoDate(d.date);
                   const on = iso === day;

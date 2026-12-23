@@ -8,7 +8,7 @@ import { fieldsOf, loadTherapistMessages, previewText, sampleVars, saveTherapist
 import { useCatalog } from '@/src/catalog';
 import { useLeaveGuard } from '@/src/leave-guard';
 import { MessageEditor } from '@/src/message-editor';
-import { retry, useSession } from '@/src/session';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 
 type Draft = { title: string; body: string };
@@ -16,7 +16,7 @@ type Draft = { title: string; body: string };
 export default function MyMessagesScreen() {
   const s = useSession();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Wiadomości masażystów' : 'Moje wiadomości do klientów', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Te teksty ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Te teksty ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}><Messages owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }

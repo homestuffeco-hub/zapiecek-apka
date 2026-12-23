@@ -1,8 +1,9 @@
 // Bony podarunkowe: sklep dla klienta, „Moje bony”, panel właściciela (sprzedaż, płatność, realizacja).
 // Baza: migracja 0015 (reguły, kody, uprawnienia sprawdza baza). Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { getCatalog, isBookable, offersVariant, therapistDoes } from './catalog';
+import { moneyForDb, moneyFromText } from './number-text';
 import { demoShopPay, demoWaiting, NO_ONLINE, parsePayment, parseProviders, registerDemoItem, type PayChoice, type Payment } from './payments';
 import type { Raw } from './sauna';
 import { formatDateTime, isoDate } from './slots';
@@ -18,14 +19,19 @@ export type VoucherOffer = {
   therapistId: string | null; therapist: string | null; therapistColor: string | null;
   // 0084: a massage + sauna entry on the same day; the split of the price is known only to the owner and the therapist
   evening: boolean; massagePart?: number | null; saunaPart?: number | null;
+  timeOff?: boolean; // 0090: ten czas masażu jest wyłączony, więc sklep bonu nie pokazuje
 };
+/** Podpis przy ofercie bonu i karnetu, której klient nie widzi, bo jej czas masażu jest wyłączony. */
+export const TIME_OFF = 'Klienci tego nie widzą: ten czas masażu jest wyłączony. Wejdź w edycję i wybierz inny czas.';
 export type ShopSettings = {
   onlineOrders: boolean; customAmount: boolean; minAmount: number; maxAmount: number; validMonths: number; transfer: boolean; terms: string;
   payOnline: string[]; payHours: number | null; // 0087: operatorzy płatności online i ile godzin czeka zamówienie „Zapłać teraz”
 };
 export type VoucherSettings = Omit<ShopSettings, 'transfer' | 'payOnline' | 'payHours'> & { transferName: string | null; transferAccount: string | null };
 export type Transfer = { name: string; account: string; title: string; amount: number };
-export type Redemption = { id: number; amount: number | null; note: string | null; at: string; undone: boolean };
+// Od 0090 dla właściciela i masażysty: bookingId = bonem opłacono rezerwację (brak = wykorzystany w recepcji), bookingCancelled = ta wizyta
+// jest odwołana, a bon nie wrócił, requestId = numer nadany przez telefon
+export type Redemption = { id: number; amount: number | null; note: string | null; at: string; undone: boolean; bookingId?: string | null; requestId?: string | null; bookingCancelled?: boolean };
 export type Voucher = {
   id: string; number: number; kind: VoucherKind; title: string; description: string | null; value: number; balance: number | null;
   people: number; serviceId: string | null; variantId: string | null; state: VoucherState; code: string | null; validUntil: string | null; validMonths: number;
@@ -37,6 +43,9 @@ export type Voucher = {
   payment: Payment | null; // płatność online w toku (operator czeka np. na bank)
   therapistId: string | null; therapist: string | null;
   evening: boolean; eveningBookingId: string | null; massagePart?: number | null; saunaPart?: number | null; // 0084, see VoucherOffer
+  // 0090, tylko dla właściciela i masażysty: ile najwyżej oddać (null = starsza baza nie wie), przyszłe wizyty opłacone tym bonem, wpłata online
+  refundAmount?: number | null; futureVisits?: number; paidOnline?: boolean;
+  cancelledVisit?: { id: string; title: string; start: string | null } | null; // tylko w odpowiedzi na cofnięcie: odwołane razem z nim wejście na saunę
 };
 export type VoucherOverview = {
   pending: number; active: number; activeValue: number; expiringSoon: number; soldMonth: number; soldMonthValue: number; redeemedMonthValue: number;
@@ -111,6 +120,9 @@ export const addMonths = (iso: string, n: number) => {
   const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
   return isoDate(new Date(t.getFullYear(), t.getMonth(), Math.min(d, last)));
 };
+// Niewykorzystana część zapłaconego bonu w złotych (tak samo liczy baza, item_refund_info w 0090).
+export const voucherWorthLeft = (v: { paidAt: string | null; source: string; kind: VoucherKind; balance: number | null; value: number; redemptions: Redemption[] }) =>
+  (!v.paidAt || v.source === 'reward' ? 0 : v.kind === 'amount' ? Math.min(v.balance ?? 0, v.value) : v.redemptions.some((r) => !r.undone) ? 0 : v.value);
 // Co zostało na bonie — krótko, do list.
 export const voucherWorth = (v: Voucher) =>
   v.kind === 'amount' ? (v.state === 'active' || v.state === 'expired' ? `zostało ${money(v.balance)}` : money(v.value)) : money(v.value);
@@ -141,7 +153,8 @@ const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listene
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useVouchers = () => useSyncExternalStore(subscribe, () => state, () => state);
 export const getVoucherState = () => state;
-export function clearMyVouchers() { set({ mine: [], mineLoaded: false }); }
+let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje bonów osoby, która się wylogowała
+export function clearMyVouchers() { shown = ++asked; set({ mine: [], mineLoaded: false }); }
 const isDemo = () => getMode() === 'demo';
 
 // ---------- odczyt z bazy ----------
@@ -153,9 +166,10 @@ export const parseOffer = (r: Raw): VoucherOffer => ({
   validMonths: Number(r.validMonths ?? 6), ownValidity: !!r.ownValidity, visible: r.visible !== false, service: str(r.service), minutes: num(r.minutes),
   therapistId: str(r.therapistId), therapist: str(r.therapist), therapistColor: str(r.therapistColor),
   evening: r.evening === true, massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
+  ...(r.timeOff === true ? { timeOff: true } : {}),
 });
 export const parseVoucher = (r: Raw): Voucher => {
-  const t = r.transfer as Raw | undefined;
+  const t = r.transfer as Raw | undefined, gone = r.cancelledVisit as Raw | null | undefined;
   return {
     id: String(r.id), number: Number(r.number ?? 0), kind: r.kind === 'service' ? 'service' : 'amount', title: String(r.title ?? ''),
     description: str(r.description), value: Number(r.value ?? 0), balance: num(r.balance), people: Number(r.people ?? 1),
@@ -166,12 +180,14 @@ export const parseVoucher = (r: Raw): Voucher => {
     createdAt: String(r.createdAt ?? ''), cancelReason: str(r.cancelReason), source: r.source === 'app' || r.source === 'reward' ? r.source : 'admin',
     buyerName: str(r.buyerName), buyerPhone: str(r.buyerPhone), buyerEmail: str(r.buyerEmail), buyerAccount: !!r.buyerAccount,
     holderName: str(r.holderName), note: str(r.note),
-    redemptions: ((r.redemptions as Raw[]) ?? []).map((x) => ({ id: Number(x.id), amount: num(x.amount), note: str(x.note), at: String(x.at ?? ''), undone: !!x.undone })),
+    redemptions: ((r.redemptions as Raw[]) ?? []).map((x) => ({ id: Number(x.id), amount: num(x.amount), note: str(x.note), at: String(x.at ?? ''), undone: !!x.undone, bookingId: str(x.bookingId), requestId: str(x.requestId), bookingCancelled: x.bookingCancelled === true })),
     mine: (str(r.mine) as Voucher['mine']) ?? null,
     transfer: t ? { name: String(t.name ?? ''), account: String(t.account ?? ''), title: String(t.title ?? ''), amount: Number(t.amount ?? 0) } : null,
     payment: parsePayment(r.payment as Raw | undefined),
     therapistId: str(r.therapistId), therapist: str(r.therapist),
     evening: r.evening === true, eveningBookingId: str(r.eveningBookingId), massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
+    refundAmount: num(r.refundAmount), futureVisits: Number(r.futureVisits ?? 0), paidOnline: r.paidOnline === true,
+    cancelledVisit: gone ? { id: String(gone.id), title: String(gone.title ?? ''), start: str(gone.start) } : null,
   };
 };
 // therapist_find_voucher answers {ok: true, voucher} or {ok: false, error}: the database counts misses, so a miss is not an exception there.
@@ -198,12 +214,16 @@ export async function loadShop() {
 
 export async function loadMyVouchers(loggedIn: boolean) {
   if (isDemo()) { set({ mine: demoVouchers().filter((v) => v.mine).map((v) => withState(v)), mineLoaded: true }); return; }
-  if (getMode() !== 'live' || !loggedIn) { set({ mine: [], mineLoaded: true }); return; }
-  const r = await call<Raw[]>('app_my_vouchers');
-  set({ mine: (r ?? []).map(parseVoucher), mineLoaded: true });
+  const n = ++asked;
+  const mine = getMode() === 'live' && loggedIn ? ((await call<Raw[]>('app_my_vouchers')) ?? []).map(parseVoucher) : [];
+  if (n < shown) return;
+  shown = n;
+  set({ mine, mineLoaded: true });
 }
 
-export async function orderVoucher(f: OrderForm): Promise<Voucher> {
+// requestId (też niżej, przy sprzedaży i użyciu bonu): numer zapisu z telefonu, src/request-id.ts
+const numbered = (requestId?: string) => (requestId ? { requestId } : {});
+export async function orderVoucher(f: OrderForm, requestId?: string): Promise<Voucher> {
   const mode = getMode();
   if (mode === 'preview') throw new ApiError(PREVIEW_NO_ORDER);
   if (mode === 'demo') {
@@ -212,7 +232,8 @@ export async function orderVoucher(f: OrderForm): Promise<Voucher> {
     return v;
   }
   const r = await call<Raw>('order_voucher', { p: {
-    offerId: f.offerId, amount: f.offerId ? null : f.amount, recipientName: f.recipientName, fromName: f.fromName, message: f.message, payChoice: f.payChoice,
+    offerId: f.offerId, amount: f.offerId ? null : moneyForDb(f.amount), recipientName: f.recipientName, fromName: f.fromName, message: f.message, payChoice: f.payChoice,
+    ...numbered(requestId),
   } });
   // zamówienie już jest: gdy odświeżenie listy się nie uda, dopisujemy je sami (inaczej klient zamówiłby drugi raz)
   const v = parseVoucher(r);
@@ -228,8 +249,9 @@ export async function cancelMyOrder(id: string) {
     Object.assign(v, { status: 'cancelled', cancelReason: 'Anulowane przez klienta' });
   } else {
     await call('cancel_my_voucher_order', { p_id: id });
+    set({ mine: state.mine.map((v) => (v.id === id ? { ...v, state: 'cancelled' } : v)) });
   }
-  await loadMyVouchers(true);
+  await refreshed(loadMyVouchers(true));
 }
 
 // Dodanie otrzymanego bonu do konta (kod z kartki albo z wiadomości).
@@ -245,17 +267,37 @@ export async function claimVoucher(code: string): Promise<Voucher> {
   }
   const r = await call<Raw>('claim_voucher', { p_code: code });
   if (!r?.ok) throw new ApiError(String(r?.error ?? 'Nie udało się dodać bonu.'));
-  await loadMyVouchers(true);
-  return parseVoucher(r.voucher as Raw);
+  const v = parseVoucher(r.voucher as Raw);
+  set({ mine: [v, ...state.mine.filter((x) => x.id !== v.id)] });
+  await refreshed(loadMyVouchers(true));
+  return v;
 }
 
-const salePayload = (f: SaleForm) => ({
-  offerId: f.offerId, kind: f.kind, title: f.title, value: f.offerId ? null : f.value, recipientName: f.recipientName, fromName: f.fromName,
+const salePayload = (f: SaleForm, requestId?: string) => ({
+  offerId: f.offerId, kind: f.kind, title: f.title, value: f.offerId ? null : moneyForDb(f.value), recipientName: f.recipientName, fromName: f.fromName,
   message: f.message, buyerName: f.buyerName, buyerPhone: f.buyerPhone, note: f.note, paid: f.paid, paidWith: f.paid ? f.paidWith : null,
-  validMonths: f.validMonths,
+  validMonths: f.validMonths, ...numbered(requestId),
 });
 
 // ---------- właściciel ----------
+/** Pozycja `id` o jedno miejsce w górę albo w dół (bony i karnety w ofercie). */
+export function movedBy<T extends { id: string }>(list: T[], id: string, dir: -1 | 1): T[] {
+  const l = [...list], i = l.findIndex((x) => x.id === id), j = i + dir;
+  if (i >= 0 && j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]];
+  return l;
+}
+// Oferta z formularza w tym samym kształcie, w jakim oddaje ją baza (ekran nie czeka na świeżą listę).
+function offerFrom(d: OfferDraft, id: string): VoucherOffer {
+  const old = state.adminOffers.find((o) => o.id === id), { services, therapists } = getCatalog();
+  const s = services.find((x) => x.id === d.serviceId), t = d.providerId === undefined ? null : therapists.find((x) => x.id === d.providerId);
+  const given = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== undefined)); // brak klucza = zostaje, co było
+  return parseOffer({
+    ...old, timeOff: old?.timeOff && old.variantId === d.variantId, ...given, id, title: d.title.trim(), description: d.description.trim(), price: moneyFromText(d.price), validMonths: d.validMonths ?? state.settings?.validMonths, ownValidity: d.validMonths != null,
+    service: s?.name ?? (old?.serviceId === d.serviceId ? old?.service : null), minutes: s?.variants.find((v) => v.id === d.variantId)?.minutes ?? null,
+    ...(d.providerId === undefined ? {} : { therapistId: d.providerId, therapist: t?.name, therapistColor: t?.color }),
+  });
+}
+const refreshOffers = () => refreshed(voucherAdmin.offers(), loadShop());
 export const voucherAdmin = {
   async offers() {
     if (isDemo()) { set({ adminOffers: [...demoOffers()], settings: demoSettings() }); return; }
@@ -265,14 +307,21 @@ export const voucherAdmin = {
   async saveOffer(d: OfferDraft): Promise<string> {
     let id: string;
     if (isDemo()) id = demoSaveOffer(d);
-    else id = await call<string>('admin_save_voucher_offer', { p: { ...d, validMonths: d.validMonths, price: d.price } });
-    await Promise.all([voucherAdmin.offers(), loadShop()]);
+    else {
+      id = await call<string>('admin_save_voucher_offer', { p: { ...d, validMonths: d.validMonths, price: moneyForDb(d.price) } });
+      const o = offerFrom(d, id);
+      set({ adminOffers: state.adminOffers.some((x) => x.id === id) ? state.adminOffers.map((x) => (x.id === id ? o : x)) : [...state.adminOffers, o] });
+    }
+    await refreshOffers();
     return id;
   },
   async setOfferVisible(id: string, visible: boolean) {
     if (isDemo()) { const o = demoOffers().find((x) => x.id === id); if (o) o.visible = visible; }
-    else await call('admin_set_voucher_offer_visible', { p_id: id, p_visible: visible });
-    await Promise.all([voucherAdmin.offers(), loadShop()]);
+    else {
+      await call('admin_set_voucher_offer_visible', { p_id: id, p_visible: visible });
+      set({ adminOffers: state.adminOffers.map((o) => (o.id === id ? { ...o, visible } : o)) });
+    }
+    await refreshOffers();
   },
   async moveOffer(id: string, dir: -1 | 1) {
     if (isDemo()) {
@@ -281,8 +330,9 @@ export const voucherAdmin = {
       if (i >= 0 && j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
     } else {
       await call('admin_move_voucher_offer', { p_id: id, p_dir: dir });
+      set({ adminOffers: movedBy(state.adminOffers, id, dir) });
     }
-    await Promise.all([voucherAdmin.offers(), loadShop()]);
+    await refreshOffers();
   },
   async deleteOffer(id: string): Promise<'deleted' | 'archived'> {
     let r: 'deleted' | 'archived';
@@ -293,17 +343,21 @@ export const voucherAdmin = {
       if (i >= 0) list.splice(i, 1);
     } else {
       r = await call<'deleted' | 'archived'>('admin_delete_voucher_offer', { p_id: id });
+      set({ adminOffers: state.adminOffers.filter((o) => o.id !== id) });
     }
-    await Promise.all([voucherAdmin.offers(), loadShop()]);
+    await refreshOffers();
     return r;
   },
   async saveSettings(p: Partial<VoucherSettings>) {
     if (isDemo()) Object.assign(demoSettings(), demoValidateSettings(p));
-    else await call('admin_save_voucher_settings', { p });
-    await Promise.all([voucherAdmin.offers(), loadShop()]);
+    else {
+      await call('admin_save_voucher_settings', { p });
+      if (state.settings) set({ settings: { ...state.settings, ...p } });
+    }
+    await refreshOffers();
   },
-  async sell(f: SaleForm): Promise<Voucher> {
-    const p = salePayload(f);
+  async sell(f: SaleForm, requestId?: string): Promise<Voucher> {
+    const p = salePayload(f, requestId);
     if (isDemo()) return own(demoSell(p));
     return parseVoucher(await call<Raw>('admin_sell_voucher', { p }));
   },
@@ -340,9 +394,9 @@ export const voucherAdmin = {
     if (isDemo()) return own(demoMarkPaid(id, paidWith));
     return parseVoucher(await call<Raw>('admin_mark_voucher_paid', { p_id: id, p_with: paidWith }));
   },
-  async redeem(id: string, amount: number | null, note: string): Promise<Voucher> {
+  async redeem(id: string, amount: number | null, note: string, requestId?: string): Promise<Voucher> {
     if (isDemo()) return own(demoRedeem(id, amount, note));
-    return parseVoucher(await call<Raw>('admin_redeem_voucher', { p_id: id, p_amount: amount, p_note: note.trim() || null }));
+    return parseVoucher(await call<Raw>('admin_redeem_voucher', { p_id: id, p_amount: amount, p_note: note.trim() || null, ...(requestId ? { p_request: requestId } : {}) }));
   },
   async undo(redemptionId: number): Promise<Voucher> {
     if (isDemo()) return own(demoUndo(redemptionId));
@@ -398,7 +452,7 @@ export const therapistVouchers = {
     // the person comes from `id` or from the signed-in account; the sauna entry and the split belong to the owner (Panel → Bony)
     const { providerId: _provider, evening: _evening, massagePart: _massage, saunaPart: _sauna, ...offer } = d;
     const saved = isDemo() ? demoSaveOffer(offer, id ?? DEMO_THERAPIST) : await call<string>('therapist_save_voucher_offer', { p: { ...target(id), offer } });
-    await loadShop().catch(() => {});
+    await refreshed(loadShop());
     return saved;
   },
   async offerAction(id: string | undefined, offerId: string, action: 'show' | 'hide' | 'delete'): Promise<'shown' | 'hidden' | 'archived' | 'deleted'> {
@@ -416,7 +470,7 @@ export const therapistVouchers = {
     } else {
       r = await call('therapist_voucher_offer_action', { p: { ...target(id), offerId, action } });
     }
-    await loadShop().catch(() => {});
+    await refreshed(loadShop());
     return r;
   },
   async list(id?: string): Promise<TherapistVoucherLists> {
@@ -431,9 +485,9 @@ export const therapistVouchers = {
     const rows = (k: string) => ((r?.[k] as Raw[]) ?? []).map(parseVoucher);
     return { pending: rows('pending'), active: rows('active'), used: rows('used'), rewards: rows('rewards') };
   },
-  async sell(id: string | undefined, f: SaleForm): Promise<Voucher> {
+  async sell(id: string | undefined, f: SaleForm, requestId?: string): Promise<Voucher> {
     const service = !f.offerId && f.kind === 'service';
-    const sale = { ...salePayload(f), serviceId: service ? f.serviceId ?? null : null, variantId: service ? f.variantId ?? null : null };
+    const sale = { ...salePayload(f, requestId), serviceId: service ? f.serviceId ?? null : null, variantId: service ? f.variantId ?? null : null };
     if (isDemo()) return own(demoSell(sale, id ?? DEMO_THERAPIST));
     return parseVoucher(await call<Raw>('therapist_sell_voucher', { p: { ...target(id), sale } }));
   },
@@ -450,14 +504,14 @@ export const therapistVouchers = {
     }
     return parseFound(await call<Raw>('therapist_find_voucher',{ p: { ...target(id), code } }));
   },
-  async redeem(id: string | undefined, voucherId: string, amount: number | null = null, note = ''): Promise<Voucher> {
+  async redeem(id: string | undefined, voucherId: string, amount: number | null = null, note = '', requestId?: string): Promise<Voucher> {
     if (isDemo()) {
       const v = demoOwned(id, voucherId);
       // only the owner (who passes the id) can extend a voucher
       if (!id && v.status === 'active' && v.validUntil && v.validUntil < today()) throw new ApiError(`Bon był ważny do ${plDate(v.validUntil)} — ważność może przedłużyć właściciel.`);
       return own(demoRedeem(voucherId, amount, note));
     }
-    return parseVoucher(await call<Raw>('therapist_redeem_voucher', { p: { ...target(id), voucherId, amount, note: note.trim() || null } }));
+    return parseVoucher(await call<Raw>('therapist_redeem_voucher', { p: { ...target(id), voucherId, amount, note: note.trim() || null, ...numbered(requestId) } }));
   },
   async undo(id: string | undefined, redemptionId: number): Promise<Voucher> {
     if (isDemo()) {
@@ -522,7 +576,7 @@ const today = () => isoDate(new Date());
 function withState(v: DemoVoucher, owner = false): Voucher {
   const state: VoucherState = v.status === 'active' && v.validUntil && v.validUntil < today() ? 'expired' : v.status;
   const { status, offerId: _o, ...rest } = v;
-  return { ...rest, state, payment: status === 'pending' && !owner ? demoWaiting(v.id) : null, code: status === 'pending' && !owner ? null : v.code, ...(owner ? {} : { massagePart: null, saunaPart: null }) };
+  return { ...rest, state, payment: status === 'pending' && !owner ? demoWaiting(v.id) : null, code: status === 'pending' && !owner ? null : v.code, ...(owner ? { refundAmount: voucherWorthLeft(v), futureVisits: 0, paidOnline: false } : { massagePart: null, saunaPart: null }) };
 }
 const own = (v: DemoVoucher) => withState(v, true);
 
@@ -651,8 +705,8 @@ function demoOrder(f: OrderForm): Voucher {
       people: o.people, offerId: o.id, validMonths: o.validMonths, serviceId: o.serviceId, variantId: o.variantId,
       therapistId: o.therapistId, therapist: o.therapist, ...demoPackage(o), ...names });
   } else {
-    const a = Number(f.amount.replace(',', '.'));
-    if (!f.amount.trim() || !Number.isFinite(a)) throw new ApiError('Wpisz kwotę bonu.');
+    const a = moneyFromText(f.amount) ?? NaN;
+    if (!Number.isFinite(a)) throw new ApiError('Wpisz kwotę bonu.');
     if (!Number.isInteger(a)) throw new ApiError('Kwota bonu w pełnych złotych.');
     if (a < s.minAmount || a > s.maxAmount) throw new ApiError(`Kwota bonu: od ${s.minAmount} do ${s.maxAmount} zł.`);
     v = demoBase({ kind: 'amount', title: `Bon ${a} zł`, value: a, balance: a, ...names });
@@ -672,7 +726,7 @@ function demoSell(p: { offerId: string | null; kind: VoucherKind; title: string;
     base = { kind: o.kind, title: o.title, description: o.description, value: o.price, balance: o.kind === 'amount' ? o.price : null, people: o.people,
       offerId: o.id, validMonths: p.validMonths ?? o.validMonths, serviceId: o.serviceId, variantId: o.variantId, therapistId: o.therapistId, therapist: o.therapist, ...demoPackage(o) };
   } else {
-    const a = Number((p.value ?? '').replace(',', '.'));
+    const a = moneyFromText(p.value ?? '') ?? NaN;
     if (!Number.isFinite(a) || a <= 0) throw new ApiError(p.kind === 'amount' ? 'Podaj kwotę bonu.' : 'Podaj cenę bonu.');
     const title = p.title.trim() || (p.kind === 'amount' ? `Bon ${money(a)}` : '');
     if (!title) throw new ApiError('Wpisz, na co jest bon (np. „Masaż dla dwojga”).');
@@ -736,8 +790,8 @@ function demoSaveOffer(d: OfferDraft, as?: string): string {
   const title = d.title.trim();
   if (!title) throw new ApiError('Wpisz nazwę bonu.');
   if (title.length > 60) throw new ApiError('Nazwa może mieć najwyżej 60 znaków.');
-  const price = Number(d.price.replace(',', '.'));
-  if (!d.price.trim() || !Number.isFinite(price) || price <= 0) throw new ApiError(d.kind === 'amount' ? 'Podaj kwotę bonu.' : 'Podaj cenę bonu.');
+  const price = moneyFromText(d.price) ?? NaN;
+  if (!Number.isFinite(price) || price <= 0) throw new ApiError(d.kind === 'amount' ? 'Podaj kwotę bonu.' : 'Podaj cenę bonu.');
   const list = demoOffers();
   const o = d.id ? list.find((x) => x.id === d.id) : null;
   if (as && d.id && o?.therapistId !== as) throw new ApiError(NOT_MY_OFFER);

@@ -4,20 +4,25 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Row, Stepper } from './admin-ui';
+import { useAvailability } from './availability';
+import { askCancel } from './cancel-ask';
+import { guestCancelNote, osob } from './event-people';
 import { plural } from './plural';
-import { saunaAdmin, useSauna, type GuestList } from './sauna';
-import { confirmAsk, notify } from './ui';
+import { saunaAdmin, useSauna, type Guest, type GuestList } from './sauna';
+import { failTitle } from './sure-booking';
+import { notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
 import { packageCancelText } from './vouchers';
 
-const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
-
-/** `start` = when the event starts (the booking screen offers "Nieobecność" after it); a sauna evening finds its own start by `day`. */
-export function GuestsCard({ sessionId, day, left, canAdd, version, label, start }: {
-  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string; start?: Date | null;
+/** `start`, `end` = when the event starts and ends (the booking screen offers "Nieobecność" after the start; nobody is told about
+ *  a cancelled booking after the end); a sauna evening finds its own hours by `day`. */
+export function GuestsCard({ sessionId, day, left, canAdd, version, label, start, end }: {
+  sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string; start?: Date | null; end?: Date | null;
 }) {
   const { sauna } = useSauna();
-  const startsAt = start ?? (day ? sauna?.evenings.find((e) => e.date === day)?.start : null) ?? null;
+  const { rules } = useAvailability();
+  const evening = day ? sauna?.evenings.find((e) => e.date === day) : null;
+  const startsAt = start ?? evening?.start ?? null, endsAt = end ?? evening?.end ?? null;
   const [list, setList] = useState<GuestList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -42,20 +47,22 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
     if (!name.trim()) return notify('Wpisz imię i nazwisko gościa');
     setSaving(true);
     try {
-      await saunaAdmin.addGuest({ sessionId, day, seats: Math.min(seats, Math.max(1, left)), name, phone });
+      await saunaAdmin.addGuest({ sessionId, day, seats: Math.min(seats, Math.max(1, left)), name, phone, known: list?.guests.map((g) => g.bookingId) });
       setName(''); setPhone(''); setSeats(2);
       await load();
     } catch (e) {
-      notify('Nie udało się dopisać', (e as Error).message);
+      notify(failTitle(e, 'Nie udało się dopisać'), (e as Error).message);
+      load();
     } finally {
       setSaving(false);
     }
   };
-  const cancel = async (bookingId: string, who: string, n: number) => {
-    const pack = await saunaAdmin.packageInfo(bookingId).catch(() => null);
-    const extra = pack ? `\n\n${packageCancelText(pack)}` : '';
-    confirmAsk('Odwołać rezerwację?', `${who} · ${osob(n)}. Miejsca wrócą do puli.${extra}`, 'Odwołaj', async () => {
-      try { await saunaAdmin.cancelGuest(bookingId); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+  const cancel = async (g: Guest) => {
+    const pack = await saunaAdmin.packageInfo(g.bookingId).catch(() => null);
+    const note = guestCancelNote({ client: g.settle && g.settle.clientId, phone: g.phone }, !!endsAt && +endsAt <= Date.now());
+    askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note, pack && packageCancelText(pack)].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
+      rules, hasAccount: !!g.settle?.clientId }, async (byClient) => {
+      try { await saunaAdmin.cancelGuest(g.bookingId, byClient); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });
   };
 
@@ -67,7 +74,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
         <Label hint={guests.length ? `${guests.length} ${plural(guests.length, 'rezerwacja', 'rezerwacje', 'rezerwacji')} · razem ${osob(people)}` : undefined}>Goście</Label>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
-        {list && !guests.length ? <Text style={as.hint}>Nikt się jeszcze nie zapisał.</Text> : null}
+        {list && !guests.length ? <Text style={as.hint}>{canAdd ? 'Nikt się jeszcze nie zapisał.' : 'Lista jest pusta.'}</Text> : null}
         {guests.map((g) => (
           <View key={g.bookingId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: A.line, paddingTop: 8 }}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -90,7 +97,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
                   kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`,
                   start: startsAt?.toISOString() ?? '', walkIn: g.settle && !g.settle.clientId ? '1' : '0' } })} />
-                <Btn label="Odwołaj" kind="link" onPress={() => cancel(g.bookingId, g.name, g.seats)} />
+                <Btn label="Odwołaj" kind="link" onPress={() => cancel(g)} />
               </View>
             )}
           </View>

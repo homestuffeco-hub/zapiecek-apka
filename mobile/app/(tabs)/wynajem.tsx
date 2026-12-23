@@ -6,6 +6,7 @@ import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useMemo, useState } from 'react';
 import { AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CallUs } from '@/src/call-us';
 import { useDays } from '@/src/clock';
 import { closureOn, nearestClosure, useClosures, warsawDay } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
@@ -17,8 +18,10 @@ import {
   refreshRentalIfStale, rentalLabel, startOf, submitRental, useRental, type Quote,
 } from '@/src/rental';
 import { useSession } from '@/src/session';
+import { failTitle } from '@/src/sure-booking';
 import { C } from '@/src/theme';
 import { Button, Card, Chip, confirmAsk, Counter, notify, SectionTitle, st, TextLink } from '@/src/ui';
+import { useHold } from '@/src/use-hold';
 
 const zl = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')} zł`;
 const plDay = (d: Date) => d.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
@@ -27,7 +30,9 @@ const when = (start: Date, end: Date) => `${plDay(dayOf(warsawDay(start)).date)}
 
 export default function PrivateSaunaScreen() {
   // wyłączone przez właściciela (Panel → Funkcje aplikacji): karta zamiast cennika, także z linku i powiadomienia
-  return useFeatureOn('wynajem') ? <PrivateSaunaBody /> : <FeatureOff label="Sauna na wyłączność" />;
+  const on = useFeatureOn('wynajem');
+  const who = useSession().person; // ktoś się wylogował = pusty formularz, bez jego imienia i telefonu; po zalogowaniu gościa formularz zostaje
+  return on ? <PrivateSaunaBody key={who} /> : <FeatureOff label="Sauna na wyłączność" />;
 }
 
 function PrivateSaunaBody() {
@@ -50,6 +55,7 @@ function PrivateSaunaBody() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const loggedIn = !!s.me;
+  const { hold, free } = useHold();
 
   useFocusEffect(useCallback(() => {
     loadRental().catch(() => {});
@@ -110,7 +116,7 @@ function PrivateSaunaBody() {
       notify('Prośba wysłana 🔥', `${when(start!, end!)} · ${zl(r.total)}\nPotwierdzimy termin telefonicznie albo w aplikacji — zobaczysz to w „Moich prośbach”.`);
       setKeys([]); setTime(null); setMessage('');
     } catch (e) {
-      notify('Nie udało się wysłać', (e as Error).message);
+      notify(failTitle(e, 'Nie udało się wysłać'), (e as Error).message);
     } finally {
       setSending(false);
     }
@@ -126,7 +132,7 @@ function PrivateSaunaBody() {
             <TextLink label="Spróbuj ponownie" onPress={() => loadRental().catch(() => {})} />
           </Card>
         ) : <Text style={st.muted}>Wczytuję cennik…</Text>) : !settings.enabled ? (
-          <Card><Text style={st.body}>Wynajem sauny na wyłączność jest teraz niedostępny w aplikacji — zadzwoń do nas, chętnie pomożemy.</Text></Card>
+          <Card><Text style={st.body}>Wynajem sauny na wyłączność jest teraz niedostępny w aplikacji — zadzwoń do nas, chętnie pomożemy.</Text><CallUs /></Card>
         ) : (
           <>
             <Text style={st.muted}>{settings.intro}</Text>
@@ -162,7 +168,7 @@ function PrivateSaunaBody() {
             </Card>
 
             <SectionTitle>3. Dzień i godzina</SectionTitle>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {DAYS.map((d) => {
                 const on = d.key === day.key;
                 const iso = isoDate(d.date);
@@ -224,8 +230,8 @@ function PrivateSaunaBody() {
                 <Text style={st.body}>{r.items.map((i) => i.name).join(' + ')}</Text>
                 <Text style={st.muted}>{r.start && r.end ? when(r.start, r.end) : ''}{r.people ? ` · ${r.people} os.` : ''} · {zl(r.price ?? r.quote ?? 0)}</Text>
                 {r.status === 'new' || r.status === 'offer_sent' ? (
-                  <TextLink label="Wycofaj prośbę" onPress={() => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj',
-                    () => cancelMyRental(r.id).catch((e) => notify('Nie udało się', (e as Error).message)))} />
+                  <TextLink label="Wycofaj prośbę" onPress={hold(() => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj',
+                    () => cancelMyRental(r.id).catch((e) => notify(failTitle(e, 'Nie udało się'), (e as Error).message)).finally(free), free))} />
                 ) : null}
               </Card>
             ))}

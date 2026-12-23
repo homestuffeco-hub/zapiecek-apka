@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Field, ModeBadge, Row } from '@/src/admin-ui';
 import { badgeLabel, formatPrice, isBookable, offersVariant, ownServices, setTherapistPrice, setTherapistService, therapistDoes, useCatalog, type Service, type Therapist, type Variant } from '@/src/catalog';
+import { moneyFromText } from '@/src/number-text';
 import { useSession } from '@/src/session';
 import { MinutesInput } from '@/src/time-input';
 import { confirmAsk, notify } from '@/src/ui';
@@ -101,7 +102,7 @@ export default function PriceListScreen() {
   );
 }
 
-const toPrice = (text: string) => { const raw = text.trim().replace(',', '.'); return raw === '' ? null : Number(raw); };
+const toPrice = moneyFromText;
 const badMinutes = (m: number) => m < 5 || m > 480;
 const badPrice = (p: number | null) => p != null && (!Number.isFinite(p) || p < 0 || p > 5000);
 

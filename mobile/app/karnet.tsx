@@ -1,11 +1,14 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AppState, ScrollView, Text, View } from 'react-native';
+import { useAvailability } from '@/src/availability';
+import { CallUs } from '@/src/call-us';
+import { returnText } from '@/src/massage-rules';
+import { NotHere, useMine } from '@/src/no-connection';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { atTherapist, cancelMyPassOrder, entriesText, loadMyPasses, loadPassShop, usePasses } from '@/src/passes';
 import { PayInProgress, PayOrder } from '@/src/pay-ui';
 import { plural } from '@/src/plural';
-import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
@@ -20,12 +23,11 @@ const BOOK: Record<string, { label: string; to: '/masaz' | '/wydarzenia' }> = {
 // Mój karnet: ile wejść zostało, do kiedy, historia, dane do przelewu (gdy czeka na płatność).
 export default function MyPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useSession();
+  const { rules } = useAvailability();
   const { mine, mineLoaded, payOnline, payHours } = usePasses();
   const p = mine.find((x) => x.id === id) ?? null;
   const [busy, setBusy] = useState(false);
-  // dopiero gdy wiadomo, kto jest zalogowany: inaczej ekran przez chwilę twierdzi „Nie ma takiego karnetu”
-  useEffect(() => { if (s.ready && !mineLoaded) loadMyPasses(!!s.me).catch(() => {}); }, [s.ready, mineLoaded, s.me?.id]);
+  const { lost, error, again } = useMine(async (on) => { if (!mineLoaded) await loadMyPasses(on); });
   // zapłata mogła dojść, gdy ekran leżał pod spodem albo aplikacja była w tle
   const pending = p?.state === 'pending';
   useFocusEffect(useCallback(() => {
@@ -36,7 +38,7 @@ export default function MyPassScreen() {
     return () => sub.remove();
   }, [pending]));
   const header = <Stack.Screen options={{ title: 'Karnet', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
-  if (!p) return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{mineLoaded ? 'Nie ma takiego karnetu.' : 'Wczytuję…'}</Text></View>;
+  if (!p) return <View style={[st.screen, st.content]}>{header}<NotHere loaded={mineLoaded && !lost} gone="Nie ma takiego karnetu." error={error} again={again} /></View>;
   const used = p.uses.filter((u) => !u.undone);
   const book = BOOK[p.kind];
 
@@ -79,7 +81,7 @@ export default function MyPassScreen() {
         ) : null}
 
         {p.state === 'active' && book ? <Button label={book.label} onPress={() => router.push(book.to)} /> : null}
-        {p.state === 'expired' ? <Card><Text style={st.body}>Karnet stracił ważność. Zadzwoń do nas — porozmawiamy, co da się zrobić z niewykorzystanymi wejściami.</Text></Card> : null}
+        {p.state === 'expired' ? <Card><Text style={st.body}>Karnet stracił ważność. Zadzwoń do nas — porozmawiamy, co da się zrobić z niewykorzystanymi wejściami.</Text><CallUs /></Card> : null}
 
         {used.length ? (
           <Card>
@@ -91,7 +93,7 @@ export default function MyPassScreen() {
             ))}
           </Card>
         ) : null}
-        <Text style={st.muted}>Karnet jest imienny. Odwołana rezerwacja oddaje wejścia na karnet.</Text>
+        <Text style={st.muted}>Karnet jest imienny. {returnText(rules, 'wejście wróci na karnet', 'przepada')}</Text>
       </ScrollView>
     </View>
   );

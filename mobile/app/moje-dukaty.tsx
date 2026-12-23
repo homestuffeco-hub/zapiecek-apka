@@ -46,7 +46,7 @@ export default function MyDukatyScreen() {
               <ToggleRow label="Program włączony" hint="Wyłączony: klienci nie dostają dukatów ani pieczątek za Twoje masaże (zebrane dukaty zostają)" value={form.enabled} onChange={(v) => set({ enabled: v })} />
               {form.enabled ? (
                 <>
-                  <NumberField label="Dukatów za 1 zł" value={form.earnPerZloty} onChange={(v) => set({ earnPerZloty: v })} hint="Dowolna liczba, np. 1 albo 0,5" />
+                  <NumberField label="Dukatów za 1 zł" fraction value={form.earnPerZloty} onChange={(v) => set({ earnPerZloty: v })} hint="Dowolna liczba, np. 1 albo 0,5" />
                   <NumberField label="100 dukatów to" suffix="zł" value={form.valuePer100} onChange={(v) => set({ valuePer100: v })}
                     hint="Żeby 1 dukat = 1 zł, wpisz 100" />
                   <Row right={<Stepper compact label="Do połowy ceny" value={form.maxRedeemPercent} step={10} min={10} max={100} format={(v) => `${v}%`} onChange={(v) => set({ maxRedeemPercent: v })} />}>

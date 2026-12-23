@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { pushPermission, registerForPush, type PushPermission } from '@/src/notifications';
 import { loadMySettings } from '@/src/settings';
-import { useSession } from '@/src/session';
+import { accountMissing, useSession } from '@/src/session';
 import {
   CONSENT_LABELS, FREQUENCIES, PUSH_TOPICS, setConsent, setPushTopic, setWeeklyCap, useMySettings, type ConsentKey,
 } from '@/src/settings';
@@ -36,8 +36,8 @@ export default function NotificationsScreen() {
         {header}
         <View style={st.content}>
           <Card>
-            <Text style={st.h2}>Zaloguj się</Text>
-            <Text style={st.body}>Ustawienia powiadomień zapisujemy na Twoim koncie, żeby działały na każdym telefonie.</Text>
+            <Text style={st.h2}>{accountMissing(s) ? 'Brak połączenia' : 'Zaloguj się'}</Text>
+            <Text style={st.body}>{accountMissing(s) ? 'Nie udało się wczytać Twojego konta. Spróbujesz jeszcze raz w zakładce Konto.' : 'Ustawienia powiadomień zapisujemy na Twoim koncie, żeby działały na każdym telefonie.'}</Text>
             <Button label="Przejdź do konta" onPress={() => router.push('/konto')} />
           </Card>
         </View>

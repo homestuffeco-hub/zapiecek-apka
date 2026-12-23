@@ -1,8 +1,9 @@
 // Narzędzia właściciela: lista zadań, plan dnia (wszystko w jednym miejscu), zapytania o wynajem obiektu.
 // Baza: migracje 0008 i 0009 (uprawnienia sprawdza baza). Tryb przykładowy — dane w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { getCatalog } from './catalog';
+import { moneyForDb, moneyFromText } from './number-text';
 import { busy as demoBusy, ownerTasks } from './mock';
 import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from './sauna';
 import { isoDate } from './slots';
@@ -89,9 +90,13 @@ export async function saveTask(t: { id?: string | null; title: string; dueDate: 
     if (old) Object.assign(old, { title, dueDate: t.dueDate, important: t.important });
     else list.push({ id: `t-${Date.now().toString(36)}`, title, dueDate: t.dueDate, important: t.important, done: false, doneAt: null });
   } else {
-    await call('admin_save_task', { p: { id: t.id ?? null, title: t.title, dueDate: t.dueDate, important: t.important } });
+    const id = await call<string>('admin_save_task', { p: { id: t.id ?? null, title: t.title, dueDate: t.dueDate, important: t.important } });
+    // zmiana od razu na liście, potem świeża lista z bazy (tak samo niżej; backend.ts → refreshed)
+    const old = state.tasks.find((x) => x.id === t.id);
+    const row: Task = { id: old?.id ?? String(id), title: t.title.trim(), dueDate: t.dueDate, important: t.important, done: old?.done ?? false, doneAt: old?.doneAt ?? null };
+    set({ tasks: sortTasks([...state.tasks.filter((x) => x.id !== row.id), row]) });
   }
-  await reloadTasks();
+  await refreshed(reloadTasks());
 }
 
 export async function setTaskDone(id: string, done: boolean) {
@@ -100,8 +105,9 @@ export async function setTaskDone(id: string, done: boolean) {
     if (x) { x.done = done; x.doneAt = done ? new Date().toISOString() : null; }
   } else {
     await call('admin_set_task_done', { p_id: id, p_done: done });
+    set({ tasks: sortTasks(state.tasks.map((x) => (x.id === id ? { ...x, done, doneAt: done ? new Date().toISOString() : null } : x))) });
   }
-  await reloadTasks();
+  await refreshed(reloadTasks());
 }
 
 export async function deleteTask(id: string) {
@@ -111,8 +117,9 @@ export async function deleteTask(id: string) {
     if (i >= 0) list.splice(i, 1);
   } else {
     await call('admin_delete_task', { p_id: id });
+    set({ tasks: state.tasks.filter((x) => x.id !== id) });
   }
-  await reloadTasks();
+  await refreshed(reloadTasks());
 }
 
 // ---------- edycja rezerwacji przez właściciela (0041, 0042) ----------
@@ -210,18 +217,26 @@ export async function reloadInquiries() {
   set({ inquiries: (r ?? []).map(parseInquiry), inquiriesLoaded: true });
 }
 
+/** Zapisana już zmiana od razu na liście zapytań (tryb na żywo); świeża lista z bazy przychodzi zaraz potem. */
+const changeInquiry = (id: string, change: (q: Inquiry) => Partial<Inquiry>) =>
+  set({ inquiries: state.inquiries.map((x) => (x.id === id ? { ...x, ...change(x) } : x)) });
+
 export async function updateInquiry(id: string, patch: { status?: InquiryStatus; ownerNote?: string; price?: string }, tell: ClientTell = {}) {
+  const change: Partial<Inquiry> = {
+    ...(patch.status ? { status: patch.status } : {}),
+    ...(patch.ownerNote !== undefined ? { ownerNote: patch.ownerNote.trim() || null } : {}),
+    ...(patch.price !== undefined ? { price: moneyFromText(patch.price) } : {}),
+  };
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (!q) throw new ApiError('Nie ma takiego zapytania.');
     if (patch.status && q.status === 'accepted') throw new ApiError('Termin jest zablokowany — najpierw odwołaj wynajem.');
-    if (patch.status) q.status = patch.status;
-    if (patch.ownerNote !== undefined) q.ownerNote = patch.ownerNote.trim() || null;
-    if (patch.price !== undefined) q.price = patch.price.trim() === '' ? null : Number(patch.price.replace(',', '.'));
+    Object.assign(q, change);
   } else {
-    await call('admin_update_inquiry', { p_id: id, p: { ...patch, ...tellJson(tell) } });
+    await call('admin_update_inquiry', { p_id: id, p: { ...patch, ...(patch.price !== undefined ? { price: moneyForDb(patch.price) } : {}), ...tellJson(tell) } });
+    changeInquiry(id, () => change);
   }
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
 }
 
 export async function acceptInquiry(id: string, start: Date, end: Date, price: number | null, tell: ClientTell = {}) {
@@ -232,9 +247,10 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
     Object.assign(q, { status: 'accepted', start, end, price: price ?? q.price ?? q.quote, bookingId: 'demo' });
     demoRentals.set(id, { start, end });
   } else {
-    await call('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price, ...tellArgs(tell) });
+    const bookingId = await call<string>('admin_accept_inquiry', { p_id: id, p_start: start.toISOString(), p_end: end.toISOString(), p_price: price, ...tellArgs(tell) });
+    changeInquiry(id, (q) => ({ status: 'accepted', start, end, price: price ?? q.price ?? q.quote, bookingId: str(bookingId) }));
   }
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
 }
 
 // Klient zadzwonił i zarezerwował saunę: wynajem od razu przyjęty, strefa saun zablokowana (admin_add_rental, 0070).
@@ -242,7 +258,7 @@ export async function acceptInquiry(id: string, start: Date, end: Date, price: n
 export async function addRental(p: NewRental, calc: Quote | null = null): Promise<string> {
   if (!isDemo()) {
     const id = await call<string>('admin_add_rental', { p });
-    await reloadInquiries().catch(() => {}); // wynajem już zapisany; lista odświeży się też przy wejściu
+    await refreshed(reloadInquiries()); // pozycje i cenę liczy baza, więc nowego wynajmu nie dopisujemy sami
     return String(id);
   }
   const name = p.name.trim(), phone = p.phone.trim(), start = new Date(p.start), end = new Date(p.end);
@@ -253,7 +269,7 @@ export async function addRental(p: NewRental, calc: Quote | null = null): Promis
   if (+end - +start > 3 * 86_400_000) throw new ApiError('Wynajem może trwać najwyżej 3 dni.');
   if (+start < Date.now()) throw new ApiError('Termin wynajmu musi być w przyszłości.');
   if (!calc || !p.packages.length) throw new ApiError('Wybierz, co jest wynajęte.');
-  const price = p.price?.trim() ? Number(p.price.trim().replace(',', '.')) : calc.total;
+  const price = moneyFromText(p.price ?? '') ?? calc.total;
   if (!Number.isFinite(price)) throw new ApiError('Cena musi być liczbą.');
   if (price < 0) throw new ApiError('Cena nie może być ujemna.');
   if ([...demoRentals.values()].some((r) => +r.start < +end && +start < +r.end)) throw new ApiError('W tym czasie strefa saun jest już wynajęta — najpierw odwołaj tamten wynajem.');
@@ -269,20 +285,22 @@ export async function addRental(p: NewRental, calc: Quote | null = null): Promis
   return id;
 }
 
+// Bez pozycji cennika (`packages`): ich ceny i wyliczenie robi baza, więc pokaże je dopiero świeża lista.
+const rentalChange = (p: RentalEdit): Partial<Inquiry> => ({
+  ...(p.price !== undefined ? { price: p.price === '' ? null : Number(p.price) } : {}), ...(p.people !== undefined ? { people: p.people } : {}),
+  ...(p.whisks !== undefined ? { whisks: p.whisks || null } : {}), ...(p.name ? { name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}),
+});
 export async function editRental(id: string, patch: RentalEdit, tell: ClientTell = {}) {
   if (isDemo()) {
     const q = demoInquiries().find((x) => x.id === id);
     if (!q || q.status !== 'accepted') throw new ApiError('Zmieniać można tylko przyjęty wynajem.');
     if (patch.start && patch.end) { q.start = new Date(patch.start); q.end = new Date(patch.end); demoRentals.set(id, { start: q.start, end: q.end }); }
-    if (patch.price !== undefined) q.price = patch.price === '' ? null : Number(patch.price);
-    if (patch.people !== undefined) q.people = patch.people;
-    if (patch.whisks !== undefined) q.whisks = patch.whisks || null;
-    if (patch.name) q.name = patch.name;
-    if (patch.phone) q.phone = patch.phone;
+    Object.assign(q, rentalChange(patch));
   } else {
     await call('admin_edit_rental', { p_id: id, p: { ...patch, ...tellJson(tell) } });
+    changeInquiry(id, () => ({ ...(patch.start ? { start: new Date(patch.start) } : {}), ...(patch.end ? { end: new Date(patch.end) } : {}), ...rentalChange(patch) }));
   }
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
 }
 
 export async function cancelRental(id: string, tell: ClientTell = {}) {
@@ -292,8 +310,9 @@ export async function cancelRental(id: string, tell: ClientTell = {}) {
     demoRentals.delete(id);
   } else {
     await call('admin_cancel_rental', { p_id: id, ...tellArgs(tell) });
+    changeInquiry(id, () => ({ status: 'cancelled' }));
   }
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
 }
 
 // 0068 (uwaga Pawła nr 33): „Usuń” chowa zapytanie z listy w Panelu, wiersz zostaje w bazie (kalendarz, wiadomości).
@@ -312,7 +331,7 @@ export async function hideInquiry(id: string) {
     await call('admin_hide_inquiry', { p_id: id });
   }
   dropInquiries((x) => x.id === id); // karta znika od razu, lista z bazy zaraz potem
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
 }
 
 // „Usuń wszystkie zamknięte”: zwraca, ile zapytań zniknęło z listy.
@@ -326,7 +345,7 @@ export async function hideClosedInquiries(): Promise<number> {
     n = Number((await call<number>('admin_hide_closed_inquiries')) ?? 0);
   }
   if (n > 0) dropInquiries((x) => canHideInquiry(x));
-  await reloadInquiries();
+  await refreshed(reloadInquiries());
   return n;
 }
 

@@ -9,7 +9,7 @@ import { isBookable, offersVariant, priceFor, therapistDoes, useCatalog, variant
 import { parseDate, plDate } from '@/src/loyalty';
 import { applyRule, describeRule, plZl, RULE_NAME_MAX, ruleProblem, warsawDay, WEEKDAYS, type PriceRule, type PriceRuleInput, type PriceRuleKind } from '@/src/price-rules';
 import { deletePriceRule, loadPriceRules, names, savePriceRule, type PriceRulesView, type RuleScope } from '@/src/price-rules-api';
-import { retry, useSession } from '@/src/session';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 
 const ZAPIECEK = 'zapiecek';
@@ -17,7 +17,7 @@ const ZAPIECEK = 'zapiecek';
 export default function DayPricesScreen() {
   const s = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Ceny wg dnia ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Ceny wg dnia ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
   if (problem) {
     return (
       <View style={[as.screen, as.content]}>

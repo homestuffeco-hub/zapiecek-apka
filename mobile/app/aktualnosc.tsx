@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import { ScrollView } from 'react-native';
 import { POST_KINDS, useContent } from '@/src/content';
+import { NotHere, useStartLoad } from '@/src/no-connection';
 import { PromoCard } from '@/src/promo-ui';
 import { usePromotions } from '@/src/promotions';
 import { C } from '@/src/theme';
@@ -11,7 +12,8 @@ import { Button, Card, st } from '@/src/ui';
 
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { posts } = useContent();
+  const { posts, loaded } = useContent();
+  const start = useStartLoad();
   const { list: promotions } = usePromotions();
   const p = posts.find((x) => x.id === id) ?? null;
   const header = <Stack.Screen options={{ title: p ? POST_KINDS[p.kind] : 'Aktualność', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
@@ -20,7 +22,7 @@ export default function PostDetailScreen() {
       <View style={st.screen}>
         {header}
         <View style={st.content}>
-          <Text style={st.body}>Tego wpisu już nie ma.</Text>
+          <NotHere loaded={loaded} gone="Tego wpisu już nie ma." {...start} />
           <Button label="Wróć na Start" onPress={() => router.replace('/')} />
         </View>
       </View>

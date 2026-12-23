@@ -3,7 +3,7 @@
 // Zwykłe importy (nie „na żądanie”): web dzieli wtedy aplikację na kilka plików, a podgląd na claude.ai przyjmuje jeden.
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Picker from 'expo-image-picker';
-import { ApiError, getMode, getSupabase } from './backend';
+import { ApiError, apiError, getMode, getSupabase } from './backend';
 import { SUPABASE_URL } from './config';
 
 export const mediaUrl = (path?: string | null) => (path ? `${SUPABASE_URL}/storage/v1/object/public/media/${path}` : null);
@@ -24,8 +24,23 @@ export const pickAndUploadSiteImage = (folder: string) => pickAndUpload(`site/${
 // Marka (Panel → Marka i logo): własne logo (szerokie) albo zdjęcie na Start (16:9) — folder site/marka.
 export const pickAndUploadBrandImage = (kind: 'logo' | 'cover') => pickAndUpload('site/marka', kind);
 
+const UPLOAD_FAILED = 'Nie udało się wysłać zdjęcia. Spróbuj jeszcze raz.';
+/** Błąd wysyłki po polsku: brak sieci osobno, reszta (telefon, moduł zdjęć, Storage piszą po angielsku) jednym zdaniem. */
+export function uploadError(e: unknown): ApiError {
+  const err = apiError(String((e as Error | null)?.message ?? e));
+  return err.code === 'network' ? err : new ApiError(UPLOAD_FAILED, 'storage');
+}
+
 async function pickAndUpload(dir: string, kind: Kind): Promise<string | null> {
   if (!canUpload()) throw new ApiError('Zdjęcia dodasz w aplikacji na telefonie (po zalogowaniu).', 'demo');
+  try {
+    return await sendPicked(dir, kind);
+  } catch (e) {
+    throw uploadError(e);
+  }
+}
+
+async function sendPicked(dir: string, kind: Kind): Promise<string | null> {
   const res = await Picker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: ASPECT[kind], quality: 1 });
   if (res.canceled || !res.assets?.[0]) return null;
   const ctx = ImageManipulator.manipulate(res.assets[0].uri);
@@ -34,7 +49,7 @@ async function pickAndUpload(dir: string, kind: Kind): Promise<string | null> {
   const body = await (await fetch(img.uri)).arrayBuffer();
   const path = `${dir}/${kind}-${Date.now()}.jpg`;
   const { error } = await getSupabase()!.storage.from('media').upload(path, body, { contentType: 'image/jpeg', upsert: false });
-  if (error) throw new ApiError('Nie udało się wysłać zdjęcia. Spróbuj jeszcze raz.', 'storage');
+  if (error) throw error;
   return path;
 }
 

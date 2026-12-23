@@ -22,9 +22,13 @@ export default function AdminTherapistEditScreen() {
 function AdminTherapistEdit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const cat = useCatalog();
-  const isNew = id === 'new' || !cat.therapists.some((t) => t.id === id);
-  const [t, setT] = useState<Therapist>(() => structuredClone(getCatalog().therapists.find((x) => x.id === id)) ?? blank());
-  const set = (patch: Partial<Therapist>) => setT((x) => ({ ...x, ...patch }));
+  const person = cat.therapists.find((x) => x.id === id);
+  const isNew = !person;
+  // Tylko pola ruszone na tym ekranie. Reszta idzie za katalogiem, bo zmieniają ją też „Profil”, „Masaże i ceny” i sam masażysta.
+  const [edits, setEdits] = useState<Partial<Therapist>>({});
+  const [empty] = useState(blank);
+  const t: Therapist = { ...(person ?? empty), ...edits };
+  const set = (patch: Partial<Therapist>) => setEdits((x) => ({ ...x, ...patch }));
   const services = cat.services.filter((s) => !s.archived && !s.providerId); // własne masaże masażysta ma w swoim cenniku
   const categories = [...cat.categories].sort((a, b) => a.sort - b.sort);
 
@@ -43,8 +47,6 @@ function AdminTherapistEdit() {
     setLinking(true);
     try {
       const r = await catalog.linkTherapistAccount(t.id, email);
-      const fresh = getCatalog().therapists.find((x) => x.id === t.id);
-      set({ accountEmail: fresh?.accountEmail ?? (email.trim() || null) });
       setAccount(email.trim());
       notify(r === 'linked' ? 'Konto powiązane' : 'Konto odłączone',
         r === 'linked' ? `${t.name} po zalogowaniu zobaczy swój grafik i otworzy w nim dyżury.` : `${t.name} nie ma już dostępu do grafiku.`);
@@ -53,6 +55,11 @@ function AdminTherapistEdit() {
     } finally {
       setLinking(false);
     }
+  };
+  const setSelf = async (on: boolean) => { // zapisuje się od razu, osobną funkcją
+    set({ selfManage: on });
+    try { await catalog.setTherapistSelf(t.id, on); } catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
+    setEdits(({ selfManage: _, ...rest }) => rest);
   };
   const save = async () => {
     if (!t.name.trim()) return notify('Wpisz imię masażysty.');
@@ -63,7 +70,8 @@ function AdminTherapistEdit() {
     if (!t.allServices && !t.serviceIds.length) return notify('Zaznacz masaże', 'Wybierz przynajmniej jeden masaż albo włącz „Wszystkie masaże”.');
     setSaving(true);
     try {
-      await catalog.saveTherapist(t);
+      if (id === 'new') await catalog.saveTherapist(t);
+      else await catalog.editTherapist(id, edits);
       router.back();
     } catch (e) {
       notify('Nie udało się zapisać', (e as Error).message);
@@ -145,7 +153,7 @@ function AdminTherapistEdit() {
                 onPress={() => router.push({ pathname: '/grafik', params: { id: t.id } })} />
             ) : null}
             <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
-              onChange={(v) => { set({ selfManage: v }); catalog.setTherapistSelf(t.id, v).catch((e) => { set({ selfManage: !v }); notify('Nie udało się zapisać', (e as Error).message); }); }} />
+              onChange={setSelf} />
             <Btn label="Bony tej osoby" kind="secondary" accessibilityLabel={`Bony: ${t.name}`} onPress={() => router.push({ pathname: '/moje-bony', params: { id: t.id } })} />
             <Btn label="Program dukatów tej osoby" kind="secondary" onPress={() => router.push({ pathname: '/moje-dukaty', params: { id: t.id } })} />
           </Card>
@@ -168,11 +176,11 @@ function AdminTherapistEdit() {
 
         {!isNew ? (
           <Btn label="Usuń masażystę" kind="danger" onPress={() => confirmAsk('Usunąć masażystę?',
-            `${t.name} zniknie z listy. Jeśli tylko robi przerwę, lepiej wyłącz „Przyjmuje klientów”.`, 'Usuń',
+            `${t.name} zniknie z listy. To konto straci dostęp do grafiku i klientów, a kalendarz Google się odłączy. Na czas przerwy lepiej wyłączyć „Przyjmuje klientów”.`, 'Usuń',
             async () => {
               try {
                 const r = await catalog.removeTherapist(t.id);
-                if (r === 'deactivated') notify('Wyłączono', `${t.name} ma historię wizyt, więc zostaje na liście jako wyłączony.`);
+                if (r === 'deactivated') notify('Wyłączono', `${t.name} ma historię wizyt, więc zostaje na liście, ale bez dostępu do grafiku i klientów. Żeby to przywrócić, wpisz w edycji adres konta jeszcze raz.`);
                 router.back();
               } catch (e) {
                 notify('Nie udało się usunąć', (e as Error).message);

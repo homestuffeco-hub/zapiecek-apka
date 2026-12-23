@@ -1,8 +1,8 @@
 // Sauna na wyłączność (0028): cennik pakietów, kalkulator ceny (ten sam co w bazie — rental_quote), prośba o termin,
 // „Moje prośby”, cennik właściciela. Tryb przykładowy — wszystko w pamięci telefonu.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
-import { getCatalog } from './catalog';
+import { ApiError, call, getMode, refreshed, savedUserId, sureWrite } from './backend';
+import { getCatalog, newId } from './catalog';
 import { warsawAt, warsawDay, warsawHM } from './closures';
 import { demoAddInquiry } from './owner';
 import { plural } from './plural';
@@ -34,7 +34,7 @@ export type QuoteItem = {
 export type Quote = { items: QuoteItem[]; total: number; hours: number; people: number; whisks: number };
 export type RentalStatus = 'new' | 'offer_sent' | 'accepted' | 'rejected' | 'cancelled';
 export type MyRental = {
-  id: string; status: RentalStatus; items: { name: string; price: number; hours: number }[]; quote: number | null; price: number | null;
+  id: string; status: RentalStatus; items: { key?: string; name: string; price: number; hours: number }[]; quote: number | null; price: number | null;
   start: Date | null; end: Date | null; people: number | null; whisks: number | null; createdAt: string;
   cancelledByOwner?: boolean; // 0059: odwołał Zapiecek (a nie klient wycofał prośbę)
 };
@@ -302,7 +302,7 @@ export const parseSettings = (r: Raw | null | undefined): RentalSettings => ({
 const d = (v: unknown) => (v ? new Date(String(v)) : null);
 const parseMine = (r: Raw): MyRental => ({
   id: String(r.id), status: (r.status as RentalStatus) ?? 'new',
-  items: ((r.packages as Raw[]) ?? []).map((i) => ({ name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
+  items: ((r.packages as Raw[]) ?? []).map((i) => ({ key: i.key == null ? undefined : String(i.key), name: String(i.name ?? ''), price: Number(i.price ?? 0), hours: Number(i.hours ?? 0) })),
   quote: nn(r.quote), price: nn(r.price), start: d(r.start), end: d(r.end), people: nn(r.people), whisks: nn(r.whisks), createdAt: String(r.createdAt ?? ''),
   cancelledByOwner: r.cancelledByOwner === true,
 });
@@ -350,10 +350,14 @@ export async function refreshRentalIfStale(maxAgeMs = 60_000) {
   await loadRental();
 }
 
+let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje wynajmów osoby, która się wylogowała
 export async function loadMyRentals(loggedIn: boolean) {
+  const n = ++asked;
   if (isDemo()) { set({ mine: [...demoMine], mineLoaded: true }); return; }
-  if (getMode() !== 'live' || !loggedIn) { set({ mine: [], mineLoaded: true }); return; }
-  set({ mine: ((await call<Raw[]>('app_my_rentals')) ?? []).map(parseMine), mineLoaded: true });
+  const mine = getMode() === 'live' && loggedIn ? ((await call<Raw[]>('app_my_rentals')) ?? []).map(parseMine) : [];
+  if (n < shown) return;
+  shown = n;
+  set({ mine, mineLoaded: true });
 }
 
 export async function submitRental(f: RentalRequest): Promise<{ total: number }> {
@@ -385,8 +389,17 @@ export async function submitRental(f: RentalRequest): Promise<{ total: number }>
     await loadMyRentals(true);
     return { total: q.total };
   }
-  const r = await call<Raw>('submit_private_sauna', { p: { ...f, email: f.email.trim() || null, message: f.message.trim() || null } });
-  await Promise.all([loadMyRentals(true).catch(() => {}), loadRental().catch(() => {})]);
+  const before = state.mineLoaded ? new Set(state.mine.map((x) => x.id)) : null;
+  const loggedIn = !!(await savedUserId()); // gość bez konta wysyła prośbę, ale nie ma listy próśb
+  const r = await sureWrite<Raw>(() => call<Raw>('submit_private_sauna', { p: { ...f, email: f.email.trim() || null, message: f.message.trim() || null } }), async () => {
+    await loadMyRentals(true);
+    if (!before) throw new Error('nie wiadomo, które prośby na liście są wcześniejsze');
+    const start = startOf(f.date, f.time);
+    const mine = state.mine.find((x) => !before.has(x.id) && x.status === 'new' && +(x.start ?? 0) === +start && x.people === f.people
+      && x.items.length === f.packages.length && x.items.every((i) => !i.key || f.packages.includes(i.key)) && (x.whisks == null || x.whisks === f.whisks));
+    return mine ? { total: mine.quote } : null;
+  }, 'Nie wiemy, czy prośba do nas dotarła. Zanim wyślesz drugi raz, sprawdź w Koncie albo zadzwoń.');
+  await refreshed(loadMyRentals(loggedIn), loadRental());
   return { total: Number(r?.total ?? 0) };
 }
 
@@ -396,9 +409,15 @@ export async function cancelMyRental(id: string) {
     if (!r || (r.status !== 'new' && r.status !== 'offer_sent')) throw new ApiError('Tej prośby nie można już wycofać.');
     r.status = 'cancelled';
   } else {
-    await call('cancel_my_rental_request', { p_id: id });
+    await sureWrite<unknown>(() => call('cancel_my_rental_request', { p_id: id }), async () => {
+      await loadMyRentals(true);
+      const mine = state.mine.find((x) => x.id === id);
+      if (!mine) throw new Error('wycofana prośba zostaje na liście, więc jej brak niczego nie dowodzi');
+      return mine.status === 'cancelled' ? true : null;
+    }, 'Nie wiemy, czy prośba jest wycofana. Sprawdź w Koncie, gdy wróci internet.');
+    set({ mine: state.mine.map((x) => (x.id === id ? { ...x, status: 'cancelled' } : x)) });
   }
-  await loadMyRentals(true);
+  await refreshed(loadMyRentals(true));
 }
 
 export async function hideMyRental(id: string) {
@@ -411,7 +430,7 @@ export async function hideMyRental(id: string) {
     await call('hide_my_rental', { p_id: id });
   }
   set({ mine: state.mine.filter((x) => x.id !== id) }); // karta znika od razu, lista z bazy zaraz potem
-  await loadMyRentals(true).catch(() => {}); // usunięte już jest; brak sieci przy odświeżaniu to nie błąd usuwania
+  await refreshed(loadMyRentals(true));
 }
 
 // ---------- właściciel ----------
@@ -440,10 +459,11 @@ export async function saveRentalAdmin(s: RentalSettings): Promise<RentalSettings
     }
     // no resourceId key = the stored link of the same item stays (0081)
     const kept = (p: RentalPackage) => (p.key && p.resourceId === undefined ? demoSettings.packages.find((o) => o.key === p.key)?.resourceId : p.resourceId);
-    demoSettings = clone({ ...s, hoursByDay: parseHoursByDay(s.hoursByDay), packages: s.packages.map((p, i) => ({ ...p, key: p.key || `p${i + 1}`, resourceId: kept(p) })) });
-  } else {
-    await call('admin_save_rental_settings', { p: s });
+    demoSettings = clone({ ...s, hoursByDay: parseHoursByDay(s.hoursByDay), packages: s.packages.map((p) => ({ ...p, key: p.key || newId('p'), resourceId: kept(p) })) });
+    await loadRental();
+    return loadRentalAdmin();
   }
-  await loadRental().catch(() => {});
-  return loadRentalAdmin();
+  const saved = await call<Raw>('admin_save_rental_settings', { p: s }); // oddaje zapisany cennik razem z kluczami nowych pozycji
+  await refreshed(loadRental());
+  return parseSettings(saved);
 }

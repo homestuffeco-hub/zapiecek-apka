@@ -1,9 +1,10 @@
 // Elementy Panelu właściciela: jasne, duże, czytelne — do szybkiej edycji kciukiem.
 import { router, Stack } from 'expo-router';
-import { Children, useEffect, useState } from 'react';
+import { Children, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSession } from './session';
+import { moneyFromText, numberFromText } from './number-text';
+import { accountMissing, retry, useSession } from './session';
 import { notify } from './ui';
 
 export const A = {
@@ -122,21 +123,38 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, accessi
 }
 
 // Pole liczbowe bez sztucznych limitów (właściciel wpisuje, ile chce): przecinek albo kropka, `integer` zaokrągla do całych.
-export function NumberField({ label, hint, value, onChange, suffix, integer }: {
-  label: string; hint?: string; value: number; onChange: (n: number) => void; suffix?: string; integer?: boolean;
-}) {
-  const show = (n: number) => String(n).replace('.', ',');
-  const parse = (t: string) => { const n = Number(t.trim().replace(',', '.')); return t.trim() !== '' && Number.isFinite(n) ? n : NaN; };
-  const [text, setText] = useState(show(value));
-  // wartość zmieniona z zewnątrz (np. „Przywróć zalecane”) — pokaż ją
-  useEffect(() => { if (parse(text) !== value) setText(show(value)); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+// `optional`: puste pole = null (np. „bez limitu”). Bez tego puste pole wraca do liczby sprzed pisania, a przy `emptyAs` znaczy tę liczbę
+// (dopłata: 0). Liczbę, która się wtedy zapisze, widać w pustym polu na szaro.
+// Tekst, którego nie da się odczytać („1.200” to nie 1,20 zł), też zostawia liczbę sprzed pisania i pole od razu o tym mówi.
+// `fraction`: dowolny ułamek, np. 0,125 dukata za złotówkę; bez tego najwyżej grosze.
+type NumberFieldProps = { label: string; hint?: string; suffix?: string; integer?: boolean; fraction?: boolean } & (
+  { optional?: false; emptyAs?: number; value: number; onChange: (n: number) => void } | { optional: true; value: number | null; onChange: (n: number | null) => void });
+export function NumberField({ label, hint, suffix, integer, fraction, ...p }: NumberFieldProps) {
+  const show = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));
+  const read = (t: string) => { const n = fraction ? numberFromText(t) : moneyFromText(t); return n != null && integer ? Math.round(n) : n; };
+  const [text, setText] = useState(show(p.value));
+  const before = useRef(p.value);
+  const typed = useRef(p.value); // liczba wysłana przez pisanie w tym polu
+  // Wartość zmieniona z zewnątrz (np. „Przywróć zalecane”): pokaż ją. Tego, co ktoś właśnie pisze, nie podmieniamy: z „12,5” zrobiłoby się „13”,
+  // a następna cyfra dałaby „130”; skasowana cena nie dałaby się wpisać od nowa. Zapisaną liczbę widać po wyjściu z pola.
+  useEffect(() => { if (p.value !== typed.current) { typed.current = p.value; setText(show(p.value)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.value]);
+  const type = (t: string) => {
+    const clean = t.replace(/[^\d.,]/g, ''), n = read(clean);
+    setText(clean);
+    if (p.optional) { const next = Number.isNaN(n) ? before.current : n; typed.current = next; p.onChange(next); return; }
+    const next = n == null && p.emptyAs != null ? p.emptyAs : n == null || Number.isNaN(n) ? before.current : n;
+    if (next != null) { typed.current = next; p.onChange(next); }
+  };
+  const unread = text !== show(p.value) && Number.isNaN(read(text));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ flex: 1 }}><Label hint={hint}>{label}</Label></View>
-      <TextInput value={text} accessibilityLabel={label} keyboardType="decimal-pad" placeholderTextColor="#A99A8C"
-        onChangeText={(t) => { const clean = t.replace(/[^\d.,]/g, ''); setText(clean); const n = parse(clean); if (!Number.isNaN(n)) onChange(integer ? Math.round(n) : n); }}
-        onBlur={() => setText(show(value))} style={[as.input, { width: 110, textAlign: 'right' }]} />
+      <View style={{ flex: 1 }}>
+        <Label hint={hint}>{label}</Label>
+        {unread ? <Text accessibilityLiveRegion="polite" style={[as.hint, { color: A.danger }]}>{`Nie rozumiem tej liczby. ${p.value == null ? 'Zostaje puste.' : `Zostaje ${show(p.value)}.`}`}</Text> : null}
+      </View>
+      <TextInput value={text} accessibilityLabel={label} keyboardType={integer ? 'number-pad' : 'decimal-pad'} placeholder={show(p.value)} placeholderTextColor="#A99A8C"
+        onFocus={() => { before.current = p.value; }} onChangeText={type} onBlur={() => setText(show(p.value))} style={[as.input, { width: 110, textAlign: 'right' }]} />
       {suffix ? <Text style={as.body}>{suffix}</Text> : null}
     </View>
   );
@@ -202,12 +220,27 @@ export function act(p: Promise<unknown>) {
   p.catch((e) => notify('Nie udało się', (e as Error)?.message ?? String(e)));
 }
 
+// Zamiast „Zaloguj się”, gdy logowanie jest, a konta nie dało się wczytać (session.ts → accountMissing).
+export function NoConnection() {
+  const { error } = useSession();
+  const [retrying, setRetrying] = useState(false);
+  if (retrying || !error) return <Text style={as.hint}>Wczytuję…</Text>;
+  return (
+    <Card>
+      <Text style={as.h2}>Brak połączenia</Text>
+      <Text style={as.body}>{error}</Text>
+      <Btn label="Spróbuj ponownie" onPress={() => { setRetrying(true); retry().finally(() => setRetrying(false)); }} />
+    </Card>
+  );
+}
+
 // Panel tylko dla właściciela. W aplikacji: konto z rolą właściciela; w podglądzie i trybie przykładowym — zawsze.
 export function OwnerGate({ children, title }: { children: React.ReactNode; title: string }) {
   const s = useSession();
   const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!s.ready) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>Wczytuję…</Text></View>;
   if (s.isOwner) return <>{children}</>;
+  if (accountMissing(s)) return <View style={[as.screen, as.content]}>{header}<NoConnection /></View>;
   return (
     <View style={[as.screen, as.content]}>
       {header}

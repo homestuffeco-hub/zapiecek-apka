@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
-import { contentAdmin, reloadAdminArticles, useContent, type Article } from '@/src/content';
+import { contentAdmin, reloadAdminArticles, useContent } from '@/src/content';
 
 // Artykuły w zakładce Wiedza: kolejność, publikacja, edycja.
 export default function AdminArticlesScreen() {
@@ -14,7 +14,6 @@ function AdminArticles() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { reloadAdminArticles().catch((e) => setError((e as Error).message)); }, []);
   const open = (id: string) => router.push({ pathname: '/admin/artykul', params: { id } });
-  const publish = (a: Article, on: boolean) => act(contentAdmin.saveArticle({ id: a.id, title: a.title, topic: a.topic, body: a.body, published: on }));
 
   return (
     <View style={as.screen}>
@@ -35,7 +34,7 @@ function AdminArticles() {
               <Pressable accessibilityLabel="Przesuń wyżej" onPress={() => act(contentAdmin.moveArticle(a.id, -1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▲</Text></Pressable>
               <Pressable accessibilityLabel="Przesuń niżej" onPress={() => act(contentAdmin.moveArticle(a.id, 1))} hitSlop={4} style={as.arrow}><Text style={{ fontSize: 18, color: A.muted }}>▼</Text></Pressable>
             </View>
-            <AdminSwitch value={a.published} label={`${a.title} widoczny dla klientów`} onChange={(v) => publish(a, v)} />
+            <AdminSwitch value={a.published} label={`${a.title} widoczny dla klientów`} onChange={(v) => act(contentAdmin.editArticle(a.id, { published: v }))} />
           </Card>
         ))}
       </ScrollView>

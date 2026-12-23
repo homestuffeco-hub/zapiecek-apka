@@ -1,20 +1,23 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { textOf, useConfig } from '@/src/app-config';
+import { CallUs } from '@/src/call-us';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { cancelBooking, useAvailability } from '@/src/availability';
-import { changePassword, deleteMyAccount, signOut } from '@/src/backend';
+import { cancelBooking, reloadAvailability, useAvailability } from '@/src/availability';
+import { changePassword, deleteMyAccount, refreshed, signOut, sureWrite, type ApiError } from '@/src/backend';
+import { forgetLogin } from '@/src/login-memory';
 import { versionLabel } from '@/src/app-updates';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
 import { formatPrice } from '@/src/catalog';
-import { cancelUntil } from '@/src/massage-rules';
+import { cancelUntil, canCancelNow, otherPart } from '@/src/massage-rules';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
-import { notOver, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
+import { notOver, refreshAfterCancel, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
+import { failTitle, freshVisit } from '@/src/sure-booking';
 import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
@@ -22,6 +25,7 @@ import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
+import { useHold } from '@/src/use-hold';
 import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
@@ -62,7 +66,7 @@ function voucherText(v: NonNullable<MyBooking['voucher']>, total: number | null)
   return `Bon nr ${v.number}: ${money(v.amount)}${rest > 0 ? ` · dopłata na miejscu ${formatPrice(rest)}` : ' · opłacone'}`;
 }
 
-function BookingRow({ b }: { b: MyBooking }) {
+function BookingRow({ b, other }: { b: MyBooking; other: MyBooking | null }) {
   const start = b.start ? new Date(b.start) : null;
   const end = b.end ? new Date(b.end) : null;
   const massage = b.kind === 'masaz';
@@ -72,15 +76,18 @@ function BookingRow({ b }: { b: MyBooking }) {
   const exact = !b.pass && !b.voucher && !b.dukaty && !b.settled && b.due != null ? b.due : null;
   const total = exact ?? (b.price == null ? null : massage ? b.price : b.price * seats);
   const included = !!b.package && !b.packageMain; // wieczór w pakiecie: cena jest przy masażu
-  // Odwołać w aplikacji można do rozpoczęcia (wieczór w saunie: do zamknięcia zapisów) — potem baza i tak odmówi.
+  // Odwołać w aplikacji można do terminu z zasad (masaż i wydarzenie), nie po rozpoczęciu i nie po rozliczeniu — potem baza i tak odmówi.
   const now = new Date();
-  const deadline = cancelUntil(b, useAvailability().rules); // zasady przychodzą z bazy później niż wizyty, więc wiersz musi się wtedy odświeżyć
-  const canCancel = !deadline || deadline > now;
+  const { rules } = useAvailability(); // zasady przychodzą z bazy później niż wizyty, więc wiersz musi się wtedy odświeżyć
+  const canCancel = canCancelNow(b, rules, now, other);
+  // Zapłacić bonem albo dukatami można dalej, aż do rozpoczęcia: okno dotyczy tylko odwołania.
+  const payUntil = cancelUntil(b, { ...rules, cancelEnforce: false });
+  const canPay = !payUntil || payUntil > now;
   const over = !notOver(b, now);
   const { mine } = useVouchers();
   const wallet = useWallet();
   const voucher = b.pass || b.voucher || b.settled || included ? null : bestVoucher(bookingNeed(b), mine);
-  const dk = canCancel ? dukatyFor(b, wallet) : null;
+  const dk = canPay ? dukatyFor(b, wallet) : null;
   // nowa baza (0021) podaje „do zapłaty” po bonie i dukatach
   const payLine = b.settled ? 'Rozliczona — dziękujemy za wizytę!'
     : b.pass ? null
@@ -91,24 +98,34 @@ function BookingRow({ b }: { b: MyBooking }) {
     : null;
   // a massage + sauna voucher (0084): giving up the payment also cancels the sauna evening of that day
   const withEvening = !!b.package && !b.promotion;
-  const unpay = () => confirmAsk('Zrezygnować z płatności bonem?', `Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.${withEvening ? ' Wejście na saunę tego dnia też odwołamy.' : ''}`, 'Tak, oddaj bon', async () => {
+  const { busy, hold, free } = useHold();
+  const unpay = hold(() => confirmAsk('Zrezygnować z płatności bonem?', `Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.${withEvening ? ' Wejście na saunę tego dnia też odwołamy.' : ''}`, 'Tak, oddaj bon', async () => {
     try {
       await unpayVoucher(b.id);
       if (withEvening) reloadSauna().catch(() => {}); // the seats are free again
       notify('Bon wrócił na konto', withEvening ? 'Wieczór w saunie jest odwołany.' : undefined);
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e, 'Nie udało się'), (e as Error).message);
+      if ((e as ApiError).code !== 'unsure') await refreshBookings();
     }
-  });
-  const cancel = () => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\n${b.promotion ? `To część promocji „${b.promotion}”` : VOUCHER_PACKAGE}. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
+    free();
+  }, free));
+  const cancel = hold(() => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\n${b.promotion ? `To część promocji „${b.promotion}”` : VOUCHER_PACKAGE}. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
     try {
-      await cancelBooking(b.id);
-      await Promise.all([refreshBookings(), massage && !b.package ? null : reloadSauna(), massage ? null : reloadEvents()]);
+      await sureWrite<unknown>(() => cancelBooking(b.id), async () => {
+        if (await freshVisit(b.id)) return null;
+        await refreshed(reloadAvailability());
+        return true;
+      }, 'Nie wiemy, czy odwołanie się zapisało. Sprawdź w Koncie, gdy wróci internet.');
+      await Promise.all([refreshAfterCancel(b), refreshed(massage && !b.package ? null : reloadSauna(), massage ? null : reloadEvents())]);
       notify('Odwołano', b.package ? 'Cały pakiet jest odwołany.' : massage ? 'Termin jest znowu wolny.' : 'Miejsca wróciły do puli.');
     } catch (e) {
-      notify('Nie udało się odwołać', (e as Error).message);
+      // odmowa, bo wizyta jest już odwołana (na drugim telefonie albo przez nas): z listy znika, więc „nie udało się” byłoby mylące
+      const gone = (e as ApiError).code !== 'unsure' && await freshVisit(b.id).then((x) => !x, () => false);
+      if (gone) notify('Ta rezerwacja jest już odwołana'); else notify(failTitle(e, 'Nie udało się odwołać'), (e as Error).message);
     }
-  });
+    free();
+  }, free));
   return (
     <View style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
       <Text style={st.label}>{massage ? 'Masaż' : b.kind === 'sauna' ? 'Sauna' : 'Wydarzenie'}</Text>
@@ -120,22 +137,25 @@ function BookingRow({ b }: { b: MyBooking }) {
           : payLine ?? (b.voucher ? voucherText(b.voucher, total)
           : included ? (b.promotion ? `W cenie promocji „${b.promotion}”` : VOUCHER_PACKAGE)
           : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
-        {canCancel ? <Button label="Odwołaj" variant="ghost" onPress={cancel} />
-          : <Text style={st.muted}>{over ? 'Zakończona' : 'Odwołanie: zadzwoń'}</Text>}
+        {canCancel ? <Button label="Odwołaj" variant="ghost" disabled={busy} onPress={cancel} />
+          : over ? <Text style={st.muted}>Zakończona</Text> : null}
       </View>
-      {canCancel && !b.pass && !b.voucher && voucher ? (
-        <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost"
-          onPress={() => askPayWithVoucher(b.id, voucher)} />
+      {canCancel || over || b.settled ? null
+        : <View><Text style={st.muted}>{other?.settled ? 'Część tego pakietu jest już rozliczona.' : 'Termin bezpłatnego odwołania minął.'} Zadzwoń do nas.</Text><CallUs /></View>}
+      {canPay && !b.pass && !b.voucher && voucher ? (
+        <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost" disabled={busy}
+          onPress={hold(() => askPayWithVoucher(b.id, voucher, free))} />
       ) : null}
       {dk ? (
-        <Button label={`💰 Zapłać dukatami (masz ${dukaty(wallet!.balance)})`} variant="ghost" onPress={() => askPayWithDukaty(b)} />
+        <Button label={`💰 Zapłać dukatami (masz ${dukaty(dk.balance)})`} variant="ghost" disabled={busy} onPress={hold(() => askPayWithDukaty(b, free))} />
       ) : null}
       {canCancel && b.dukaty && !b.settled ? (
-        <Button label="Nie płać dukatami — wracają do portfela" variant="ghost" onPress={() => askUnpayDukaty(b)} />
+        <Button label="Nie płać dukatami — wracają do portfela" variant="ghost" disabled={busy} onPress={hold(() => askUnpayDukaty(b, free))} />
       ) : null}
       {canCancel && b.voucher && !b.settled ? (
-        <Button label="Nie płać bonem — bon wraca" variant="ghost" onPress={unpay} />
+        <Button label="Nie płać bonem — bon wraca" variant="ghost" disabled={busy} onPress={unpay} />
       ) : null}
+      {busy ? <Text style={st.muted}>Chwileczkę…</Text> : null}
       {over ? <Button label="⭐ Oceń wizytę" variant="ghost" onPress={() => router.push({ pathname: '/opinia', params: { b: b.id } })} /> : null}
     </View>
   );
@@ -145,21 +165,24 @@ function BookingRow({ b }: { b: MyBooking }) {
 // Odwołane i odrzucone klient może usunąć ze swojej listy (uwaga nr 39).
 function RentalRow({ r }: { r: MyRental }) {
   const price = r.price ?? r.quote;
-  const withdraw = () => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj', async () => {
-    try { await cancelMyRental(r.id); notify('Prośba wycofana'); } catch (e) { notify('Nie udało się wycofać', (e as Error).message); }
-  });
-  const remove = () => confirmAsk('Usunąć z listy?', 'Ten termin zniknie z Twoich wizyt.', 'Usuń', async () => {
+  const { busy, hold, free } = useHold();
+  const withdraw = hold(() => confirmAsk('Wycofać prośbę?', 'Termin nie będzie na Ciebie czekał.', 'Wycofaj', async () => {
+    try { await cancelMyRental(r.id); notify('Prośba wycofana'); } catch (e) { notify(failTitle(e, 'Nie udało się wycofać'), (e as Error).message); }
+    free();
+  }, free));
+  const remove = hold(() => confirmAsk('Usunąć z listy?', 'Ten termin zniknie z Twoich wizyt.', 'Usuń', async () => {
     try { await hideMyRental(r.id); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); }
-  });
+    free();
+  }, free));
   return (
     <View style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
       <Text style={st.label}>Wynajem na wyłączność</Text>
       <Text style={[st.body, { fontWeight: '700' }]}>{r.items.map((i) => i.name).join(' + ') || 'Sauna'}{r.people ? ` · ${r.people} ${plural(r.people, 'osoba', 'osoby', 'osób')}` : ''}</Text>
       <Text style={st.muted}>{r.start ? formatDateTime(r.start) : ''}{r.end ? `–${formatTime(r.end)}` : ''}{price == null ? '' : ` · ${formatPrice(price)}, płatność na miejscu`}</Text>
       <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' || r.status === 'cancelled' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{rentalLabel(r)}</Text>
-      {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" onPress={withdraw} />
-        : canRemove(r) ? <Button label="Usuń" variant="ghost" onPress={remove} />
-        : r.status === 'accepted' ? <Text style={st.muted}>Odwołanie: zadzwoń</Text> : null}
+      {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" disabled={busy} onPress={withdraw} />
+        : canRemove(r) ? <Button label="Usuń" variant="ghost" disabled={busy} onPress={remove} />
+        : r.status === 'accepted' ? <CallUs label="Odwołanie: zadzwoń" otherwise="Odwołanie: zadzwoń" /> : null}
     </View>
   );
 }
@@ -186,6 +209,15 @@ export default function AccountScreen() {
   const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
   const myPasses = usePasses().mine.filter((p) => p.state === 'active' || p.state === 'pending');
   const wallet = useWallet();
+  // wizyta przed nami, której zapłata (bon, karnet) już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
+  const { rules } = useAvailability();
+  const lostPay = () => {
+    const now = new Date();
+    return rules.cancelEnforce && s.bookings.some((b) => {
+      const until = cancelUntil(b, rules, otherPart(b, s.bookings));
+      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && !!until && until <= now;
+    });
+  };
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
@@ -193,15 +225,15 @@ export default function AccountScreen() {
         <Text style={st.h1}>{T('konto.title')}</Text>
 
         {live && !s.ready && !s.me ? <Card><Text style={st.muted}>Wczytuję konto…</Text></Card> : null}
-        {live && s.ready && !s.me && s.error ? (
+        {live && s.ready && s.error ? (
           <Card style={{ borderColor: C.danger }}>
             <Text style={st.label}>Brak połączenia</Text>
             <Text style={st.body}>{s.error}</Text>
             <Button label="Spróbuj ponownie" variant="ghost" onPress={() => retry()} />
           </Card>
         ) : null}
-        {live && s.ready && !s.me ? <LoginScreen /> : null}
-        {live && s.ready && !s.me ? (
+        {live && s.ready && !s.me && !s.signedIn ? <LoginScreen /> : null}
+        {live && s.ready && !s.me && !s.signedIn ? (
           <Text style={st.muted}>Właściciel i masażyści logują się tak samo jak klienci — po zalogowaniu na dole ekranu pojawi się zakładka „Panel”.</Text>
         ) : null}
 
@@ -240,14 +272,14 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Card>
             <Text style={st.label}>Moje wizyty</Text>
-            {s.bookings.map((b) => <BookingRow key={b.id} b={b} />)}
+            {s.bookings.map((b) => <BookingRow key={b.id} b={b} other={otherPart(b, s.bookings)} />)}
             {rentals.map((r) => <RentalRow key={r.id} r={r} />)}
             {rentalsError ? (
               <>
                 <Text style={st.muted}>Nie udało się wczytać Twoich wynajmów.</Text>
                 <Button label="Spróbuj ponownie" variant="ghost" onPress={loadRentals} />
               </>
-            ) : !s.bookings.length && !rentals.length ? <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text> : null}
+            ) : !s.error && !s.bookings.length && !rentals.length ? <Text style={st.muted}>Nie masz zaplanowanych wizyt.</Text> : null}
             {/* uwaga Pawła nr 24: wynajem obok masażu i wydarzeń; przyciski zostają także, gdy są już wizyty */}
             <View style={st.row}>
               <Button label="Masaż" style={{ flex: 1 }} onPress={() => router.push('/masaz')} />
@@ -323,16 +355,16 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',
-              'Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. Tej operacji nie da się cofnąć.', 'Usuń konto', async () => {
+              `Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. ${lostPay() ? 'Bon albo wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ' : ''}Tej operacji nie da się cofnąć.`, 'Usuń konto', async () => {
                 try {
-                  await deleteMyAccount();
+                  await deleteMyAccount(forgetLogin);
                   notify('Konto usunięte', 'Dziękujemy za wspólny czas. Nowe konto możesz założyć w każdej chwili.');
                 } catch (e) {
                   notify('Nie udało się usunąć konta', (e as Error).message);
                 }
               })} />
         ) : null}
-        <View style={{ alignItems: 'center' }}><PrivacyLink /></View>
+        <View style={{ alignItems: 'center' }}><CallUs label="Zadzwoń do nas:" /><PrivacyLink /></View>
         <Text style={[st.muted, { textAlign: 'center', fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
       </ScrollView>
     </SafeAreaView>

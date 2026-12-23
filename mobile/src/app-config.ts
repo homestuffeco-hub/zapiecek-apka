@@ -75,6 +75,7 @@ export const TEXTS: TextDef[] = [
   { key: 'blog.section', label: 'Blog: tytuł listy artykułów', def: 'Wiedza', max: 30, group: 'ekrany' },
   { key: 'blog.intro', label: 'Blog: podpis listy', def: 'Jak saunować, przeciwwskazania, ceremonie i masaże', max: 120, group: 'ekrany' },
   { key: 'konto.title', label: 'Konto: nagłówek', def: 'Konto', max: 30, group: 'ekrany' },
+  { key: 'kontakt.telefon', label: 'Telefon do nas', def: '793 463 105', max: 20, group: 'ekrany', hint: 'Klient dzwoni jednym dotknięciem, np. gdy minął termin odwołania. Wpisz „brak”, żeby numeru nie pokazywać.' },
   { key: 'dukaty.one', label: 'Jeden punkt (1 …)', def: 'dukat', max: 20, group: 'lojalnosc' },
   { key: 'dukaty.few', label: 'Kilka punktów (2, 3, 4 …)', def: 'dukaty', max: 20, group: 'lojalnosc' },
   { key: 'dukaty.many', label: 'Wiele punktów (5, 10, 100 …)', def: 'dukatów', max: 20, group: 'lojalnosc' },

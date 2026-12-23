@@ -4,14 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { textOf, useConfig } from '@/src/app-config';
 import { FeatureOff } from '@/src/config-ui';
 import { useContent } from '@/src/content';
-import { useSession } from '@/src/session';
+import { NotHere, useStartLoad } from '@/src/no-connection';
 import { C } from '@/src/theme';
 import { st } from '@/src/ui';
 
 // Wiedza: artykuły z bazy (właściciel dodaje i zmienia je w Panelu → Wiedza). Nagłówki i karta Forum wg ustawień właściciela (0071).
 export default function KnowledgeScreen() {
   const { articles, loaded } = useContent();
-  const s = useSession();
+  const start = useStartLoad();
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   if (!cfg.features.blog) return <FeatureOff label={T('blog.title')} />;
@@ -28,7 +28,7 @@ export default function KnowledgeScreen() {
         ) : null}
         <Text style={st.section}>{T('blog.section')}</Text>
         <Text style={st.muted}>{T('blog.intro')}</Text>
-        {!articles.length ? <Text style={st.muted}>{loaded || s.ready ? 'Wkrótce pierwsze artykuły.' : 'Wczytuję…'}</Text> : null}
+        {!articles.length ? <NotHere loaded={loaded} gone="Wkrótce pierwsze artykuły." {...start} /> : null}
         {articles.map((a) => (
           <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.title}
             onPress={() => router.push({ pathname: '/artykul', params: { id: a.id } })}

@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
-import { useContent } from '@/src/content';
+import { reloadContent, useContent } from '@/src/content';
 import { ArticleBody } from '@/src/content-ui';
+import { NotHere, useLoad } from '@/src/no-connection';
+import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, st } from '@/src/ui';
 
@@ -10,6 +12,8 @@ export default function ArticleScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { articles } = useContent();
   const a = articles.find((x) => x.id === id);
+  // artykuł z powiadomienia bywa nowszy niż lista w telefonie, więc zanim napiszemy „nie ma”, pytamy bazę
+  const { done, error, again } = useLoad(async () => { if (!a) await reloadContent(); }, [id], useSession().ready);
   return (
     <View style={st.screen}>
       <Stack.Screen options={{ title: a?.topic || 'Wiedza', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
@@ -24,7 +28,7 @@ export default function ArticleScreen() {
             </View>
           </>
         ) : (
-          <Text style={st.muted}>Wczytuję…</Text>
+          <NotHere loaded={done} gone="Tego artykułu już nie ma." error={error} again={again} />
         )}
       </ScrollView>
     </View>

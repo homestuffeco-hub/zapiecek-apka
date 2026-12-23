@@ -3,7 +3,7 @@
 // Reguły i uprawnienia pilnuje baza. Tryb przykładowy — wszystko w pamięci telefonu. Bez .tsx (testy w Node).
 import { useSyncExternalStore } from 'react';
 import { getConfig, textOf } from './app-config';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { plural } from './plural';
 
 type Raw = Record<string, unknown>;
@@ -273,14 +273,14 @@ export async function payWithDukaty(bookingId: string, points?: number | null): 
     return { points: p, value: dukatValue(p, demo.settings.valuePer100), toPay: null, balance: demo.balance() };
   }
   const r = await call<Raw>('pay_booking_with_dukaty', { p_booking: bookingId, p_points: points ?? null });
-  await loadWallet().catch(() => {});
+  await refreshed(loadWallet());
   return { points: num(r?.points), value: num(r?.value), toPay: r?.toPay == null ? null : Number(r.toPay), balance: num(r?.balance) };
 }
 
 export async function unpayDukaty(bookingId: string) {
   if (getMode() !== 'live') throw new ApiError('Płacenie dukatami działa w aplikacji po zalogowaniu.');
   await call('unpay_booking_dukaty', { p_booking: bookingId });
-  await loadWallet().catch(() => {});
+  await refreshed(loadWallet());
 }
 
 export async function claimReferral(code: string): Promise<{ ok: boolean; error?: string; friendPoints?: number }> {
@@ -293,7 +293,7 @@ export async function claimReferral(code: string): Promise<{ ok: boolean; error?
     return { ok: true, friendPoints: demo.settings.referralFriendPoints };
   }
   const r = await call<Raw>('claim_referral', { p_code: code });
-  await loadWallet().catch(() => {});
+  await refreshed(loadWallet());
   return { ok: !!r?.ok, error: str(r?.error) ?? undefined, friendPoints: r?.friendPoints == null ? undefined : Number(r.friendPoints) };
 }
 
@@ -303,7 +303,7 @@ export async function setBirthDate(text: string) {
   if (getMode() === 'preview') throw new ApiError('W podglądzie data urodzin jest wyłączona — klient wpisuje ją w aplikacji.');
   if (isDemo()) { demo.birthDate = iso; await loadWallet(); return; }
   await call('set_my_birth_date', { p_date: iso });
-  await loadWallet().catch(() => {});
+  await refreshed(loadWallet());
 }
 
 // ---------- właściciel ----------
@@ -451,7 +451,7 @@ export async function saveCampaign(c: Campaign): Promise<string> {
     return id;
   }
   const id = String(await call<string>('admin_save_campaign', { p }));
-  await loadWallet().catch(() => {});
+  await refreshed(loadWallet());
   return id;
 }
 

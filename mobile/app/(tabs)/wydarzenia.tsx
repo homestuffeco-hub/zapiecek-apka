@@ -1,11 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { textOf, useConfig } from '@/src/app-config';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAvailability } from '@/src/availability';
+import { refreshed } from '@/src/backend';
 import { formatPrice } from '@/src/catalog';
+import { cancelText } from '@/src/massage-rules';
+import { needAccount } from '@/src/need-account';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
@@ -13,10 +16,12 @@ import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { nearestClosure, useClosures } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
+import { LoadFailed, useStartLoad } from '@/src/no-connection';
 import { bookEvent, joinWaitlist, leaveWaitlist, maxTickets, nextEvent, seatsNote, useSauna, type SaunaEvent } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { setEventsNotify, useMySettings } from '@/src/settings';
 import { dayOf, isoDate, timeRange } from '@/src/slots';
+import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, CheckRow, Chip, Counter, notify, st } from '@/src/ui';
 
@@ -32,15 +37,18 @@ export default function EventsScreen() {
 
 function EventsBody() {
   const { events, types, loaded } = useSauna();
-  const { eventMaxSeats } = useAvailability().rules; // miejsca w jednej rezerwacji: Panel, Przerwy i godziny
+  const { rules, loadedAt } = useAvailability(); // miejsca w jednej rezerwacji i zasada odwołania: Panel, Przerwy i godziny
+  const { eventMaxSeats } = rules;
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   const session = useSession();
+  const start = useStartLoad();
   // zamknięcie sauny albo całego obiektu (0073), trwające albo w ciągu 14 dni — komunikat pod nagłówkiem
   const closing = nearestClosure(useClosures(), 'sauna', new Date(), 14);
   const [filter, setFilter] = useState('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [seats, setSeats] = useState(1);
+  const [wait, setWait] = useState({ id: '', seats: 1 }); // na ile miejsc zapis na listę oczekujących tego wydarzenia; przy każdym innym 1
   const [healthOk, setHealthOk] = useState(false);
   const [saving, setSaving] = useState(false);
   const [payPass, setPayPass] = useState(true);
@@ -48,6 +56,7 @@ function EventsBody() {
   const usedTypes = types.filter((t) => events.some((e) => e.typeId === t.id));
   const shown = events.filter((e) => filter === 'all' || e.typeId === filter);
   const openEvent = events.find((e) => e.id === openId) ?? null;
+  const cancelRule = session.mode === 'demo' || loadedAt ? cancelText(rules, openEvent?.start) : ''; // dopiero po wczytaniu zasad właściciela, nigdy z domyślnych
   const openSeats = openEvent ? Math.min(seats, maxTickets(openEvent, eventMaxSeats)) : 1;
   const evPass = useBestPass(openEvent ? { serviceId: openEvent.typeId, entries: openSeats, day: isoDate(openEvent.start) } : null);
 
@@ -66,14 +75,7 @@ function EventsBody() {
     return () => clearTimeout(t);
   }, [najblizsze, nearestId]);
 
-  const needLogin = () => {
-    if (session.mode === 'live' && !session.me) {
-      notify('Zaloguj się', 'Żeby zarezerwować bilet, zaloguj się albo załóż konto — zajmie to minutę.');
-      router.push('/konto');
-      return true;
-    }
-    return false;
-  };
+  const needLogin = () => needAccount('Żeby zarezerwować bilet, zaloguj się albo załóż konto — zajmie to minutę.');
   const book = async (e: SaunaEvent) => {
     const n = Math.min(seats, maxTickets(e, eventMaxSeats));
     const tooMany = () => notify('Nie ma już tylu miejsc', 'Wybierz mniej biletów albo zadzwoń do nas.');
@@ -83,17 +85,18 @@ function EventsBody() {
     setSaving(true);
     try {
       const usePass = payPass && evPass ? evPass : null;
-      const bookingId = await bookEvent(e.id, n, usePass?.id ?? null);
+      const bookingId = await sureBooking(() => bookEvent(e.id, n, usePass?.id ?? null),
+        (b) => b.kind === 'wydarzenie' && startsAt(b, e.start) && b.seats === n && (!b.serviceId || b.serviceId === e.typeId), (b) => b.id);
       await refreshBookings();
-      if (usePass) await loadMyPasses(true).catch(() => {});
-      setOpenId(null);
+      if (usePass) await refreshed(loadMyPasses(true));
+      setOpenId(null); setSeats(1);
       notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
         ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: e.typeId, seats: n, day: isoDate(e.start) });
     } catch (err) {
       // baza odpowiada „Wolnych miejsc: 3.” — przy ukrytej liczbie klient jej nie zobaczy
       if (e.hideSeats && /Wolnych miejsc/.test((err as Error).message)) tooMany();
-      else notify('Nie udało się zarezerwować', (err as Error).message);
+      else notify(failTitle(err), (err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -102,7 +105,12 @@ function EventsBody() {
     if (needLogin()) return;
     try {
       if (e.meWaiting) { await leaveWaitlist(e.id); notify('Wypisano z listy oczekujących'); }
-      else { await joinWaitlist(e.id, seats); notify('Jesteś na liście oczekujących', 'Gdy zwolni się miejsce, damy znać.'); }
+      else {
+        const n = wait.id === e.id ? wait.seats : 1;
+        await joinWaitlist(e.id, n);
+        setWait({ id: '', seats: 1 });
+        notify('Jesteś na liście oczekujących', n === 1 ? 'Gdy zwolni się miejsce, damy znać.' : `Damy znać, gdy zwolni się tyle miejsc naraz: ${n}.`);
+      }
     } catch (err) {
       notify('Nie udało się', (err as Error).message);
     }
@@ -121,12 +129,12 @@ function EventsBody() {
           </View>
         ) : null}
 
-        {!shown.length ? (
+        {!shown.length ? (!loaded && start.error ? <LoadFailed why={start.error} again={start.again} /> : (
           <Card>
-            <Text style={st.body}>{loaded || session.ready ? 'Wkrótce nowe wydarzenia.' : 'Wczytuję…'}</Text>
+            <Text style={st.body}>{loaded ? 'Wkrótce nowe wydarzenia.' : 'Wczytuję…'}</Text>
             <Text style={st.muted}>Włącz powiadomienia poniżej — damy znać, gdy ruszą zapisy.</Text>
           </Card>
-        ) : null}
+        )) : null}
 
         {shown.map((e) => {
           const d = dayOf(isoDate(e.start));
@@ -160,13 +168,17 @@ function EventsBody() {
                 <View style={{ gap: 8 }}>
                   <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
                   {cfg.bookingForm.eventHealthOn ? <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
-                  <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} />
+                  <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} start={e.start} />
+                  {cancelRule ? <Text style={st.muted}>{cancelRule}</Text> : null}
                   <View style={st.row}>
-                    <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => setOpenId(null)} />
+                    <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => { setOpenId(null); setSeats(1); }} />
                     <Button label={saving ? 'Rezerwuję…' : `Potwierdź${evPass && payPass ? ' · karnet' : e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
                       style={{ flex: 2, ...((cfg.bookingForm.eventHealthOn && !healthOk) || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
                   </View>
                 </View>
+              ) : null}
+              {e.status === 'full' && !e.meWaiting ? (
+                <Counter label="Na ile miejsc czekasz" value={wait.id === e.id ? wait.seats : 1} min={1} max={Math.min(eventMaxSeats, 20, e.capacity || 20)} onChange={(n) => setWait({ id: e.id, seats: n })} />
               ) : null}
               {e.status === 'full' ? (
                 <Button label={e.meWaiting ? 'Wypisz mnie z listy oczekujących' : 'Lista oczekujących'} variant={e.meWaiting ? 'ghost' : 'primary'}

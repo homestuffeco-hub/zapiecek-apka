@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { entriesText, PAID_WITH, passAdmin, usePasses, type ClientHit } from '@/src/passes';
+import { failTitle, newSaver } from '@/src/request-id';
 import { notify } from '@/src/ui';
 import { money, type PaidWith } from '@/src/vouchers';
 
@@ -27,6 +28,7 @@ function SellPass() {
   const [paid, setPaid] = useState(true);
   const [paidWith, setPaidWith] = useState<PaidWith>('cash');
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   const offer = offers.find((o) => o.id === offerId) ?? null;
 
   const find = async () => {
@@ -36,10 +38,11 @@ function SellPass() {
     if (!offer) return notify('Wybierz karnet');
     setBusy(true);
     try {
-      const p = await passAdmin.sell({ offerId: offer.id, clientId: client?.id ?? null, holderName, holderPhone, note, paid, paidWith });
+      const sale = { offerId: offer.id, clientId: client?.id ?? null, holderName, holderPhone, note, paid, paidWith };
+      const p = await once(sale, (requestId) => passAdmin.sell(sale, requestId));
       router.replace({ pathname: '/admin/karnet', params: { id: p.id } });
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
     } finally {
       setBusy(false);
     }

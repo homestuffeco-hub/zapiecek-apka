@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper } from '@/src/admin-ui';
+import { moneyFromText } from '@/src/number-text';
 import { endHM, hoursError, hoursText, reloadSauna, saunaAdmin, useSauna, weekSavedText, type Evening, type Hours, type Sauna, type WeekHours } from '@/src/sauna';
 import { HoursFields } from '@/src/sauna-hours-ui';
 import { dayLabel, dayOf } from '@/src/slots';
@@ -133,7 +134,7 @@ function EntryCard({ sauna }: { sauna: Sauna }) {
   const [form, setForm] = useState({ price: sauna.price == null ? '' : String(sauna.price), capacity: sauna.capacity, description: sauna.description });
   const [saving, setSaving] = useState(false);
   const save = async () => {
-    const price = form.price.trim() === '' ? null : Number(form.price.replace(',', '.'));
+    const price = moneyFromText(form.price);
     if (price != null && (!Number.isFinite(price) || price < 0)) return notify('Popraw cenę', 'Wpisz kwotę w złotych, np. 79.');
     setSaving(true);
     try {

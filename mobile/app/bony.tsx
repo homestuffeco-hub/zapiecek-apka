@@ -1,7 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { needAccount } from '@/src/need-account';
+import { LoadFailed, useMine } from '@/src/no-connection';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
@@ -18,19 +20,19 @@ export default function VouchersScreen() {
 
 function VouchersBody() {
   const s = useSession();
-  const { offers, shop, mine } = useVouchers();
+  const { offers, shop, mine, mineLoaded } = useVouchers();
   const [code, setCode] = useState('');
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const loggedIn = s.mode === 'demo' || !!s.me;
-  useEffect(() => { loadShop().catch(() => {}); }, []);
-  useEffect(() => { loadMyVouchers(!!s.me).catch(() => {}); }, [s.me?.id, s.mode]);
+  const { lost, error, again } = useMine((on) => Promise.all([loadShop(), loadMyVouchers(on)]));
+  const failed = !!error && (lost || !shop || !mineLoaded); // to, co już jest na ekranie, zostaje bez karty z błędem
   const header = <Stack.Screen options={{ title: 'Bony podarunkowe', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   const open = (v: Voucher) => router.push({ pathname: '/bon', params: { id: v.id } });
   const order = (offerId: string | null) => router.push({ pathname: '/bon-zamow', params: { offer: offerId ?? 'kwota' } });
 
   const claim = async () => {
-    if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Bon dodasz do konta po zalogowaniu — wtedy zawsze będziesz wiedzieć, ile zostało i do kiedy jest ważny.'); router.push('/konto'); return; }
+    if (needAccount('Bon dodasz do konta po zalogowaniu — wtedy zawsze będziesz wiedzieć, ile zostało i do kiedy jest ważny.')) return;
     if (code.replace(/[^a-z0-9]/gi, '').length < 8) return notify('Wpisz cały kod', 'Kod jest na bonie, np. ZAP-K7M2-9QX4.');
     setBusy(true);
     try {
@@ -65,6 +67,7 @@ function VouchersBody() {
           </>
         ) : null}
 
+        {failed ? <LoadFailed why={error} again={again} /> : null}
         <Text style={st.section}>Wybierz bon</Text>
         {offers.map((o) => (
           <Pressable key={o.id} accessibilityRole="button" accessibilityLabel={`Wybierz ${[o.title, voucherAtLine(o)].filter(Boolean).join(', ')}`} onPress={() => order(o.id)}
@@ -86,7 +89,7 @@ function VouchersBody() {
             <Text style={st.muted}>Od {money(shop.minAmount)} do {money(shop.maxAmount)} — Ty decydujesz</Text>
           </Pressable>
         ) : null}
-        {!offers.length && !shop?.customAmount ? <Text style={st.muted}>Bony pojawią się tu wkrótce. Zapytaj o nie na miejscu.</Text> : null}
+        {offers.length || shop?.customAmount || (failed && !shop) ? null : <Text style={st.muted}>{shop ? 'Bony pojawią się tu wkrótce. Zapytaj o nie na miejscu.' : 'Wczytuję…'}</Text>}
 
         <Card>
           <Text style={st.label}>Jak to działa</Text>

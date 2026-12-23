@@ -2,7 +2,7 @@
 // Tryb live/preview: dane z bazy (funkcje app_catalog / admin_* z migracji 0005), po każdej zmianie świeży odczyt.
 // Tryb demo: dane przykładowe w pamięci (+ zapis w przeglądarce), ta sama logika co w bazie.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, myTherapistId, refreshed } from './backend';
 import { rooms as demoRooms } from './mock';
 import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import { parseRules, priceAt, type PriceRule } from './price-rules';
@@ -110,10 +110,13 @@ export function clearCatalog() {
   loaded = false;
   commit({ version: seedCatalog.version, categories: [], services: [], therapists: [], rooms: [], saunas: [], priceRules: [] });
 }
+let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszego katalogu (ani nie pokazuje ukrytych masaży po wylogowaniu właściciela)
 export async function reloadCatalog(includeHidden: boolean) {
   if (getMode() === 'demo') { if (!state.services.length || !state.rooms?.length) commit(loadDemo()); return; }
+  const n = ++asked;
   const c = await call<ApiCatalog>('app_catalog', { p_include_hidden: includeHidden });
-  if (!c) return;
+  if (!c || n < shown) return;
+  shown = n;
   loaded = true;
   commit({
     version: seedCatalog.version,
@@ -188,7 +191,8 @@ export function validateService(s: Service, among: Service[] = state.services.fi
   if (s.short.length > 120) e.push('Krótki opis jest za długi (max 120 znaków).');
   if (!s.variants.length) e.push('Dodaj przynajmniej jeden czas trwania.');
   if (s.variants.some((v) => v.minutes < 5 || v.minutes > 480)) e.push('Czas masażu musi być od 5 do 480 minut.');
-  if (s.variants.some((v) => v.price != null && (isNaN(v.price) || v.price < 0))) e.push('Cena nie może być ujemna.');
+  if (s.variants.some((v) => Number.isNaN(v.price))) e.push('Nie rozumiem ceny. Wpisz np. 1200 albo 1200,50.');
+  if (s.variants.some((v) => v.price != null && v.price < 0)) e.push('Cena nie może być ujemna.');
   const dup = among.find((x) => x.id !== s.id && !x.archived && x.name.trim().toLowerCase() === s.name.trim().toLowerCase());
   if (dup) e.push(`Masaż „${dup.name}” już istnieje.`);
   return e;
@@ -197,149 +201,167 @@ export function validateService(s: Service, among: Service[] = state.services.fi
 const live = () => getMode() !== 'demo';
 const errText = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : String(e));
 
-// ---------- akcje właściciela (async: w bazie albo lokalnie w trybie demo) ----------
+// Świeży katalog z bazy po udanym zapisie. Każda akcja nanosi zmianę na ekran sama (tak samo w trybie przykładowym),
+// więc bez sieci widać to, co zapisano, a nie stare dane.
+const fresh = async () => { if (live()) await refreshed(refresh()); };
+const put = <T extends { id: string }>(list: T[], x: T): T[] => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
+const patchTherapist = (id: string | null | undefined, change: (t: Therapist) => Partial<Therapist>) =>
+  commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, ...change(t) } : t)) });
+function putDoes(therapistId: string | null | undefined, serviceId: string, on: boolean) {
+  const all = state.services.filter((x) => !x.archived).map((x) => x.id);
+  patchTherapist(therapistId, (t) => {
+    const current = t.allServices ? all : t.serviceIds;
+    const next = on ? Array.from(new Set([...current, serviceId])) : current.filter((id) => id !== serviceId);
+    const everything = all.every((id) => next.includes(id));
+    return { allServices: everything, serviceIds: everything ? [] : next };
+  });
+}
+
+// ---------- akcje właściciela (w bazie i na ekranie, w trybie demo tylko na ekranie) ----------
 export const catalog = {
   async saveService(s: Service): Promise<string> {
     const clean: Service = { ...s, name: s.name.trim(), short: s.short.trim(), description: s.description.trim(),
       variants: [...s.variants].sort((a, b) => a.minutes - b.minutes) };
-    if (live()) {
-      const id = await call<string>('admin_save_service', { p: clean });
-      cleanUnusedPhotos();
-      await refresh();
-      return id;
-    }
-    const exists = state.services.some((x) => x.id === s.id);
-    commit({ ...state, services: exists ? state.services.map((x) => (x.id === s.id ? clean : x)) : [...state.services, clean] });
-    return clean.id;
+    const id = live() ? await call<string>('admin_save_service', { p: clean }) : clean.id;
+    if (live()) cleanUnusedPhotos();
+    commit({ ...state, services: put(state.services, { ...clean, id }) });
+    await fresh();
+    return id;
   },
   async duplicateService(id: string): Promise<string> {
-    if (live()) {
-      const nid = await call<string>('admin_duplicate_service', { p_id: id });
-      await refresh();
-      return nid;
-    }
-    const s = state.services.find((x) => x.id === id)!;
+    const nid = live() ? await call<string>('admin_duplicate_service', { p_id: id }) : newId('s');
+    const s = state.services.find((x) => x.id === id);
+    if (!s) { await fresh(); return nid; }
     let name = `${s.name} (kopia)`;
     for (let n = 2; state.services.some((x) => !x.archived && x.name.toLowerCase() === name.toLowerCase()); n++) name = `${s.name} (kopia ${n})`;
-    const copy: Service = { ...structuredClone(s), id: newId('s'), name, visible: false, badge: null,
+    const copy: Service = { ...structuredClone(s), id: nid, name, visible: false, badge: null,
       variants: s.variants.map((v) => ({ ...v, id: newId('v') })) };
     const i = state.services.findIndex((x) => x.id === id);
     const list = [...state.services]; list.splice(i + 1, 0, copy);
     commit({ ...state, services: list });
-    return copy.id;
+    await fresh();
+    return nid;
   },
   async setVisible(id: string, visible: boolean) {
-    if (live()) { await call('admin_set_service_visible', { p_id: id, p_visible: visible }); return refresh(); }
+    if (live()) await call('admin_set_service_visible', { p_id: id, p_visible: visible });
     commit({ ...state, services: state.services.map((x) => (x.id === id ? { ...x, visible } : x)) });
+    await fresh();
   },
   async archiveService(id: string) {
-    if (live()) { await call('admin_archive_service', { p_id: id }); return refresh(); }
+    if (live()) await call('admin_archive_service', { p_id: id });
     commit({ ...state, services: state.services.map((x) => (x.id === id ? { ...x, archived: true, badge: null } : x)) });
+    await fresh();
   },
   async restoreService(id: string) {
-    if (live()) { await call('admin_restore_service', { p_id: id }); return refresh(); }
+    if (live()) await call('admin_restore_service', { p_id: id });
     commit({ ...state, services: state.services.map((x) => (x.id === id ? { ...x, archived: false, visible: false } : x)) });
+    await fresh();
   },
   // przesuń w górę/dół w obrębie kategorii
   async moveService(id: string, dir: -1 | 1) {
-    if (live()) { await call('admin_move_service', { p_id: id, p_dir: dir }); return refresh(); }
-    const s = state.services.find((x) => x.id === id)!;
-    const same = state.services.filter((x) => x.categoryId === s.categoryId && !x.archived);
-    const j = same.findIndex((x) => x.id === id) + dir;
-    if (j < 0 || j >= same.length) return;
-    const other = same[j];
-    const list = [...state.services];
-    const a = list.findIndex((x) => x.id === id), b = list.findIndex((x) => x.id === other.id);
-    [list[a], list[b]] = [list[b], list[a]];
-    commit({ ...state, services: list });
+    if (live()) await call('admin_move_service', { p_id: id, p_dir: dir });
+    const s = state.services.find((x) => x.id === id);
+    const same = state.services.filter((x) => x.categoryId === s?.categoryId && !x.archived);
+    const other = same[same.findIndex((x) => x.id === id) + dir];
+    if (other) {
+      const list = [...state.services];
+      const a = list.findIndex((x) => x.id === id), b = list.findIndex((x) => x.id === other.id);
+      [list[a], list[b]] = [list[b], list[a]];
+      commit({ ...state, services: list });
+    }
+    await fresh();
   },
   // kategorie — zwracają komunikat błędu albo null
   async addCategory(name: string): Promise<string | null> {
     const n = name.trim();
     if (!n) return 'Wpisz nazwę kategorii.';
+    let id = newId('c');
     if (live()) {
-      try { await call('admin_save_category', { p: { name: n } }); await refresh(); return null; } catch (e) { return errText(e); }
-    }
-    if (state.categories.some((c) => c.name.toLowerCase() === n.toLowerCase())) return 'Taka kategoria już jest.';
-    commit({ ...state, categories: [...state.categories, { id: newId('c'), name: n, sort: state.categories.length }] });
+      try { id = await call<string>('admin_save_category', { p: { name: n } }); } catch (e) { return errText(e); }
+    } else if (state.categories.some((c) => c.name.toLowerCase() === n.toLowerCase())) return 'Taka kategoria już jest.';
+    commit({ ...state, categories: [...state.categories, { id, name: n, sort: state.categories.length }] });
+    await fresh();
     return null;
   },
   async renameCategory(id: string, name: string): Promise<string | null> {
     const n = name.trim();
     if (!n) return 'Nazwa nie może być pusta.';
     if (live()) {
-      try { await call('admin_save_category', { p: { id, name: n } }); await refresh(); return null; } catch (e) { return errText(e); }
+      try { await call('admin_save_category', { p: { id, name: n } }); } catch (e) { return errText(e); }
     }
     commit({ ...state, categories: state.categories.map((c) => (c.id === id ? { ...c, name: n } : c)) });
+    await fresh();
     return null;
   },
   async moveCategory(id: string, dir: -1 | 1) {
-    if (live()) { await call('admin_move_category', { p_id: id, p_dir: dir }); return refresh(); }
+    if (live()) await call('admin_move_category', { p_id: id, p_dir: dir });
     const list = [...state.categories].sort((a, b) => a.sort - b.sort);
     const i = list.findIndex((c) => c.id === id), j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    commit({ ...state, categories: list.map((c, k) => ({ ...c, sort: k })) });
+    if (j >= 0 && j < list.length) {
+      [list[i], list[j]] = [list[j], list[i]];
+      commit({ ...state, categories: list.map((c, k) => ({ ...c, sort: k })) });
+    }
+    await fresh();
   },
   // usunięcie kategorii nie kasuje masaży — trafiają do „Bez kategorii”
   async removeCategory(id: string) {
-    if (live()) { await call('admin_delete_category', { p_id: id }); return refresh(); }
+    if (live()) await call('admin_delete_category', { p_id: id });
     commit({ ...state, categories: state.categories.filter((c) => c.id !== id),
       services: state.services.map((s) => (s.categoryId === id ? { ...s, categoryId: null } : s)) });
+    await fresh();
   },
   // masażyści
   async saveTherapist(t: Therapist): Promise<string> {
     const clean = { ...t, name: t.name.trim(), bio: t.bio.trim() };
-    if (live()) {
-      const id = await call<string>('admin_save_therapist', { p: clean });
-      await refresh();
-      return id;
-    }
-    const exists = state.therapists.some((x) => x.id === t.id);
-    commit({ ...state, therapists: exists ? state.therapists.map((x) => (x.id === t.id ? clean : x)) : [...state.therapists, clean] });
-    return clean.id;
+    const id = live() ? await call<string>('admin_save_therapist', { p: clean }) : clean.id;
+    commit({ ...state, therapists: put(state.therapists, { ...clean, id }) });
+    await fresh();
+    return id;
+  },
+  /** Zmiana z Panelu: świeża osoba z bazy + tylko pola ruszone na ekranie. Do bazy idzie całość, bo brak pola znaczy tam wartość domyślną. */
+  async editTherapist(id: string, change: Partial<Therapist>): Promise<string> {
+    if (live()) await refresh();
+    const t = state.therapists.find((x) => x.id === id);
+    if (!t) throw new ApiError('Nie ma już tej osoby na liście.');
+    return catalog.saveTherapist({ ...t, ...change });
   },
   // 'deleted' albo 'deactivated' (masażysta z historią wizyt jest tylko wyłączany)
   async removeTherapist(id: string): Promise<string> {
-    if (live()) { const r = await call<string>('admin_delete_therapist', { p_id: id }); await refresh(); return r; }
-    commit({ ...state, therapists: state.therapists.filter((x) => x.id !== id) });
-    return 'deleted';
+    const r = live() ? await call<string>('admin_delete_therapist', { p_id: id }) : 'deleted';
+    if (r === 'deactivated') patchTherapist(id, () => ({ active: false, accountEmail: null })); // 0089: konto odłączone
+    else commit({ ...state, therapists: state.therapists.filter((x) => x.id !== id) });
+    await fresh();
+    return r;
   },
   async moveTherapist(id: string, dir: -1 | 1) {
-    if (live()) { await call('admin_move_therapist', { p_id: id, p_dir: dir }); return refresh(); }
+    if (live()) await call('admin_move_therapist', { p_id: id, p_dir: dir });
     const list = [...state.therapists];
     const i = list.findIndex((x) => x.id === id), j = i + dir;
-    if (j < 0 || j >= list.length) return;
-    [list[i], list[j]] = [list[j], list[i]];
-    commit({ ...state, therapists: list });
+    if (j >= 0 && j < list.length) {
+      [list[i], list[j]] = [list[j], list[i]];
+      commit({ ...state, therapists: list });
+    }
+    await fresh();
   },
   // „Kto wykonuje ten masaż” — przełączane z poziomu masażu.
   async setTherapistDoes(therapistId: string, serviceId: string, on: boolean) {
-    if (live()) { await call('admin_set_therapist_does', { p_therapist: therapistId, p_service: serviceId, p_on: on }); return refresh(); }
-    const all = state.services.filter((x) => !x.archived).map((x) => x.id);
-    commit({ ...state, therapists: state.therapists.map((t) => {
-      if (t.id !== therapistId) return t;
-      const current = t.allServices ? all : t.serviceIds;
-      const next = on ? Array.from(new Set([...current, serviceId])) : current.filter((id) => id !== serviceId);
-      const everything = all.every((id) => next.includes(id));
-      return { ...t, allServices: everything, serviceIds: everything ? [] : next };
-    }) });
+    if (live()) await call('admin_set_therapist_does', { p_therapist: therapistId, p_service: serviceId, p_on: on });
+    putDoes(therapistId, serviceId, on);
+    await fresh();
   },
   // Powiązanie masażysty z kontem, które założył w aplikacji (pusty e-mail = odłącz). 'linked' | 'unlinked'
   async linkTherapistAccount(id: string, email: string): Promise<string> {
-    if (live()) {
-      const r = await call<string>('admin_link_therapist_account', { p_therapist: id, p_email: email.trim() });
-      await refresh();
-      return r;
-    }
     const e = email.trim();
-    commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, accountEmail: e || null } : t)) });
-    return e ? 'linked' : 'unlinked';
+    const r = live() ? await call<string>('admin_link_therapist_account', { p_therapist: id, p_email: e }) : e ? 'linked' : 'unlinked';
+    patchTherapist(id, () => ({ accountEmail: e || null }));
+    await fresh();
+    return r;
   },
   // „Sam zarządza swoją ofertą” (0058)
   async setTherapistSelf(id: string, on: boolean) {
-    if (live()) { await call('admin_set_therapist_self', { p_id: id, p_on: on }); return refresh(); }
-    commit({ ...state, therapists: state.therapists.map((t) => (t.id === id ? { ...t, selfManage: on } : t)) });
+    if (live()) await call('admin_set_therapist_self', { p_id: id, p_on: on });
+    patchTherapist(id, () => ({ selfManage: on }));
+    await fresh();
   },
   resetToSeed() { if (!live()) commit({ ...structuredClone(seedCatalog), rooms: demoRooms, saunas: demoSaunas, priceRules: [] }); },
 };
@@ -356,34 +378,38 @@ export const ownServices = {
     noDemo();
     const id = await call<string>('therapist_save_service', { p: { ...whoArg(who), service: { ...s, name: s.name.trim(), short: s.short.trim(), description: s.description.trim() } } });
     cleanUnusedTherapistPhotos();
-    await refresh();
+    await fresh();
     return id;
   },
   async action(who: string | undefined, serviceId: string, action: 'show' | 'hide' | 'delete' | 'restore' | 'duplicate' | 'up' | 'down'): Promise<string> {
     noDemo();
     const r = await call<string>('therapist_service_action', { p: { ...whoArg(who), serviceId, action } });
-    await refresh();
+    await fresh();
     return r;
   },
-  async saveText(who: string | undefined, x: { serviceId: string; short: string; description: string }) { noDemo(); await call('therapist_save_text', { p: { ...whoArg(who), ...x } }); await refresh(); },
-  async saveVariant(who: string | undefined, x: { serviceId: string; variantId?: string; minutes: number; price: number }) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), ...x } }); await refresh(); },
-  async removeVariant(who: string | undefined, serviceId: string, variantId: string) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), serviceId, variantId, remove: true } }); await refresh(); },
+  async saveText(who: string | undefined, x: { serviceId: string; short: string; description: string }) { noDemo(); await call('therapist_save_text', { p: { ...whoArg(who), ...x } }); await fresh(); },
+  async saveVariant(who: string | undefined, x: { serviceId: string; variantId?: string; minutes: number; price: number }) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), ...x } }); await fresh(); },
+  async removeVariant(who: string | undefined, serviceId: string, variantId: string) { noDemo(); await call('therapist_save_variant', { p: { ...whoArg(who), serviceId, variantId, remove: true } }); await fresh(); },
 };
+
+// Czyj wpis zmieniają funkcje bez podanej osoby: w bazie zalogowany masażysta, w trybie przykładowym pierwszy z listy.
+const whose = (therapistId?: string) => therapistId ?? (live() ? myTherapistId() : state.therapists[0]?.id);
 
 // Cennik masażysty (0025): robię / nie robię masażu i — dla każdego czasu — robię / nie robię + własna cena (null = cena Zapiecka).
 export async function setTherapistService(therapistId: string | undefined, serviceId: string, on: boolean) {
-  if (live()) { await call('therapist_set_service', { p: { ...(therapistId ? { id: therapistId } : {}), serviceId, on } }); return refresh(); }
-  return catalog.setTherapistDoes(therapistId ?? state.therapists[0].id, serviceId, on);
+  if (live()) await call('therapist_set_service', { p: { ...(therapistId ? { id: therapistId } : {}), serviceId, on } });
+  putDoes(whose(therapistId), serviceId, on);
+  await fresh();
 }
 export async function setTherapistPrice(therapistId: string | undefined, variantId: string, offered: boolean, price: number | null) {
-  if (live()) { await call('therapist_set_price', { p: { ...(therapistId ? { id: therapistId } : {}), variantId, offered, price } }); return refresh(); }
-  if (price != null && (!(price >= 0) || price > 5000)) throw new ApiError('Cena od 0 do 5000 zł.', 'demo');
-  commit({ ...state, therapists: state.therapists.map((t) => {
-    if (t.id !== (therapistId ?? state.therapists[0].id)) return t;
+  if (live()) await call('therapist_set_price', { p: { ...(therapistId ? { id: therapistId } : {}), variantId, offered, price } });
+  else if (price != null && (!(price >= 0) || price > 5000)) throw new ApiError('Cena od 0 do 5000 zł.', 'demo');
+  patchTherapist(whose(therapistId), (t) => {
     const prices = { ...(t.prices ?? {}) };
     if (offered && price == null) delete prices[variantId]; else prices[variantId] = { offered, price: offered ? price : null };
-    return { ...t, prices };
-  }) });
+    return { prices };
+  });
+  await fresh();
 }
 
 // Profil masażysty („mały kraj”, migracja 0024): masażysta zapisuje swój, właściciel — każdy (z id).
@@ -392,10 +418,8 @@ export async function setTherapistPrice(therapistId: string | undefined, variant
 export type ProfilePatch = { id?: string; name?: string; bio?: string; about?: string; color?: string; photoPath?: string | null; coverPath?: string | null; bg?: ProfileBg;
   gallery?: string[]; certificates?: Certificate[]; specialties?: string[]; languages?: string[] };
 export async function saveTherapistProfile(p: ProfilePatch) {
-  if (live()) { await call('therapist_save_profile', { p }); return refresh(); }
-  const id = p.id ?? state.therapists[0]?.id;
-  commit({ ...state, therapists: state.therapists.map((t) => (t.id !== id ? t : {
-    ...t,
+  if (live()) await call('therapist_save_profile', { p });
+  patchTherapist(whose(p.id), () => ({
     ...(p.name !== undefined ? { name: p.name.trim() } : {}),
     ...(p.bio !== undefined ? { bio: p.bio.trim() } : {}),
     ...(p.about !== undefined ? { about: p.about.trim() } : {}),
@@ -407,5 +431,6 @@ export async function saveTherapistProfile(p: ProfilePatch) {
     ...(p.certificates !== undefined ? { certificates: p.certificates.map((c) => ({ ...c, name: c.name.trim() })) } : {}),
     ...(p.specialties !== undefined ? { specialties: p.specialties.map((s) => s.trim()) } : {}),
     ...(p.languages !== undefined ? { languages: [...p.languages] } : {}),
-  })) });
+  }));
+  await fresh();
 }

@@ -1,11 +1,16 @@
 import { router, Stack } from 'expo-router';
 import { useConfig } from '@/src/app-config';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useAvailability } from '@/src/availability';
+import { returnText } from '@/src/massage-rules';
+import { needAccount } from '@/src/need-account';
+import { LoadFailed, useMine } from '@/src/no-connection';
 import { PassRow } from '@/src/pass-ui';
 import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
 import { atTherapist, entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
+import { failTitle, newSaver } from '@/src/request-id';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
@@ -19,28 +24,26 @@ export default function PassesScreen() {
 
 function PassesBody() {
   const s = useSession();
-  const { offers, orderable, transfer, payOnline, payHours, mine } = usePasses();
+  const { rules } = useAvailability();
+  const { offers, shopLoaded, orderable, transfer, payOnline, payHours, mine, mineLoaded } = usePasses();
   const [open, setOpen] = useState<string | null>(null);
   // karnet u masażysty opłaca się u niego, nie przez płatności online Zapiecka
   const pay = usePay({ online: offers.find((o) => o.id === open)?.therapistId ? [] : payOnline, transfer });
   const [busy, setBusy] = useState(false);
+  const [once] = useState(newSaver);
   // regulamin karnetu od właściciela (0071): rozwijany pod nagłówkiem sklepu, gdy jest wpisany
   const { documents } = useConfig();
   const [showRules, setShowRules] = useState(false);
-  useEffect(() => { loadPassShop().catch(() => {}); }, []);
-  useEffect(() => { loadMyPasses(!!s.me).catch(() => {}); }, [s.me?.id, s.mode]);
+  const { lost, error, again } = useMine((on) => Promise.all([loadPassShop(), loadMyPasses(on)]));
+  const failed = !!error && (lost || !shopLoaded || !mineLoaded); // to, co już jest na ekranie, zostaje bez karty z błędem
   const current = mine.filter((p) => p.state === 'active' || p.state === 'pending');
   const old = mine.filter((p) => !(p.state === 'active' || p.state === 'pending'));
 
   const buy = async (o: PassOffer) => {
-    if (s.mode === 'live' && !s.me) {
-      notify('Zaloguj się', 'Karnet jest imienny — kupisz go po zalogowaniu, a potem płacisz nim przy rezerwacji.');
-      router.push('/konto');
-      return;
-    }
+    if (needAccount('Karnet jest imienny — kupisz go po zalogowaniu, a potem płacisz nim przy rezerwacji.')) return;
     setBusy(true);
     try {
-      const p = await orderPass(o.id, pay.choice);
+      const p = await once([o.id, pay.choice], (requestId) => orderPass(o.id, pay.choice, requestId));
       if (pay.choice === 'online') { await payNewOrder('pass', p.id, pay); return; }
       setOpen(null);
       const t = p.transfer;
@@ -49,7 +52,8 @@ function PassesBody() {
         : `Zapłać ${money(p.price)} przy najbliższej wizycie w Zapiecku — od razu po opłaceniu karnet będzie gotowy.`);
       router.push({ pathname: '/karnet', params: { id: p.id } });
     } catch (e) {
-      notify('Nie udało się', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
+      loadMyPasses(!!s.me).catch(() => {}); // przerwane połączenie: zamówienie mogło się zapisać, wtedy będzie na liście wyżej
     } finally {
       setBusy(false);
     }
@@ -72,6 +76,7 @@ function PassesBody() {
           </>
         ) : null}
 
+        {failed ? <LoadFailed why={error} again={again} /> : null}
         <Text style={st.section}>Kup karnet</Text>
         {documents.passRules ? (
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: showRules }} onPress={() => setShowRules(!showRules)} style={{ minHeight: 48, justifyContent: 'center' }}>
@@ -105,13 +110,13 @@ function PassesBody() {
             </Card>
           );
         })}
-        {!offers.length ? <Text style={st.muted}>Karnety pojawią się tu wkrótce. Zapytaj o nie na miejscu.</Text> : null}
+        {offers.length || (failed && !shopLoaded) ? null : <Text style={st.muted}>{shopLoaded ? 'Karnety pojawią się tu wkrótce. Zapytaj o nie na miejscu.' : 'Wczytuję…'}</Text>}
 
         <Card>
           <Text style={st.label}>Jak to działa</Text>
           <Text style={st.body}>1. Wybierasz karnet i płacisz {payOnline.length ? `w aplikacji (BLIK, karta, Google Pay)${transfer ? ', przelewem' : ''} albo na miejscu` : `na miejscu${transfer ? ' albo przelewem' : ''}`}.</Text>
           <Text style={st.body}>2. Rezerwujesz masaż albo wydarzenie — włączasz „Zapłać karnetem”.</Text>
-          <Text style={st.body}>3. Odwołasz rezerwację — wejście wraca na karnet.</Text>
+          <Text style={st.body}>3. {returnText(rules, 'wejście wróci na karnet', 'przepada')}</Text>
           <Text style={st.muted}>Na wydarzenie możesz zabrać kogoś bliskiego: 2 osoby = 2 wejścia z karnetu.</Text>
         </Card>
 

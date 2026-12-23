@@ -2,6 +2,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { needAccount } from '@/src/need-account';
 import { loadReviewInfo, submitReview, type ReviewInfo } from '@/src/reviews';
 import { refreshBookings, useSession } from '@/src/session';
 import { C } from '@/src/theme';
@@ -27,7 +28,7 @@ export default function ReviewScreen() {
 
   const send = async () => {
     if (!rating) return notify('Wybierz gwiazdki', 'Dotknij od 1 do 5 gwiazdek.');
-    if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Ocenę może wystawić zalogowany klient.'); return router.push('/konto'); }
+    if (needAccount('Ocenę może wystawić zalogowany klient.')) return;
     setSaving(true);
     try {
       await submitReview(info?.booking ? info.booking.id : null, rating, comment.trim());

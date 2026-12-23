@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Field, Label, Pill, Row, Stepper } from './admin-ui';
 import { formatPrice } from './catalog';
 import { useDays } from './clock';
+import { moneyFromText, numberFromText } from './number-text';
 import type { Inquiry, RentalEdit } from './owner';
 import { loadRentalAdmin, quote, type Quote, type RentalSettings } from './rental';
 import { dayLabel, dayOf, formatTime, isoDate, timeRange } from './slots';
@@ -29,7 +30,7 @@ export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Ter
   return (
     <>
       <Text style={[as.body, { fontWeight: '800' }]}>Wybrany termin: {dayLabel(dayOf(value.day))}, {timeRange(start, end)}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {list.map((iso) => {
           const d = dayOf(iso);
           const on = iso === value.day;
@@ -54,7 +55,6 @@ export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Ter
   );
 }
 
-const num = (t: string) => { const x = t.trim().replace(',', '.'); return x === '' ? null : Number(x); };
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 
 export function RentalEditForm({ q, busy, onSave, onClose }: { q: Inquiry; busy: boolean; onSave: (patch: RentalEdit) => void; onClose: () => void }) {
@@ -70,7 +70,7 @@ export function RentalEditForm({ q, busy, onSave, onClose }: { q: Inquiry; busy:
   const [settings, setSettings] = useState<RentalSettings | null>(null);
   useEffect(() => { if (sauna) loadRentalAdmin().then(setSettings).catch((e) => notify('Nie udało się wczytać cennika', (e as Error).message)); }, [sauna]);
 
-  const nPeople = num(people), nWhisks = num(whisks) ?? 0, nPrice = num(price);
+  const nPeople = numberFromText(people), nWhisks = numberFromText(whisks) ?? 0, nPrice = moneyFromText(price);
   let calc: Quote | null = null;
   let calcError: string | null = null;
   if (sauna && settings) { try { calc = quote(settings, keys, nPeople ?? 0, nWhisks); } catch (e) { calcError = (e as Error).message; } }

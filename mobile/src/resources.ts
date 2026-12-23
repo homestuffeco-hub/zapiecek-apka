@@ -1,7 +1,7 @@
 // Resources managed by the owner (0081): massage rooms, saunas and other places (jacuzzi…) — add, rename, reorder, hide, restore.
 // Demo mode: an in-memory list with the same rules and messages as the database.
 import { reloadAvailability } from './availability';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { demoSaunas, getCatalog, reloadCatalog, roomsOf, setDemoResources } from './catalog';
 import { demoLinkedPackages, demoUnlinkPackages } from './rental';
 
@@ -25,7 +25,7 @@ export const KIND_LABEL: Record<ResourceKind, string> = { massage_room: 'Gabinet
 // A missing field keeps the stored / default value; an empty (null) or fractional one is a mistake.
 const outside = (v: number | null | undefined, min: number, max: number) => v !== undefined && (v === null || !Number.isInteger(v) || v < min || v > max);
 /** Text of a number field → value for resourceProblem: empty = null, "1,5" = 1.5, not a number = NaN (the last two are refused, never rounded). */
-export const numberFromText = (t: string): number | null => (t.trim() === '' ? null : Number(t.trim().replace(',', '.')));
+export { numberFromText } from './number-text';
 /** The first problem in the form, worded exactly as in the database (admin_save_resource), or null. */
 export function resourceProblem(p: Pick<ResourceInput, 'name' | 'capacity' | 'bufferMin'>): string | null {
   const length = [...p.name.trim()].length;
@@ -50,8 +50,8 @@ export function parseResources(r: Raw | null | undefined): ResourcesData {
     items: ((r?.items as Raw[] | null) ?? []).map(parseResource),
   };
 }
-// The change is already saved: a failed refresh (no network) must not look like a failed save.
-const refresh = () => Promise.all([reloadCatalog(true).catch(() => {}), reloadAvailability().catch(() => {})]);
+// The change is already saved: a failed refresh (no network) must not look like a failed save (backend.ts → refreshed).
+const refresh = () => refreshed(reloadCatalog(true), reloadAvailability());
 
 // ---------- demo ----------
 const VENUE = { id: 'venue', name: 'Cały obiekt' };

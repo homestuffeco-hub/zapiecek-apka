@@ -3,12 +3,15 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
+import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
-import { formatPrice, hasRulesFor, isBookable, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
+import { CallUs } from '@/src/call-us';
+import { formatPrice, hasRulesFor, isBookable, isCatalogLoaded, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
 import { closureOn, useClosures } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
-import { cancelText, daysShown, whoFor } from '@/src/massage-rules';
+import { cancelText, daysShown, NOTE_MAX, noteLength, noteProblem, startFrom, whoFor } from '@/src/massage-rules';
+import { needAccount } from '@/src/need-account';
 import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
@@ -16,7 +19,8 @@ import { pickRule, plZl } from '@/src/price-rules';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
-import { refreshBookings, refreshIfStale, useSession } from '@/src/session';
+import { refreshBookings, refreshIfStale, retry, useSession } from '@/src/session';
+import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { languageName, languagesOf, speaks } from '@/src/therapist-extras';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
@@ -35,10 +39,58 @@ function HourChip({ time, price, selected, onPress }: { time: string; price: num
   );
 }
 
+// Visit booked, notes not saved: the card stays on the screen until they are sent (the question about a voucher replaces the alert on Android).
+type Unsent = { bookingId: string; note: string; visit: string };
+function UnsentNote({ x, onSent }: { x: Unsent; onSent: () => void }) {
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    setSending(true);
+    try {
+      await setMyBookingNote(x.bookingId, x.note);
+      notify('Uwagi wysłane', 'Masażysta zobaczy je przy Twojej wizycie.');
+      onSent();
+    } catch (e) {
+      setSending(false);
+      notify('Uwagi nadal nie dotarły', `${(e as Error).message}\n\nWizyta jest zarezerwowana. Spróbuj jeszcze raz albo zadzwoń do nas.`);
+    }
+  };
+  return (
+    <View style={[st.card, { borderColor: C.danger }]}>
+      <Text style={st.h2}>Masażysta nie dostał Twoich uwag</Text>
+      <Text style={st.body}>Wizyta jest zarezerwowana: {x.visit}. Nie dotarły tylko uwagi. Wyślij je ponownie albo zadzwoń do nas.</Text>
+      <CallUs />
+      <Button label={sending ? 'Wysyłam…' : 'Wyślij uwagi ponownie'} onPress={sending ? undefined : send} />
+    </View>
+  );
+}
+
+const header = <Stack.Screen options={{ title: 'Masaż', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
+
 export default function MassageScreen() {
-  const cat = useCatalog();
+  useCatalog(); // isCatalogLoaded changes together with the catalog
+  const { loadedAt } = useAvailability();
+  const s = useSession();
   // wejście na ekran: świeże wolne terminy (dane starsze niż minuta pobieramy ponownie)
   useFocusEffect(useCallback(() => { refreshIfStale(); }, []));
+  // z profilu masażysty: /masaz?t=<masażysta>&s=<masaż>; z linku na Instagramie samo ?t=
+  const link = useLocalSearchParams<{ t?: string; s?: string }>();
+  const [retrying, setRetrying] = useState(false);
+  // formularz powstaje dopiero z gotową ofertą, bo na starcie wybiera osobę i masaż z linku
+  if (isCatalogLoaded() && (s.mode === 'demo' || loadedAt)) return <MassageForm key={`${link.t ?? ''}|${link.s ?? ''}`} link={link} />;
+  const waiting = !s.ready || retrying;
+  return (
+    <View style={st.screen}>
+      {header}
+      <View style={st.content}>
+        <Text style={st.body}>{waiting ? 'Wczytuję…' : `Nie udało się wczytać masaży. ${s.error ?? ''}`.trim()}</Text>
+        {waiting ? null : <Button label="Spróbuj ponownie" onPress={() => { setRetrying(true); retry().finally(() => setRetrying(false)); }} />}
+      </View>
+    </View>
+  );
+}
+
+function MassageForm({ link }: { link: { t?: string; s?: string } }) {
+  const cat = useCatalog();
   const { busy, shifts, rules } = useAvailability();
   const DAYS = useDays(daysShown(rules)); // „Najdalej naprzód” z zasad właściciela
   // zamknięcia i święta (0073): dzień objęty zamknięciem gabinetów albo całego obiektu jest „nieczynny” — bez godzin, z komunikatem
@@ -51,14 +103,12 @@ export default function MassageScreen() {
   const services = cat.services.filter((s) => isBookable(s) && (!s.providerId || staff.some((t) => t.id === s.providerId)));
   const categories = [...cat.categories].sort((a, b) => a.sort - b.sort).filter((c) => services.some((s) => s.categoryId === c.id));
 
-  // z profilu masażysty: /masaz?t=<masażysta>&s=<masaż>
-  const params = useLocalSearchParams<{ t?: string; s?: string }>();
-  const startService = services.find((x) => x.id === params.s) ?? services[0];
+  const start = startFrom(link, services, staff, (t, s) => therapistDoes(t, s.id) && s.variants.some((v) => offersVariant(t, v)));
   const [catId, setCatId] = useState<string>('all');
-  const [serviceId, setServiceId] = useState(startService?.id);
-  const [variantId, setVariantId] = useState<string | undefined>(startService?.variants[0]?.id);
+  const [serviceId, setServiceId] = useState(start.service?.id);
+  const [variantId, setVariantId] = useState<string | undefined>(start.service?.variants[0]?.id);
   // osoba wskazana przez klienta (null = żadna); kto naprawdę masuje, liczy niżej `who`
-  const [picked, setPicked] = useState<string | null>(params.t && staff.some((x) => x.id === params.t) ? params.t : null);
+  const [picked, setPicked] = useState<string | null>(start.person);
   // language filter (0074): null = any; the row shows only when somebody on staff listed languages
   const [lang, setLang] = useState<string | null>(null);
   const langs = languagesOf(staff);
@@ -72,6 +122,9 @@ export default function MassageScreen() {
   const form = useConfig().bookingForm;
   const questions = questionsFor(form, 'masaz');
   const [answers, setAnswers] = useState<Answers>({});
+  const fullNote = noteWithAnswers(note, questions, answers); // dokładnie ten tekst idzie do bazy, więc jego długość liczymy
+  const tooLong = noteProblem(fullNote);
+  const [unsent, setUnsent] = useState<Unsent[]>([]);
   const passes = usePasses();
   const [payPass, setPayPass] = useState(true);
 
@@ -122,7 +175,7 @@ export default function MassageScreen() {
   if (!service || !variant) {
     return (
       <View style={st.screen}>
-        <Stack.Screen options={{ title: 'Masaż', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
+        {header}
         <View style={st.content}><Text style={st.body}>Brak masaży w ofercie. Zajrzyj wkrótce!</Text></View>
       </View>
     );
@@ -144,27 +197,26 @@ export default function MassageScreen() {
     if (form.massageHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
     const missing = missingAnswer(questions, answers);
     if (missing) return notify(missing);
-    if (session.mode === 'live' && !session.me) {
-      notify('Zaloguj się', 'Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.');
-      return router.push('/konto');
-    }
+    if (tooLong) return notify('Uwagi są za długie', tooLong);
+    if (needAccount('Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     try {
       const usePass = payPass && pass ? pass : null;
-      const bookingId = await bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
-        start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null });
-      if (usePass) await loadMyPasses(true).catch(() => {});
-      const fullNote = noteWithAnswers(note, questions, answers);
-      if (fullNote) await setMyBookingNote(bookingId, fullNote).catch(() => {});
+      const bookingId = await sureBooking(() => bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
+        start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null }),
+        (b) => b.kind === 'masaz' && startsAt(b, slot.start) && (!b.therapistId || b.therapistId === slot.therapistId), (b) => b.id);
+      if (usePass) await refreshed(loadMyPasses(true));
+      const noteSaved = !fullNote || await setMyBookingNote(bookingId, fullNote).then(() => true, () => false);
+      if (!noteSaved) setUnsent((cur) => [...cur, { bookingId, note: fullNote, visit: `${dayLabel(day)}, ${slot.time}, ${therapist!.name}` }]);
       await refreshBookings();
       setTime(null);
       setNote('');
       setAnswers({});
-      notify('Zarezerwowano', `${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
-        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}Przypomnienie wyślemy dzień wcześniej.`);
+      notify(noteSaved ? 'Zarezerwowano' : 'Zarezerwowano, ale bez uwag', `${noteSaved ? '' : 'Masażysta nie dostał Twoich uwag. Wyślij je ponownie przyciskiem na dole ekranu albo zadzwoń do nas.\n\n'}${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
+        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date), therapistId: slot.therapistId });
     } catch (e) {
-      notify('Nie udało się zarezerwować', (e as Error).message);
+      notify(failTitle(e), (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -172,10 +224,10 @@ export default function MassageScreen() {
 
   return (
     <View style={st.screen}>
-      <Stack.Screen options={{ title: 'Masaż', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
-      <ScrollView contentContainerStyle={st.content}>
+      {header}
+      <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         <SectionTitle>1. Wybierz masaż</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           <Chip label="Wszystkie" selected={catId === 'all'} onPress={() => setCatId('all')} />
           {categories.map((c) => <Chip key={c.id} label={c.name} selected={catId === c.id} onPress={() => setCatId(c.id)} />)}
         </ScrollView>
@@ -201,7 +253,7 @@ export default function MassageScreen() {
           <>
             {/* nominative names ('polski', 'angielski') read right under this title; 'Mówi po…' would need 'po polsku' and fits no 'Dowolny język' chip */}
             <SectionTitle>Język masażysty</SectionTitle>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               <Chip label="Dowolny język" selected={langOn === null} onPress={() => pickLang(null)} />
               {langs.map((code) => <Chip key={code} label={languageName(code)} selected={langOn === code} onPress={() => pickLang(code)} />)}
             </ScrollView>
@@ -217,7 +269,7 @@ export default function MassageScreen() {
         {person ? <TextLink label={`Poznaj: ${person.name} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: person.id } })} /> : null}
 
         <SectionTitle>3. Dzień</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {DAYS.map((d) => {
             const on = d.key === day.key;
             const closure = closedDay(d);
@@ -276,8 +328,13 @@ export default function MassageScreen() {
               style={{ minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface }} />
           </View>
         ))}
+        {fullNote ? (
+          <Text style={[st.muted, tooLong !== null && { color: C.danger, fontWeight: '700' }]}>
+            {questions.length ? 'Uwagi razem z odpowiedziami' : 'Uwagi'}: {noteLength(fullNote)}/{NOTE_MAX} znaków. {tooLong}
+          </Text>
+        ) : null}
 
-        <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} />
+        <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} start={slot?.start} />
         {passElsewhere ? (
           <TextLink label={`Masz karnet ${atTherapist(passElsewhere)} — wybierz tę osobę, żeby nim zapłacić ›`}
             onPress={() => { setPicked(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
@@ -291,8 +348,9 @@ export default function MassageScreen() {
           </View>
         ) : null}
 
-        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules)}</Text>
-        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || saving ? { opacity: 0.5 } : undefined} />
+        {unsent.map((x) => <UnsentNote key={x.bookingId} x={x} onSent={() => setUnsent((cur) => cur.filter((y) => y.bookingId !== x.bookingId))} />)}
+        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules, slot?.start)}</Text>
+        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || tooLong || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

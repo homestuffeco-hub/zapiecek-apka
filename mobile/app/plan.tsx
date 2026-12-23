@@ -1,12 +1,12 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge } from '@/src/admin-ui';
+import { A, as, Btn, Card, ModeBadge, NoConnection } from '@/src/admin-ui';
 import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
 import { plural } from '@/src/plural';
 import { eveningStatusLabel, hoursText } from '@/src/sauna';
 import { useCatalog } from '@/src/catalog';
-import { useSession } from '@/src/session';
+import { accountMissing, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
 import { notify } from '@/src/ui';
@@ -20,6 +20,7 @@ const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgr
 export default function DayPlanScreen() {
   const s = useSession();
   if (!s.ready) return <View style={[as.screen, as.content]}>{title}<Text style={as.hint}>Wczytuję…</Text></View>;
+  if (!s.isOwner && accountMissing(s)) return <View style={[as.screen, as.content]}>{title}<NoConnection /></View>;
   if (!s.isOwner && !s.me?.therapistId) {
     return (
       <View style={[as.screen, as.content]}>

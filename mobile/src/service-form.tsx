@@ -4,6 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Pill, ToggleRow } from './admin-ui';
 import { BADGES, newId, useCatalog, type Service } from './catalog';
 import { ServiceCard } from './components';
+import { moneyFromText } from './number-text';
 import { PhotoEditor } from './photo-editor';
 import { C } from './theme';
 import { MinutesInput } from './time-input';
@@ -19,14 +20,14 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
   children?: React.ReactNode; // np. zarządzanie kategoriami (tylko właściciel)
 }) {
   const cat = useCatalog();
-  const [priceText, setPriceText] = useState<Record<string, string>>(() => Object.fromEntries(s.variants.map((v) => [v.id, v.price == null ? '' : String(v.price)])));
+  const [priceText, setPriceText] = useState<Record<string, string>>(() => Object.fromEntries(s.variants.map((v) => [v.id, v.price == null ? '' : String(v.price).replace('.', ',')])));
   const setVariant = (vid: string, patch: Partial<Service['variants'][number]>) =>
     set({ variants: s.variants.map((v) => (v.id === vid ? { ...v, ...patch } : v)) });
   return (
     <>
       <View style={{ backgroundColor: C.bg, borderRadius: 16, padding: 12, gap: 6 }}>
         <Text style={{ color: C.muted, fontSize: 12, fontWeight: '700' }}>TAK ZOBACZY KLIENT</Text>
-        <ServiceCard s={s} />
+        <ServiceCard s={{ ...s, variants: s.variants.map((v) => (Number.isNaN(v.price) ? { ...v, price: null } : v)) }} />
       </View>
 
       <Card>
@@ -44,9 +45,9 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
               <TextInput value={priceText[v.id] ?? ''} keyboardType="decimal-pad" placeholder="cena" placeholderTextColor="#A99A8C"
                 accessibilityLabel={`Cena za ${v.minutes} minut`}
                 onChangeText={(t) => {
-                  const clean = t.replace(',', '.').replace(/[^\d.]/g, '');
+                  const clean = t.replace(/[^\d.,\s]/g, '');
                   setPriceText((p) => ({ ...p, [v.id]: clean }));
-                  setVariant(v.id, { price: clean === '' ? null : Number(clean) });
+                  setVariant(v.id, { price: moneyFromText(clean) }); // nieczytelna kwota = NaN: validateService nie pozwoli jej zapisać
                 }}
                 style={[as.input, { flex: 1, minWidth: 0 }]} />
               <Text style={as.body}>zł</Text>

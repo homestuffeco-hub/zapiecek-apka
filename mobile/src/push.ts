@@ -1,6 +1,6 @@
 // Powiadomienia: skrzynka klienta i wysyłka właściciela (baza: migracja 0012). Tryb przykładowy — w pamięci.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import type { PushTopic } from './settings';
 
 export type CampaignTopic = PushTopic | 'info';
@@ -86,6 +86,9 @@ export async function reloadInbox(loggedIn: boolean) {
   setInbox({ items: (r?.items ?? []).map((x) => ({ ...x, id: String(x.id) })), unread: Number(r?.unread ?? 0), loaded: true });
 }
 
+/** Licznik na dzwonku po przeczytaniu albo usunięciu jednej wiadomości (bez id: wszystkich). */
+const unreadWithout = (id?: string) => (id ? Math.max(0, inbox.unread - (inbox.items.some((x) => x.id === id && !x.read) ? 1 : 0)) : 0);
+
 export async function markRead(id?: string) {
   if (getMode() === 'demo') {
     for (const x of demoInbox) if (!id || x.id === id) x.read = true;
@@ -93,7 +96,9 @@ export async function markRead(id?: string) {
     return;
   }
   await call('mark_inbox_read', { p_id: id ? Number(id) : null });
-  await reloadInbox(true);
+  // od razu na ekranie; świeża skrzynka z bazy zaraz potem (backend.ts → refreshed)
+  setInbox({ items: inbox.items.map((x) => (!id || x.id === id ? { ...x, read: true } : x)), unread: unreadWithout(id) });
+  await refreshed(reloadInbox(true));
 }
 
 // Usuwa z mojej skrzynki jedną wiadomość albo (bez id) wszystkie (0050).
@@ -102,8 +107,9 @@ export async function deleteMessage(id?: string) {
     for (let i = demoInbox.length - 1; i >= 0; i--) if (!id || demoInbox[i].id === id) demoInbox.splice(i, 1);
   } else {
     await call('delete_my_message', { p_id: id ? Number(id) : null });
+    setInbox({ items: id ? inbox.items.filter((x) => x.id !== id) : [], unread: unreadWithout(id) });
   }
-  await reloadInbox(true);
+  await refreshed(reloadInbox(true));
 }
 
 // ---------- właściciel ----------

@@ -1,7 +1,8 @@
 // Testy warstwy połączenia (podgląd przez connector): zapis literałów SQL, odczyt wyników, komunikaty błędów.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/backend.test.mjs
 import assert from 'node:assert/strict';
-import { authReturnMessage, authReturnUrl, cleanMessage, oncePerCode, parseSqlRows, readAuthReturn, sqlLiteral } from '../src/backend.ts';
+import * as backend from '../src/backend.ts';
+const { authReturnMessage, authReturnUrl, cleanMessage, oncePerCode, parseSqlRows, readAuthReturn, sqlLiteral } = backend;
 const ok = (n) => console.log('OK', n);
 
 assert.equal(sqlLiteral(null), 'null'); assert.equal(sqlLiteral(undefined), 'null'); ok('1 null');
@@ -47,3 +48,36 @@ assert.equal(authReturnMessage('User denied'), 'Logowanie przerwane.'); ok('25 b
 const stale = `${back}?error=invalid_request&error_description=OAuth+state+has+expired`;
 assert.deepEqual(readAuthReturn(authReturnUrl({ code: 'nowy' }, stale)), { code: 'nowy', error: null });
 assert.equal(authReturnUrl({}, stale), stale); assert.equal(authReturnUrl({}, null), null); ok('26 nowy kod wygrywa ze starym linkiem, od którego ruszyła aplikacja');
+
+// ---------- komunikaty błędów na telefonie klienta ----------
+const NO_NETWORK = 'Brak połączenia z internetem. Spróbuj ponownie.', NEUTRAL = 'Coś poszło nie tak. Spróbuj ponownie.';
+const said = (msg, code) => { const e = backend.apiError(msg, code); assert.ok(e instanceof backend.ApiError); return [e.message, e.code]; };
+for (const m of ['TypeError: fetch failed: java.net.UnknownHostException: Unable to resolve host "x.supabase.co": No address associated with hostname', 'fetch failed', 'TypeError: Network request failed', 'Load failed',
+  'java.io.IOException: unexpected end of stream', 'javax.net.ssl.SSLHandshakeException: connection closed', 'java.net.SocketTimeoutException: timeout', 'The request timed out.', 'AbortError: signal is aborted', 'NetworkError when attempting to fetch resource.', 'AuthRetryableFetchError: Network request failed']) {
+  assert.deepEqual(said(m, ''), [NO_NETWORK, 'network'], m);
+}
+ok('27 każdy rodzaj braku sieci: jeden polski komunikat i kod „network”');
+for (const m of ['JWT expired', 'invalid JWT: unable to parse or verify signature, token is expired']) assert.deepEqual(said(m, 'PGRST303'), [NO_NETWORK, 'network'], m);
+ok('28 wygasłe logowanie, którego telefon nie zdążył odświeżyć');
+for (const [m, c] of [['Ten termin jest już zajęty. Wybierz inny.', 'P0001'], ['To nie jest Twoja wizyta.', '42501'], ['Tylko właściciel może to zmienić', '42501'], ['W tym czasie sauna jest wynajęta.', 'ZR001'], ['Bez polskich liter', 'P0001'], ['Network request failed', 'P0001']]) {
+  assert.deepEqual(said(m, c), [m, c], m);
+}
+ok('29 komunikaty z naszej bazy przechodzą bez zmian, razem z kodem');
+assert.deepEqual(said('permission denied for table bookings', '42501'), ['Brak uprawnień do tej operacji.', '42501']);
+assert.deepEqual(said('new row violates row-level security policy for table "objects"', '42501'), ['Brak uprawnień do tej operacji.', '42501']); ok('30 techniczna odmowa dostępu po polsku');
+for (const [m, c] of [['duplicate key value violates unique constraint "bookings_pkey"', '23505'], ['canceling statement due to statement timeout', '57014'], ['Could not find the function public.app_x in the schema cache', 'PGRST202'],
+  ['<html><head><title>502 Bad Gateway</title></head></html>', ''], ['invalid input syntax for type uuid: "zażółć"', '22P02'], ['', ''], ['unexpected_failure', undefined]]) {
+  assert.deepEqual(said(m, c), [NEUTRAL, c], m);
+}
+ok('31 nieznany błąd techniczny nie trafia na ekran, kod zostaje');
+assert.deepEqual(said('Failed to run sql query: ERROR:  ZR001: W tym czasie sauna jest wynajęta.\nCONTEXT:  PL/pgSQL', 'execute_failed'), ['W tym czasie sauna jest wynajęta.', 'ZR001']);
+assert.equal(cleanMessage('Za dużo kodów na ten numer. Spróbuj za godzinę.'), 'Za dużo kodów na ten numer. Spróbuj za godzinę.'); ok('32 podgląd oddaje kod z bazy; polskie zdanie z wysyłki SMS-a zostaje');
+
+// ---------- link powrotu z logowania: może go otworzyć każda strona ----------
+const FAILED = 'Nie udało się zalogować. Spróbuj ponownie.';
+for (const m of ['Twoje konto zablokowano. Zadzwoń: 700 000 000', 'Your+account+is+locked,+call+700', '<b>Wejdź na zla-strona.example</b>', 'ERROR:  P0001: Wyślij przelew na konto', 'server_error', '']) {
+  assert.equal(authReturnMessage(m), FAILED, m);
+}
+const evil = readAuthReturn(`${back}?error=x&error_description=${encodeURIComponent('Konto zablokowane, zadzwoń 700 000 000')}`).error;
+assert.equal(authReturnMessage(evil), FAILED); ok('33 tekst z linku logowania nigdy nie trafia na ekran');
+assert.equal(authReturnMessage('Error+getting+user+email+from+external+provider'), 'Twoje konto na Facebooku nie ma adresu e-mail. Zaloguj się przez Google albo e-mailem.'); ok('34 znany błąd Facebooka ma swój polski opis');

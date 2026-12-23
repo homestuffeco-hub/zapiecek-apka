@@ -1,12 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, BottomBar, ToggleRow } from '@/src/admin-ui';
+import type { ApiError } from '@/src/backend';
+import { cancelledOutcome, cancelQuestion, movedOutcome, moveQuestion, osob, type EventContact, type EventOutcome } from '@/src/event-people';
 import { eventTypes } from '@/src/event-types';
+import { moneyFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
 import { cleanUnusedPhotos } from '@/src/photos';
 import { GuestsCard } from '@/src/guests';
-import { plural } from '@/src/plural';
 import { eventStatusLabel, getSaunaState, hoursText, isRentalConflict, reloadOwnerEvents, saunaAdmin, useSauna, type EventDraft, type SaunaEvent } from '@/src/sauna';
 import { dayLabel, dayOf, formatTime, isoDate, nextDays, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -44,7 +46,7 @@ function toDraft(f: Form, id: string | null): EventDraft | string {
   if (!f.typeId) return 'Wybierz rodzaj wydarzenia.';
   if (!title) return 'Wpisz nazwę wydarzenia.';
   if (title.length > 80) return 'Nazwa może mieć najwyżej 80 znaków.';
-  const price = f.price.trim() === '' ? null : Number(f.price.replace(',', '.'));
+  const price = moneyFromText(f.price);
   if (price != null && (!Number.isFinite(price) || price < 0)) return 'Wpisz cenę w złotych, np. 120 (puste = do ustalenia, 0 = bezpłatne).';
   const d = dayOf(f.day).date;
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, f.startMin);
@@ -61,6 +63,61 @@ function AdminEventEdit() {
   return <EventForm key={id ?? 'new'} id={id} />;
 }
 
+function CallList({ toCall, note }: { toCall: EventContact[]; note?: string }) {
+  return (
+    <Card>
+      <Text accessibilityRole="header" style={as.h2}>Do obdzwonienia</Text>
+      {note ? <Text style={as.hint}>{note}</Text> : null}
+      {toCall.map((g, i) => (
+        <View key={i} style={{ gap: 6, borderTopWidth: i ? 1 : 0, borderColor: A.line, paddingTop: i ? 10 : 0 }}>
+          <Text style={[as.body, { fontWeight: '700' }]}>{g.name} · {osob(g.seats)}</Text>
+          {g.phone ? <Btn kind="secondary" label={`Zadzwoń: ${g.phone}`} onPress={() => Linking.openURL(`tel:${g.phone!.replace(/\s/g, '')}`)} />
+            : <Text style={as.hint}>Bez numeru telefonu</Text>}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+// Odwołane wydarzenie, którego termin jeszcze nie minął: do kogo zadzwonić, widać tu zawsze, także po zamknięciu aplikacji
+// i po odwołaniu, na które nie doszła odpowiedź. Baza pamięta, kogo odwołano razem z wydarzeniem (0088).
+function CancelledCalls({ id }: { id: string }) {
+  const [toCall, setToCall] = useState<EventContact[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    let gone = false;
+    saunaAdmin.eventContacts(id).then((p) => { if (!gone) { setError(null); setToCall(p?.toCall ?? []); } }, (e) => { if (!gone) setError((e as Error).message); });
+    return () => { gone = true; };
+  }, [id, turn]);
+  if (toCall?.length) return <CallList toCall={toCall} note="Powiadomienie w telefonie do tych osób nie dotrze albo przyjdzie za późno." />;
+  return error ? (
+    <Card>
+      <Text style={[as.body, { color: A.danger }]}>Nie udało się wczytać, do kogo zadzwonić. {error}</Text>
+      <Btn kind="secondary" label="Spróbuj ponownie" onPress={() => setTurn((n) => n + 1)} />
+    </Card>
+  ) : null;
+}
+
+// Zostaje na ekranie, dopóki właściciel nie dotknie „Gotowe”: zdąży zadzwonić do każdego z listy.
+function Outcome({ header, o }: { header: React.ReactNode; o: EventOutcome }) {
+  return (
+    <View style={as.screen}>
+      {header}
+      <ScrollView contentContainerStyle={as.content}>
+        <Card>
+          <Text accessibilityRole="header" style={as.h1}>{o.title}</Text>
+          {o.lines.map((l) => <Text key={l} style={as.body}>{l}</Text>)}
+        </Card>
+        {o.toCall.length ? <CallList toCall={o.toCall} /> : null}
+      </ScrollView>
+      <BottomBar><Btn label="Gotowe" onPress={() => router.back()} style={{ flex: 1 }} /></BottomBar>
+    </View>
+  );
+}
+
+const sameTerm = (a: { start: Date; end: Date }, b: { start: Date; end: Date }) => +a.start === +b.start && +a.end === +b.end;
+
 function EventForm({ id }: { id?: string }) {
   const { ownerEvents, types, sauna } = useSauna();
   const isNew = !id || id === 'new';
@@ -69,6 +126,11 @@ function EventForm({ id }: { id?: string }) {
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [outcome, setOutcome] = useState<EventOutcome | null>(null); // po zmianie terminu i odwołaniu: kto dostał wiadomość, do kogo zadzwonić
+  const [removing, setRemoving] = useState(false);
+  const removeLock = useRef(false); // dwa szybkie dotknięcia: drugie przychodzi, zanim przycisk zgaśnie
+  const [unsure, setUnsure] = useState<'Odwołaj' | 'Usuń' | null>(null); // sieć padła w trakcie odwołania: nie wiemy, czy baza zapisała
+  const lost = useRef<{ draft: EventDraft; then: EventOutcome | null } | null>(null); // zapis, na który nie doszła odpowiedź
   const [defaults, setDefaults] = useState<Record<string, TypeDefaults>>({});
   useEffect(() => {
     if (!isNew) return;
@@ -90,6 +152,7 @@ function EventForm({ id }: { id?: string }) {
 
   const title = isNew ? 'Nowe wydarzenie' : 'Wydarzenie';
   const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (outcome) return <Outcome header={header} o={outcome} />;
   if (!form) {
     return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{isNew && !types.length ? 'Wczytuję rodzaje wydarzeń…' : 'Wczytuję…'}</Text></View>;
   }
@@ -113,14 +176,41 @@ function EventForm({ id }: { id?: string }) {
   // sauna wynajęta w tych godzinach: o wydarzeniu decyduje właściciel (0056)
   const askOverRental = (e: unknown, yes: () => void) => confirmAsk('Sauna jest wtedy wynajęta',
     `${(e as Error).message}\n\nDodać wydarzenie mimo to? Klienci będą mogli kupić bilety, a wynajem zostanie. Osobie, która wynajęła saunę, powiedz o tym sam.`, 'Dodaj mimo to', yes);
-  const save = async (allowRental = false) => {
+  const save = async () => {
+    if (!isNew && !existing) return notify('Nie ma już tego wydarzenia', 'Wróć do listy wydarzeń.');
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (typeof draft === 'string') return notify('Popraw, zanim zapiszesz', draft);
     if (!existing && +draft.start <= Date.now()) return notify('Popraw, zanim zapiszesz', 'Wydarzenie musi być w przyszłości.');
+    let now = existing; // wydarzenie, które jest w bazie
+    const before = lost.current;
+    if (before) { // poprzedni zapis mógł dojść: nowe wydarzenie nie może powstać drugi raz, a lista do obdzwonienia nie może zginąć
+      setSaving(true);
+      try { await reloadOwnerEvents(); } catch (e) { return notify('Nie udało się zapisać', (e as Error).message); } finally { setSaving(false); }
+      now = getSaunaState().ownerEvents.find((e) => (existing ? e.id === existing.id : e.title === before.draft.title && sameTerm(e, before.draft))) ?? null;
+      if (existing && !now) return notify('Nie ma już tego wydarzenia', 'Wróć do listy wydarzeń.');
+    }
+    if (!now || sameTerm(now, draft)) return store({ ...draft, id: now?.id ?? null }, before && sameTerm(before.draft, draft) ? before.then : null);
+    // nowy termin: najpierw kto jest zapisany, potem pytanie, dopiero potem zapis (0088)
+    setSaving(true);
+    try {
+      const people = await saunaAdmin.eventContacts(now.id);
+      const move = { taken: now.taken, start: draft.start, sameDay: isoDate(now.start) === isoDate(draft.start) };
+      const ask = moveQuestion(people, move), then = movedOutcome(people, move), next = { ...draft, id: now.id };
+      if (ask) confirmAsk('Zmienić termin?', ask, 'Zmień termin', () => store(next, then));
+      else await store(next);
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const store = async (draft: EventDraft, then: EventOutcome | null = null, allowRental = false) => {
     setSaving(true);
     try {
       await saunaAdmin.saveEvent(draft, allowRental); // razem ze zdjęciami (0049)
+      lost.current = null;
       cleanUnusedPhotos();
+      if (then) { setOutcome(then); return; }
       if (existing) { router.back(); return; }
       const when = `${dayLabel(dayOf(isoDate(draft.start)))} o ${formatTime(draft.start)}`;
       confirmAsk('Powiadomić klientów?', 'Przygotuję wiadomość o nowym wydarzeniu do osób, które chcą wiedzieć o wydarzeniach. Przed wysłaniem zobaczysz ją i poprawisz.',
@@ -129,8 +219,11 @@ function EventForm({ id }: { id?: string }) {
           body: `${when}. ${draft.hideSeats ? 'Liczba miejsc jest ograniczona' : `Miejsc jest ${draft.capacity}`} — zarezerwuj bilet w aplikacji, zanim znikną. Do zobaczenia!` } }),
         () => router.back());
     } catch (e) {
-      if (isRentalConflict(e)) askOverRental(e, () => save(true));
-      else notify('Nie udało się zapisać', (e as Error).message);
+      if (isRentalConflict(e)) askOverRental(e, () => store(draft, then, true));
+      else if ((e as ApiError).code === 'network') {
+        lost.current = { draft, then };
+        notify('Brak połączenia', 'Nie wiemy, czy wydarzenie się zapisało. Dotknij „Zapisz” jeszcze raz. Sprawdzimy to i nic nie zapisze się podwójnie.');
+      } else notify('Nie udało się zapisać', (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -146,22 +239,43 @@ function EventForm({ id }: { id?: string }) {
       else notify('Nie udało się powielić', (e as Error).message);
     }
   };
-  const remove = () => {
-    if (!existing) return;
-    const sold = existing.taken > 0;
-    confirmAsk(sold ? 'Odwołać wydarzenie?' : 'Usunąć wydarzenie?',
-      sold ? `Na „${existing.title}” są już zapisani goście (${existing.taken} os.). Ich rezerwacje zostaną anulowane — daj im znać.` : `„${existing.title}” zniknie z aplikacji.`,
-      sold ? 'Odwołaj' : 'Usuń', async () => {
-        try {
-          const r = await saunaAdmin.removeEvent(existing.id);
-          cleanUnusedPhotos();
-          notify(r.deleted ? 'Usunięto' : 'Odwołano', r.deleted ? undefined
-            : `Anulowano ${r.cancelledBookings} ${plural(r.cancelledBookings, 'rezerwację', 'rezerwacje', 'rezerwacji')}. Klienci widzą, że wydarzenie zostało odwołane.`);
-          router.back();
-        } catch (e) {
-          notify('Nie udało się', (e as Error).message);
-        }
-      });
+  const unlockRemove = () => { removeLock.current = false; setRemoving(false); };
+  const removed = () => { notify('Usunięto'); router.back(); };
+  const gone = (eventId: string) => reloadOwnerEvents().then(() => !getSaunaState().ownerEvents.some((x) => x.id === eventId), () => false);
+  const removeNow = async (eventId: string, label: 'Odwołaj' | 'Usuń') => {
+    try {
+      const r = await saunaAdmin.removeEvent(eventId);
+      cleanUnusedPhotos();
+      if (!r.deleted) return setOutcome(cancelledOutcome(r));
+      removed();
+    } catch (e) {
+      if ((e as ApiError).code === 'network') {
+        setUnsure(label);
+        return notify('Brak połączenia', label === 'Usuń' ? 'Nie wiemy, czy wydarzenie zostało usunięte. Dotknij „Usuń” jeszcze raz.'
+          : 'Nie wiemy, czy wydarzenie zostało odwołane. Dotknij „Odwołaj” jeszcze raz, zobaczysz też, do kogo zadzwonić.');
+      }
+      // ponowienie po usunięciu, o którym nie doszła odpowiedź: wydarzenia już nie ma
+      if (unsure && await gone(eventId)) return removed();
+      notify('Nie udało się', (e as Error).message);
+    } finally {
+      unlockRemove();
+    }
+  };
+  const remove = async () => {
+    if (!existing || removeLock.current) return;
+    removeLock.current = true; setRemoving(true);
+    const { id: eventId, title, taken } = existing;
+    if (unsure === 'Odwołaj') return removeNow(eventId, unsure); // zgoda już była; baza odda tę samą listę osób i nikogo nie powiadomi drugi raz
+    let people;
+    try { people = await saunaAdmin.eventContacts(eventId); } catch (e) {
+      const done = !!unsure && (e as ApiError).code !== 'network' && await gone(eventId);
+      unlockRemove();
+      return done ? removed() : notify('Nie udało się', (e as Error).message);
+    }
+    const sold = taken > 0 || !!people?.guests, label = sold ? 'Odwołaj' : 'Usuń';
+    if (unsure && !sold) return removeNow(eventId, label); // zgoda na usunięcie była, ale tylko dopóki nikt się nie zapisał
+    confirmAsk(sold ? 'Odwołać wydarzenie?' : 'Usunąć wydarzenie?', sold ? cancelQuestion(title, people, taken) : `„${title}” zniknie z aplikacji.`,
+      label, () => removeNow(eventId, label), unlockRemove);
   };
 
   return (
@@ -193,7 +307,7 @@ function EventForm({ id }: { id?: string }) {
 
         <Card>
           <Label hint={startDate && endDate ? `${dayLabel(dayOf(form.day))} · ${timeRange(startDate, endDate)}${nextDay ? ' (koniec następnego dnia)' : ''}` : undefined}>Termin</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6 }}>
             {days.map((iso) => {
               const d = dayOf(iso);
               const on = iso === form.day;
@@ -238,8 +352,9 @@ function EventForm({ id }: { id?: string }) {
           </View>
         </Card>
 
+        {existing?.status === 'cancelled' && +existing.start > Date.now() ? <CancelledCalls id={existing.id} /> : null}
         {existing ? (
-          <GuestsCard sessionId={existing.id} day={null} left={existing.left} label={existing.title} start={existing.start}
+          <GuestsCard sessionId={existing.id} day={null} left={existing.left} label={existing.title} start={existing.start} end={existing.end}
             canAdd={existing.status !== 'cancelled' && existing.status !== 'past' && existing.status !== 'private'}
             version={`${existing.taken}-${existing.waiting}`} />
         ) : null}
@@ -247,13 +362,13 @@ function EventForm({ id }: { id?: string }) {
         {existing ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Btn label="Powiel za tydzień" kind="secondary" onPress={() => duplicate()} style={{ flex: 1 }} />
-            {editable ? <Btn label={existing.taken ? 'Odwołaj' : 'Usuń'} kind="danger" onPress={remove} style={{ flex: 1 }} /> : null}
+            {editable || unsure ? <Btn label={existing.taken ? 'Odwołaj' : unsure ?? 'Usuń'} kind="danger" onPress={remove} disabled={removing} style={{ flex: 1 }} /> : null}
           </View>
         ) : null}
       </ScrollView>
       <BottomBar>
         <Btn label="Anuluj" kind="secondary" onPress={() => router.back()} style={{ flex: 1 }} />
-        <Btn label={saving ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz'} onPress={() => save()} disabled={saving || uploading} style={{ flex: 2 }} />
+        <Btn label={saving ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz'} onPress={() => save()} disabled={saving || uploading || removing} style={{ flex: 2 }} />
       </BottomBar>
     </View>
   );

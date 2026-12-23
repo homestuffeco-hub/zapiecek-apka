@@ -23,11 +23,13 @@ export type BookingStatus = 'pending' | 'confirmed' | 'cancelled' | 'no_show' | 
 export type ClientBooking = {
   id: string; kind: string; // 'masaz' | 'sauna' | 'wydarzenie' | 'inne' (booking_kind in the database)
   title: string; start: string | null; status: BookingStatus; settled: boolean; price: number | null;
+  lateCancel: boolean; // 0088: odwołana później, niż pozwalają zasady; starsza baza nie wie = false
 };
 export type ClientFlags = {
   clientId: string; note: string; labels: string[]; blocked: boolean;
   blockReason: string; // private, never shown to the client
   blockedAt: string | null; blockedAuto: boolean; noShows: number; noShowResetAt: string | null;
+  lateCancels: number; // 0088: ile razy w ostatniej chwili (pakiet = raz); sama nie blokuje klienta
   bookings: ClientBooking[]; settings: ClientSettings;
 };
 /** A missing key means "no change". */
@@ -72,6 +74,9 @@ export function filterClientsLocal<T extends Pick<ClientRow, 'name' | 'phone' | 
 
 /** "1 nieobecność", "2 nieobecności", "5 nieobecności". */
 export const noShowLine = (n: number) => `${n} ${plural(n, 'nieobecność', 'nieobecności', 'nieobecności')}`;
+
+/** „1 odwołanie w ostatniej chwili”, „2 odwołania…”, „5 odwołań…”. */
+export const lateCancelLine = (n: number) => `${n} ${plural(n, 'odwołanie', 'odwołania', 'odwołań')} w ostatniej chwili`;
 
 /** ISO day or timestamp → "10.12.2026"; empty or unreadable → null. (Same as in clients.ts, which pulls in react-native.) */
 export function plDate(iso: string | null | undefined): string | null {

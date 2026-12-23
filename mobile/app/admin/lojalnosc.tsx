@@ -29,14 +29,21 @@ function RevenueCard() {
   const [range, setRange] = useState<Range>('today');
   const [rev, setRev] = useState<Revenue | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { const [f, t] = rangeDates(range); loadRevenue(f, t).then((r) => { setRev(r); setError(null); }).catch((e) => setError((e as Error).message)); }, [range]);
+  // liczy się tylko najnowszy odczyt: spóźniona kwota za dziś nie stanie pod „Ten miesiąc”
+  const request = useRef(0);
+  const load = useCallback(() => {
+    const [f, t] = rangeDates(range), mine = ++request.current;
+    loadRevenue(f, t).then((r) => { if (mine === request.current) { setRev(r); setError(null); } })
+      .catch((e) => { if (mine === request.current) setError((e as Error).message); });
+  }, [range]);
+  const pick = (r: Range) => { if (r !== range) { setRange(r); setRev(null); setError(null); } };
   useEffect(() => { load(); }, [load]);
   const seen = useRef(false);
   useFocusEffect(useCallback(() => { if (seen.current) load(); seen.current = true; }, [load]));
   return (
     <Card>
       <Text style={as.h2}>Utarg</Text>
-      <View style={as.wrap}>{(Object.keys(RANGE_LABEL) as Range[]).map((r) => <Pill key={r} label={RANGE_LABEL[r]} selected={range === r} onPress={() => setRange(r)} />)}</View>
+      <View style={as.wrap}>{(Object.keys(RANGE_LABEL) as Range[]).map((r) => <Pill key={r} label={RANGE_LABEL[r]} selected={range === r} onPress={() => pick(r)} />)}</View>
       {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
       {rev ? (
         <>
@@ -103,7 +110,7 @@ function Settings({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () 
       <ToggleRow label="Program włączony" hint="Wyłączony: nikt nie zbiera ani nie wydaje dukatów (zebrane zostają)." value={f.enabled} onChange={(v) => up({ enabled: v })} />
 
       <Text style={[as.label, { marginTop: 4 }]}>Dukaty</Text>
-      <NumberField label="Dukatów za 1 zł" hint="Ile dukatów za każdą zapłaconą złotówkę (dowolna liczba, np. 1 albo 0,5)" value={f.earnPerZloty} onChange={(v) => up({ earnPerZloty: v })} />
+      <NumberField label="Dukatów za 1 zł" fraction hint="Ile dukatów za każdą zapłaconą złotówkę (dowolna liczba, np. 1 albo 0,5)" value={f.earnPerZloty} onChange={(v) => up({ earnPerZloty: v })} />
       <NumberField label="100 dukatów =" suffix="zł" value={f.valuePer100} onChange={(v) => up({ valuePer100: v })}
         hint={`1 dukat = ${zl(f.valuePer100 / 100)}. Za każdą złotówkę klient dostaje z powrotem ${Math.round(f.earnPerZloty * f.valuePer100 * 10) / 10}% jej wartości. Żeby 1 dukat = 1 zł, wpisz 100.`} />
       <NumberField label="Wymiana od" suffix="dukatów" integer value={f.minRedeem} onChange={(v) => up({ minRedeem: v })} hint="Mniejszej liczby nie da się wydać naraz" />
@@ -116,7 +123,7 @@ function Settings({ initial, onSaved }: { initial: LoyaltySettings; onSaved: () 
       {f.stampsEnabled ? (
         <>
           <NumberField label="Wizyt na karcie" integer value={f.stampsVisits} onChange={(v) => up({ stampsVisits: v })}
-            hint={`${f.stampsVisits - 1} opłaconych wizyt, ${f.stampsVisits}. gratis (kampania może to zmienić na sezon)`} />
+            hint="Tyle opłaconych wizyt daje bon nagrodę, np. 7 opłaconych i 8. gratis (kampania może to zmienić na sezon)" />
           <Text style={as.label}>Co się liczy</Text>
           <View style={as.wrap}>{(Object.keys(KIND_LABEL) as VisitKind[]).map((k) => <Pill key={k} label={KIND_LABEL[k]} selected={f.stampKinds.includes(k)} onPress={() => toggleKind(k)} />)}</View>
           <Field label="Nazwa nagrody" value={f.rewardTitle} onChangeText={(t) => up({ rewardTitle: t })} max={60} />

@@ -1,6 +1,6 @@
 // Zajętość gabinetów i masażystów + dyżury (grafik) — z bazy (app_availability) albo przykładowe.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, myTherapistId, refreshed } from './backend';
 import { demoSpendPass } from './passes';
 import { busy as demoBusy } from './mock';
 import { breakFor, DAYS_FETCHED, DEMO_RULES, OLD_RULES, readRules, type MassageRules, type TherapistRule } from './massage-rules';
@@ -14,6 +14,7 @@ const listeners = new Set<() => void>();
 const set = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useAvailability = () => useSyncExternalStore(subscribe, () => state, () => state);
+export const getAvailability = () => state;
 shiftStore.subscribe(() => { if (getMode() === 'demo') set({ ...state, shifts: shiftStore.get() }); });
 
 type Row = { roomId: string | null; therapistId: string | null; start: string; end: string; id?: string; breakMin?: number };
@@ -48,8 +49,9 @@ export async function reloadAvailability() {
 export async function addShift(therapistId: string, start: Date, end: Date): Promise<string | null> {
   if (getMode() === 'demo') return shiftStore.add({ therapistId, start, end });
   try {
-    await call('shift_add', { p_therapist: therapistId, p_start: start.toISOString(), p_end: end.toISOString() });
-    await reloadAvailability();
+    const id = await call<string>('shift_add', { p_therapist: therapistId, p_start: start.toISOString(), p_end: end.toISOString() });
+    set({ ...state, shifts: [...state.shifts, { id, therapistId, start, end }] });
+    await refreshed(reloadAvailability());
     return null;
   } catch (e) {
     return (e as Error).message;
@@ -67,7 +69,8 @@ export async function removeShift(id: string): Promise<string | null> {
   }
   try {
     await call('shift_remove', { p_id: id });
-    await reloadAvailability();
+    set({ ...state, shifts: state.shifts.filter((x) => x.id !== id) });
+    await refreshed(reloadAvailability());
     return null;
   } catch (e) {
     return (e as Error).message;
@@ -78,8 +81,23 @@ export async function removeShift(id: string): Promise<string | null> {
 export type RulesPatch = Partial<Pick<MassageRules, 'breakMin' | 'stepMin' | 'leadMin' | 'cancelHours' | 'maxAheadDays' | 'maxOpen' | 'eventMaxSeats' | 'anyPerson' | 'cancelEnforce'>>
   & { rooms?: { id: string; bufferMin: number }[] };
 const noDemo = () => { if (getMode() === 'demo') throw new ApiError('W trybie przykładowym nie da się zmieniać przerw.'); };
-export async function saveMassageRules(p: RulesPatch) { noDemo(); await call('admin_save_massage_rules', { p }); await reloadAvailability(); }
-export async function saveBreak(p: { id?: string; variantId: string | null; minutes: number | null }) { noDemo(); await call('therapist_save_break', { p }); await reloadAvailability(); }
+export async function saveMassageRules(p: RulesPatch) {
+  noDemo();
+  await call('admin_save_massage_rules', { p });
+  const { rooms, ...rules } = p; // bufory gabinetów są w katalogu
+  set({ ...state, rules: { ...state.rules, ...rules } });
+  await refreshed(reloadAvailability());
+}
+export async function saveBreak(p: { id?: string; variantId: string | null; minutes: number | null }) {
+  noDemo();
+  await call('therapist_save_break', { p });
+  const therapistId = p.id ?? myTherapistId();
+  if (therapistId) {
+    const others = state.rules.breaks.filter((b) => b.therapistId !== therapistId || b.variantId !== p.variantId);
+    set({ ...state, rules: { ...state.rules, breaks: p.minutes == null ? others : [...others, { therapistId, variantId: p.variantId, minutes: p.minutes }] } });
+  }
+  await refreshed(reloadAvailability());
+}
 
 // ===== Własne zasady i wolne masażysty (0072): masażysta u siebie, właściciel z `id`.
 const demoTarget = (id?: string) => id ?? 'demo';
@@ -95,7 +113,9 @@ export async function loadTimeOffs(id?: string): Promise<{ rules: TherapistRule;
 export async function saveTherapistRules(p: { id?: string; leadMin: number | null; maxPerDay: number | null }): Promise<void> {
   if (getMode() === 'demo') { demoTherapistRules[demoTarget(p.id)] = { leadMin: p.leadMin, maxPerDay: p.maxPerDay }; set({ ...state, rules: demoRules() }); return; }
   await call('therapist_save_rules', { p });
-  await reloadAvailability();
+  const tid = p.id ?? myTherapistId();
+  if (tid) set({ ...state, rules: { ...state.rules, therapists: { ...state.rules.therapists, [tid]: { leadMin: p.leadMin, maxPerDay: p.maxPerDay } } } });
+  await refreshed(reloadAvailability());
 }
 export async function addTimeOff(p: { id?: string; start: Date; end: Date; reason: string }): Promise<void> {
   if (getMode() === 'demo') {
@@ -107,12 +127,13 @@ export async function addTimeOff(p: { id?: string; start: Date; end: Date; reaso
     return;
   }
   await call('therapist_time_off_add', { p: { ...(p.id ? { id: p.id } : {}), start: p.start.toISOString(), end: p.end.toISOString(), reason: p.reason } });
-  await reloadAvailability();
+  set({ ...state, busy: [...state.busy, { roomId: null, therapistId: p.id ?? myTherapistId(), start: p.start, end: p.end }] });
+  await refreshed(reloadAvailability());
 }
 export async function removeTimeOff(p: { id?: string; timeOffId: string }): Promise<void> {
   if (getMode() === 'demo') { demoTimeOffs = demoTimeOffs.filter((t) => t.id !== p.timeOffId); set({ ...state, busy: demoAll() }); return; }
   await call('therapist_time_off_remove', { p });
-  await reloadAvailability();
+  await refreshed(reloadAvailability()); // bez świeżych danych godziny zostają zajęte: klient nie zarezerwuje niczego na zapas
 }
 /** Osoba dla freeSlots razem z przerwą po wybranym zabiegu. */
 export const withBreak = <T extends { id: string }>(t: T, rules: MassageRules, variantId?: string | null) => ({ ...t, breakMin: breakFor(rules, t.id, variantId) });
@@ -131,11 +152,12 @@ export async function bookMassage(b: { serviceId: string; variantId: string; roo
     p_service: b.serviceId, p_resource: b.roomId, p_provider: b.therapistId, p_start: b.start.toISOString(), p_variant: b.variantId,
     ...(b.passId ? { p_pass: b.passId } : {}),
   });
-  await reloadAvailability();
+  set({ ...state, busy: [...state.busy, { roomId: b.roomId, therapistId: b.therapistId, start: b.start, end: new Date(b.start.getTime() + b.durationMin * 60_000), breakMin: breakFor(state.rules, b.therapistId, b.variantId) }] });
+  await refreshed(reloadAvailability());
   return id;
 }
 
 export async function cancelBooking(id: string) {
   await call('cancel_booking', { p_booking: id });
-  await reloadAvailability();
+  await refreshed(reloadAvailability()); // bez świeżych danych termin wygląda jeszcze na zajęty; resztę pilnuje baza
 }

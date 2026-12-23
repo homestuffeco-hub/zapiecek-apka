@@ -1,13 +1,13 @@
 // „Moje wolne i limity” (0072, edycja na maxa M1): masażysta wpisuje urlop i dni wolne (klienci nie zarezerwują go wtedy),
 // własne wyprzedzenie rezerwacji i najwyżej ile wizyt dziennie. Właściciel to samo dla każdej osoby (?id= albo wybór na górze).
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill } from '@/src/admin-ui';
 import { addTimeOff, loadTimeOffs, removeTimeOff, saveTherapistRules, useAvailability, type TimeOff } from '@/src/availability';
 import { useCatalog } from '@/src/catalog';
 import type { TherapistRule } from '@/src/massage-rules';
-import { retry, useSession } from '@/src/session';
+import { accountMissing, retry, useSession } from '@/src/session';
 import { fmtMinutes } from '@/src/time-input';
 import { describeTimeOff, timeOffRange } from '@/src/time-off';
 import { confirmAsk, notify } from '@/src/ui';
@@ -15,7 +15,7 @@ import { confirmAsk, notify } from '@/src/ui';
 export default function TimeOffScreen() {
   const s = useSession();
   const header = <Stack.Screen options={{ title: s.isOwner ? 'Wolne i limity' : 'Moje wolne i limity', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  const problem = !s.ready ? 'Wczytuję…' : !s.isOwner && !s.me?.therapistId ? 'Wolne i limity ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !s.me?.therapistId ? 'Wolne i limity ustawiają masażyści i właściciel. Zaloguj się swoim kontem.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text>{s.ready && s.error ? <Btn label="Spróbuj ponownie" onPress={() => { retry(); }} /> : null}</Card></View>;
   return <View style={as.screen}>{header}<TimeOffs owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
 }
@@ -38,12 +38,20 @@ function TimeOffs({ owner, myId }: { owner: boolean; myId: string | null }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<'rules' | 'add' | 'remove' | null>(null);
 
+  // liczy się tylko najnowszy odczyt: spóźniona odpowiedź nie wpisze zasad jednej osoby drugiej
+  const request = useRef(0);
   const load = useCallback(() => {
     if (!pickedId) return;
+    const mine = ++request.current;
     setError(null);
-    loadTimeOffs(target).then((d) => { setData(d); setLead(null); setPerDay(null); }).catch((e) => setError((e as Error).message));
+    loadTimeOffs(target).then((d) => { if (mine === request.current) { setData(d); setLead(null); setPerDay(null); } })
+      .catch((e) => { if (mine === request.current) setError((e as Error).message); });
   }, [pickedId, target]);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); return () => { request.current++; }; }, [load]));
+  const pick = (next: string) => {
+    if (busy || next === pickedId) return;
+    setPickedId(next); setData(null); setError(null); setLead(null); setPerDay(null); setFrom(''); setTo(''); setReason('');
+  };
 
   const leadText = lead ?? (data?.rules.leadMin == null ? '' : String(data.rules.leadMin));
   const perDayText = perDay ?? (data?.rules.maxPerDay == null ? '' : String(data.rules.maxPerDay));
@@ -93,7 +101,7 @@ function TimeOffs({ owner, myId }: { owner: boolean; myId: string | null }) {
     <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
       <ModeBadge />
       <Text style={as.h1}>{owner ? 'Wolne i limity' : 'Moje wolne i limity'}</Text>
-      {owner ? <View style={as.wrap}>{staff.map((x) => <Pill key={x.id} label={x.name} selected={x.id === pickedId} onPress={() => { setPickedId(x.id); setData(null); }} />)}</View> : null}
+      {owner ? <View style={as.wrap}>{staff.map((x) => <Pill key={x.id} label={x.name} selected={x.id === pickedId} onPress={() => pick(x.id)} />)}</View> : null}
       {!t ? <Card><Text style={as.body}>{owner ? 'Wybierz osobę.' : 'To konto nie jest kontem masażysty.'}</Text></Card> : null}
       {t && !canEdit ? <Card><Text style={as.body}>Samodzielna zmiana oferty jest teraz wyłączona. Napisz do właściciela Zapiecka.</Text></Card> : null}
       {t && error ? <Card><Text style={[as.body, { color: A.danger }]}>{error}</Text><Btn label="Spróbuj ponownie" kind="secondary" onPress={load} /></Card> : null}

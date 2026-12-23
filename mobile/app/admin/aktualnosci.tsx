@@ -17,8 +17,6 @@ function AdminPosts() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { reloadAdminPosts().catch((e) => setError((e as Error).message)); }, []);
   const open = (id: string) => router.push({ pathname: '/admin/wpis', params: { id } });
-  const toggle = (p: Post, on: boolean) => act(contentAdmin.savePost({ id: p.id, kind: p.kind, title: p.title, body: p.body,
-    ctaTarget: p.ctaTarget, published: on, showUntil: p.state === 'expired' ? null : p.showUntil }));
 
   return (
     <View style={as.screen}>
@@ -38,7 +36,7 @@ function AdminPosts() {
                 <Text style={[as.body, { fontWeight: '700' }]}>{p.title}</Text>
                 <Text style={[as.hint, { color }]}>{label}{p.state === 'live' && p.showUntil ? ` · do ${dayLabel(dayOf(p.showUntil))}` : ''}</Text>
               </Pressable>
-              <AdminSwitch value={p.state === 'live'} label={`${p.title} na ekranie Start`} onChange={(v) => toggle(p, v)} />
+              <AdminSwitch value={p.state === 'live'} label={`${p.title} na ekranie Start`} onChange={(v) => act(contentAdmin.editPost(p.id, { published: v }))} />
             </Card>
           );
         })}

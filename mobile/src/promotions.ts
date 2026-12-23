@@ -1,7 +1,7 @@
 // Promocje budowane przez właściciela (0044): masaż i/lub wieczór w saunie w jednej cenie, daty, limit, dukaty.
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
 import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import type { Raw, SaunaEvent } from './sauna';
 import { isoDate } from './slots';
@@ -100,15 +100,19 @@ const set = (next: State) => { state = next; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const usePromotions = () => useSyncExternalStore(subscribe, () => state, () => state);
 
-export async function reloadPromotions() {
+async function fetchPromotions() {
   if (getMode() === 'demo') { set({ list: [], loaded: true }); return; }
-  try {
-    const r = await call<Raw[]>('app_promotions');
-    set({ list: (r ?? []).map(parsePromotion), loaded: true });
-  } catch {
-    set({ ...state, loaded: true });
-  }
+  const r = await call<Raw[]>('app_promotions');
+  set({ list: (r ?? []).map(parsePromotion), loaded: true });
 }
+/** Zwykłe wczytanie (start aplikacji, wejście na Start): promocje są dodatkiem, więc przy błędzie zostaje poprzednia lista.
+ *  `loaded` zostaje wtedy bez zmian: ekran promocji nie może mówić „nie jest już dostępna”, gdy baza nie odpowiedziała. */
+export async function reloadPromotions() {
+  try { await fetchPromotions(); } catch { /* stara lista */ }
+}
+// Po zapisie (backend.ts → refreshed). Na liście klienta są tylko promocje aktywne, więc ukryta albo usunięta znika z niej na pewno.
+// Czy zapisana na nowo jest aktywna (daty, limit, masaż w ofercie), rozstrzyga baza: wtedy zostaje tylko znak, że dane są nieświeże.
+const drop = (id: string) => set({ ...state, list: state.list.filter((p) => p.id !== id) });
 
 export async function bookPromotion(b: { promoId: string; roomId?: string | null; therapistId?: string | null; start?: Date | null; eveningDate?: string | null; forName?: string;
   eventId?: string | null; option?: number | null; price?: number }) {
@@ -119,7 +123,10 @@ export async function bookPromotion(b: { promoId: string; roomId?: string | null
     p_promo: b.promoId, p_resource: b.roomId ?? null, p_provider: b.therapistId ?? null, p_start: b.start ? b.start.toISOString() : null,
     p_evening: b.eveningDate ?? null, p_for_name: b.forName ?? null, p_event: b.eventId ?? null, p_option: b.option ?? null, p_price: b.price ?? null,
   });
-  await reloadPromotions();
+  // jedno miejsce z limitu mniej; ostatnie zajęte = promocja znika
+  set({ ...state, list: state.list.map((p) => (p.id === b.promoId ? { ...p, used: p.used + 1, left: p.left == null ? null : p.left - 1 } : p))
+    .filter((p) => p.left == null || p.left > 0) });
+  await refreshed(fetchPromotions());
   return r;
 }
 
@@ -139,12 +146,25 @@ export const promoAdmin = {
       maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
     } });
     cleanUnusedPhotos();
-    await reloadPromotions();
+    if (!d.visible) drop(id);
+    await refreshed(fetchPromotions());
     return id;
   },
-  async setVisible(id: string, visible: boolean) { noDemo(); await call('admin_set_promotion_visible', { p_id: id, p_visible: visible }); await reloadPromotions(); },
+  async setVisible(id: string, visible: boolean) {
+    noDemo();
+    await call('admin_set_promotion_visible', { p_id: id, p_visible: visible });
+    if (!visible) drop(id);
+    await refreshed(fetchPromotions());
+  },
   async duplicate(id: string): Promise<string> { noDemo(); return call<string>('admin_duplicate_promotion', { p_id: id }); },
-  async remove(id: string): Promise<'deleted' | 'archived'> { noDemo(); const r = await call<'deleted' | 'archived'>('admin_delete_promotion', { p_id: id }); await reloadPromotions(); cleanUnusedPhotos(); return r; },
+  async remove(id: string): Promise<'deleted' | 'archived'> {
+    noDemo();
+    const r = await call<'deleted' | 'archived'>('admin_delete_promotion', { p_id: id });
+    drop(id);
+    await refreshed(fetchPromotions());
+    cleanUnusedPhotos();
+    return r;
+  },
 };
 
 // ---------- masażysta: promocje na własne masaże (0061) ----------
@@ -155,14 +175,16 @@ export const myPromotions = {
     const id = await call<string>('therapist_save_promotion', { p: { promotion: { id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, price: d.price, options: d.options,
       massageDates: d.massageDates, validFrom: d.validFrom, validTo: d.validTo, maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos } } });
     cleanUnusedTherapistPhotos();
-    await reloadPromotions();
+    if (!d.visible) drop(id);
+    await refreshed(fetchPromotions());
     return id;
   },
   async action(id: string, action: 'show' | 'hide' | 'duplicate' | 'delete'): Promise<string> {
     noDemo();
     const r = await call<string>('therapist_promotion_action', { p: { promotionId: id, action } });
     if (action === 'delete') cleanUnusedTherapistPhotos();
-    await reloadPromotions();
+    if (action === 'hide' || action === 'delete') drop(id);
+    await refreshed(fetchPromotions());
     return r;
   },
 };

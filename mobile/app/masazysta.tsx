@@ -4,8 +4,9 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { formatPrice, isBookable, offersVariant, priceFor, serviceText, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
+import { formatPrice, isBookable, isCatalogLoaded, offersVariant, priceFor, serviceText, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { mediaUrl } from '@/src/media';
+import { NotHere, useStartLoad } from '@/src/no-connection';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { PromoCard } from '@/src/promo-ui';
 import { usePromotions } from '@/src/promotions';
@@ -17,6 +18,7 @@ import { Card, st } from '@/src/ui';
 export default function TherapistProfileScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const cat = useCatalog();
+  const start = useStartLoad();
   const promos = usePromotions().list.filter((x) => x.therapistId === id); // jego promocje (0061)
   // certificate photo shown big under its row: tap the thumbnail to open, tap the big photo to close
   const [openPhoto, setOpenPhoto] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export default function TherapistProfileScreen() {
     return (
       <SafeAreaView style={st.screen} edges={['bottom']}>
         <Stack.Screen options={{ title: 'Masażysta' }} />
-        <View style={st.content}><Text style={st.muted}>{cat.therapists.length ? 'Ten masażysta teraz nie przyjmuje.' : 'Wczytuję…'}</Text></View>
+        <View style={st.content}><NotHere loaded={isCatalogLoaded()} gone="Ten masażysta teraz nie przyjmuje." {...start} /></View>
       </SafeAreaView>
     );
   }

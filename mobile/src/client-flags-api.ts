@@ -30,13 +30,14 @@ const toRow = (r: Raw): ClientRow => ({
 const toBooking = (r: Raw): ClientBooking => ({
   id: String(r.id ?? ''), kind: str(r.kind) ?? 'inne', title: str(r.title) ?? 'Wizyta', start: str(r.start),
   status: (str(r.status) ?? 'confirmed') as BookingStatus, settled: r.settled === true, price: numOrNull(r.price),
+  lateCancel: r.lateCancel === true,
 });
 const toFlags = (raw: unknown, clientId: string): ClientFlags => {
   const f = obj(raw);
   return {
     clientId: str(f.clientId) ?? clientId, note: str(f.note) ?? '', labels: strings(f.labels), blocked: f.blocked === true,
     blockReason: str(f.blockReason) ?? '', blockedAt: str(f.blockedAt), blockedAuto: f.blockedAuto === true, noShows: num(f.noShows),
-    noShowResetAt: str(f.noShowResetAt), bookings: rows(f.bookings).map(toBooking), settings: toSettings(f.settings),
+    noShowResetAt: str(f.noShowResetAt), lateCancels: num(f.lateCancels), bookings: rows(f.bookings).map(toBooking), settings: toSettings(f.settings),
   };
 };
 const toExport = (r: Raw): ExportRow => ({
@@ -146,7 +147,7 @@ type DemoClient = {
 const DAY = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 const booking = (id: string, days: number, title: string, price: number, status: BookingStatus = 'confirmed', settled = false, kind = 'masaz'): ClientBooking =>
-  ({ id, kind, title, start: inDays(days), status, settled, price });
+  ({ id, kind, title, start: inDays(days), status, settled, price, lateCancel: false });
 const person = (p: Partial<DemoClient> & Pick<DemoClient, 'id' | 'name' | 'createdAt' | 'bookings'>): DemoClient => ({
   phone: null, email: null, marketing: true, note: '', labels: [], blocked: false, blockReason: '', blockedAt: null, blockedAuto: false,
   noShowResetAt: null, ...p,
@@ -162,7 +163,7 @@ let demoClients: DemoClient[] = [
       booking('kb-darek-3', -50, 'Noc saunowa', 90, 'no_show', false, 'wydarzenie'), booking('kb-darek-4', -90, 'Masaż sportowy', 180, 'completed', true)] }),
   person({ id: 'k-ewa', name: 'Ewa Zielińska', phone: '+48 600 500 600', createdAt: inDays(-400), marketing: false, labels: ['Trudny kontakt'],
     blocked: true, blockReason: 'Trzy razy odwołała w ostatniej chwili.', blockedAt: inDays(-10),
-    bookings: [booking('kb-ewa-1', -12, 'Masaż relaksacyjny', 170, 'cancelled'), booking('kb-ewa-2', -120, 'Masaż relaksacyjny', 170, 'completed', true)] }),
+    bookings: [{ ...booking('kb-ewa-1', -12, 'Masaż relaksacyjny', 170, 'cancelled'), lateCancel: true }, booking('kb-ewa-2', -120, 'Masaż relaksacyjny', 170, 'completed', true)] }),
   person({ id: 'k-jan', name: 'Jan Wiśniewski', email: 'jan@example.com', createdAt: inDays(-6), bookings: [booking('kb-jan-1', 4, 'Masaż gorącymi kamieniami', 220)] }),
   person({ id: 'k-ola', name: 'Ola Nowak', phone: '+48 600 700 800', email: 'ola@example.com', createdAt: inDays(-150), labels: ['Sauna'],
     bookings: [booking('kb-ola-1', -15, 'Noc saunowa', 90, 'completed', true, 'wydarzenie')] }),
@@ -217,6 +218,7 @@ function demoFlags(c: DemoClient): ClientFlags {
   return {
     clientId: c.id, note: c.note, labels: [...c.labels], blocked: c.blocked, blockReason: c.blockReason, blockedAt: c.blockedAt,
     blockedAuto: c.blockedAuto, noShows: demoNoShows(c), noShowResetAt: c.noShowResetAt, settings: { ...demoSettings },
+    lateCancels: c.bookings.filter((b) => b.lateCancel).length,
     bookings: [...c.bookings].sort((a, b) => time(b.start) - time(a.start)).slice(0, 30).map((b) => ({ ...b })),
   };
 }

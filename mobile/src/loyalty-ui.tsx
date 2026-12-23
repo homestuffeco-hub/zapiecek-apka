@@ -27,6 +27,8 @@ export function StampDots({ count, size, light }: { count: number; size: number;
   );
 }
 
+/** „po 7 opłaconych wizytach”: tyle pieczątek daje nagrodę, następna wizyta jest za bon. */
+export const paidVisits = (n: number) => `${n} ${plural(n, 'opłaconej wizycie', 'opłaconych wizytach', 'opłaconych wizytach')}`;
 export function cardHint(w: Wallet) {
   const left = visitsLeft(w.card);
   if (left === 0) return `Komplet! ${w.rules.rewardTitle} czeka w Moich bonach`;
@@ -53,7 +55,7 @@ export function WalletCard({ w, loggedIn }: { w: Wallet | null; loggedIn: boolea
         <Card>
           <Text style={st.label}>Program {textOf(cfg, 'dukaty.program')}</Text>
           <Text style={st.h2}>Za każdą złotówkę — {textOf(cfg, 'dukaty.one')}</Text>
-          <Text style={st.muted}>{dukaty(100)} = {zl(w.rules.valuePer100)} rabatu{w.rules.stampsEnabled ? ` · co ${w.rules.cardSize}. wizyta: ${w.rules.rewardTitle.toLowerCase()}` : ''}
+          <Text style={st.muted}>{dukaty(100)} = {zl(w.rules.valuePer100)} rabatu{w.rules.stampsEnabled ? ` · po ${paidVisits(w.rules.cardSize)}: ${w.rules.rewardTitle.toLowerCase()}` : ''}
             {w.rules.welcomeEnabled && w.rules.welcomePoints > 0 ? ` · na start ${dukaty(w.rules.welcomePoints)}` : ''}</Text>
           {now[0] ? <CampaignBanner c={now[0]} /> : null}
           <Text style={{ color: C.accent, fontWeight: '700' }}>Załóż konto i zbieraj →</Text>

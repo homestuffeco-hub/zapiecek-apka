@@ -299,3 +299,18 @@ await assert.rejects(r.saveRentalAdmin({ ...adm, packages: [{ ...adm.packages[0]
   assert.equal(saved.openTo, '24:00'); assert.deepEqual(saved.hoursByDay, { '6': ['12:00', '24:00'] });
   ok('32 wynajem do 24:00: zapis i ostatnia godzina początku');
 }
+// klucz pozycji cennika łączy ją z prośbami klientów i z zasobem: nowa pozycja nie może dostać klucza usuniętej
+{
+  const add = async (s, name) => (await r.saveRentalAdmin({ ...s, packages: [...s.packages, { ...S.packages[0], key: '', name, resourceId: null }] })).packages;
+  const before = (await r.loadRentalAdmin()).packages.map((p) => p.key);
+  const first = await add(await r.loadRentalAdmin(), 'Namiot');
+  const old = first.at(-1).key;
+  await r.saveRentalAdmin({ ...(await r.loadRentalAdmin()), packages: first.slice(0, -1) });
+  const second = await add(await r.loadRentalAdmin(), 'Balia');
+  const now = second.at(-1).key;
+  assert.notEqual(now, old, 'nowa pozycja przejęła klucz usuniętej');
+  assert.match(now, /^[a-z0-9-]{1,20}$/); // taki klucz przyjmuje baza
+  assert.deepEqual(second.slice(0, -1).map((p) => p.key), before);
+  assert.equal(new Set((await add(await r.loadRentalAdmin(), 'Grill')).map((p) => p.key)).size, before.length + 2);
+  ok('35 nowa pozycja cennika ma losowy klucz, stare klucze zostają');
+}

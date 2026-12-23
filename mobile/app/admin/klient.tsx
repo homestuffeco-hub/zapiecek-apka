@@ -5,11 +5,12 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
-import { addLabel, BLOCK_REASON_MAX, CLIENT_NOTE_MAX, isVip, LABEL_MAX_LENGTH, MAX_LABELS, noShowLine, plDate as plDay, type ClientBooking, type ClientFlags, type ClientFlagsPatch } from '@/src/client-flags';
+import { addLabel, BLOCK_REASON_MAX, CLIENT_NOTE_MAX, isVip, LABEL_MAX_LENGTH, lateCancelLine, MAX_LABELS, noShowLine, plDate as plDay, type ClientBooking, type ClientFlags, type ClientFlagsPatch } from '@/src/client-flags';
 import { loadClientFlags, markNoShow, saveClientFlags } from '@/src/client-flags-api';
 import { adjustDukaty, adjustStamps, dukaty, ENTRY_LABEL, loadClientWallet, mult, plDate, zl, type ClientWallet } from '@/src/loyalty';
 import { StampDots } from '@/src/loyalty-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
+import { moneyFromText } from '@/src/number-text';
 import { updateClient } from '@/src/owner';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -32,8 +33,8 @@ function ClientWalletView() {
   useEffect(() => { load(); }, [load]);
 
   const adjust = (sign: 1 | -1) => {
-    const n = Math.abs(parseInt(pts.replace(/\D/g, ''), 10));
-    if (!n) return notify('Wpisz liczbę dukatów');
+    const n = moneyFromText(pts); // „1.000” to nie 1 dukat
+    if (!n || !Number.isInteger(n)) return notify('Wpisz liczbę dukatów', 'Całą liczbę, np. 100.');
     if (note.trim().length < 3) return notify('Wpisz powód', 'Np. „przeprosiny za spóźnienie” albo „pomyłka przy rozliczeniu”. Klient zobaczy go w historii.');
     confirmAsk(sign > 0 ? 'Dodać dukaty?' : 'Odjąć dukaty?', `${sign > 0 ? '+' : '−'}${dukaty(n)} · ${note.trim()}`, sign > 0 ? 'Dodaj' : 'Odejmij', async () => {
       setBusy(true);
@@ -105,7 +106,7 @@ function ClientWalletView() {
             <Card>
               <Text style={as.h2}>Dodaj albo odejmij dukaty</Text>
               <View style={as.wrap}>{[50, 100, 200, 500].map((n) => <Pill key={n} label={String(n)} selected={pts === String(n)} onPress={() => setPts(String(n))} />)}</View>
-              <Field label="Liczba dukatów" value={pts} onChangeText={(t) => setPts(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="np. 100" />
+              <Field label="Liczba dukatów" value={pts} onChangeText={(t) => setPts(t.replace(/[^\d.,]/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="np. 100" />
               <Field label="Powód (klient go zobaczy)" value={note} onChangeText={setNote} max={200} placeholder="np. przeprosiny za spóźnienie" />
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Btn label="Odejmij" kind="secondary" style={{ flex: 1 }} onPress={busy ? undefined : () => adjust(-1)} disabled={busy} />
@@ -150,7 +151,7 @@ const isPast = (b: ClientBooking) => !!b.start && +new Date(b.start) <= Date.now
 const canMarkNoShow = (b: ClientBooking) => isPast(b) && !b.settled && (b.status === 'confirmed' || b.status === 'pending');
 // Says only what is known: a past visit without settlement does not prove that the client came.
 function statusWord(b: ClientBooking): string {
-  if (b.status === 'cancelled') return 'odwołana';
+  if (b.status === 'cancelled') return b.lateCancel ? 'odwołana w ostatniej chwili' : 'odwołana';
   if (b.status === 'no_show') return 'nieobecność';
   if (b.settled) return 'rozliczona';
   if (b.status === 'completed') return 'zakończona';
@@ -165,7 +166,7 @@ function BookingRow({ b, busy, onMark }: { b: ClientBooking; busy: boolean; onMa
       <View style={{ flex: 1 }}>
         <Text style={as.body}>{b.title}</Text>
         <Text style={as.hint}>{when}{b.price != null ? ` · ${zl(b.price)}` : ''}</Text>
-        <Text style={[as.hint, { fontWeight: '700' }, b.status === 'no_show' && { color: A.danger }]}>{statusWord(b)}</Text>
+        <Text style={[as.hint, { fontWeight: '700' }, (b.status === 'no_show' || (b.status === 'cancelled' && b.lateCancel)) && { color: A.danger }]}>{statusWord(b)}</Text>
       </View>
       {canMarkNoShow(b) ? <Btn kind="link" label="Nieobecność" accessibilityLabel={`Zaznacz nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, true)} /> : null}
       {b.status === 'no_show' ? <Btn kind="link" label="Cofnij" accessibilityLabel={`Cofnij nieobecność: ${b.title}, ${when}`} disabled={busy} onPress={() => onMark(b, false)} /> : null}
@@ -271,6 +272,7 @@ function ClientFlagsCards({ id }: { id: string }) {
       <Card>
         <Text style={as.h2}>Nieobecności i blokada</Text>
         <Text style={as.body}>{noShowLine(f.noShows)}{since ? ` (licznik od ${since})` : ''}</Text>
+        {f.lateCancels ? <Text style={as.body}>{lateCancelLine(f.lateCancels)}</Text> : null}
         <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}.`} Zmienisz to w Panelu: Klienci → Blokada po nieobecnościach i eksport.</Text>
         <View style={busy ? BUSY : null}><ToggleRow label="Zablokuj rezerwacje online" value={f.blocked} onChange={toggleBlock} /></View>
         {f.blocked && blockedOn ? (

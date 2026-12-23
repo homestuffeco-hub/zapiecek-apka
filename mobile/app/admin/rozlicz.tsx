@@ -3,9 +3,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, ModeBadge, Pill } from '@/src/admin-ui';
-import { useSession } from '@/src/session';
+import { A, as, Btn, Card, Field, ModeBadge, NoConnection, Pill } from '@/src/admin-ui';
+import { accountMissing, useSession } from '@/src/session';
 import { dukaty, METHOD_LABEL, METHODS, mult, settleBooking, unsettleBooking, zl, type PayMethod } from '@/src/loyalty';
+import { moneyFromText } from '@/src/number-text';
 import { confirmAsk, notify } from '@/src/ui';
 
 type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; dukaty?: string; sa?: string; sm?: string; client?: string };
@@ -17,15 +18,12 @@ export default function SettleScreen() {
   return (
     <View style={[as.screen, as.content]}>
       <Stack.Screen options={{ title: 'Rozlicz wizytę', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
-      <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel i masażyści.' : 'Wczytuję…'}</Text></Card>
+      {s.ready && accountMissing(s) ? <NoConnection />
+        : <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel i masażyści.' : 'Wczytuję…'}</Text></Card>}
     </View>
   );
 }
 
-const parseAmount = (t: string) => {
-  const n = Number(t.replace(/\s/g, '').replace(',', '.'));
-  return t.trim() === '' || !Number.isFinite(n) ? NaN : Math.round(n * 100) / 100;
-};
 
 function Settle() {
   const p = useLocalSearchParams<Params>();
@@ -35,7 +33,7 @@ function Settle() {
   const [method, setMethod] = useState<PayMethod | null>(null);
   const [busy, setBusy] = useState(false);
   const hasClient = p.client === '1';
-  const value = parseAmount(amount);
+  const value = moneyFromText(amount) ?? NaN;
 
   const save = async () => {
     if (!p.b) return;

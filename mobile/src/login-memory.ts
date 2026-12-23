@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 import { deleteMyAccount, signInWithProvider, type LoginMethod, type Me } from './backend';
 import { confirmAsk, notify } from './ui';
 
-export type LoginMemory = { userId: string; method: LoginMethod; name: string | null; hint: string | null };
+// returned: klient wrócił stąd do poprzedniego konta; jeśli i tak znowu powstanie nowe, drugi raz tego nie proponujemy
+export type LoginMemory = { userId: string; method: LoginMethod; name: string | null; hint: string | null; returned?: boolean };
 const KEY = 'zapiecek.login.v1';
 
 export const METHOD_LABEL: Record<LoginMethod, string> = { facebook: 'Facebook', google: 'Google', phone: 'telefon', email: 'e-mail' };
@@ -27,6 +28,13 @@ async function writeMemory(v: LoginMemory) {
     const raw = JSON.stringify(v);
     if (Platform.OS === 'web') globalThis.localStorage?.setItem(KEY, raw); else await AsyncStorage.setItem(KEY, raw);
   } catch { /* brak zapisu = bez ostrzeżeń, logowanie działa dalej */ }
+}
+/** Po usunięciu konta: telefon nie pamięta imienia, adresu ani drogi logowania osoby, której już nie ma. */
+export async function forgetLogin() {
+  pending = null;
+  try {
+    if (Platform.OS === 'web') globalThis.localStorage?.removeItem(KEY); else await AsyncStorage.removeItem(KEY);
+  } catch { /* konto i tak jest usunięte */ }
 }
 
 // „a***@gmail.com” albo „+48 *** *** 200” — żeby klient poznał swoje konto, ale obcy nie odczytał adresu.
@@ -70,7 +78,8 @@ export async function afterLogin(me: Me | null) {
   const method = justLoggedIn ?? (mem?.userId === me.id ? mem.method : methodFrom(me));
   const now: LoginMemory = { userId: me.id, method, name: me.fullName ?? null, hint: maskHint(me) };
   const fresh = !!me.createdAt && Date.now() - Date.parse(me.createdAt) < 10 * 60_000;
-  if (!justLoggedIn || !mem || mem.userId === me.id || !fresh) { await writeMemory(now); return; }
+  // mem.returned: poprzedniego konta pod tą drogą już nie ma (np. usunięte na innym telefonie), więc powrót kręciłby się w kółko
+  if (!justLoggedIn || !mem || mem.userId === me.id || !fresh || mem.returned) { await writeMemory(now); return; }
   const prev = mem;
   confirmAsk('To jest nowe konto',
     `Wszedłeś ${viaText(method)} i powstało nowe, puste konto. Twoje poprzednie konto `
@@ -78,7 +87,7 @@ export async function afterLogin(me: Me | null) {
     'Wróć do poprzedniego', async () => {
       try {
         await deleteMyAccount(); // nowe konto jest puste — usuwamy, żeby nie było dwóch
-        await writeMemory(prev);
+        await writeMemory({ ...prev, returned: true });
         if (prev.method === 'google' || prev.method === 'facebook') { setPendingMethod(prev.method); await signInWithProvider(prev.method); }
         else notify(`Zaloguj się ${viaText(prev.method)}`, 'Wybierz tę samą drogę co ostatnio — jest zaznaczona na ekranie logowania.');
       } catch (e) {

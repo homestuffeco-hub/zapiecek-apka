@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { blankType, draftOfType, eventTypes, type EventTypeDraft, type EventTypeFull } from '@/src/event-types';
+import { moneyFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -16,7 +17,9 @@ const fmtDur = (m: number) => (m % 60 === 0 ? `${m / 60} h` : m < 60 ? `${m} min
 function EventTypes() {
   const [list, setList] = useState<EventTypeFull[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [d, setD] = useState<EventTypeDraft | null>(null);
+  const [form, setForm] = useState<{ was: EventTypeDraft; edits: Partial<EventTypeDraft> } | null>(null);
+  const d = form && { ...form.was, ...form.edits };
+  const setD = (was: EventTypeDraft | null) => setForm(was && { was, edits: {} });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const load = useCallback(() => { eventTypes.list().then((l) => { setList(l); setError(null); }).catch((e) => setError((e as Error).message)); }, []);
@@ -24,16 +27,16 @@ function EventTypes() {
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); load(); } catch (e) { notify('Nie udało się', (e as Error).message); } };
 
   const save = async () => {
-    if (!d) return;
+    if (!form || !d) return;
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (d.name.trim().length < 2) return notify('Wpisz nazwę rodzaju');
-    if (d.price.trim() !== '' && !(Number(d.price.replace(',', '.')) >= 0)) return notify('Cena', 'Wpisz liczbę albo zostaw puste.');
+    if (!((moneyFromText(d.price) ?? 0) >= 0)) return notify('Cena', 'Wpisz liczbę albo zostaw puste.');
     setBusy(true);
-    try { await eventTypes.save(d); setD(null); notify('Zapisano'); load(); }
+    try { await (d.id ? eventTypes.edit(d.id, form.edits) : eventTypes.save(d)); setD(null); notify('Zapisano'); load(); }
     catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
     finally { setBusy(false); }
   };
-  const upd = (patch: Partial<EventTypeDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
+  const upd = (patch: Partial<EventTypeDraft>) => setForm((cur) => cur && { ...cur, edits: { ...cur.edits, ...patch } });
 
   return (
     <View style={as.screen}>
@@ -79,7 +82,7 @@ function EventTypes() {
             {t.description ? <Text style={as.hint} numberOfLines={2}>{t.description}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
               <Btn kind="link" label="Edytuj" onPress={() => setD(draftOfType(t))} />
-              <Btn kind="link" label={t.visible ? 'Ukryj' : 'Pokaż'} onPress={() => act(() => eventTypes.save({ ...draftOfType(t), visible: !t.visible }))} />
+              <Btn kind="link" label={t.visible ? 'Ukryj' : 'Pokaż'} onPress={() => act(() => eventTypes.edit(t.id, { visible: !t.visible }))} />
               {i > 0 ? <Btn kind="link" label="↑ Wyżej" onPress={() => act(() => eventTypes.move(t.id, -1))} /> : null}
               {i < (list?.length ?? 0) - 1 ? <Btn kind="link" label="↓ Niżej" onPress={() => act(() => eventTypes.move(t.id, 1))} /> : null}
               <Btn kind="link" label="Usuń" onPress={() => confirmAsk('Usunąć rodzaj?', t.events ? 'Były już wydarzenia tego rodzaju — rodzaj trafi do archiwum, historia zostaje.' : 'Zniknie na zawsze.', 'Usuń',

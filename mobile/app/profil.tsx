@@ -2,15 +2,15 @@
 // Właściciel otwiera ten sam ekran z ?id= i może poprawić każdy profil.
 // 0074: gallery, certificates and trainings, specialties and languages are part of the form and go with „Zapisz”.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, Pill } from '@/src/admin-ui';
 import { bookingLink, shareText } from '@/src/booking-link';
-import { saveTherapistProfile, useCatalog, type ProfileBg } from '@/src/catalog';
+import { saveTherapistProfile, useCatalog, type ProfileBg, type Therapist } from '@/src/catalog';
 import { canUpload, mediaUrl, pickAndUploadProviderImage, removeMedia } from '@/src/media';
 import { PhotoEditor } from '@/src/photo-editor';
 import { Avatar, profileColors } from '@/src/profile-ui';
-import { useSession } from '@/src/session';
+import { retry, useSession } from '@/src/session';
 import { addSpecialty, certificateProblem, extrasProblem, LANGUAGES, MAX_CERTIFICATES, MAX_GALLERY, MAX_SPECIALTIES, type Certificate } from '@/src/therapist-extras';
 import { SWATCHES } from '@/src/theme-ui';
 import { notify } from '@/src/ui';
@@ -25,7 +25,8 @@ const newRow = (c: Certificate = { name: '', year: null, photo: null }): CertRow
 // what goes to the database: no local id, name trimmed
 const toCertificate = (r: CertRow): Certificate => ({ name: r.name.trim(), year: r.year, photo: r.photo });
 type Form = { name: string; bio: string; about: string; color: string; bg: ProfileBg; gallery: string[]; certificates: CertRow[]; specialties: string[]; languages: string[] };
-const EMPTY: Form = { name: '', bio: '', about: '', color: '#9A5F24', bg: 'app', gallery: [], certificates: [], specialties: [], languages: [] };
+const formOf = (t: Therapist): Form => ({ name: t.name, bio: t.bio ?? '', about: t.about ?? '', color: t.color, bg: t.profileBg ?? 'app',
+  gallery: t.gallery ?? [], certificates: (t.certificates ?? []).map((c) => newRow(c)), specialties: t.specialties ?? [], languages: t.languages ?? [] });
 // one string per list for the "changed" check (order matters, object key order does not); names compared trimmed, as the database stores them
 const key = (x: unknown) => JSON.stringify(x);
 const certKey = (cs: Certificate[]) => JSON.stringify(cs.map((c) => [c.name.trim(), c.year, c.photo]));
@@ -83,21 +84,29 @@ export default function ProfileEditScreen() {
   const cat = useCatalog();
   const targetId = s.isOwner && id ? id : s.me?.therapistId ?? (s.isOwner ? id : undefined);
   const t = cat.therapists.find((x) => x.id === targetId);
-  const [form, setForm] = useState<Form>(EMPTY);
+  const [retrying, setRetrying] = useState(false);
+  const header = <Stack.Screen options={{ title: s.isOwner && id ? `Profil: ${t?.name ?? ''}` : 'Mój profil', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  // the form is created only with the data in place, separately for every person
+  if (t) return <>{header}<ProfileForm key={t.id} t={t} other={s.isOwner && !!id} /></>;
+  const waiting = !s.ready || retrying;
+  const failed = !waiting && !!s.error;
+  return (
+    <View style={[as.screen, as.content]}>{header}
+      <Card>
+        <Text style={as.body}>{waiting ? 'Wczytuję…' : failed ? `Nie udało się wczytać profilu. ${s.error}`
+          : 'To konto nie jest kontem masażysty. Właściciel wpisuje e-mail albo telefon Twojego konta w Panel → Masażyści → „Konto do logowania”.'}</Text>
+        {failed ? <Btn label="Spróbuj ponownie" onPress={() => { setRetrying(true); retry().finally(() => setRetrying(false)); }} /> : null}
+      </Card>
+    </View>
+  );
+}
+
+// other = the owner edits somebody else's profile
+function ProfileForm({ t, other }: { t: Therapist; other: boolean }) {
+  const [form, setForm] = useState<Form>(() => formOf(t));
   const [busy, setBusy] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false); // gallery upload in progress — „Zapisz” waits for it
   const [draft, setDraft] = useState(''); // specialty being typed
-  useEffect(() => { if (t) setForm({ name: t.name, bio: t.bio ?? '', about: t.about ?? '', color: t.color, bg: t.profileBg ?? 'app',
-    gallery: t.gallery ?? [], certificates: (t.certificates ?? []).map((c) => newRow(c)), specialties: t.specialties ?? [], languages: t.languages ?? [] }); }, [t?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const header = <Stack.Screen options={{ title: s.isOwner && id ? `Profil: ${t?.name ?? ''}` : 'Mój profil', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
-  if (!t) {
-    return (
-      <View style={[as.screen, as.content]}>{header}
-        <Card><Text style={as.body}>{s.ready ? 'To konto nie jest kontem masażysty. Właściciel wpisuje e-mail albo telefon Twojego konta w Panel → Masażyści → „Konto do logowania”.' : 'Wczytuję…'}</Text></Card>
-      </View>
-    );
-  }
 
   const changed = form.name !== t.name || form.bio !== (t.bio ?? '') || form.about !== (t.about ?? '') || form.color.toUpperCase() !== t.color.toUpperCase() || form.bg !== (t.profileBg ?? 'app')
     || key(form.gallery) !== key(t.gallery ?? []) || certKey(form.certificates) !== certKey(t.certificates ?? [])
@@ -162,10 +171,9 @@ export default function ProfileEditScreen() {
 
   return (
     <View style={as.screen}>
-      {header}
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
-        <Text style={as.h1}>{s.isOwner && id ? `Profil: ${t.name}` : 'Mój profil'}</Text>
+        <Text style={as.h1}>{other ? `Profil: ${t.name}` : 'Mój profil'}</Text>
         <Text style={as.hint}>Tak przedstawiasz się klientom. Opisz siebie i swoje masaże — klient wybiera człowieka, nie tylko godzinę.</Text>
 
         <Card>
@@ -274,7 +282,7 @@ export default function ProfileEditScreen() {
         <Btn label="Zobacz, jak widzą mnie klienci" kind="secondary" onPress={() => router.push({ pathname: '/masazysta', params: { id: t.id } })} />
 
         <Card>
-          <Text style={as.h2}>{s.isOwner && id ? `Link do rezerwacji u: ${t.name}` : 'Mój link do rezerwacji'}</Text>
+          <Text style={as.h2}>{other ? `Link do rezerwacji u: ${t.name}` : 'Mój link do rezerwacji'}</Text>
           <Text style={as.hint}>
             Wklej na Instagram albo Facebook, wyślij klientowi. Kto ma aplikację, trafi od razu na Twoją kartę w Masażu;
             kto nie ma, zobaczy stronę z przyciskiem „Pobierz aplikację”.

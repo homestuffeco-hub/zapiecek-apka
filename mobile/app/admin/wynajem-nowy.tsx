@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
+import { moneyFromText, numberFromText } from '@/src/number-text';
 import { addRental } from '@/src/owner';
 import { loadRentalAdmin, quote, type Quote, type RentalSettings } from '@/src/rental';
 import { TermPicker, termDates, type Term } from '@/src/rental-edit';
 import { isoDate } from '@/src/slots';
 import { notify } from '@/src/ui';
 
-const num = (t: string) => { const x = t.trim().replace(',', '.'); return x === '' ? null : Number(x); };
 
 // Panel → Zapytania o wynajem → „+ Wpisz wynajem” (uwaga Pawła nr 37): klient zadzwonił i zarezerwował saunę.
 // Właściciel wpisuje termin, co jest wynajęte i kontakt; baza od razu blokuje strefę saun (admin_add_rental, 0070).
@@ -39,7 +39,7 @@ function NewRental() {
     return () => { cancelled = true; };
   }, [attempt]);
 
-  const nPeople = num(people), nWhisks = num(whisks) ?? 0;
+  const nPeople = numberFromText(people), nWhisks = numberFromText(whisks) ?? 0;
   let calc: Quote | null = null;
   let calcError: string | null = null;
   if (settings && keys.length && nPeople != null) { try { calc = quote(settings, keys, nPeople, nWhisks); } catch (e) { calcError = (e as Error).message; } }
@@ -49,7 +49,7 @@ function NewRental() {
   const offer = (settings?.packages ?? []).filter((p) => p.visible);
   const paidWhisks = offer.some((p) => keys.includes(p.key) && p.whisks === 'paid');
   const priceText = price ?? (calc ? String(calc.total) : '');
-  const nPrice = num(priceText);
+  const nPrice = moneyFromText(priceText);
   const onTerm = (t: Term) => { if (t.duration !== term.duration) setOwnDuration(true); setTerm(t); };
   const toggle = (k: string) => setKeys((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
 

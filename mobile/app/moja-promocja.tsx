@@ -7,6 +7,7 @@ import { formatPrice, isBookable, offersVariant, priceFor, therapistDoes, useCat
 import { useDays } from '@/src/clock';
 import { pickAndUploadProviderImage } from '@/src/media';
 import { MonthCalendar } from '@/src/month-calendar';
+import { moneyFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
 import { draftOf, myPromotions, validDate, type PromoDraft } from '@/src/promotions';
 import { useSession } from '@/src/session';
@@ -53,7 +54,7 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
   const variants = service ? service.variants.filter((v) => offersVariant(me, v)) : [];
   const variant = variants.find((v) => v.id === d.variantId) ?? null;
   const usual = variant ? priceFor(me, variant) : null;
-  const cost = price.trim() === '' ? NaN : Number(price.replace(',', '.'));
+  const cost = moneyFromText(price) ?? NaN;
 
   const save = async () => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');

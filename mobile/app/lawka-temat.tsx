@@ -1,10 +1,13 @@
 // Ławka (0029): jeden temat — treść, odpowiedzi, odpowiedź, „Zgłoś”, „Nie pokazuj mi tej osoby”, usunięcie swojego wpisu;
 // właściciel: ukryj / przywróć, przypnij, zamknij, zablokuj autora.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { ago, BADGE_LABEL, deleteMine, forumAdmin, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import type { ApiError } from '@/src/backend';
+import { ago, BADGE_LABEL, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
 import { RulesGate } from '@/src/forum-ui';
+import { needAccount } from '@/src/need-account';
+import { NotHere, useLoad } from '@/src/no-connection';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, Chip, confirmAsk, notify, st } from '@/src/ui';
@@ -14,26 +17,36 @@ const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe pora
 type Item = { kind: 'topic' | 'post'; id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
   createdAt: string; hidden: boolean; hiddenReason: string | null; editedAt: string | null };
 
+// Ktoś się wylogował = temat od nowa: bez jego uprawnień, „Usuń mój wpis” i szkicu. Gość, który zalogował się, żeby wysłać odpowiedź, swój szkic ma dalej.
 export default function ThreadScreen() {
+  return <Thread key={useSession().person} />;
+}
+
+function Thread() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useSession();
-  const { home } = useForum();
+  const { home, person } = useForum();
   const owner = !!home?.owner;
   const [t, setT] = useState<ForumThread | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(''); // odpowiedź bazy, np. „Tego tematu już nie ma.”: ponawianie nic nie da
   const [text, setText] = useState('');
   const [asStaff, setAsStaff] = useState(true);
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState<string | null>(null);
   // edycja przez właściciela: który wpis, tytuł, treść, dział
   const [editing, setEditing] = useState<{ id: string; kind: 'topic' | 'post'; title: string; body: string; section: string } | null>(null);
-  const load = useCallback(() => { if (id) loadThread(id).then((x) => { setT(x); setError(null); }).catch((e) => setError((e as Error).message)); }, [id]);
-  useEffect(() => { load(); if (!home) loadForum().catch(() => {}); }, [load, home]);
+  // person: gość zalogował się na tym ekranie, więc temat jeszcze raz, już z jego uprawnieniami
+  const { error, again: load } = useLoad(async () => {
+    try {
+      const x = await loadThread(id);
+      if (person === getForumState().person) { setT(x); setRefused(''); }
+    } catch (e) {
+      if ((e as ApiError).code === 'network') throw e;
+      setRefused((e as Error).message);
+    }
+  }, [id, person], !!id);
+  useEffect(() => { if (!home) loadForum().catch(() => {}); }, [home]);
 
-  const needLogin = () => {
-    if (s.mode === 'live' && !s.me) { notify('Zaloguj się', 'Czytać może każdy, pisać i zgłaszać — po zalogowaniu.'); router.push('/konto'); return true; }
-    return false;
-  };
+  const needLogin = () => needAccount('Czytać może każdy, pisać i zgłaszać — po zalogowaniu.');
   const send = async () => {
     if (!t || needLogin()) return;
     if (text.trim().length < 2) return notify('Napisz coś w odpowiedzi');
@@ -64,7 +77,7 @@ export default function ThreadScreen() {
   const input = { borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, color: C.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 } as const;
 
   const header = <Stack.Screen options={{ title: 'Forum', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
-  if (!t) return <View style={[st.screen, st.content]}>{header}<Text style={st.muted}>{error ?? 'Wczytuję…'}</Text></View>;
+  if (!t) return <View style={[st.screen, st.content]}>{header}<NotHere loaded={!!refused} gone={refused} error={error} again={load} /></View>;
 
   const items: Item[] = [
     { kind: 'topic', id: t.id, body: t.body, author: t.author, authorId: t.authorId, badge: t.badge, mine: t.mine, createdAt: t.createdAt, hidden: t.hidden, hiddenReason: t.hiddenReason, editedAt: t.editedAt },

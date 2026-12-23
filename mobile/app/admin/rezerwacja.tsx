@@ -8,10 +8,12 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
 import { roomsOf, useCatalog, serviceLabel } from '@/src/catalog';
 import { useAvailability } from '@/src/availability';
+import { askCancel } from '@/src/cancel-ask';
 import { useDays } from '@/src/clock';
 import { noShowLine } from '@/src/client-flags';
 import { markNoShow } from '@/src/client-flags-api';
 import { breakFor, missingBreak } from '@/src/massage-rules';
+import { moneyFromText } from '@/src/number-text';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
 import { saunaAdmin } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
@@ -99,7 +101,7 @@ function EditBooking() {
     if (!p.bookingId) return;
     const cur = services.find((s) => s.id === svc);
     const v = cur?.variants.find((x) => x.id === variant);
-    const priceNum = price.trim() === '' ? undefined : Number(price.replace(',', '.'));
+    const priceNum = moneyFromText(price) ?? undefined;
     const priceChanged = priceNum !== undefined && String(priceNum) !== String(Number((p.price ?? '').replace(',', '.')));
     if (priceNum !== undefined && (!Number.isFinite(priceNum) || priceNum < 0 || priceNum > 10000)) return notify('Cena', 'Wpisz kwotę od 0 do 10 000 zł.');
     if (!v && !priceChanged) return notify('Nic nie zmieniono', 'Wybierz masaż i czas albo wpisz nową cenę.');
@@ -134,9 +136,10 @@ function EditBooking() {
     const pack = await saunaAdmin.packageInfo(p.bookingId).catch(() => null);
     const extra = pack ? `\n\n${packageCancelText(pack)}` : '';
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
-    confirmAsk('Odwołać wizytę?', `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}${extra}`, 'Odwołaj wizytę', async () => {
+    askCancel({ bookingId: p.bookingId, title: 'Odwołać wizytę?', message: `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}${extra}`, yes: 'Odwołaj wizytę',
+      rules, hasAccount }, async (byClient) => {
       setBusy(true); setCancelling(true);
-      try { await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }); notify('Wizyta odwołana'); router.back(); }
+      try { await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }, byClient); notify('Wizyta odwołana'); router.back(); }
       catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
       finally { setBusy(false); setCancelling(false); }
     });

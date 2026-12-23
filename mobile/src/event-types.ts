@@ -1,5 +1,6 @@
 // Rodzaje wydarzeń zarządzane przez właściciela (0045): dodaj, zmień, ukryj, kolejność, usuń (archiwum, gdy była historia).
-import { ApiError, call, getMode } from './backend';
+import { ApiError, call, getMode, refreshed } from './backend';
+import { moneyFromText } from './number-text';
 import { cleanUnusedPhotos } from './photos';
 import { reloadEvents, type Raw } from './sauna';
 
@@ -25,18 +26,25 @@ export const eventTypes = {
     noDemo();
     const id = await call<string>('admin_save_event_type', { p: {
       id: d.id ?? null, name: d.name, short: d.short, description: d.description, minutes: d.minutes,
-      price: d.price.trim() === '' ? null : Number(d.price.replace(',', '.')), health: d.health, visible: d.visible,
+      price: moneyFromText(d.price), health: d.health, visible: d.visible,
       photos: d.photos, // podpowiadają się w nowych wydarzeniach; w tym samym zapisie (0049)
     } });
     cleanUnusedPhotos();
-    await reloadEvents().catch(() => {});
+    await refreshed(reloadEvents());
     return id;
   },
-  async move(id: string, dir: -1 | 1) { noDemo(); await call('admin_move_event_type', { p_id: id, p_dir: dir }); await reloadEvents().catch(() => {}); },
+  /** Zmiana istniejącego rodzaju: świeży wiersz z bazy + tylko pola ruszone na ekranie. */
+  async edit(id: string, change: Partial<EventTypeDraft>): Promise<string> {
+    noDemo();
+    const t = (await eventTypes.list()).find((x) => x.id === id);
+    if (!t) throw new ApiError('Nie ma już tego rodzaju.');
+    return eventTypes.save({ ...draftOfType(t), ...change, id });
+  },
+  async move(id: string, dir: -1 | 1) { noDemo(); await call('admin_move_event_type', { p_id: id, p_dir: dir }); await refreshed(reloadEvents()); },
   async remove(id: string): Promise<'deleted' | 'archived'> {
     noDemo();
     const r = await call<'deleted' | 'archived'>('admin_delete_event_type', { p_id: id });
-    await reloadEvents().catch(() => {});
+    await refreshed(reloadEvents());
     cleanUnusedPhotos();
     return r;
   },
