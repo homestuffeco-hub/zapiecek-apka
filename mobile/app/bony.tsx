@@ -55,7 +55,7 @@ function VouchersBody() {
         <Card style={{ borderColor: C.accent }}>
           <Text style={st.label}>Prezent, który się pamięta</Text>
           <Text style={st.h2}>Podaruj komuś wieczór ciepła 🎁</Text>
-          <Text style={st.body}>Masaż, wydarzenie saunowe albo kwota do wykorzystania na wszystko w Zapiecku. Bon wyślesz z telefonu albo wydrukujesz do koperty.</Text>
+          <Text style={st.body}>Masaż, wydarzenie saunowe albo kwota na masaże, wydarzenia i promocje. Bon wyślesz z telefonu albo wydrukujesz do koperty.</Text>
         </Card>
 
         {active.length ? (

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, NumberField, OwnerGate, Pill } from '@/src/admin-ui';
 import { openItem, PaymentLine, ReviewCard } from '@/src/pay-admin-ui';
-import { hoursText, modeBlock, paymentAdmin, usePayments, type OperatorState, type PayMode } from '@/src/payments';
+import { hoursText, modeBlock, paymentAdmin, usePayments, type MailState, type OperatorState, type PayMode } from '@/src/payments';
 import { useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -12,6 +12,14 @@ const ABOUT: Record<PayMode, string> = {
   off: 'Klienci płacą za bony i karnety jak dotąd: na miejscu albo przelewem.',
   test: '„Zapłać teraz” widzisz tylko Ty na swoim koncie. Kup bon jak klient i sprawdź całą drogę.',
   on: 'Każdy klient może od razu zapłacić BLIK-iem, Google Pay albo kartą. Bon lub karnet uruchamia się sam.',
+};
+
+// Prawo wymaga e-maila z potwierdzeniem zakupu; wysyła go serwer z Gmaila Zapiecka.
+const MAIL: Record<MailState, [string, string]> = {
+  ok: ['Poczta działa. Klient dostaje e-mail z potwierdzeniem zakupu.', A.ok],
+  none: ['Poczta nie jest jeszcze podłączona. Potwierdzenia zakupu trzeba wysyłać klientom samemu.', A.danger],
+  rejected: ['Gmail nie przyjmuje hasła aplikacji wpisanego na serwerze. Trzeba je poprawić.', A.danger],
+  down: ['Nie udało się teraz połączyć z pocztą. Potwierdzenia wyjdą, gdy znów zadziała.', A.muted],
 };
 
 // Płatności online: wpłaty do wyjaśnienia, włącznik, czas na zapłatę i ostatnie wpłaty.
@@ -55,7 +63,7 @@ function AdminPayments() {
     if (m === settings.payu) return;
     const block = modeBlock(m, op, mode);
     if (block) return notify('Jeszcze nie można włączyć', block);
-    if (m === 'on') confirmAsk('Włączyć dla wszystkich?', 'Klienci od razu zobaczą „Zapłać teraz” przy bonach i karnetach. Pieniądze trafią na konto w PayU.', 'Włącz płatności', () => save({ payu: m }, ABOUT.on));
+    if (m === 'on') confirmAsk('Włączyć dla wszystkich?', 'Klienci od razu zobaczą „Zapłać teraz” przy bonach i karnetach. Pieniądze trafią na konto w PayU.' + (op && op.mail !== 'ok' ? ' Uwaga: poczta aplikacji nie działa, więc po każdej wpłacie trzeba samemu wysłać klientowi e-mail z potwierdzeniem zakupu.' : ''), 'Włącz płatności', () => save({ payu: m }, ABOUT.on));
     else if (settings.payu === 'on') confirmAsk('Wyłączyć klientom?', 'Nie zobaczą już „Zapłać teraz”. Rozpoczęte płatności dokończą się normalnie.', 'Wyłącz klientom', () => save({ payu: m }, ABOUT[m]));
     else save({ payu: m }, ABOUT[m]);
   };
@@ -107,5 +115,11 @@ function Keys({ op, error, retry }: { op: OperatorState | null; error: string | 
   const [text, color] = op.rejected ? ['PayU nie przyjmuje kluczy wpisanych na serwerze. Trzeba je poprawić.', A.danger]
     : !op.ready ? ['Konto PayU nie jest jeszcze podłączone.', A.danger]
     : op.sandbox ? ['Połączone ze środowiskiem testowym PayU. Płatności są na niby.', A.muted] : ['Konto PayU podłączone i działa.', A.ok];
-  return <Text style={[as.hint, { color, fontWeight: '700' }]}>{text}</Text>;
+  const [mail, mailColor] = MAIL[op.mail];
+  return (
+    <>
+      <Text style={[as.hint, { color, fontWeight: '700' }]}>{text}</Text>
+      <Text style={[as.hint, { color: mailColor, fontWeight: '700' }]}>{mail}</Text>
+    </>
+  );
 }

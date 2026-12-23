@@ -1,11 +1,13 @@
 // node --experimental-strip-types --import ./tests/register.mjs tests/payments.test.mjs
 // Online payments in the app (0087): parsing, choosing how to pay, asking the server after coming back, the example mode.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 const { ApiError, functionError, initBackend } = await import('../src/backend.ts');
 const P = await import('../src/payments.ts');
 const V = await import('../src/vouchers.ts');
 const K = await import('../src/passes.ts');
+const { DOCS_VERSION } = await import('../src/config.ts');
 await initBackend();
 
 let ok = 0;
@@ -21,6 +23,12 @@ await t('odpowiedź serwera: pełna, uboga i dziwna', () => {
   assert.equal(P.parsePayment({ id: 'a', status: 'settled' }).status, 'started');
   assert.equal(P.parsePayment(null), null);
   assert.equal(P.parsePayment({}), null);
+});
+
+await t('klient akceptuje tę wersję regulaminu, która jest na stronie', () => {
+  const day = `${new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${DOCS_VERSION}T12:00:00Z`))} r.`;
+  for (const page of ['regulamin', 'bony-i-karnety'])
+    assert.ok(readFileSync(new URL(`../../site/${page}/index.html`, import.meta.url), 'utf8').includes(`<p class="date">Wersja z ${day}`), `${page}: ${day}`);
 });
 
 await t('lista operatorów: tylko znani, stara baza nie podaje nic', () => {
@@ -100,6 +108,10 @@ await t('przykład: sklepy podają operatora i czas na zapłatę', () => {
 await t('przykład: bon „Zapłać teraz” staje się aktywny dopiero po potwierdzeniu', async () => {
   bon = await V.orderVoucher(form);
   assert.deepEqual([bon.payChoice, bon.state, bon.code], ['online', 'pending', null]);
+  assert.equal(P.termsAccepted(bon.id), false);
+  await fails(() => P.beginPayment('voucher', bon.id, 'payu', 'blik'), /Zaznacz zgodę na regulamin/);
+  P.acceptTerms(bon.id);
+  assert.equal(P.termsAccepted(bon.id), true);
   let p = await P.beginPayment('voucher', bon.id, 'payu', 'blik');
   assert.deepEqual([p.status, p.amount, p.itemId], ['started', 120, bon.id]);
   let n = 0;
@@ -112,9 +124,10 @@ await t('przykład: bon „Zapłać teraz” staje się aktywny dopiero po potwi
 });
 await t('przykład: drugi raz tego samego nie da się opłacić', () => fails(() => P.beginPayment('voucher', bon.id, 'payu', 'card'), /już opłacone/));
 await t('przykład: nie ma płatności za cudze, anulowane i nieznane', async () => {
+  P.acceptTerms('nie-ma');
   await fails(() => P.beginPayment('voucher', 'nie-ma', 'payu', 'blik'), /Nie ma takiego zamówienia/);
   const v = await V.orderVoucher(form);
-  await V.cancelMyOrder(v.id);
+  await V.cancelMyOrder(v.id); P.acceptTerms(v.id);
   await fails(() => P.beginPayment('voucher', v.id, 'payu', 'blik'), /anulowane/);
   await fails(() => P.checkPayment('nie-ma'), /Nie ma takiej płatności/);
 });
@@ -123,9 +136,11 @@ await t('przykład: bon i karnet u masażysty tylko na miejscu', async () => {
   await fails(() => V.orderVoucher({ ...form, offerId: 'vo-ania-150' }), /na miejscu/);
   const id = await K.passAdmin.saveOffer({ title: 'Karnet u Ani', description: '', serviceId: 's-relaks', variantId: null, entries: 5, price: '700', validMonths: 3, visible: true, providerId: 't-ania' });
   await fails(() => K.orderPass(id, 'online'), /na miejscu/);
+  await fails(() => K.orderPass(id, 'transfer'), /u masażysty opłacisz na miejscu/);
 });
 await t('przykład: karnet opłacony Google Pay', async () => {
   const k = await K.orderPass('po-sauna-5', 'online');
+  P.acceptTerms(k.id);
   let p = await P.beginPayment('pass', k.id, 'payu', 'gpay');
   // „płatność w toku” is visible on the pass before the bank answers
   p = await P.checkPayment(p.id);
@@ -142,6 +157,7 @@ await t('przykład: „zapłacę jednak na miejscu”, ale nie wtedy, gdy bank j
   await P.payOnsite('voucher', v.id);
   await V.loadMyVouchers(true);
   assert.equal(V.getVoucherState().mine.find((x) => x.id === v.id).payChoice, 'onsite');
+  P.acceptTerms(v.id);
   const p = await P.beginPayment('voucher', v.id, 'payu', 'blik');
   await P.checkPayment(p.id);
   await fails(() => P.payOnsite('voucher', v.id), /w toku/);
@@ -159,6 +175,22 @@ await t('Panel: stan wpłaty jednym zdaniem', async () => {
   assert.equal(x({ problem: 'double', refundStatus: 'failed' }).text, 'Do wyjaśnienia');
   assert.match(x({ status: 'started' }).text, /nie dokończył/);
   assert.deepEqual(['onsite', 'transfer', 'online', null].map(P.choiceText), ['płatność na miejscu', 'przelew', 'płatność online', 'płatność na miejscu']);
+});
+
+await t('Panel: potwierdzenie zakupu e-mailem', () => {
+  const x = (o) => P.receiptState(P.parseAdminPayment({ id: '1', status: 'paid', amount: 80, ...o }));
+  assert.equal(x({}), null, 'stara baza i wpłaty bez potwierdzenia: nic nie piszemy');
+  assert.equal(x({ receipt: 'cos-nowego' }), null);
+  assert.deepEqual(x({ receipt: 'sent' }), { text: 'Potwierdzenie zakupu wysłane e-mailem', bad: false, again: true });
+  assert.deepEqual(x({ receipt: 'waiting' }), { text: 'Potwierdzenie zakupu wyślemy e-mailem za kilka minut', bad: false, again: false });
+  assert.match(x({ receipt: 'waiting', receiptError: 'Serwer poczty nie odpowiada.' }).text, /jeszcze nie wyszło: Serwer poczty nie odpowiada\. Spróbujemy ponownie/);
+  const f = x({ receipt: 'failed', receiptError: 'Adres e-mail klienta nie działa.' });
+  assert.match(f.text, /nie wyszło: Adres e-mail klienta nie działa\. Wyślij je/); assert.deepEqual([f.bad, f.again], [true, true]);
+});
+await t('Panel: stan poczty z serwera', () => {
+  assert.deepEqual(P.parseOperator({ payu: { ready: true, sandbox: true }, mail: 'ok' }), { ready: true, sandbox: true, rejected: false, mail: 'ok' });
+  for (const [mail, want] of [['rejected', 'rejected'], ['none', 'none'], ['down', 'down'], ['cos', 'none'], [undefined, 'none']]) assert.equal(P.parseOperator({ mail }).mail, want);
+  assert.deepEqual(P.parseOperator(null), { ready: false, sandbox: false, rejected: false, mail: 'none' });
 });
 
 await t('Panel: klientom nie da się włączyć płatności, które nie zadziałają', async () => {

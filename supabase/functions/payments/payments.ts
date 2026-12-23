@@ -2,6 +2,7 @@
 // The rule of the whole file: an order is paid only when the operator, asked by us, says so. A phone or a notification
 // is just a hint to ask. All decisions about money are made in the database (migration 0087).
 import { OperatorError, type Method, type Operator, type State } from './payu.ts';
+import { badPassword, day, letter, mailProblem, pageBody, PAGES, type Mailer, type Purchase } from './receipt.ts';
 
 export type Row = {
   id: string; kind: string; itemId: string | null; provider: string; method: Method; status: string; problem: boolean;
@@ -13,6 +14,8 @@ export type Deps = {
   // user = the caller's own token (the database checks the rights); null = the function's service key
   rpc: (name: string, args: Record<string, unknown>, user: string | null) => Promise<unknown>;
   operator: (provider: string) => Operator | null;
+  mailer: () => Promise<Mailer | null>;      // null = the mailbox is not connected
+  page: (path: string) => Promise<string>;   // the HTML of a page of our website
   checkSecret: (secret: string) => Promise<boolean>;
   sleep: (ms: number) => Promise<void>;
   log: (message: string) => void;
@@ -77,7 +80,7 @@ async function syncRefund(row: Row, d: Deps): Promise<Row> {
 async function start(body: Record<string, unknown>, user: string, ip: string, d: Deps): Promise<Response> {
   const op = d.operator(String(body.provider ?? ''));
   if (!op) throw new ForPerson('Płatność online jest chwilowo niedostępna — zapłać na miejscu.');
-  const row = await d.rpc('start_online_payment', { p: { kind: body.kind, id: body.id, provider: body.provider, method: body.method } }, user) as StartRow;
+  const row = await d.rpc('start_online_payment', { p: { kind: body.kind, id: body.id, provider: body.provider, method: body.method, terms: body.terms } }, user) as StartRow;
   try {
     for (const old of row.close) {
       const was = await sync(old, d, true);
@@ -116,6 +119,8 @@ async function check(body: Record<string, unknown>, user: string, d: Deps): Prom
 }
 
 async function refund(body: Record<string, unknown>, user: string, d: Deps): Promise<Response> {
+  // without the keys the refund would hang as „w trakcie” and block „Załatwione inaczej”
+  if (!d.operator('payu')) throw new ForPerson('Konto PayU nie jest podłączone. Oddaj pieniądze w panelu PayU, a tutaj wybierz „Załatwione inaczej”.');
   const row = await d.rpc('admin_refund_begin', { p_id: body.id, p_amount: body.amount ?? null }, user) as Row; // also: is it the owner?
   try {
     const now = await syncRefund(row, d);
@@ -138,10 +143,54 @@ async function notify(provider: string, req: Request, d: Deps): Promise<Response
   }
   const row = await d.rpc('payment_find', { p: { id: n.id, provider, externalId: n.externalId } }, null) as Row | null;
   if (!row) { d.log(`notify ${provider}: unknown order ${n.externalId}`); return json(200, { ok: true }); }
+  // The keys of the public test environment are known to everybody, so its word counts only for an order that we have opened there.
+  if (op.sandbox && !row.externalId) return json(200, { ok: true });
   // it can come before we have saved the operator's number; status() checks that the order is really this one
   const known = { ...row, externalId: row.externalId ?? n.externalId ?? null, sandbox: row.externalId ? row.sandbox : op.sandbox };
   await (n.refund ? syncRefund(known, d) : sync(known, d));
   return json(200, { ok: true });
+}
+
+// The confirmations of purchases. One after another: a mailbox does not like many connections at once.
+async function receipts(d: Deps): Promise<number> {
+  const list = await d.rpc('payment_receipts_due', { p_limit: 10 }, null) as Purchase[];
+  if (!list.length) return 0;
+  const save = (id: string, ok: boolean, error: string | null, stop = false) => d.rpc('payment_receipt_result', { p_id: id, p_ok: ok, p_error: error, p_stop: stop }, null);
+  let sent = 0;
+  let mailer: Mailer | null = null;
+  let docs: string[] | null = null;
+  let broken = ''; // the same for every letter: the mailbox or the website
+  try {
+    mailer = await d.mailer();
+    if (!mailer) broken = 'Poczta aplikacji nie jest podłączona.';
+    else docs = await Promise.all(PAGES.map(async (p) => pageBody(await d.page(p), p)));
+  } catch (e) {
+    d.log(`receipts: ${message(e)}`);
+    broken = mailer ? 'Nie udało się pobrać regulaminu ze strony.' : 'Poczta aplikacji nie działa.';
+  }
+  for (const p of list) {
+    try {
+      if (!p.email) { await save(p.id, false, 'Klient nie ma adresu e-mail.', true); continue; }
+      if (broken) { await save(p.id, false, broken); continue; }
+      // sent again after a change of the terms, or bought in an app without the update: the letter would carry other terms than accepted
+      if (p.terms && !docs![0].includes(`Wersja z ${day(p.terms)}`)) {
+        await save(p.id, false, 'Regulamin na stronie ma inną datę niż ten, który klient zaakceptował.');
+        continue;
+      }
+      try {
+        await mailer!.send(letter(p, docs!));
+      } catch (e) {
+        const why = mailProblem(e);
+        d.log(`receipt ${p.id}: ${(e as { code?: string })?.code ?? 'error'} ${(e as { responseCode?: number })?.responseCode ?? ''}`); // never the address
+        await save(p.id, false, why.text, why.stop);
+        continue;
+      }
+      await save(p.id, true, null);
+      sent++;
+    } catch (e) { d.log(`receipt ${p.id}: ${message(e)}`); } // the database plans the next attempt by itself
+  }
+  mailer?.close();
+  return sent;
 }
 
 async function tick(d: Deps): Promise<Response> {
@@ -153,22 +202,38 @@ async function tick(d: Deps): Promise<Response> {
     } catch (e) { failed++; d.log(`tick ${row.id}: ${message(e)}`); }
   };
   for (let i = 0; i < due.length; i += 5) await Promise.all(due.slice(i, i + 5).map(one));
-  return json(200, { ok: true, checked: due.length, failed });
+  const sent = await receipts(d).catch((e) => { d.log(`receipts: ${message(e)}`); return 0; });
+  return json(200, { ok: true, checked: due.length, failed, sent });
+}
+
+// For the owner's screen: does the mailbox for the confirmations work.
+async function mail(d: Deps): Promise<'ok' | 'none' | 'rejected' | 'down'> {
+  let m: Mailer | null = null;
+  try {
+    m = await d.mailer();
+    if (!m) return 'none';
+    await m.check();
+    return 'ok';
+  } catch (e) {
+    d.log(`mail: ${(e as { code?: string })?.code ?? 'error'}`);
+    return badPassword(e) ? 'rejected' : 'down';
+  } finally { m?.close(); }
 }
 
 // For the owner's screen: are the keys in place and does the operator accept them.
 async function status(user: string, d: Deps): Promise<Response> {
   await d.rpc('admin_payments_waiting', {}, user); // only the owner gets through
+  const post = mail(d); // never throws
   const op = d.operator('payu');
-  if (!op) return json(200, { payu: { ready: false } });
+  if (!op) return json(200, { payu: { ready: false }, mail: await post });
   try {
     await op.check();
   } catch (e) {
     if (!(e instanceof OperatorError && e.rejected)) throw e; // no connection: nothing wrong with the keys
     d.log(`status: ${message(e)}`);
-    return json(200, { payu: { ready: false, sandbox: op.sandbox, rejected: true } });
+    return json(200, { payu: { ready: false, sandbox: op.sandbox, rejected: true }, mail: await post });
   }
-  return json(200, { payu: { ready: true, sandbox: op.sandbox } });
+  return json(200, { payu: { ready: true, sandbox: op.sandbox }, mail: await post });
 }
 
 export async function handle(req: Request, d: Deps): Promise<Response> {
@@ -184,7 +249,8 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json(400, { error: 'body' });
     const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
-    if (path === '/start') return await start(body, user, /^[0-9a-f.:]{3,45}$/i.test(ip) && ip !== '0.0.0.0' ? ip : '127.0.0.1', d);
+    // the operator wants an IPv4 address; mobile networks often give only IPv6
+    if (path === '/start') return await start(body, user, /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && ip !== '0.0.0.0' ? ip : '127.0.0.1', d);
     if (path === '/check') return await check(body, user, d);
     if (path === '/refund') return await refund(body, user, d);
     if (path === '/status') return await status(user, d);

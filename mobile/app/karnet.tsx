@@ -66,7 +66,8 @@ export default function MyPassScreen() {
                 <Text selectable style={st.body}>Tytuł: <Text style={{ fontWeight: '700' }}>{p.transfer.title}</Text></Text>
                 <Text style={st.muted}>Gdy przelew dotrze, karnet będzie gotowy — dostaniesz powiadomienie.</Text>
               </>
-            ) : <Text style={st.body}>{p.payChoice === 'online' ? 'Dokończ płatność' : 'Zapłać przy najbliższej wizycie w Zapiecku'} — od razu po opłaceniu karnet będzie gotowy.</Text>}
+            ) : p.payment ? null : <Text style={st.body}>{p.payChoice === 'online' ? 'Dokończ płatność. Karnet będzie gotowy, gdy bank potwierdzi wpłatę, zwykle w kilka minut.'
+              : 'Zapłać przy najbliższej wizycie w Zapiecku — od razu po opłaceniu karnet będzie gotowy.'}</Text>}
             {p.payment ? null : <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', p.title, 'Zatwierdź anulowanie', async () => {
               setBusy(true);
               try { await cancelMyPassOrder(p.id); notify('Zamówienie anulowane'); router.back(); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }

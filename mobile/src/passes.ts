@@ -129,7 +129,7 @@ export async function orderPass(offerId: string, payChoice: PayChoice): Promise<
   if (mode === 'demo') {
     const o = demoOffers().find((x) => x.id === offerId && x.visible);
     if (!o) throw new ApiError('Tego karnetu nie ma już w ofercie.');
-    if (payChoice === 'online' && o.therapistId) throw new ApiError('Karnet u masażysty opłacisz na miejscu.');
+    if (payChoice !== 'onsite' && o.therapistId) throw new ApiError('Karnet u masażysty opłacisz na miejscu.');
     if (payChoice === 'online' && !demoShopPay().payOnline.length) throw new ApiError(NO_ONLINE);
     if (demoPasses().filter((p) => p.status === 'pending').length >= 3) throw new ApiError('Masz już 3 karnety czekające na płatność. Opłać je albo anuluj, zanim zamówisz kolejny.');
     const p = demoBase({ ...fromOffer(o), status: 'pending', payChoice, source: 'app' });

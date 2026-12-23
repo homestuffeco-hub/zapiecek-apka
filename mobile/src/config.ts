@@ -7,5 +7,10 @@ export const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publisha
 export const SUPABASE_PROJECT_REF = 'giqiqimtvrnkifsvnvrv';
 // Publiczna strona: polityka prywatności (wymóg Google Play: link także w aplikacji).
 export const PRIVACY_URL = 'https://sauna-zapiecek.expo.app/polityka-prywatnosci/';
+export const TERMS_URL = 'https://sauna-zapiecek.expo.app/regulamin/';
+export const SHOP_RULES_URL = 'https://sauna-zapiecek.expo.app/bony-i-karnety/';
+export const RETURNS_URL = 'https://sauna-zapiecek.expo.app/reklamacje/';
+/** Data wersji regulaminu i zasad bonów na stronie, którą klient akceptuje przy zapłacie. Nowa wersja na stronie = zmiana tutaj i OTA tego samego dnia. */
+export const DOCS_VERSION = '2026-12-24';
 // Nazwa connectora Supabase w claude.ai (dla podglądu).
 export const PREVIEW_CONNECTOR = 'Supabase';

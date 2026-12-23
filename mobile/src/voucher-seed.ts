@@ -6,7 +6,7 @@ export type SeedVoucherOffer = {
   serviceKey: string | null; variantKey: string | null; people: number;
 };
 
-const ANY = 'Na masaże, wieczory w saunie i wydarzenia — obdarowany sam wybierze. Można wykorzystać w częściach.';
+const ANY = 'Na masaże, wydarzenia i promocje — obdarowany sam wybierze. Można wykorzystać w częściach.';
 
 export const seedVoucherOffers: SeedVoucherOffer[] = [
   { key: 'vo-100', kind: 'amount', title: 'Bon 100 zł', description: ANY, price: 100, serviceKey: null, variantKey: null, people: 1 },

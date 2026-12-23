@@ -6,8 +6,10 @@
 // Deployed without JWT verification: every path checks its caller itself.
 // Function secrets (Supabase → Edge Functions → Secrets), never in the repo:
 //   PAYU_ENV = sandbox | production, PAYU_POS_ID, PAYU_CLIENT_ID, PAYU_CLIENT_SECRET, PAYU_SECOND_KEY
+//   MAIL_PASSWORD = the app password of CONTACT.email (receipt.ts), the mailbox that sends the confirmations
 import { ForPerson, handle } from './payments.ts';
 import { payu } from './payu.ts';
+import { CONTACT, SITE, type Mailer } from './receipt.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? 'https://giqiqimtvrnkifsvnvrv.supabase.co';
 // Publishable key — public by design (same as in the app).
@@ -56,6 +58,34 @@ async function checkSecret(secret: string): Promise<boolean> {
   return ok;
 }
 
+// Gmail over port 465 (Supabase blocks 25 and 587). The library is loaded only here: its trouble must not stop the payments.
+async function mailer(): Promise<Mailer | null> {
+  const user = CONTACT.email;
+  const pass = clean('MAIL_PASSWORD')?.replace(/\s+/g, ''); // Google shows it in four groups
+  if (!pass) return null;
+  const { default: nodemailer } = await import('npm:nodemailer@11.1.0');
+  const t = nodemailer.createTransport({
+    host: 'smtp.gmail.com', port: 465, secure: true, pool: true, maxConnections: 1, auth: { user, pass },
+    connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000,
+  });
+  return {
+    send: async (m) => { await t.sendMail({ from: { name: 'Sauna Zapiecek', address: user }, ...m }); },
+    check: async () => { await t.verify(); },
+    close: () => t.close(),
+  };
+}
+
+const pages = new Map<string, { at: number; html: string }>();
+async function page(path: string): Promise<string> {
+  const old = pages.get(path);
+  if (old && Date.now() - old.at < 600000) return old.html;
+  const res = await fetch(SITE + path, { signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`page ${path}: ${res.status}`);
+  const html = await res.text();
+  pages.set(path, { at: Date.now(), html });
+  return html;
+}
+
 Deno.serve((req) => handle(req, {
   rpc,
   checkSecret,
@@ -63,6 +93,8 @@ Deno.serve((req) => handle(req, {
     env: clean('PAYU_ENV'), posId: clean('PAYU_POS_ID'), clientId: clean('PAYU_CLIENT_ID'),
     clientSecret: clean('PAYU_CLIENT_SECRET'), secondKey: clean('PAYU_SECOND_KEY'),
   }, fetch) : null,
+  mailer,
+  page,
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   log: (m) => console.error(m), // never keys, tokens or personal data
   returnUrl: 'https://sauna-zapiecek.expo.app/platnosc/',

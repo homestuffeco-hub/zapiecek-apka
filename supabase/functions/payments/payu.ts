@@ -42,6 +42,7 @@ const REFUND_ERRORS: Record<string, string> = {
   '9103': 'PayU: kwota zwrotu jest za duża (część mogła być już zwrócona).',
   '9104': 'PayU: kwota zwrotu jest za mała.',
   '9108': 'PayU: ta wpłata jest już zwrócona.',
+  '9113': 'PayU jeszcze rozlicza tę wpłatę. Spróbuj ponownie później.',
 };
 
 export function paidWith(value: string): NonNullable<State['with']> {
@@ -148,7 +149,7 @@ export function payu(env: PayuEnv, fetchFn: typeof fetch, now: () => number = Da
       if (r.http === 200 || r.http === 201) return { ok: true };
       if (r.http >= 500 || r.http === 401 || r.http === 429) return fail('refund', r);
       const code = String(r.j?.status?.code ?? '');
-      return { ok: false, error: REFUND_ERRORS[code] ?? `PayU odrzuciło zwrot (${code || r.http} ${r.j?.status?.codeLiteral ?? ''}).` };
+      return { ok: false, error: REFUND_ERRORS[code] ?? `PayU nie przyjęło zwrotu (kod ${code || r.http}). Spróbuj ponownie później albo zrób zwrot w panelu PayU.` };
     },
     async refunds(externalId) {
       const r = await api('GET', `/orders/${encodeURIComponent(externalId)}/refunds`);

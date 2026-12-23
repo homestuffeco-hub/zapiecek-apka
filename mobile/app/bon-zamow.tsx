@@ -1,11 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
+import { BuyInfo, orderLabel, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
-import { loadShop, money, orderVoucher, packageLine, useVouchers, voucherAt, type Voucher } from '@/src/vouchers';
+import { loadShop, money, orderVoucher, packageLine, useVouchers, voucherAt, voucherFor, type Voucher } from '@/src/vouchers';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.bg, fontSize: 16 } as const;
 
@@ -74,6 +74,7 @@ export default function OrderVoucherScreen() {
       return;
     }
     if (custom && !amount.trim()) return notify('Wpisz kwotę bonu');
+    if (termsMissing(pay)) return;
     setBusy(true);
     try {
       const v = await orderVoucher({ offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice: pay.choice });
@@ -93,7 +94,8 @@ export default function OrderVoucherScreen() {
           <Text style={st.label}>Bon podarunkowy</Text>
           <Text style={st.h2}>{o ? o.title : 'Bon na wybraną kwotę'}</Text>
           {o?.therapistId ? <Text style={[st.body, { color: C.accent, fontWeight: '700' }]}>{at}</Text> : null}
-          {o?.evening ? <Text style={st.body}>{packageLine(o)}</Text> : null}
+          <Text style={st.body}>{voucherFor(o)}</Text>
+          {o?.evening ? <Text style={st.body}>W cenie: {packageLine(o)}</Text> : null}
           {o?.description ? <Text style={st.muted}>{o.description}</Text> : null}
           {custom ? (
             <>
@@ -120,10 +122,11 @@ export default function OrderVoucherScreen() {
           ? 'Po zamówieniu pokażemy dane do przelewu. Bon z kodem dostaniesz, gdy przelew dotrze.'
           : o?.therapistId ? 'Gotówka, karta albo BLIK. Kod dostaniesz od razu po opłaceniu.'
           : 'Zapłacisz w Zapiecku gotówką, kartą albo BLIK-iem. Kod bonu dostaniesz od razu po opłaceniu.'}</Text>
+        {o?.therapistId ? <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {at}.{shop?.terms ? ' Poza tym obowiązują zasady bonów Zapiecka:' : ''}</Text> : null}
+        {shop?.terms ? <Text style={st.muted}>{shop.terms}</Text> : null}
+        <Card><BuyInfo pay={pay} /></Card>
 
         <Button label={busy ? 'Chwileczkę…' : orderLabel(pay, price, 'Zamawiam')} onPress={busy ? undefined : submit} />
-        {o?.therapistId ? <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {at}.{shop?.terms ? ' Poza tym obowiązują zasady bonów Zapiecka:' : ''}</Text> : null}
-        {shop?.terms ?<Text style={st.muted}>{shop.terms}</Text> : null}
       </ScrollView>
     </View>
   );

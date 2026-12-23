@@ -31,7 +31,7 @@ end $$;
 create function public.t_start(p_user uuid, p_kind text, p_item uuid, p_method text default 'blik') returns jsonb language plpgsql as $$
 begin
   perform set_config('test.uid', p_user::text, true);
-  return start_online_payment(jsonb_build_object('kind', p_kind, 'id', p_item, 'provider', 'payu', 'method', p_method));
+  return start_online_payment(jsonb_build_object('kind', p_kind, 'id', p_item, 'provider', 'payu', 'method', p_method, 'terms', '2026-12-23'));
 end $$;
 create function public.t_pay(p_user uuid, p_kind text, p_item uuid, p_ext text) returns uuid language plpgsql as $$
 declare v uuid := (t_start(p_user, p_kind, p_item)->>'id')::uuid;
@@ -55,6 +55,9 @@ select pg_temp.expect_error($q$select payment_started(gen_random_uuid(), 'x', 'y
 select pg_temp.expect_error($q$select payment_refund_result(gen_random_uuid(), '{}')$q$, 'permission denied', 'klient nie zapisze zwrotu');
 select pg_temp.expect_error('select payments_due()', 'permission denied', 'klient nie pobierze listy wpłat');
 select pg_temp.expect_error($q$select payment_find('{}')$q$, 'permission denied', 'klient nie znajdzie cudzej wpłaty');
+select pg_temp.expect_error('select payment_receipts_due()', 'permission denied', 'klient nie pobierze potwierdzeń do wysłania');
+select pg_temp.expect_error('select payment_receipt_result(gen_random_uuid(), true)', 'permission denied', 'klient nie oznaczy potwierdzenia jako wysłane');
+select pg_temp.expect_error('select admin_resend_receipt(gen_random_uuid())', 'Tylko właściciel', 'klient nie wyśle potwierdzenia ponownie');
 select pg_temp.expect_error('select payments_tick()', 'permission denied', 'klient nie uruchomi sprawdzania');
 select pg_temp.expect_error($q$select pass_paid_core(gen_random_uuid(), 'blik', null)$q$, 'permission denied', 'klient nie opłaci sam karnetu');
 select pg_temp.expect_error('select admin_payments()', 'Tylko właściciel', 'klient nie widzi listy wpłat');
@@ -93,17 +96,20 @@ set role authenticated;
 set test.uid = :'A';
 select pg_temp.expect_error(format('select order_voucher(%L)', jsonb_build_object('offerId', :'vo_ania', 'payChoice', 'online')), 'u masażysty opłacisz na miejscu', 'bon masażystki tylko na miejscu');
 select pg_temp.expect_error(format('select order_pass(%L)', jsonb_build_object('offerId', :'po_ania', 'payChoice', 'online')), 'u masażysty opłacisz na miejscu', 'karnet masażystki tylko na miejscu');
+select pg_temp.expect_error(format('select order_pass(%L)', jsonb_build_object('offerId', :'po_ania', 'payChoice', 'transfer')), 'u masażysty opłacisz na miejscu', 'karnetu masażystki nie opłaci też przelewem na konto Zapiecka');
 select order_voucher(jsonb_build_object('offerId', :'vo_ania', 'payChoice', 'onsite'))->>'id' as v_ania \gset
 select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v_ania', 'provider', 'payu')), 'na miejscu u masażysty', 'zamówionego bonu masażystki też nie opłaci online');
 select order_voucher('{"amount": 200, "payChoice": "online"}') as o1 \gset
 select :'o1'::jsonb->>'id' as v1 \gset
 select pg_temp.check(:'o1'::jsonb->>'payChoice' = 'online' and :'o1'::jsonb->>'status' = 'pending' and not :'o1'::jsonb ? 'code', 'zamówienie „Zapłać teraz” czeka na płatność, bez kodu');
-select start_online_payment(jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'payu', 'method', 'blik')) as s1 \gset
+select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'payu')), 'Zaznacz zgodę na regulamin', 'bez zgody na regulamin nie ma płatności');
+select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'payu', 'terms', 'tak')), 'Zaznacz zgodę na regulamin', 'zgoda bez numeru wersji też odpada');
+select start_online_payment(jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'payu', 'method', 'blik', 'terms', '2026-12-23')) as s1 \gset
 select :'s1'::jsonb->>'id' as p1 \gset
 select pg_temp.check(:'s1'::jsonb->>'grosze' = '20000' and :'s1'::jsonb->>'currency' = 'PLN' and :'s1'::jsonb->>'method' = 'blik'
   and :'s1'::jsonb->>'description' ~ '^Bon podarunkowy nr \d+ · Sauna Zapiecek$' and :'s1'::jsonb->'close' = '[]'::jsonb and :'s1'::jsonb->>'email' = 'ala@example.com',
   'kwota w groszach i opis z bazy');
-select pg_temp.check((start_online_payment(jsonb_build_object('kind', 'voucher', 'id', :'v0', 'provider', 'payu', 'amount', 1, 'grosze', 1))->>'grosze') = '10000', 'kwota podana przez telefon jest ignorowana');
+select pg_temp.check((start_online_payment(jsonb_build_object('kind', 'voucher', 'id', :'v0', 'provider', 'payu', 'amount', 1, 'grosze', 1, 'terms', '2026-12-23'))->>'grosze') = '10000', 'kwota podana przez telefon jest ignorowana');
 select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'p24')), 'chwilowo niedostępna', 'operator, którego nie ma');
 select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v1', 'provider', 'payu', 'method', 'gold')), 'Wybierz sposób', 'nieznana metoda');
 select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'pass', 'id', :'v1', 'provider', 'payu')), 'Nie ma takiego zamówienia', 'bon podany jako karnet');
@@ -121,6 +127,7 @@ reset role; reset test.uid;
 \ir _helpers.sql
 select pg_temp.check(not exists (select 1 from push_messages where dedupe_key like 'vord:' || :'v1' || '%'), 'właściciel nie dostaje powiadomienia o nieopłaconym „Zapłać teraz”');
 select pg_temp.check(not has_table_privilege('service_role', 'online_payments', 'select'), 'funkcja serwerowa też nie czyta tabeli wprost');
+select pg_temp.check((select terms_version = '2026-12-23' and terms_accepted_at > now() - interval '1 hour' from online_payments where id = :'p1'), 'zgoda na regulamin zapisana: wersja i czas');
 set role service_role;
 select pg_temp.check(payment_started(:'p1', 'EXT1', 'https://operator.example/1', false) = '{"ok": true}'::jsonb, 'operator otworzył płatność');
 select pg_temp.check(payment_find('{"provider": "payu", "externalId": "EXT1"}')->>'id' = :'p1' and payment_find(jsonb_build_object('id', :'p1'))->>'externalId' = 'EXT1'
@@ -307,6 +314,18 @@ select admin_resolve_payment(:'p16a');
 select admin_cancel_voucher(:'v16', 'Zwrot');
 select pg_temp.check((select problem = 'item_cancelled' and resolved_at is null from online_payments where id = :'p16b')
   and (select problem = 'double' and resolved_at is not null from online_payments where id = :'p16a'), 'oddana już nadpłata nie wraca na listę');
+-- dwie wpłaty za jeden bon, właściwa oddana w całości w panelu operatora, nadpłata zatrzymana jako zapłata: po anulowaniu wraca ta zatrzymana
+select t_pay(:'OWNER', 'voucher', t_order(:'OWNER', 100), 'EXT18a') as p18a \gset
+select voucher_id as v18 from online_payments where id = :'p18a' \gset
+select t_pay(:'OWNER', 'voucher', :'v18', 'EXT18b') as p18b \gset
+select payment_settle(:'p18b', '{"state": "paid", "grosze": 10000, "currency": "PLN", "with": "card"}');
+select payment_settle(:'p18a', '{"state": "paid", "grosze": 10000, "currency": "PLN", "with": "blik"}');
+select payment_refund_result(:'p18b', '{"state": "done", "grosze": 10000}');
+select admin_resolve_payment(:'p18a', 'Zostaje jako zapłata za bon');
+select admin_cancel_voucher(:'v18', 'Zwrot');
+select pg_temp.check((select problem = 'item_cancelled' and resolved_at is null from online_payments where id = :'p18a')
+  and (select problem is null from online_payments where id = :'p18b'), 'zatrzymana wpłata czeka na zwrot, gdy tamta wróciła do klienta w całości');
+select admin_resolve_payment(:'p18a', 'Test');
 -- część oddana w panelu operatora, potem anulowany bon: o reszcie właściciel się dowie
 select t_pay(:'OWNER', 'voucher', t_order(:'OWNER', 200), 'EXT17') as p17 \gset
 select voucher_id as v17 from online_payments where id = :'p17' \gset
@@ -337,7 +356,7 @@ select pg_temp.check((select (x->>'entries')::int = p.entries_total and (x->>'le
 -- ===== zagubione potwierdzenia i porzucone zamówienia =====
 truncate net.calls;
 update online_payments set status = 'cancelled' where status in ('new', 'started');
-update online_payments set checked_at = now();
+update online_payments set checked_at = now(), receipt_sent_at = now();
 select pg_temp.check(payments_tick() = 'idle' and (select count(*) from net.calls) = 0, 'nic do sprawdzenia: cisza');
 select t_order(:'OWNER', 100) as v12 \gset
 select t_pay(:'OWNER', 'voucher', :'v12', 'EXT12') as p12 \gset
@@ -374,6 +393,112 @@ select t_pay(:'B', 'voucher', :'v13', 'EXT13') as p13b \gset
 update online_payments set created_at = now() - interval '16 days' where id = :'p13b';
 select payments_tick();
 select pg_temp.check((select status = 'cancelled' and op_status = 'TIMEOUT' from online_payments where id = :'p13b'), 'po 15 dniach przestajemy pytać');
+-- bank potwierdza po kilku dniach: zamówienie doczekało, bon rusza
+select t_order(:'B', 110) as v19 \gset
+select t_pay(:'B', 'voucher', :'v19', 'EXT19') as p19 \gset
+select payment_settle(:'p19', '{"state": "open", "opStatus": "PENDING"}');
+update vouchers set created_at = now() - interval '4 days' where id = :'v19';
+update online_payments set created_at = now() - interval '4 days', started_at = now() - interval '4 days' where id = :'p19';
+select payments_tick();
+select payment_settle(:'p19', '{"state": "paid", "grosze": 11000, "currency": "PLN", "with": "transfer"}');
+select pg_temp.check((select status from vouchers where id = :'v19') = 'active' and (select problem is null from online_payments where id = :'p19'), 'przelew potwierdzony po kilku dniach: bon działa');
+-- ktoś w ostatniej chwili wybrał „na miejscu”: automat sprawdza to jeszcze raz przy samym anulowaniu
+select t_order(:'OWNER', 61) as v20 \gset
+select t_order(:'OWNER', 62) as v21 \gset
+select set_config('test.uid', :'OWNER', false);
+select order_pass(jsonb_build_object('offerId', :'po', 'payChoice', 'online'))->>'id' as k20 \gset
+create function public.t_late() returns trigger language plpgsql as $$ begin
+  update vouchers set pay_choice = 'onsite' where buyer_id = new.buyer_id and status = 'pending' and value in (61, 62);
+  update passes set pay_choice = 'onsite' where client_id = new.buyer_id and status = 'pending';
+  return null; end $$;
+create trigger t_late after update of status on vouchers for each row when (new.status = 'cancelled' and new.value in (61, 62)) execute function t_late();
+update vouchers set created_at = now() - interval '25 hours' where id in (:'v20', :'v21');
+update passes set created_at = now() - interval '25 hours' where id = :'k20';
+select payments_tick();
+drop trigger t_late on vouchers;
+select pg_temp.check((select count(*) filter (where status = 'pending') = 1 and count(*) = 2 from vouchers where id in (:'v20', :'v21')), 'bon przełączony na płatność na miejscu nie zostaje anulowany');
+select pg_temp.check((select status from passes where id = :'k20') = 'pending', 'karnet przełączony na płatność na miejscu też zostaje');
+-- nieudane próby starsze niż rok znikają, opłacone zostają
+update online_payments set created_at = now() - interval '13 months' where id in (:'p13', :'p13b', :'p1');
+select payments_tick();
+select pg_temp.check(not exists (select 1 from online_payments where id in (:'p13', :'p13b')) and exists (select 1 from online_payments where id = :'p1'), 'po roku kasujemy nieudane próby, a wpłaty zostają');
+
+-- ===== potwierdzenie zakupu e-mailem =====
+update online_payments set receipt_sent_at = now() where status = 'paid' and receipt_sent_at is null;
+update online_payments set checked_at = now() where status = 'started';
+truncate net.calls;
+update vouchers set status = 'cancelled', cancelled_at = now() where buyer_id = :'B' and status = 'pending' and id <> :'v13';
+select t_order(:'B', 130) as vm \gset
+select t_pay(:'B', 'voucher', :'vm', 'EXTM1') as pm \gset
+select pg_temp.check(payment_receipts_due() = '[]'::jsonb and payments_tick() = 'idle', 'nieopłacone zamówienie: nie ma czego potwierdzać');
+select payment_settle(:'pm', '{"state": "paid", "grosze": 13000, "currency": "PLN", "with": "blik"}');
+select pg_temp.check(payments_tick() = 'sent', 'po zapłacie baza prosi funkcję o wysłanie potwierdzenia');
+select pg_temp.check((select count(*) = 1 and min(url) like '%/payments/tick' from net.calls), 'jedna prośba, na ten sam adres');
+set role service_role;
+select payment_receipts_due() as rd \gset
+select pg_temp.check(payment_receipts_due() = '[]'::jsonb, 'drugie wywołanie nie dostaje tego samego potwierdzenia');
+reset role;
+select pg_temp.check(jsonb_array_length(:'rd'::jsonb) = 1 and :'rd'::jsonb->0->>'id' = :'pm' and :'rd'::jsonb->0->>'email' = 'ola@example.com' and :'rd'::jsonb->0->>'kind' = 'voucher'
+  and (:'rd'::jsonb->0->>'amount')::numeric = 130 and (:'rd'::jsonb->0->>'number')::int = (select number from vouchers where id = :'vm')
+  and :'rd'::jsonb->0->>'validUntil' = (select valid_until::text from vouchers where id = :'vm') and :'rd'::jsonb->0->>'terms' = '2026-12-23'
+  and not :'rd'::jsonb->0 ? 'code' and (:'rd'::jsonb->0->>'sandbox')::boolean is false, 'dane do potwierdzenia: adres, numer, cena, ważność, wersja regulaminu, bez kodu bonu');
+select payment_receipt_result(:'pm', false, 'Serwer poczty nie odpowiada.');
+select pg_temp.check((select receipt_tries = 1 and receipt_error = 'Serwer poczty nie odpowiada.' and receipt_next_at between now() + interval '4 minutes' and now() + interval '6 minutes'
+  from online_payments where id = :'pm') and payment_receipts_due() = '[]'::jsonb, 'nieudana wysyłka: ponowienie za 5 minut');
+update online_payments set receipt_next_at = now() - interval '1 second' where id = :'pm';
+select pg_temp.check(jsonb_array_length(payment_receipts_due()) = 1, 'po 5 minutach próbujemy znowu');
+select payment_receipt_result(:'pm', true);
+select pg_temp.check((select receipt_sent_at is not null and receipt_error is null from online_payments where id = :'pm') and payment_receipts_due() = '[]'::jsonb and payments_tick() = 'idle', 'wysłane potwierdzenie nie idzie drugi raz');
+select payment_receipt_result(:'pm', false, 'spóźniona odpowiedź');
+select pg_temp.check((select receipt_error is null from online_payments where id = :'pm'), 'spóźniony błąd nie cofa wysłanego');
+select set_config('test.uid', :'OWNER', false);
+select pg_temp.check((select x ? 'receiptAt' and x->>'termsVersion' = '2026-12-23' and x ? 'termsAt' from jsonb_array_elements(admin_payments()->'recent') x where x->>'id' = :'pm'), 'Panel pokazuje, kiedy poszło potwierdzenie i na co klient się zgodził');
+select admin_resend_receipt(:'pm');
+select pg_temp.check(jsonb_array_length(payment_receipts_due()) = 1, 'właściciel wysyła jeszcze raz');
+-- pięć nieudanych prób: koniec i wiadomość do właściciela
+update online_payments set receipt_tries = 5 where id = :'pm';
+select payment_receipt_result(:'pm', false, 'Zły adres.');
+select pg_temp.check((select receipt_next_at is null and receipt_sent_at is null from online_payments where id = :'pm') and payment_receipts_due() = '[]'::jsonb
+  and (select count(*) from push_messages where user_id = :'OWNER' and dedupe_key like 'payrc:' || :'pm' || '%') = 1, 'po piątej próbie właściciel dowiaduje się, że ma wysłać sam');
+-- funkcja padła w trakcie piątej próby i nie odpowiedziała
+select admin_resend_receipt(:'pm');
+update online_payments set receipt_tries = 5, receipt_next_at = now() - interval '1 minute' where id = :'pm';
+select payments_tick();
+select pg_temp.check((select receipt_next_at is null from online_payments where id = :'pm') and (select count(*) from push_messages where user_id = :'OWNER' and dedupe_key like 'payrc:' || :'pm' || '%') = 2, 'brak odpowiedzi przy ostatniej próbie też kończy się wiadomością');
+-- klient bez adresu: od razu właściciel
+select admin_resend_receipt(:'pm');
+update profiles set email = null where id = :'B';
+select payment_receipts_due() as rd2 \gset
+select pg_temp.check(:'rd2'::jsonb->0->'email' = 'null'::jsonb, 'brak adresu widać w danych');
+select payment_receipt_result(:'pm', false, 'Klient nie ma adresu e-mail.', true);
+select pg_temp.check((select receipt_next_at is null and receipt_tries = 1 from online_payments where id = :'pm') and (select count(*) from push_messages where user_id = :'OWNER' and dedupe_key like 'payrc:' || :'pm' || '%') = 3, 'bez adresu nie próbujemy dalej');
+update profiles set email = 'ola@example.com' where id = :'B';
+-- zwrot albo anulowany bon: potwierdzenie zakupu już nie ma sensu
+select admin_resend_receipt(:'pm');
+select admin_cancel_voucher(:'vm', 'Zwrot');
+select pg_temp.check(payment_receipts_due() = '[]'::jsonb, 'za anulowany bon nie wysyłamy potwierdzenia zakupu');
+select pg_temp.expect_error(format('select admin_resend_receipt(%L)', :'pm'), 'nie jest już ważn', 'i właściciel go nie wyśle');
+select pg_temp.expect_error('select admin_resend_receipt(gen_random_uuid())', 'Nie ma takiej', 'nieznana wpłata');
+-- karnet
+update passes set status = 'cancelled', cancelled_at = now() where client_id = :'A' and status = 'pending';
+select set_config('test.uid', :'A', false);
+select order_pass(jsonb_build_object('offerId', :'po', 'payChoice', 'online'))->>'id' as km \gset
+select t_pay(:'A', 'pass', :'km', 'EXTM2') as pkm \gset
+select payment_settle(:'pkm', jsonb_build_object('state', 'paid', 'grosze', (select round(price * 100)::int from passes where id = :'km'), 'currency', 'PLN', 'with', 'card'));
+select payment_receipts_due() as rd3 \gset
+select pg_temp.check((:'rd3'::jsonb->0->>'entries')::int = (select entries_total from passes where id = :'km') and :'rd3'::jsonb->0->>'kind' = 'pass' and :'rd3'::jsonb->0->>'title' = (select title from passes where id = :'km'), 'potwierdzenie karnetu ma liczbę wejść');
+select payment_receipt_result(:'pkm', true);
+-- bon „masaż + sauna”: potwierdzenie mówi o obu częściach i o czasie masażu
+insert into voucher_offers (location_id, kind, title, price, service_id, variant_id, people, evening)
+  select current_location(), 'service', 'Relaks dla dwojga', 420, sv.service_id, sv.id, 2, true from service_variants sv where sv.active and sv.duration_minutes is not null order by sv.id limit 1
+  returning id as vo_eve, variant_id as sv_eve \gset
+select order_voucher(jsonb_build_object('offerId', :'vo_eve', 'payChoice', 'online'))->>'id' as ve \gset
+select t_pay(:'A', 'voucher', :'ve', 'EXTM3') as pve \gset
+select payment_settle(:'pve', '{"state": "paid", "grosze": 42000, "currency": "PLN", "with": "blik"}');
+select payment_receipts_due() as rd4 \gset
+select pg_temp.check(:'rd4'::jsonb->0->>'id' = :'pve' and (:'rd4'::jsonb->0->>'evening')::boolean and (:'rd4'::jsonb->0->>'people')::int = 2
+  and (:'rd4'::jsonb->0->>'minutes')::int = (select duration_minutes from service_variants where id = :'sv_eve'), 'potwierdzenie bonu z sauną: sauna, liczba osób i minuty');
+select payment_receipt_result(:'pve', true);
 -- „zapłacę jednak na miejscu”
 update vouchers set status = 'cancelled', cancelled_at = now(), created_at = now() - interval '2 days' where buyer_id = :'A' and status = 'pending'; -- miejsce na nowe zamówienia
 select t_order(:'A', 90) as v14 \gset

@@ -3,6 +3,19 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026 — Płatności online: część prawna (w kodzie; nic nie jest na żywo ani na stronie)
+
+- **Przed zapłatą klient widzi**, co dokładnie kupuje, kto sprzedaje, że ma 14 dni na rezygnację, co trafia do PayU i linki do dokumentów. Przy płatności online zaznacza zgodę na regulamin, a baza zapisuje jej wersję i czas. Bez zgody płatność się nie zacznie. „Na miejscu” działa jak dotąd, bez pola zgody.
+- **E-mail z potwierdzeniem zakupu** z pełną treścią regulaminu, zasad bonów i karnetów oraz reklamacji. Wychodzi z saunazapiecek@gmail.com, zwykle w ciągu kilku minut. Kodu bonu w nim nie ma. Gdy poczta nie działa, serwer próbuje 5 razy, a potem zawiadamia właściciela. W Panelu widać stan poczty i przycisk „Wyślij potwierdzenie jeszcze raz”.
+- **Dokumenty na stronie** (regulamin, bony i karnety, polityka prywatności, usuwanie danych, cookies): dopisana płatność online przez PayU, w tym BLIK, e-mail z potwierdzeniem i to, jakie dane dostaje PayU. Wersja z 24 grudnia, dla kont założonych wcześniej od 7 stycznia 2027. Z zapasowej tabeli cennika (widocznej bez połączenia z bazą) zszedł bon „Rytuał Zapiecek”, bo usługa jest wyłączona. Zwykły cennik pokazuje go nadal, dopóki Paweł nie ukryje bonu w Panelu.
+- **Regulamin bonu** (tekst domyślny) nie mówi już „nie można wymienić na gotówkę” ani o wieczorach w saunie, bo to przeczyło prawu do zwrotu i ofercie. Własny tekst właściciela zostaje nietknięty.
+- **Karnet u masażysty** opłaca się tylko na miejscu, tak jak bon. Dotąd dało się go zamówić przelewem na konto Zapiecka.
+- **Poprawki z audytu w kodzie płatności:** kilka zabezpieczeń na wypadek błędów operatora, podwójnych wpłat i zwrotów bez kluczy.
+- **Przegląd przed zapisaniem:** 20 potwierdzonych uwag, żadna nie groziła utratą pieniędzy, wszystkie do tej zmiany poprawione albo zapisane jako warunek startu. Najważniejsza: potwierdzenie bonu „masaż + sauna” nie wspominało o saunie.
+- **Sprawdzone:** baza 3175 sprawdzeń bez nowych błędów (jeden znany FAIL w `app_api.sql`, ten sam co przed zmianą), funkcja serwerowa 42, płatności w aplikacji 26, szybka bramka PASS, odnośniki na stronie działają, zakup przeklikany w przeglądarce w ciemnych i jasnych kolorach.
+- **Niesprawdzone, bo wymaga wdrożenia:** prawdziwy e-mail z Gmaila i powiadomienia od PayU.
+- **Do zrobienia przed włączeniem dla wszystkich:** lista warunków oraz podział „Paweł, księgowa, prawnik” w `docs/22-platnosci-online.md`.
+
 ## 23.12.2026 — Strona www: cennik bonów i karnetów (`/cennik/`; w kodzie, jeszcze nieopublikowany)
 
 - Nowa strona z cenami, ważnością i sposobem zakupu. Do tej pory ceny były tylko w aplikacji, a operator płatności ogląda stronę sprzedawcy.

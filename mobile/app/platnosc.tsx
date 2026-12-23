@@ -174,7 +174,7 @@ function PaymentBody({ id }: { id: string }) {
   if (phase === 'bank') {
     return (
       <>
-        <Wait title="Czekamy na potwierdzenie" text={p.method === 'blik' ? 'Wpisz kod BLIK na stronie płatności i potwierdź go w aplikacji swojego banku.' : 'Bank potwierdza płatność. Zwykle trwa to kilka sekund.'} />
+        <Wait title="Czekamy na potwierdzenie" text={p.method === 'blik' ? 'Wpisz kod BLIK na stronie płatności i potwierdź go w aplikacji swojego banku.' : 'Bank potwierdza płatność. Zwykle trwa to chwilę, czasem kilka minut.'} />
         {offline}
         {hasPage(id) ? <Button label="Otwórz stronę płatności" onPress={open} /> : null}
         <Button label="Sprawdź teraz" variant={hasPage(id) ? 'ghost' : 'primary'} onPress={askNow} />

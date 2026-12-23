@@ -1,22 +1,27 @@
 // Wybór sposobu płatności za bon albo karnet (klient). Ekran samej płatności: app/platnosc.tsx, logika: src/payments.ts.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { beginPayment, hoursText, isOnline, METHODS, payOnsite, payUntil, payWay, providerName, type PayChoice, type PayKind, type PayMethod, type Payment, type PayWay } from './payments';
+import { Linking, Pressable, Text, View } from 'react-native';
+import { PRIVACY_URL, RETURNS_URL, SHOP_RULES_URL, TERMS_URL } from './config';
+import { acceptTerms, beginPayment, hoursText, isOnline, METHODS, payOnsite, payUntil, payWay, providerName, termsAccepted, type PayChoice, type PayKind, type PayMethod, type Payment, type PayWay } from './payments';
 import { formatDateTime } from './slots';
 import { C } from './theme';
-import { Button, Card, Chip, confirmAsk, notify, st } from './ui';
+import { Button, Card, CheckRow, Chip, confirmAsk, notify, st, TextLink } from './ui';
 import { money } from './vouchers';
 
 type Can = { online: string[]; transfer: boolean; onsiteOnly?: boolean };
-export type Pay = { can: Can; way: PayWay; choice: PayChoice; provider: string; setWay: (w: PayWay) => void; setProvider: (p: string) => void };
+export type Pay = {
+  can: Can; way: PayWay; choice: PayChoice; provider: string; agreed: boolean; // agreed = zgoda na regulamin
+  setWay: (w: PayWay) => void; setProvider: (p: string) => void; setAgreed: (v: boolean) => void;
+};
 
 /** Stan wyboru: domyślnie BLIK (gdy właściciel włączył płatności online), inaczej „na miejscu”. */
 export function usePay(can: Can): Pay {
   const [chosen, setWay] = useState<PayWay | null>(null);
   const [picked, setProvider] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const way = payWay(chosen, can);
-  return { can, way, choice: way === 'onsite' || way === 'transfer' ? way : 'online', provider: picked && can.online.includes(picked) ? picked : can.online[0] ?? '', setWay, setProvider };
+  return { can, way, choice: way === 'onsite' || way === 'transfer' ? way : 'online', provider: picked && can.online.includes(picked) ? picked : can.online[0] ?? '', agreed, setWay, setProvider, setAgreed };
 }
 
 function RadioRow({ label, hint, checked, onPress }: { label: string; hint: string; checked: boolean; onPress: () => void }) {
@@ -76,9 +81,35 @@ export function PayPicker({ pay }: { pay: Pay }) {
   );
 }
 
-/** Co się stanie po dotknięciu przycisku; `what` = „Bon z kodem” / „Karnet”. */
+const DOCS: [string, string][] = [['Regulamin', TERMS_URL], ['Zasady bonów i karnetów', SHOP_RULES_URL], ['Rezygnacja i reklamacje', RETURNS_URL], ['Polityka prywatności', PRIVACY_URL]];
+
+/** Co klient musi wiedzieć przed zakupem (ustawa o prawach konsumenta): kto sprzedaje, 14 dni na rezygnację, dokumenty; przy płatności online także zgoda na regulamin. */
+export function BuyInfo({ pay }: { pay: Pay }) {
+  const online = pay.choice === 'online';
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={st.label}>Zanim kupisz</Text>
+      <Text style={st.muted}>Masz 14 dni od zapłaty, żeby zrezygnować bez podania powodu. Jeśli część już wykorzystasz, oddamy resztę.</Text>
+      <Text style={st.muted}>Sprzedawca: PG HORYZONT Sp. z o.o., ul. Podgórna 11, 16-010 Studzianki, Polska, NIP 5273097538. Telefon 793 463 105, e-mail saunazapiecek@gmail.com.</Text>
+      <Text style={st.muted}>Potrzebujesz faktury na firmę? Podaj nam NIP przed zapłatą. Nie masz 18 lat? Poproś o zgodę rodzica.</Text>
+      {online ? <Text style={st.muted}>Do {providerName(pay.provider)} przekażemy Twój e-mail, adres IP, kwotę oraz nazwę i numer zamówienia. Potwierdzenie zakupu wyślemy Ci e-mailem.</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
+        {DOCS.map(([label, url]) => <TextLink key={url} label={label} onPress={() => { Linking.openURL(url).catch(() => notify('Nie udało się otworzyć strony', url)); }} />)}
+      </View>
+      {online ? <CheckRow label="Akceptuję regulamin oraz zasady bonów i karnetów" checked={pay.agreed} onToggle={() => pay.setAgreed(!pay.agreed)} /> : null}
+    </View>
+  );
+}
+/** Płatność online bez zgody na regulamin: mówimy, czego brakuje, i nie składamy zamówienia. */
+export function termsMissing(pay: Pay): boolean {
+  if (pay.choice !== 'online' || pay.agreed) return false;
+  notify('Zaznacz zgodę na regulamin', 'Pole jest tuż nad przyciskiem. Bez zgody nie możemy przyjąć płatności online.');
+  return true;
+}
+
+/** Co się stanie po dotknięciu przycisku; `what` = „Bon z kodem” / „Karnet”. „Od razu” nie obiecujemy: bank bywa wolny. */
 export function payNote(pay: Pay, what: string, hours: number | null | undefined): string {
-  return `${pay.way === 'blik' ? 'Kod BLIK wpiszesz' : 'Zapłacisz'} na bezpiecznej stronie ${providerName(pay.provider)}. ${what} dostaniesz od razu po zapłacie.${hours ? ` Na zapłatę masz ${hoursText(hours)}, potem zamówienie anuluje się samo.` : ''}`;
+  return `${pay.way === 'blik' ? 'Kod BLIK wpiszesz' : 'Zapłacisz'} na bezpiecznej stronie ${providerName(pay.provider)}. ${what} pojawi się w aplikacji, gdy bank potwierdzi wpłatę, zwykle w kilka minut.${hours ? ` Na zapłatę masz ${hoursText(hours)}, potem zamówienie anuluje się samo.` : ''}`;
 }
 /** Napis na przycisku: przy płatności od razu musi być jasne, że zamówienie oznacza zapłatę. */
 export const orderLabel = (pay: Pay, price: number, plain: string) => `${pay.choice === 'online' ? 'Zamawiam i płacę' : plain}${price > 0 ? ` · ${money(price)}` : ''}`;
@@ -92,6 +123,7 @@ export async function goPay(kind: PayKind, itemId: string, provider: string, met
 
 /** Świeże zamówienie „Zapłać teraz”: płatność, a gdy się nie otworzy — bon albo karnet, gdzie można spróbować jeszcze raz (bez drugiego zamówienia). */
 export async function payNewOrder(kind: PayKind, itemId: string, pay: Pay) {
+  if (pay.agreed) acceptTerms(itemId);
   try {
     await goPay(kind, itemId, pay.provider, isOnline(pay.way) ? pay.way : 'any', true);
   } catch (e) {
@@ -113,7 +145,11 @@ export function PayOrder({ kind, item, online, hours, method = null, replace = f
   const shown: Pay = { ...pay, way, setWay: (w) => { setTouched(true); pay.setWay(w); } };
   const until = item.payChoice === 'online' ? payUntil(item.createdAt, hours) : null;
 
+  const asked = termsAccepted(item.id); // zgoda sprzed chwili, przy składaniu zamówienia
+
   const start = async () => {
+    if (!asked && termsMissing(pay)) return;
+    acceptTerms(item.id);
     setBusy(true);
     try { await goPay(kind, item.id, pay.provider, way, replace); } catch (e) { notify('Nie udało się rozpocząć płatności', (e as Error).message); } finally { setBusy(false); }
   };
@@ -135,6 +171,7 @@ export function PayOrder({ kind, item, online, hours, method = null, replace = f
       <Text style={st.label}>{off ? 'Płatności online są teraz wyłączone' : 'Zapłać teraz'}</Text>
       {off ? null : <OnlineMethods pay={shown} />}
       {until ? <Text style={st.muted}>Zamówienie czeka na zapłatę do: {formatDateTime(until)}. Potem anuluje się samo.</Text> : null}
+      {off || asked ? null : <BuyInfo pay={pay} />}
       {off ? null : <Button label={busy ? 'Chwileczkę…' : `Płacę · ${money(item.amount)}`} onPress={busy ? undefined : start} />}
       {/* gdy bank już pracuje, serwer nie pozwala zmienić sposobu zapłaty */}
       {item.payChoice === 'online' && !item.payment ? <Button label="Zapłacę na miejscu" variant={off ? 'primary' : 'ghost'} onPress={busy ? undefined : later} /> : null}
@@ -147,7 +184,7 @@ export function PayInProgress({ payment }: { payment: Payment }) {
   return (
     <Card style={{ borderColor: C.accent }}>
       <Text style={st.label}>Płatność w toku</Text>
-      <Text style={st.body}>Czekamy na potwierdzenie z banku. Zwykle trwa to kilka sekund.</Text>
+      <Text style={st.body}>Czekamy na potwierdzenie z banku. Zwykle trwa to chwilę, czasem kilka minut.</Text>
       <Button label="Sprawdź płatność" onPress={() => router.push({ pathname: '/platnosc', params: { id: payment.id } })} />
     </Card>
   );

@@ -4,7 +4,7 @@ import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PassRow } from '@/src/pass-ui';
-import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
+import { BuyInfo, orderLabel, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
 import { atTherapist, entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
@@ -21,8 +21,9 @@ function PassesBody() {
   const s = useSession();
   const { offers, orderable, transfer, payOnline, payHours, mine } = usePasses();
   const [open, setOpen] = useState<string | null>(null);
-  // karnet u masażysty opłaca się u niego, nie przez płatności online Zapiecka
-  const pay = usePay({ online: offers.find((o) => o.id === open)?.therapistId ? [] : payOnline, transfer });
+  // karnet u masażysty opłaca się u niego: ani płatnością online, ani przelewem na konto Zapiecka
+  const own = !!offers.find((o) => o.id === open)?.therapistId;
+  const pay = usePay({ online: own ? [] : payOnline, transfer: transfer && !own });
   const [busy, setBusy] = useState(false);
   // regulamin karnetu od właściciela (0071): rozwijany pod nagłówkiem sklepu, gdy jest wpisany
   const { documents } = useConfig();
@@ -38,6 +39,7 @@ function PassesBody() {
       router.push('/konto');
       return;
     }
+    if (termsMissing(pay)) return;
     setBusy(true);
     try {
       const p = await orderPass(o.id, pay.choice);
@@ -84,21 +86,25 @@ function PassesBody() {
           const isOpen = open === o.id;
           return (
             <Card key={o.id} style={isOpen ? { borderColor: C.accent } : undefined}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Wybierz ${o.title}`} onPress={() => setOpen(isOpen ? null : o.id)} style={{ gap: 3 }}>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
+                accessibilityLabel={[`Wybierz ${o.title}`, money(o.price), o.therapist ? `karnet ${atTherapist(o)}, płacisz nim za masaże u tej osoby` : null, o.description,
+                  entriesText(o.entries), o.service, o.minutes ? `${o.minutes} min` : null, `ważny ${o.validMonths} mies. od zapłaty`].filter(Boolean).join(', ')}
+                onPress={() => setOpen(isOpen ? null : o.id)} style={{ gap: 3 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                   <Text style={[st.h2, { flex: 1 }]}>{o.title}</Text>
                   <Text style={{ color: C.accent, fontSize: 18, fontWeight: '800' }}>{money(o.price)}</Text>
                 </View>
                 {o.therapist ? <Text style={{ color: o.therapistColor ?? C.accent, fontWeight: '800' }}>Karnet {atTherapist(o)} — płacisz nim za masaże u tej osoby</Text> : null}
                 {o.description ? <Text style={st.muted}>{o.description}</Text> : null}
-                <Text style={st.muted}>{entriesText(o.entries)} · ważny {o.validMonths} mies.{save ? ` · oszczędzasz ${money(save)}` : ''}</Text>
+                <Text style={st.muted}>{entriesText(o.entries)}{o.service ? `: ${o.service}${o.minutes ? `, ${o.minutes} min` : ''}` : ''} · ważny {o.validMonths} mies. od zapłaty{save ? ` · o ${money(save)} taniej niż osobno` : ''}</Text>
               </Pressable>
               {isOpen ? (
                 orderable ? (
                   <>
                     <PayPicker pay={pay} />
                     {pay.choice === 'online' ? <Text style={st.muted}>{payNote(pay, 'Karnet', payHours)}</Text> : null}
-                    <Button label={busy ? 'Chwileczkę…' : orderLabel(pay, o.price, 'Kupuję')} onPress={busy ? undefined : () => buy(o)} />
+                    <BuyInfo pay={pay} />
+                    <Button label={busy ? 'Chwileczkę…' : orderLabel(pay, o.price, 'Zamawiam')} onPress={busy ? undefined : () => buy(o)} />
                   </>
                 ) : <Text style={st.muted}>Ten karnet kupisz na miejscu w Zapiecku.</Text>
               ) : null}

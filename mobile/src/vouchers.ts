@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode } from './backend';
 import { getCatalog, isBookable, offersVariant, therapistDoes } from './catalog';
 import { demoShopPay, demoWaiting, NO_ONLINE, parsePayment, parseProviders, registerDemoItem, type PayChoice, type Payment } from './payments';
+import { plural } from './plural';
 import type { Raw } from './sauna';
 import { formatDateTime, isoDate } from './slots';
 import { seedVoucherOffers } from './voucher-seed';
@@ -77,6 +78,10 @@ export function packageSplitDefault(price: number, saunaPrice: number | null, pe
 export const packageSplitProblem = (price: number, massage: number, sauna: number): string | null =>
   (massage >= 0 && sauna >= 0 && cents(massage) + cents(sauna) === cents(price) ? null : 'Za masaż i za saunę muszą razem dać cenę bonu.');
 // What the voucher covers, for the client; null for every other voucher.
+/** Na co jest bon, jednym zdaniem przed zakupem; null = bon na wpisaną kwotę. */
+export const voucherFor = (o: VoucherOffer | null) => (o?.kind === 'service'
+  ? `Na co: ${o.service ?? o.title}${o.minutes ? `, ${o.minutes} min` : ''}, ${o.people} ${plural(o.people, 'osoba', 'osoby', 'osób')}, jedna wizyta`
+  : o?.therapistId ? 'Na masaże u tej osoby, także w kilku częściach' : 'Na masaże, wydarzenia i promocje, także w kilku częściach');
 export const packageLine = (v: { evening: boolean; people: number }) =>
   (v.evening ? `masaż + wejście na saunę tego samego dnia (dla ${v.people} ${v.people === 1 ? 'osoby' : 'osób'})` : null);
 
@@ -549,8 +554,8 @@ let demoSettingsObj: VoucherSettings | null = null;
 function demoSettings(): VoucherSettings {
   if (!demoSettingsObj) {
     demoSettingsObj = { onlineOrders: true, customAmount: true, minAmount: 50, maxAmount: 2000, validMonths: 6,
-      terms: 'Bon można wykorzystać na masaże, wieczory w saunie i wydarzenia w Saunie Zapiecek. Termin wizyty ustal wcześniej w aplikacji albo telefonicznie. '
-        + 'Bon na kwotę można wykorzystywać w częściach aż do końca ważności. Bon na usługę obejmuje wskazaną usługę bez dopłat. Bonu nie można wymienić na gotówkę.',
+      terms: 'Bon można wykorzystać na masaże, wydarzenia i promocje w Saunie Zapiecek. Termin wizyty ustal wcześniej w aplikacji albo telefonicznie. '
+        + 'Bon na kwotę można wykorzystywać w częściach aż do końca ważności. Bon na usługę obejmuje wskazaną usługę bez dopłat. Zwroty opisują zasady bonów i karnetów na naszej stronie.',
       transferName: 'Sauna Zapiecek', transferAccount: 'PL61 1090 1014 0000 0712 1981 2874' };
   }
   return demoSettingsObj;
