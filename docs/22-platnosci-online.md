@@ -39,7 +39,7 @@ Jedną wpłatę oddaje się z jednego miejsca. Kto zaczął zwrot w panelu opera
 ## Warunki przed „Dla wszystkich”
 
 1. Nowe dokumenty są na stronie, a aplikacja z tą samą datą (`DOCS_VERSION` w `mobile/src/config.ts`) jest na telefonach. Test `mobile/tests/payments.test.mjs` pilnuje zgodności dat w repo.
-2. Regulamin obiecuje osobom z kontem 14 dni wyprzedzenia, wiadomość w aplikacji i e-mail o zmianie. Tego samego dnia idą więc: nowe strony, wpis w Aktualnościach i e-mail do ukrytej kopii (UDW), bez żadnej promocji. Gdy coś się spóźni, przesunąć o tyle samo dni datę 7 stycznia. Dokumenty najlepiej opublikować, zanim Paweł zarejestruje się w PayU.
+2. Regulamin obiecuje osobom z kontem 14 dni wyprzedzenia, wiadomość w aplikacji i e-mail o zmianie. Tego samego dnia idą więc: nowe strony, wpis w Aktualnościach i e-mail do ukrytej kopii (UDW), bez żadnej promocji. (Daty 7 stycznia już nie ma: decyzja budującego z 23.12.2026 wieczorem, zasady obowiązują od razu.) Dokumenty najlepiej opublikować, zanim Paweł zarejestruje się w PayU.
 3. Poczta w Panelu pokazuje „Poczta działa”. Bez niej potwierdzenie trzeba wysyłać klientowi ręcznie po każdym zakupie.
 4. Paweł zdecydował, co z bonem „Rytuał Zapiecek” (usługa jest wyłączona, a bon w sprzedaży) i sprawdził karnet za 765 zł. Poprawił też opisy bonów 100, 200 i 300 zł, bo obiecują „wieczory w saunie”, a pojedynczego wieczoru klient nie kupi. Dobry opis: „Na masaże, wydarzenia i promocje — obdarowany sam wybierze. Można wykorzystać w częściach.” Do tego czasu ktoś mógłby zapłacić online za coś, czego nie wykorzysta.
 5. Księgowa odpowiedziała, jak ująć przedpłaty: kasa czy zwolnienie, paragon dla klienta, który płaci z domu, VAT od bonów, faktury przez KSeF od 1.01.2027.
@@ -72,9 +72,9 @@ Kroki dla Pawła z linkami są w osobnym dokumencie „Płatności online: instr
 
 ### 2. Serwer: ZROBIONE 23.12.2026 (baza 21:45, funkcja 21:49, strona 21:30)
 Kroki zostają na wypadek następnych zmian.
-1. Kopia bazy (`select public.backup_tick(true)`), potem migracje `0087_online_payments.sql` i `0091_przelewy24.sql` (0088–0090 z audytu nie mają z nimi wspólnych funkcji, wejdą osobno), w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
+1. Kopia bazy (`select public.backup_tick(true)`), potem migracje `0087_online_payments.sql` i `0091_przelewy24.sql` (0088–0090 z audytu wchodzą osobno, po nich: 0090 poprawia trzy funkcje z 0087, `order_voucher`, `order_pass` i `app_pass_shop`, i bez 0087 się nie wgra poprawnie), w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
 2. Funkcja `payments` z `supabase/functions/payments`, wdrożona bez sprawdzania JWT (`verify_jwt = false`), bo sama sprawdza każdego, kto ją woła.
-3. Strona powrotu `site/platnosc/` i nowe dokumenty opublikowane razem ze stroną www. Dzień publikacji = data wersji na stronach i `DOCS_VERSION`. Dzisiejsze pliki mają 24.12.2026, a dla osób z kontem 7.01.2027. Przy innym dniu trzeba zmienić obie daty w regulaminie i zasadach bonów, datę w pozostałych stronach i `DOCS_VERSION`.
+3. Strona powrotu `site/platnosc/` i nowe dokumenty opublikowane razem ze stroną www. Dzień publikacji = data wersji na stronach i `DOCS_VERSION`. Dzisiejsze pliki mają 24.12.2026, bez osobnej daty dla osób z kontem. Przy innym dniu trzeba zmienić datę na wszystkich stronach i `DOCS_VERSION`.
 4. Dopiero potem jakakolwiek OTA z `main`. Bez migracji 0087 ekrany działają jak dotąd, ale Panel nie pokaże płatności.
 
 ### 3. Klucze (wpisuje budujący w Supabase → Edge Functions → Secrets)
@@ -112,7 +112,7 @@ Gmail przyjmuje ok. 500 wiadomości dziennie, a z Supabase działa tylko port 46
 Do PayU trafia: adres e-mail i adres IP kupującego, kwota, nazwa i numer zamówienia. Adresu IP nie zapisujemy w bazie, a IPv6 zamieniamy na 127.0.0.1, bo PayU go nie przyjmuje.
 
 ### Publikacja dokumentów: ZROBIONE 23.12.2026, 21:30 (strona, Aktualności i e-mail do 6 osób)
-Data wersji w dokumentach i `DOCS_VERSION` zostają 24.12.2026, a dla osób z kontem 7.01.2027. Kroki na następny raz:
+Data wersji w dokumentach i `DOCS_VERSION` zostają 24.12.2026. Datę 7.01.2027 dla osób z kontem budujący kazał usunąć 23.12 wieczorem; niżej zostaje treść, która wyszła tego dnia, więc nie wysyłać jej drugi raz bez poprawki. Kroki na następny raz:
 1. Strona: workflow `site.yml` z `main`. Potem sprawdzić na żywo datę w regulaminie, cennik i odnośniki.
 2. Aktualności w aplikacji: ten sam tytuł, krótsza treść (baza przyjmuje najwyżej 1000 znaków), „Krótka wersja” poniżej.
 3. E-mail z saunazapiecek@gmail.com do osób z kontem (23.12.2026 było ich 6), adresy tylko w polu UDW, pełna treść poniżej. Adresy brać z bazy w dniu wysyłki i nie zapisywać ich w repo.

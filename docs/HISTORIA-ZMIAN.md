@@ -3,6 +3,79 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (w kodzie, nic jeszcze nie jest na żywo)
+
+Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10, bo czekają na decyzje, i wersja 1.2.0 do sklepu.
+
+**Co się zmienia dla klienta**
+
+- **Zasada 3 godzin działa także dla wydarzeń.** Masaż i wydarzenie odwoła się w aplikacji najpóźniej 3 godziny przed. Później aplikacja prosi o telefon, a bon i wejście z karnetu nie wracają. Tak samo jest przy zdejmowaniu bonu z wizyty i przy usunięciu konta tuż przed wizytą. Gdy to my przeniesiemy wydarzenie, goście mają co najmniej 24 godziny na oddanie biletu.
+- **Wiadomość o odwołanym i przeniesionym wydarzeniu.** Do tej pory nikt jej nie dostawał, choć Panel mówił co innego.
+- **Koniec „jutro” wysyłanego rano w dniu wizyty** i dwóch przypomnień naraz o porannym masażu. Odwołana wizyta wycofuje przypomnienia, które czekały na wysyłkę.
+- **Zgubiona odpowiedź nie robi drugiego bonu ani karnetu.** Telefon wysyła numer zapisu, a powtórka oddaje wynik pierwszego. Gdy zapis się udał, a nie wczytała się tylko lista, aplikacja nie mówi już „Nie udało się”.
+- **Po zerwanej sieci aplikacja sprawdza, jak jest naprawdę**, zanim coś powie: przy rezerwacji, odwołaniu, prośbie o wynajem oraz zapłacie bonem i dukatami. Gdy nie da się tego ustalić, mówi „Nie wiemy” i gdzie to sprawdzić. Na odpowiedź bazy czeka najwyżej 30 sekund, a na logowanie poniżej minuty, a nie bez końca.
+- Przyciski przy wizycie czekają na koniec zapisu, więc szybkie drugie dotknięcie niczego nie wysyła. Gdy wizytę opłacono albo odwołano wcześniej na innym telefonie, aplikacja mówi, jak jest, zamiast „Nie udało się”.
+- Rezerwacja wydarzenia wysyła tyle biletów, ile widać na ekranie. Wcześniej szła liczba ustawiona przy innym wydarzeniu.
+- Po zmianie konta na tym samym telefonie Wynajem i Forum nie pokazują danych poprzedniej osoby. Gość, który zaloguje się w trakcie pisania, nie traci formularza ani szkicu.
+- „Zapłać dukatami” pokazuje saldo tego portfela, z którego się płaci, także u masażysty. Tekst przed zapłatą mówi, że dukaty wracają również po późnym odwołaniu.
+- **Sauna z pakietu nie płaci się dwa razy.** Gdy klient późno zrezygnuje z masażu, a wieczór w saunie z tego pakietu już trwa, dopłaca tylko tyle, ile nie pokrył bon, który przepadł. Kwota liczy się od nowa, gdy zmieni się liczba osób, a przepadłego bonu nie da się oddać, dopóki ten wieczór jest rozliczony. Gdy wieczór rozliczono za 0 zł, zanim odwołano masaż, po „Cofnij rozliczenie” kosztuje tyle co zwykle.
+- **Drugi taki sam karnet albo bon** po zerwanej sieci: gdy poprzednie zamówienie jednak doszło i jest zapłacone, aplikacja to mówi, a następne dotknięcie zamawia nowe.
+- **Bez internetu ekrany mówią prawdę**, także Wiadomości, Powiadomienia i Forum. Zamiast „Nie ma takiego bonu”, „Wkrótce nowe wydarzenia” albo pustej skrzynki jest powód i przycisk „Spróbuj ponownie”. „Nie ma” pojawia się dopiero po odpowiedzi bazy. Artykuł otwarty z powiadomienia wczytuje się, nawet gdy jest nowszy niż lista w telefonie.
+- **Wizyta na dziś:** gdy do początku zostało mniej niż 3 godziny, ekran mówi to przed rezerwacją i przed zapłatą bonem, karnetem lub dukatami, zamiast obiecywać bezpłatne odwołanie.
+- **„Zadzwoń” dzwoni.** Numer jest przy wizycie po terminie, przy bonie, karnecie, wynajmie i na dole Konta. Zmienia go właściciel: Panel → Teksty aplikacji, „Telefon do nas”.
+- Karta wizyt mówi „po 7 opłaconych wizytach”, tak jak liczy ją baza. Wcześniej było „co 7. wizyta”.
+- Bez sieci widać ostatnie dane z informacją o błędzie. Wylogowanie i usunięcie konta naprawdę czyszczą telefon.
+
+**Co się zmienia dla właściciela i masażysty**
+
+- **„Kto odwołuje?”** Przy późnym odwołaniu Panel pyta: „My odwołujemy” (bon i wejście wracają) albo „Klient zrezygnował” (nie wracają i liczy się to w historii klienta). Termin podaje baza, ta sama, która potem decyduje. W karcie klienta jest liczba późnych odwołań. Nikt nie jest blokowany samoczynnie, a bon i wejście, które przepadły, właściciel może oddać przyciskiem „Cofnij”.
+- **Lista do telefonu** przy zmianie i odwołaniu wydarzenia: wszyscy, do których wiadomość nie dojdzie na czas, z numerem. Gdy przy odwołaniu padnie sieć, drugie dotknięcie „Odwołaj” oddaje tę samą listę i nikogo nie powiadamia drugi raz. Lista jest też na ekranie odwołanego wydarzenia, dopóki jego termin nie minie.
+- Po zerwanej sieci ponowne „Zapisz” nie tworzy drugiego takiego samego wydarzenia, a „Dopisz gościa” nie zajmuje miejsc drugi raz.
+- **Bon na 60 minut zostaje bonem na 60 minut.** Czasu masażu, za który ktoś zapłacił, nie da się skasować, tylko wyłączyć. Oferta na wyłączony czas znika ze sprzedaży, a Panel mówi dlaczego.
+- Bonu i karnetu, którym opłacono przyszłe wizyty, nie da się anulować przed odwołaniem tych wizyt. Przy anulowaniu widać, ile najwyżej oddać.
+- Po zerwanej sieci Panel sam sprawdza w historii bonu i karnetu, czy realizacja doszła, i podaje saldo z bazy.
+- Przecinek w cenach działa wszędzie („79,50”), a „1.200” nigdzie nie zapisze się jako 1,20 zł. Skasowana cena nie zostaje swoją pierwszą cyfrą ani zerem, a przy liczbie, której nie da się odczytać, pole od razu to mówi.
+- Formularze zapisują tylko to, co ktoś zmienił, więc dwie osoby nie nadpisują sobie pracy.
+- Usunięcie masażysty odłącza jego konto i kalendarz Google, a wpisy o wizytach znikają z Google.
+
+**Konta i forum**
+
+- Podpowiedź przy łączeniu konta masażysty kieruje do „Kontynuuj z Google”. Wcześniej mówiła o logowaniu przez WhatsApp, którego nie ma.
+- Klient nie podpisze się nazwą „Zapiecek”, także z kropkami, łącznikami i podobnymi literami. Nazwiska takie jak „Brzoza-Piechota” przechodzą.
+- Zmiana hasła wyłącza powiadomienia na innych telefonach. Limit nowych kont z jednego adresu: 20 na godzinę zamiast 5, żeby wspólne Wi-Fi w Zapiecku nie blokowało gości.
+
+**Bez daty 7 stycznia (decyzja budującego 23.12)**
+
+- Zasada 3 godzin działa od razu po wgraniu 0088, także dla osób z kontem. Z regulaminu i zasad bonów w `site/` zniknęło zdanie „obowiązuje Cię od 7 stycznia 2027 r.”. Na stronę wejdzie to dopiero przy następnej publikacji, za zgodą.
+- Datę dopisała sesja od płatności, bo punkt 15 regulaminu obiecuje osobom z kontem 14 dni wyprzedzenia. E-mail z tą datą już wyszedł i nie da się go cofnąć. Wpis w Aktualnościach dalej ją podaje, do poprawienia w Panelu albo za zgodą.
+
+**Kody SMS (gotowe w kodzie, jeszcze nie działają)**
+
+- Wysyłka przestawiona na obecny adres bramki na telefonie Pawła. Kroki do włączenia: `docs/16-logowanie-sms.md`.
+
+**Przygotowanie do sklepu (działa dopiero w nowym pliku aplikacji)**
+
+- Raporty o awariach wychodzą z telefonu dopiero po zgodzie w Koncie. Domyślnie wyłączone.
+- Plik ze sklepu ma własny kanał aktualizacji `store`, żeby nie dostawał próbnych wersji. Aplikacja nie prosi już o dostęp do wszystkich plików w telefonie.
+
+**Sprawdzone**
+
+- Nowe testy bazy: `visits_events_fixes.sql`, `accounts_forum_fixes.sql`, `vouchers_passes_fixes.sql`. Każdy pada bez swojej migracji. Wszystkie testy bazy razem: 3610 sprawdzeń, jeden znany błąd tego komputera („duplikat nazwy”), wyścigi 4 na 4.
+- Ekrany: 58 plików testów, kontrola typów i eksport na Androida bez błędu; w przeglądarce przeklikane 146 sprawdzeń (podgląd, demo, tryb klienta) i 20 sprawdzeń zasad właściciela, wszystkie dobre.
+- Bazę i ekrany sprawdzili jeszcze raz osobni sprawdzający, którzy szukali dziur, a każde znalezisko próbowano obalić. Ostatnia kontrola przed wgraniem dała pięć drobnych uwag (dwie o cenie sauny z pakietu, trzy o cofaniu), wszystkie poprawione i z próbą.
+- Stara aplikacja 1.1.0 działa z nową bazą: 308 wywołań porównanych, żadna funkcja, parametr ani klucz odpowiedzi nie znika.
+
+**Przy wgrywaniu**
+
+- 0087 i 0091 (płatności, wyłączone dla wszystkich) są na żywo od 23.12, 21:46. Teraz kolej na 0088, 0089, 0090, a dopiero potem aktualizację telefonów. Nowa aplikacja wymaga nowej bazy. Wynik jest taki sam bez względu na to, czy 0091 weszła przed 0088–0090, czy po nich (sprawdzone lokalnie).
+- 0090 poprawia trzy funkcje z 0087 (`order_voucher`, `order_pass`, `app_pass_shop`), dlatego idzie po niej i sama tego pilnuje. Próba 23.12: kopia w stanie żywej bazy, osiem części po kolei, każda poniżej pół sekundy; wynik identyczny z bazą z testów.
+- Gdy ktoś akurat coś zapisuje, wgrywana część czeka na wolną chwilę najwyżej kilkanaście sekund i nie zatrzymuje innych (zmierzone: ktoś obok czyta i zapisuje bez przerwy, najdłużej 0,3 s). Gdy się nie doczeka, nic nie zmienia i wystarczy ją powtórzyć.
+- **Cofnięcie:** tuż przed wgraniem puścić `supabase/rollback/0088-0090_1_zapas.sql` (zapisuje stare funkcje w ukrytym schemacie `zapas`), a w razie kłopotów `0088-0090_2_cofnij.sql`. Przećwiczone po każdej z ośmiu części: baza wraca do stanu sprzed wgrania w ułamku sekundy, zostają tylko puste kolumny i cztery indeksy, a potem da się wgrać wszystko ponownie. Cały stary zestaw testów przechodzi na bazie po cofnięciu (3202 sprawdzenia). Między zapasem a ostatnią częścią nie wgrywać nic innego. Starych migracji nie wgrywać zamiast tego, bo stare i nowe wersje funkcji stanęłyby obok siebie. Gdy telefony mają już nową aplikację, najpierw cofnąć aktualizację.
+- Siedem funkcji na żywo różni się od plików tylko komentarzami (`admin_delete_event_type`, `admin_move_event_type`, `admin_save_loyalty_settings`, `auth_send_sms`, `submit_review`, `submit_venue_inquiry`, `therapist_save_loyalty`). Przy porównaniu skrótów to nie błąd.
+- Każdą migrację wgrywa się raz. 0088 i 0090 dzielić na części na granicach `-- =====`, z funkcją `pg_temp.patch` na początku każdej części.
+- Na żywo nie ma zapisanych własnych zasad odwołania ani imion dłuższych niż 80 znaków (odczyt 23.12), więc zadziałają domyślne 3 godziny.
+- Po wgraniu: w Panelu odłączyć konto osoby wyłączonej przed tą poprawką (jest jedna).
+
 ## 23.12.2026, 21:56 — Płatności online wgrane do bazy i na telefony, wyłączone do czasu kont u operatorów
 
 - **Klient nie widzi zmiany:** bon i karnet dalej zamawia się z zapłatą na miejscu. „Zapłać teraz” (BLIK, Google Pay, karta) pojawi się dopiero, gdy Paweł włączy operatora w Panelu, a do tego potrzebne jest konto PayU (czekamy na ich odpowiedź).

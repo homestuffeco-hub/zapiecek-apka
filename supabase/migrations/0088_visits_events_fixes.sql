@@ -36,7 +36,7 @@
 -- Changed: massage_rules (0072), cancel_booking (0072 + 0083, new last parameter), therapist_cancel_visit (0061 + 0076, new last parameter),
 --   bookings_return_vouchers (0020), bookings_return_pass_entries (0017), bookings_cancel_package (0049), app_my_bookings (0083),
 --   delete_my_account and profiles_before_delete (0064), unpay_booking_voucher (0084), unpay_booking_dukaty (0021), visit_tell (0076),
---   admin_edit_booking (0056 + 0084), admin_client_flags (0078), admin_remove_event (0007), admin_save_event (0056), book_appointment
+--   admin_edit_booking (0056 + 0084), admin_unsettle_booking (0026), admin_client_flags (0078), admin_remove_event (0007), admin_save_event (0056), book_appointment
 --   (0077 + 0078), session_book (0083), staff_booking_notice (0050), handle_auth_user (0030), reset_booking_reminders (0049),
 --   push_run_automations (0076).
 -- New: booking_cancel_until, booking_keeps_payment, booking_kept_text, package_evening_alone, assert_unpay_in_time, event_people, event_contacts, event_tell,
@@ -121,18 +121,22 @@ select pg_temp.patch('bookings_return_pass_entries()', $x$begin
 select pg_temp.patch('bookings_cancel_package()', $x$set status = 'cancelled', cancelled_at = now() where id = s.id$x$,
   $x$set status = 'cancelled', cancelled_at = now(), late_cancel = new.late_cancel where id = s.id$x$);
 -- An evening in progress that stays without its massage costs the usual price (0049), less what the client has just lost on the voucher that
--- paid for the package: otherwise the sauna would be paid twice. Called again when the owner gives that voucher back anyway (0090).
+-- paid for the package: otherwise the sauna would be paid twice. Lost = a payment for the cancelled massage that nobody has undone, not today's
+-- setting: the owner may switch it off later the same evening. Called again when the number of people changes, when the evening's settlement is
+-- undone and when the owner gives that voucher back anyway (0090). It does nothing as long as the massage is still on.
 create or replace function package_evening_alone(p_evening uuid) returns void language plpgsql security definer set search_path = public as $$
 declare v_lost numeric;
 begin
   select coalesce(sum(coalesce(r.amount, 'Infinity')), 0) into v_lost -- no amount = a voucher for the whole package
     from bookings e join bookings m on m.promotion_group = e.promotion_group and m.id <> e.id
     join voucher_redemptions r on r.booking_id = m.id and r.undone_at is null
-   where e.id = p_evening and m.status = 'cancelled' and booking_keeps_payment(m);
-  update booking_items bi set unit_price = q.price - least(q.price, round(v_lost / bi.seats, 2))
+   where e.id = p_evening and m.status = 'cancelled';
+  update booking_items bi set unit_price = case when v_lost = 'Infinity' then 0 else q.price - least(q.price, round(v_lost / bi.seats, 2)) end
     from (select i.id, coalesce(se.price, (select price from services where id = se.service_id),
                                 (select round(pr.price / pr.evening_seats, 2) from promotions pr where pr.id = e.promotion_id)) as price
-            from bookings e join booking_items i on i.booking_id = e.id join sessions se on se.id = i.session_id where e.id = p_evening) q
+            from bookings e join booking_items i on i.booking_id = e.id join sessions se on se.id = i.session_id
+           where e.id = p_evening and not e.promotion_main
+             and exists (select 1 from bookings m where m.promotion_group = e.promotion_group and m.id <> e.id and m.status = 'cancelled')) q
    where bi.id = q.id;
 end;
 $$;
@@ -140,7 +144,14 @@ revoke all on function package_evening_alone(uuid) from public, anon, authentica
 select pg_temp.patch('bookings_cancel_package()', $x$      update booking_items bi
         set unit_price = coalesce(se.price, (select price from services where id = se.service_id),
                                   (select round(pr.price / pr.evening_seats, 2) from promotions pr where pr.id = s.promotion_id))
-        from sessions se where se.id = bi.session_id and bi.booking_id = s.id;$x$, $x$      perform package_evening_alone(s.id);$x$);
+        from sessions se where se.id = bi.session_id and bi.booking_id = s.id;$x$, $x$      if not booking_keeps_payment(new) then perform booking_return_vouchers(new.id); end if; -- before the price: it counts what is lost
+      perform package_evening_alone(s.id);$x$);
+select pg_temp.patch('admin_unsettle_booking(uuid)', $x$payment = 'unpaid' where id = b.id;$x$, $x$payment = 'unpaid' where id = b.id;
+  perform package_evening_alone(b.id); -- settled for 0 before its massage was cancelled$x$);
+select pg_temp.patch('admin_edit_booking(uuid, jsonb)', $x$      where id = v_item.id;
+    if v_new_session$x$, $x$      where id = v_item.id;
+    perform package_evening_alone(b.id);
+    if v_new_session$x$);
 -- otherwise a client two hours before a visit deletes the account, gets the voucher back and books again with a new one
 select pg_temp.patch('delete_my_account()', $x$set status = 'cancelled', cancelled_at = now() where id in (select id from future)$x$,
   $x$set status = 'cancelled', cancelled_at = now(), late_cancel = coalesce(now() > booking_cancel_until(id), false)
@@ -444,6 +455,13 @@ select pg_temp.patch('admin_save_event(jsonb)', $x$with_rental = v_with
 
 -- =====================================================================
 -- 3. Names
+-- the new rule and the new trigger (4.) need the whole table for a moment: not in the queue, like above
+do $$ begin
+  for i in 1..200 loop
+    begin lock table bookings in access exclusive mode nowait; return; exception when lock_not_available then perform pg_sleep(0.05); end;
+  end loop;
+  raise exception 'Baza jest zajęta. Spróbuj wgrać tę część jeszcze raz.';
+end $$;
 select pg_temp.patch('book_appointment(uuid, uuid, uuid, timestamptz, uuid[], text, uuid, uuid)',
   $x$perform client_blocked_check();$x$,
   $x$perform client_blocked_check();

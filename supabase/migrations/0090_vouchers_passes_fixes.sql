@@ -383,9 +383,13 @@ declare
   v vouchers;
   b bookings; -- the visit paid with the voucher
   e bookings; -- the sauna evening from the same voucher
+  s bookings; -- a package given up late: the evening that stayed was cheaper by this payment (0088)
   v_out jsonb := '{}'::jsonb;
 begin
   select * into b from bookings where id = (select booking_id from voucher_redemptions where id = p_redemption) for update;
+  if b.status = 'cancelled' then
+    select * into s from bookings where promotion_group = b.promotion_group and id <> b.id and not promotion_main and status in ('pending', 'confirmed') for update;
+  end if;
   -- read only now: the payment may have been undone while we waited for the booking
   select * into r from voucher_redemptions where id = p_redemption for update;
   if not found or r.undone_at is not null then raise exception 'Nie ma czego cofać.'; end if;
@@ -393,6 +397,7 @@ begin
   if not found then raise exception 'Nie ma takiego bonu.'; end if;
   if v.status = 'cancelled' then raise exception 'Ten bon jest anulowany.'; end if;
   if b.settled_at is not null then raise exception 'Ta wizyta jest już rozliczona — najpierw cofnij rozliczenie.'; end if;
+  if s.settled_at is not null then raise exception 'Wieczór w saunie z tego pakietu jest już rozliczony — najpierw cofnij jego rozliczenie.'; end if;
   if r.booking_id is not null and v.evening_booking_id is not null then
     select * into e from bookings where id = v.evening_booking_id for update;
     perform voucher_release_evening(v.id);
@@ -408,11 +413,7 @@ begin
   update voucher_redemptions set undone_at = now() where id = r.id;
   update vouchers set balance = case when kind = 'amount' then balance + r.amount else balance end, status = 'active', updated_at = now()
     where id = v.id returning * into v;
-  -- a package given up late: the evening that stayed was cheaper by this payment (0088)
-  if b.status = 'cancelled' then
-    perform package_evening_alone(s.id) from bookings s
-      where s.promotion_group = b.promotion_group and s.id <> b.id and not s.promotion_main and s.status in ('pending', 'confirmed') and s.settled_at is null;
-  end if;
+  perform package_evening_alone(s.id);
   return voucher_json(v, true) || v_out;
 end;
 $$;

@@ -578,7 +578,8 @@ begin
   return m;
 end $$;
 create function pg_temp.sauna(p_main uuid) returns numeric language sql as $$ select booking_due(id) from bookings where promotion_group = p_main and id <> p_main $$;
-select pg_temp.pack(170, 320) as k1, pg_temp.pack(20, 321) as k2, pg_temp.pack(20, 322, 2) as k3, pg_temp.pack(170, 323) as k4, pg_temp.pack(null, 324) as k5, pg_temp.pack(170, 325) as k6 \gset
+select pg_temp.pack(170, 320) as k1, pg_temp.pack(20, 321) as k2, pg_temp.pack(20, 322, 2) as k3, pg_temp.pack(170, 323) as k4, pg_temp.pack(null, 324) as k5, pg_temp.pack(170, 325) as k6,
+  pg_temp.pack(null, 326) as k7 \gset
 select id as k5e from bookings where promotion_group = :'k5' and id <> :'k5' \gset
 select pg_temp.check((select bool_and(pg_temp.sauna(m) = 0) from unnest(array[:'k1', :'k2', :'k3', :'k4', :'k5', :'k6']::uuid[]) m), 'pakiet: wieczór w cenie masażu');
 select count(therapist_cancel_visit(m, null, true, true)) as x from unnest(array[:'k1', :'k2', :'k3', :'k5', :'k6']::uuid[]) m \gset
@@ -588,11 +589,46 @@ select pg_temp.check(pg_temp.sauna(:'k1') = 0 and booking_due(:'k5e') = 0, 'bon 
 select pg_temp.check(pg_temp.sauna(:'k2') = 40, 'bon pokrył 20 zł: zostaje 40 z 60 zł');
 select pg_temp.check(pg_temp.sauna(:'k3') = 100, 'dwa miejsca: zostaje 100 ze 120 zł');
 select pg_temp.check(pg_temp.sauna(:'k4') = 60, 'odwołujemy my: bon wrócił, wieczór za zwykłą cenę');
--- „oddaj mimo to”: bon wraca, więc sauna znowu kosztuje tyle co zwykle; rozliczonego wieczoru nie ruszamy
-update bookings set settled_at = now() where promotion_group = :'k6' and id <> :'k6';
+select id as k3e from bookings where promotion_group = :'k3' and id <> :'k3' \gset
+select admin_edit_booking(:'k3e', '{"seats": 1}') \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k3') = 40, 'zostaje jedna osoba: 40 z 60 zł');
+select admin_edit_booking(:'k3e', '{"seats": 4}') \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k3') = 220, 'cztery osoby: 220 z 240 zł, bon liczy się raz');
+-- właściciel nie wpisał ceny wieczoru, a bon był na masaż z sauną: wejście dalej jest opłacone
+select s.id as sauna_id, s.price as sauna_price from services s where s.id = (select service_id from booking_items where booking_id = :'k3e') \gset
+update services set price = null where id = :'sauna_id';
+update sessions set price = null where id = (select session_id from booking_items where booking_id = (select id from bookings where promotion_group = :'k7' and id <> :'k7'));
+select therapist_cancel_visit(:'k7', null, true, true) \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k7') = 0, 'wieczór bez ceny w cenniku: nadal opłacony bonem');
+update services set price = :'sauna_price' where id = :'sauna_id';
+-- „oddaj mimo to”: bon wraca, więc sauna znowu kosztuje tyle co zwykle; rozliczony wieczór trzeba najpierw cofnąć, inaczej byłby za darmo
+select id as k6e from bookings where promotion_group = :'k6' and id <> :'k6' \gset
+select id as k6r from voucher_redemptions where booking_id = :'k6' \gset
+select admin_settle_booking(:'k6e', 0) \g /dev/null
+select pg_temp.expect_error(format('select admin_undo_voucher_redemption(%s)', :'k6r'), 'najpierw cofnij jego rozliczenie', 'wieczór z pakietu rozliczony: bon nie wróci po cichu');
+select pg_temp.check((select undone_at is null from voucher_redemptions where id = :'k6r'), 'odmowa niczego nie zmienia');
+select admin_unsettle_booking(:'k6e') \g /dev/null
 select count(admin_undo_voucher_redemption(r.id)) as x from voucher_redemptions r where r.booking_id in (:'k1', :'k2', :'k5', :'k6') and r.undone_at is null \gset
 select pg_temp.check(pg_temp.sauna(:'k1') = 60 and pg_temp.sauna(:'k2') = 60 and booking_due(:'k5e') = 60, 'oddany mimo to bon: wieczór za zwykłą cenę');
-select pg_temp.check((select unit_price = 0 from booking_items where booking_id = (select id from bookings where promotion_group = :'k6' and id <> :'k6')), 'rozliczony wieczór zostaje, jak był');
+select pg_temp.check(pg_temp.sauna(:'k6') = 60, 'po cofnięciu rozliczenia i oddaniu bonu: 60 zł do zapłaty');
+
+-- wieczór rozliczony za 0 zł, zanim odwołaliśmy masaż: rozliczenia nikt po cichu nie rusza, ale po jego cofnięciu sauna kosztuje tyle co zwykle
+select pg_temp.pack(170, 327) as k8, pg_temp.pack(170, 328) as k9, pg_temp.pack(170, 329) as k10 \gset
+select id as k8e from bookings where promotion_group = :'k8' and id <> :'k8' \gset
+select id as k9e from bookings where promotion_group = :'k9' and id <> :'k9' \gset
+select admin_settle_booking(:'k8e', 0) \g /dev/null
+select therapist_cancel_visit(:'k8', null, true, false) \g /dev/null
+select pg_temp.check((select unit_price = 0 from booking_items where booking_id = :'k8e') and not t_paid(:'k8'), 'rozliczony wieczór zostaje, jak był, a bon wraca');
+select admin_unsettle_booking(:'k8e') \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k8') = 60, 'po „Cofnij rozliczenie”: 60 zł, nie za darmo');
+-- właściciel przestaje pilnować godzin po późnym odwołaniu: bon już przepadł, więc wieczór dalej jest nim opłacony
+select therapist_cancel_visit(:'k9', null, true, true) \g /dev/null
+select admin_save_massage_rules('{"cancelEnforce": false}') \g /dev/null
+select admin_edit_booking(:'k9e', '{"seats": 2}') \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k9') = 0 and t_paid(:'k9'), 'zmiana ustawienia nie liczy sauny drugi raz');
+select therapist_cancel_visit(:'k10', null, true, true) \g /dev/null
+select pg_temp.check(pg_temp.sauna(:'k10') = 60 and not t_paid(:'k10'), 'nikt nie pilnuje godzin: bon wraca, wieczór za zwykłą cenę');
+select admin_save_massage_rules('{"cancelEnforce": true}') \g /dev/null
 
 -- ===== 3. Długie imiona spoza formularzy =====
 select pg_temp.expect_error(format('update bookings set booked_for_name = repeat(%L, 121) where id = %L', 'x', :'n1'), 'bookings_booked_for_name_check', 'tabela nie przyjmie imienia 121 znaków');

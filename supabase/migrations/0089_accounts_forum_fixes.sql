@@ -152,6 +152,13 @@ begin
 end;
 $$;
 revoke all on function drop_push_after_password() from public, anon, authenticated;
+-- not in the queue: behind a long save of an account everybody signing in would wait
+do $$ begin
+  for i in 1..200 loop
+    begin lock table auth.users in share row exclusive mode nowait; return; exception when lock_not_available then perform pg_sleep(0.05); end;
+  end loop;
+  raise exception 'Baza jest zajęta. Spróbuj wgrać tę część jeszcze raz.';
+end $$;
 drop trigger if exists on_auth_password_changed on auth.users;
 create trigger on_auth_password_changed after update of encrypted_password on auth.users
   for each row when (coalesce(old.encrypted_password, '') <> '' and new.encrypted_password is distinct from old.encrypted_password)

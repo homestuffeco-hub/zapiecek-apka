@@ -37,7 +37,8 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     if (d.message().startsWith('Powiadomić klientów') && !acceptPushOffer) await d.dismiss(); else await d.accept();
   });
   const lastDialog = () => dialogs[dialogs.length - 1] || '';
-  const go = async (p) => { await pg.goto('http://localhost:8790' + p); await pg.waitForTimeout(1800); };
+  // networkidle: na zajętym komputerze lista z bazy przychodzi później niż po stałej przerwie
+  const go = async (p) => { await pg.goto('http://localhost:8790' + p); await pg.waitForTimeout(1800); await pg.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {}); };
   const body = async () => (await pg.locator('body').innerText()).toLowerCase(); // nagłówki kart mają styl WIELKICH LITER
 
   if (mode === 'preview') {
