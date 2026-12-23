@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
+import { choiceText } from '@/src/payments';
 import { leftText, passAdmin, PASS_FILTERS, usePasses, type Pass, type PassFilter } from '@/src/passes';
 import { money, plDate } from '@/src/vouchers';
 
@@ -64,7 +65,7 @@ function AdminPasses() {
             <Text style={[as.body, { fontWeight: '700' }]}>{p.holderName ?? 'bez imienia'}</Text>
             <Text style={as.hint}>{p.title}{p.therapist ? ` · u: ${p.therapist}` : ''}</Text>
             {p.state === 'active' ? <EntryDots left={p.left} total={p.entries} color={A.accent} dim={A.line} /> : null}
-            <Text style={as.hint}>{p.state === 'pending' ? `${p.payChoice === 'transfer' ? 'przelew' : 'płatność na miejscu'} · ${money(p.price)}`
+            <Text style={as.hint}>{p.state === 'pending' ? `${choiceText(p.payChoice)} · ${money(p.price)}`
               : `${leftText(p.left)}${p.validUntil ? ` · ważny do ${plDate(p.validUntil)}` : ''}`}</Text>
           </Pressable>
         ))}

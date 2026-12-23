@@ -71,7 +71,7 @@ export function PassRow({ p }: { p: Pass }) {
       {p.therapist ? <Text style={[st.muted, { color: C.accent, fontWeight: '700' }]}>Do wykorzystania {atTherapist(p)}</Text> : null}
       {p.state === 'active' || p.state === 'expired' || p.state === 'used' ? <EntryDots left={p.left} total={p.entries} /> : null}
       <Text style={st.muted}>
-        {p.state === 'pending' ? (p.payChoice === 'transfer' ? 'Czekamy na przelew' : 'Zapłać przy wizycie w Zapiecku')
+        {p.state === 'pending' ? (p.payment ? 'Płatność w toku' : p.payChoice === 'online' ? 'Dokończ płatność' : p.payChoice === 'transfer' ? 'Czekamy na przelew' : 'Zapłać przy wizycie w Zapiecku')
           : p.state === 'active' ? `${cap(leftText(p.left))} · ważny do ${plDate(p.validUntil)}`
             : p.state === 'expired' ? `Był ważny do ${plDate(p.validUntil)}` : p.state === 'used' ? 'Wszystkie wejścia wykorzystane' : 'Anulowany'}
       </Text>

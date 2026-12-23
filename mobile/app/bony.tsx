@@ -91,7 +91,7 @@ function VouchersBody() {
         <Card>
           <Text style={st.label}>Jak to działa</Text>
           <Text style={st.body}>1. Wybierasz bon i wpisujesz, dla kogo jest.</Text>
-          <Text style={st.body}>2. Płacisz na miejscu w Zapiecku{shop?.transfer ? ' albo przelewem' : ''}.</Text>
+          <Text style={st.body}>2. Płacisz {shop?.payOnline.length ? `w aplikacji (BLIK, karta, Google Pay)${shop.transfer ? ', przelewem' : ''} albo na miejscu w Zapiecku` : `na miejscu w Zapiecku${shop?.transfer ? ' albo przelewem' : ''}`}.</Text>
           <Text style={st.body}>3. Po opłaceniu dostajesz bon z kodem — wysyłasz go albo drukujesz.</Text>
           {offers.some((o) => o.therapistId) ? <Text style={st.body}>Bon z dopiskiem „u: …” opłacisz na miejscu i wykorzystasz tylko u tej osoby.</Text> : null}
           <Text style={st.muted}>Obdarowany sam wybiera termin. Bon na kwotę można wykorzystać w częściach.</Text>
@@ -125,7 +125,7 @@ function VouchersBody() {
 }
 
 function MyVoucherRow({ v, onPress }: { v: Voucher; onPress: () => void }) {
-  const sub = v.state === 'pending' ? (v.payChoice === 'transfer' ? 'Czekamy na przelew' : v.therapistId ? 'Zapłać na miejscu' : 'Zapłać przy wizycie w Zapiecku')
+  const sub = v.state === 'pending' ? (v.payment ? 'Płatność w toku' : v.payChoice === 'online' ? 'Dokończ płatność' : v.payChoice === 'transfer' ? 'Czekamy na przelew' : v.therapistId ? 'Zapłać na miejscu' : 'Zapłać przy wizycie w Zapiecku')
     : v.state === 'active' ? `${voucherWorth(v)} · ważny do ${plDate(v.validUntil)}`
       : v.state === 'expired' ? `Był ważny do ${plDate(v.validUntil)}` : '';
   return (

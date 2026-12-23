@@ -4,10 +4,11 @@ import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PassRow } from '@/src/pass-ui';
+import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
 import { atTherapist, entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
-import { Button, Card, Chip, notify, st } from '@/src/ui';
+import { Button, Card, notify, st } from '@/src/ui';
 import { money } from '@/src/vouchers';
 
 // Karnety: płacisz z góry za kilka wejść (taniej), potem rezerwujesz w aplikacji jednym dotknięciem „Zapłać karnetem”.
@@ -18,9 +19,10 @@ export default function PassesScreen() {
 
 function PassesBody() {
   const s = useSession();
-  const { offers, orderable, transfer, mine } = usePasses();
+  const { offers, orderable, transfer, payOnline, payHours, mine } = usePasses();
   const [open, setOpen] = useState<string | null>(null);
-  const [pay, setPay] = useState<'onsite' | 'transfer'>('onsite');
+  // karnet u masażysty opłaca się u niego, nie przez płatności online Zapiecka
+  const pay = usePay({ online: offers.find((o) => o.id === open)?.therapistId ? [] : payOnline, transfer });
   const [busy, setBusy] = useState(false);
   // regulamin karnetu od właściciela (0071): rozwijany pod nagłówkiem sklepu, gdy jest wpisany
   const { documents } = useConfig();
@@ -38,7 +40,8 @@ function PassesBody() {
     }
     setBusy(true);
     try {
-      const p = await orderPass(o.id, pay);
+      const p = await orderPass(o.id, pay.choice);
+      if (pay.choice === 'online') { await payNewOrder('pass', p.id, pay); return; }
       setOpen(null);
       const t = p.transfer;
       notify('Zamówienie przyjęte 🎟️', t
@@ -93,11 +96,9 @@ function PassesBody() {
               {isOpen ? (
                 orderable ? (
                   <>
-                    <View style={st.wrap}>
-                      <Chip label="Zapłacę na miejscu" selected={pay === 'onsite'} onPress={() => setPay('onsite')} />
-                      {transfer ? <Chip label="Przelewem" selected={pay === 'transfer'} onPress={() => setPay('transfer')} /> : null}
-                    </View>
-                    <Button label={busy ? 'Chwileczkę…' : `Kupuję · ${money(o.price)}`} onPress={busy ? undefined : () => buy(o)} />
+                    <PayPicker pay={pay} />
+                    {pay.choice === 'online' ? <Text style={st.muted}>{payNote(pay, 'Karnet', payHours)}</Text> : null}
+                    <Button label={busy ? 'Chwileczkę…' : orderLabel(pay, o.price, 'Kupuję')} onPress={busy ? undefined : () => buy(o)} />
                   </>
                 ) : <Text style={st.muted}>Ten karnet kupisz na miejscu w Zapiecku.</Text>
               ) : null}
@@ -108,7 +109,7 @@ function PassesBody() {
 
         <Card>
           <Text style={st.label}>Jak to działa</Text>
-          <Text style={st.body}>1. Wybierasz karnet i płacisz na miejscu{transfer ? ' albo przelewem' : ''}.</Text>
+          <Text style={st.body}>1. Wybierasz karnet i płacisz {payOnline.length ? `w aplikacji (BLIK, karta, Google Pay)${transfer ? ', przelewem' : ''} albo na miejscu` : `na miejscu${transfer ? ' albo przelewem' : ''}`}.</Text>
           <Text style={st.body}>2. Rezerwujesz masaż albo wydarzenie — włączasz „Zapłać karnetem”.</Text>
           <Text style={st.body}>3. Odwołasz rezerwację — wejście wraca na karnet.</Text>
           <Text style={st.muted}>Na wydarzenie możesz zabrać kogoś bliskiego: 2 osoby = 2 wejścia z karnetu.</Text>

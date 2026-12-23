@@ -2,6 +2,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
+import { choiceText } from '@/src/payments';
 import { notify } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
 import { FILTERS, money, plDate, useVouchers, voucherAdmin, voucherAt, voucherWorth, type Voucher, type VoucherFilter } from '@/src/vouchers';
@@ -91,7 +92,7 @@ function AdminVouchers() {
             </View>
             <Text style={[as.body, { fontWeight: '700' }]}>{v.title}</Text>
             <Text style={as.hint}>{[voucherAt(v), v.recipientName ? `dla: ${v.recipientName}` : null, v.buyerName ? `kupił(a): ${v.buyerName}` : null].filter(Boolean).join(' · ') || 'bez imion'}</Text>
-            <Text style={as.hint}>{v.state === 'pending' ? `${v.payChoice === 'transfer' ? 'przelew' : 'płatność na miejscu'} · ${money(v.value)}`
+            <Text style={as.hint}>{v.state === 'pending' ? `${choiceText(v.payChoice)} · ${money(v.value)}`
               : `${voucherWorth(v)}${v.validUntil ? ` · ważny do ${plDate(v.validUntil)}` : ''}`}</Text>
           </Pressable>
         ))}

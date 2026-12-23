@@ -1,8 +1,9 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, ScrollView, Text, View } from 'react-native';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
-import { atTherapist, cancelMyPassOrder, entriesText, loadMyPasses, usePasses } from '@/src/passes';
+import { atTherapist, cancelMyPassOrder, entriesText, loadMyPasses, loadPassShop, usePasses } from '@/src/passes';
+import { PayInProgress, PayOrder } from '@/src/pay-ui';
 import { plural } from '@/src/plural';
 import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
@@ -20,10 +21,20 @@ const BOOK: Record<string, { label: string; to: '/masaz' | '/wydarzenia' }> = {
 export default function MyPassScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useSession();
-  const { mine, mineLoaded } = usePasses();
+  const { mine, mineLoaded, payOnline, payHours } = usePasses();
   const p = mine.find((x) => x.id === id) ?? null;
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!mineLoaded) loadMyPasses(!!s.me).catch(() => {}); }, [mineLoaded, s.me?.id]);
+  // dopiero gdy wiadomo, kto jest zalogowany: inaczej ekran przez chwilę twierdzi „Nie ma takiego karnetu”
+  useEffect(() => { if (s.ready && !mineLoaded) loadMyPasses(!!s.me).catch(() => {}); }, [s.ready, mineLoaded, s.me?.id]);
+  // zapłata mogła dojść, gdy ekran leżał pod spodem albo aplikacja była w tle
+  const pending = p?.state === 'pending';
+  useFocusEffect(useCallback(() => {
+    if (!pending) return;
+    const load = () => { loadMyPasses(true).catch(() => {}); loadPassShop().catch(() => {}); };
+    load();
+    const sub = AppState.addEventListener('change', (x) => { if (x === 'active') load(); });
+    return () => sub.remove();
+  }, [pending]));
   const header = <Stack.Screen options={{ title: 'Karnet', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!p) return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{mineLoaded ? 'Nie ma takiego karnetu.' : 'Wczytuję…'}</Text></View>;
   const used = p.uses.filter((u) => !u.undone);
@@ -55,12 +66,16 @@ export default function MyPassScreen() {
                 <Text selectable style={st.body}>Tytuł: <Text style={{ fontWeight: '700' }}>{p.transfer.title}</Text></Text>
                 <Text style={st.muted}>Gdy przelew dotrze, karnet będzie gotowy — dostaniesz powiadomienie.</Text>
               </>
-            ) : <Text style={st.body}>Zapłać przy najbliższej wizycie w Zapiecku — od razu po opłaceniu karnet będzie gotowy.</Text>}
-            <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', p.title, 'Zatwierdź anulowanie', async () => {
+            ) : <Text style={st.body}>{p.payChoice === 'online' ? 'Dokończ płatność' : 'Zapłać przy najbliższej wizycie w Zapiecku'} — od razu po opłaceniu karnet będzie gotowy.</Text>}
+            {p.payment ? null : <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', p.title, 'Zatwierdź anulowanie', async () => {
               setBusy(true);
               try { await cancelMyPassOrder(p.id); notify('Zamówienie anulowane'); router.back(); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
-            })} />
+            })} />}
           </Card>
+        ) : null}
+        {p.state === 'pending' && p.payment ? <PayInProgress payment={p.payment} /> : null}
+        {p.state === 'pending' && !p.payment && !p.therapistId ? (
+          <PayOrder kind="pass" item={{ ...p, amount: p.price }} online={payOnline} hours={payHours} onChanged={() => loadMyPasses(true)} />
         ) : null}
 
         {p.state === 'active' && book ? <Button label={book.label} onPress={() => router.push(book.to)} /> : null}

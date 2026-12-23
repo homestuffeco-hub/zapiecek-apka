@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026 — Płatności online za bony i karnety: PayU z BLIK-iem, Google Pay i kartą (w kodzie, na gałęzi `platnosci-online`; nic nie jest na żywo)
+
+- **Klient** przy bonie albo karnecie Zapiecka wybiera „Zapłać teraz” (BLIK jest pierwszy, pod nim Google Pay, karta i inny sposób), płaci na stronie PayU i wraca do aplikacji. Bon lub karnet uruchamia się sam. „Na miejscu” i „Przelewem” zostają jak były. Bony i karnety masażystów dalej płaci się na miejscu.
+- **Właściciel** ma w Panelu nowy ekran „Płatności online”: Wyłączone / Tylko dla mnie (próba) / Dla wszystkich, czas na zapłatę, ostatnie wpłaty oraz listę „Do wyjaśnienia” (podwójna wpłata, wpłata po anulowaniu, anulowany opłacony bon) z przyciskiem „Oddaj pieniądze”. Przy karnecie aplikacja podpowiada wartość niewykorzystanych wejść.
+- **Bezpieczeństwo:** kwotę podaje baza, a o tym, że zapłacono, decyduje tylko odpowiedź PayU na pytanie naszego serwera. Zgubione potwierdzenia sprawdza automat co 5 minut. Karty ani kodu BLIK aplikacja nigdy nie widzi. Klucze będą tylko w Supabase.
+- **Przegląd kodu przed zapisaniem:** ok. 20 potwierdzonych błędów, żaden krytyczny, wszystkie poprawione. Najważniejsze: druga strona płatności otwiera się dopiero, gdy PayU zamknie pierwszą (inaczej dało się zapłacić dwa razy); opłaconego przed chwilą bonu nie da się anulować z nieodświeżonego ekranu; zwrot w panelu PayU zapisuje się z prawdziwą kwotą; zwrot wpłaty, której PayU nie zna, od razu mówi, co zrobić, zamiast wisieć „w trakcie”; płatności dla wszystkich nie da się włączyć w podglądzie, który nie może sprawdzić konta PayU.
+- Przy okazji: ekran bonu i karnetu nie mówi już przez chwilę „Nie ma takiego bonu”, zanim aplikacja rozpozna zalogowaną osobę.
+- **Sprawdzone:** nowe testy bazy `payments.sql` 145 ok, wszystkie testy bazy razem 3143 ok (jedyny FAIL to znany „duplikat nazwy” w `app_api.sql`), funkcja serwerowa 32 OK, próby równoległe bez podwójnych opłaceń, pełna bramka PASS. W środowisku testowym PayU: płatność, odrzucony i ponowiony BLIK, druga próba, zwrot. Ekrany przeklikane w przeglądarce.
+- **Niesprawdzone, bo wymaga wdrożenia:** powiadomienia wysyłane przez PayU na nasz adres, automat w żywej bazie, powrót do aplikacji na prawdziwym telefonie i Google Pay.
+- **Przed startem:** konto PayU na firmę (Paweł), regulamin i ceny na stronie, wgranie migracji `0087`, funkcji i strony powrotu, klucze wpisane w Supabase, aktualizacja OTA (bez nowego APK). Kroki: `docs/22-platnosci-online.md`. Następna partia: Przelewy24.
+
 ## 22.12.2026, 23:50 — Porządki w Supabase: codzienna kopia poza Supabase znów działa, migracja 0086 (wydajność: polityki RLS i indeksy)
 
 - **Kopia poza Supabase:** od 18.12 nie było żadnej, bo zadanie w aplikacji Claude zniknęło z listy. Dziś zrobiona od ręki (`zapiecek-baza-2026-12-22-2320.json.gz`, 45 KB, w `kopie-bazy\` na komputerze budującego i na Dysku Google w folderze „Sauna Zapiecek — kopie bazy”, komplet 16 zdjęć) i założone na nowo zadanie `zapiecek-kopia-bazy`: codziennie o 10:01, gdy komputer budującego jest włączony. Nowa droga bez przeglądarki: eksport z bazy przez łącznik → `supabase/tools/save-backup.mjs` (suma SHA-256 policzona w bazie, nic nie przechodzi przez czat) → Dysk przez odwołanie do pliku. Zostaje 60 ostatnich kopii. Opis w `docs/15-kopia-bazy.md`. Pierwszy automatyczny bieg (23.12 po 10:00) może raz zapytać o zgody na łączniki.
