@@ -1,10 +1,11 @@
 // node --experimental-strip-types supabase/tests/payments.test.mjs
-// Testy funkcji serwerowej payments (payments.ts + payu.ts) z udawanym PayU i udawaną bazą.
+// Testy funkcji serwerowej payments (payments.ts + payu.ts + p24.ts) z udawanym PayU, udawanym Przelewy24 i udawaną bazą.
 // Zasady księgowania w bazie sprawdza payments.sql.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ForPerson, handle } from '../functions/payments/payments.ts';
 import { readFileSync } from 'node:fs';
+import { p24 } from '../functions/payments/p24.ts';
 import { paidWith, payu } from '../functions/payments/payu.ts';
 import { letter, mailProblem, pageBody, PAGES, plain } from '../functions/payments/receipt.ts';
 
@@ -54,6 +55,60 @@ function fakePayu() {
   return p;
 }
 
+// Udawane Przelewy24: transakcje pod NASZYM numerem, wpłata czeka na zatwierdzenie, anulować się nie da.
+const P24 = { env: 'sandbox', merchantId: '2002', apiKey: 'klucz-api', crc: 'crc-tajne' };
+const hash = (o) => createHash('sha384').update(JSON.stringify(o)).digest('hex');
+function fakeP24() {
+  const p = { tx: {}, calls: [], down: false, refundsOff: false, seq: 5_000_000_000, verifyError: null, refundError: null, lost: null,
+    methods: [{ id: 154, name: 'BLIK', group: 'Blik', status: true }, { id: 218, name: 'Karta', group: 'Credit Card', status: true },
+      { id: 265, name: 'Google Pay', group: 'Wallet', status: true }, { id: 25, name: 'mTransfer', group: 'FastTransfers', status: true }] };
+  p.pay = (id, method = 154, status = 1) => Object.assign(p.tx[id], { status, paymentMethod: method, orderId: ++p.seq });
+  p.fetch = async (url, init = {}) => {
+    const u = new URL(url); const m = init.method ?? 'GET'; const path = u.pathname.replace('/api/v1', '');
+    p.calls.push(`${m} ${path}`); p.last = { url, init, body: init.body ? JSON.parse(init.body) : null };
+    if (p.down) throw new Error('ECONNRESET');
+    if (init.headers.Authorization !== `Basic ${btoa('2002:klucz-api')}`) return res(401, { error: 'Incorrect authentication', code: 401 });
+    const b = p.last.body;
+    if (path === '/testAccess') return res(200, { data: true, error: '' });
+    if (path === '/payment/methods/pl') return p.methods ? res(200, { data: p.methods, agreements: [], responseCode: '' }) : res(500, null);
+    if (path === '/transaction/register') {
+      p.registers = [...(p.registers ?? []), b];
+      if (p.badChannel === b.channel) return res(400, { error: 'Invalid input data', code: 400 });
+      if (b.email.length > 50) return res(400, { error: 'Invalid email', code: 400 });
+      if (b.sign !== hash({ sessionId: b.sessionId, merchantId: 2002, amount: b.amount, currency: 'PLN', crc: 'crc-tajne' })) return res(400, { error: 'Incorrect CRC value', code: 400 });
+      p.tx[b.sessionId] = { sessionId: b.sessionId, amount: b.amount, currency: b.currency, refunds: [] };
+      return res(200, { data: { token: `TK-${b.sessionId}` }, responseCode: 0 });
+    }
+    if (path === '/transaction/verify') {
+      const t = p.tx[b.sessionId];
+      if (p.verifyError) { const e = p.verifyError; p.verifyError = null; if (e === 'race') t.status = 2; return res(400, { error: 'Error call 2', code: 400 }); }
+      if (b.sign !== hash({ sessionId: b.sessionId, orderId: t.orderId, amount: t.amount, currency: t.currency, crc: 'crc-tajne' })) return res(400, { error: 'Incorrect CRC value', code: 400 });
+      t.status = 2; t.verified = (t.verified ?? 0) + 1;
+      return res(200, { data: { status: 'success' }, responseCode: 0 });
+    }
+    if (path.startsWith('/transaction/by/sessionId/')) {
+      const t = p.tx[decodeURIComponent(path.split('/').pop())];
+      return t?.status === undefined ? res(404, { error: 'Transaction not found', responseCode: 0 }) : res(200, { data: { ...t, refunds: undefined }, responseCode: 0 });
+    }
+    if (path === '/transaction/refund') {
+      const x = b.refunds[0], t = Object.values(p.tx).find((y) => y.orderId === x.orderId && y.sessionId === x.sessionId);
+      if (p.refundError) return res(...p.refundError);
+      if (b.refundsUuid.length > 35 || b.requestId.length > 45 || x.description.length > 35) return res(400, { error: 'Invalid input parameters', code: 400 });
+      if (t.refunds.some((y) => y.requestId === b.requestId)) return res(400, { error: 'Request already exists', code: 400 });
+      t.refunds.push({ requestId: b.requestId, amount: x.amount, description: x.description, status: 2 });
+      if (p.lost) { p.lost = null; throw new Error('timeout'); }
+      return res(201, { data: [{ ...x, status: true, message: 'success' }], responseCode: 0 });
+    }
+    if (path.startsWith('/refund/by/orderId/')) {
+      if (p.refundsOff) return res(401, { error: 'Incorrect authentication', code: 401 });
+      const t = Object.values(p.tx).find((y) => String(y.orderId) === path.split('/').pop());
+      return t?.refunds.length ? res(200, { data: { orderId: t.orderId, sessionId: t.sessionId, refunds: t.refunds }, responseCode: 0 }) : res(404, { error: 'Transaction not found', responseCode: 0 });
+    }
+    throw new Error('unexpected ' + path);
+  };
+  return p;
+}
+
 // Udawana baza: tylko tyle, ile trzeba funkcji.
 function fakeDb() {
   const db = { rows: {}, calls: [], pay: null, started: { ok: true }, due: [], receipts: [], results: {}, seq: 0 };
@@ -84,10 +139,10 @@ function fakeDb() {
 }
 // Prawdziwe strony z `site/`, udawana skrzynka.
 const site = (path) => readFileSync(new URL(`../../site${path}index.html`, import.meta.url), 'utf8');
-function world(env = ENV) {
-  const p = fakePayu(); const db = fakeDb(); const logs = []; const slept = [];
+function world(env = ENV, env24 = {}) {
+  const p = fakePayu(); const z = fakeP24(); const db = fakeDb(); const logs = []; const slept = [];
   const box = { sent: [], open: 0, on: true, error: null, siteDown: false };
-  const d = { rpc: db.rpc, operator: (x) => (x === 'payu' ? payu(env, p.fetch, () => world.clock) : null), checkSecret: async (s) => s === SECRET,
+  const d = { rpc: db.rpc, operator: (x) => (x === 'payu' ? payu(env, p.fetch, () => world.clock) : x === 'p24' ? p24(env24, z.fetch, () => world.clock) : null), checkSecret: async (s) => s === SECRET,
     mailer: async () => { if (!box.on) return null; box.open++; return { send: async (m) => { if (box.error) throw box.error; box.sent.push(m); }, check: async () => { if (box.error) throw box.error; }, close: () => { box.open--; } }; },
     page: async (path) => { if (box.siteDown) throw new Error('503'); return site(path); },
     sleep: async (ms) => { slept.push(ms); }, log: (m) => logs.push(m), returnUrl: 'https://strona.example/platnosc/', selfUrl: 'https://fn.example/payments' };
@@ -95,7 +150,7 @@ function world(env = ENV) {
     const r = await handle(new Request(`http://x/payments${path}`, { method: 'POST', headers: { ...(user ? { Authorization: `Bearer ${user}` } : {}), ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body ?? {}) }), d);
     return { http: r.status, ...(await r.json()) };
   };
-  return { p, db, d, logs, slept, box, call };
+  return { p, z, db, d, logs, slept, box, call };
 }
 world.clock = 1_000_000;
 const fresh = () => { world.clock += 1e9; }; // stary token z poprzedniego testu wygasa
@@ -302,7 +357,7 @@ await t('zwrot: PayU jeszcze rozlicza wpłatę, nieznany kod, brak kluczy', asyn
   w.p.refundError = '9999'; await w.call('/refund', { id: 'P1' }, 'pawel'); assert.match(w.db.rows.P1.refundResult.error, /kod 9999.*panelu PayU/);
   const n = world({}); n.db.add({ id: 'P1', externalId: 'PU1', status: 'paid' });
   const r = await n.call('/refund', { id: 'P1' }, 'pawel'); assert.equal(r.http, 400); assert.match(r.error, /nie jest podłączone.*Załatwione inaczej/);
-  assert.equal(n.db.calls.length, 0, 'zwrot nie zawisa jako „w trakcie”');
+  assert.ok(!n.db.calls.some(([name]) => name === 'admin_refund_begin'), 'zwrot nie zawisa jako „w trakcie”');
 });
 await t('zwrot zrobiony wprost w panelu PayU: zapisany po powiadomieniu', async () => {
   fresh(); const w = world(); w.db.add({ id: 'P1', externalId: 'PU1', status: 'paid' });
@@ -342,13 +397,170 @@ await t('stan dla właściciela: brak kluczy, złe klucze, gotowe; klient nie zo
   assert.deepEqual((await world({ ...ENV, clientSecret: 'zle' }).call('/status', {}, 'pawel')).payu, { ready: false, sandbox: true, rejected: true });
   assert.deepEqual((await world().call('/status', {}, 'pawel')).payu, { ready: true, sandbox: true });
   fresh(); const w = world(); w.p.down = true; const r = await w.call('/status', {}, 'pawel'); // the keys may be fine: do not make anybody change them
-  assert.equal(r.http, 502); assert.equal(r.payu, undefined); assert.doesNotMatch(r.error, /na miejscu/);
+  assert.deepEqual([r.http, r.payu], [200, { ready: false, sandbox: true, down: true }]);
   assert.equal(payu({ ...ENV, env: 'production' }, fetch).sandbox, false);
   for (const e of [undefined, '', 'prod', 'PRODUCTION']) assert.equal(payu({ ...ENV, env: e }, fetch).sandbox, true);
 });
 await t('środowisko prawdziwe i testowe mają inne adresy', async () => {
   fresh(); const w = world({ ...ENV, env: 'production' }); await w.call('/start', { kind: 'voucher', id: 'V1', provider: 'payu' }, 'ala');
   assert.match(w.p.last.url, /^https:\/\/secure\.payu\.com\//); assert.equal(w.db.rows.P1.sandbox, false);
+});
+// ---------- Przelewy24 ----------
+const shop = () => { fresh(); return world({}, P24); };
+const buy = (w, method = 'blik', id = 'V1') => w.call('/start', { kind: 'voucher', id, provider: 'p24', method, terms: '2026-12-24' }, 'ala');
+const wire = (t, extra = {}) => { const o = { merchantId: 2002, posId: 2002, sessionId: t.sessionId, amount: t.amount, originAmount: t.amount, currency: 'PLN', orderId: t.orderId, methodId: t.paymentMethod, statement: 'p24-ż/1', ...extra }; return JSON.stringify({ ...o, sign: hash({ ...o, crc: 'crc-tajne' }) }); };
+const told = (t, extra = {}) => { const o = { orderId: t.orderId, sessionId: t.sessionId, refundsUuid: 'R1', merchantId: 2002, amount: t.amount, currency: 'PLN', status: 0, ...extra }; return JSON.stringify({ ...o, requestId: 'R1', timestamp: 1, sign: hash({ ...o, crc: 'crc-tajne' }) }); };
+await t('Przelewy24, start: kwota, podpis, adresy i BLIK; klient dostaje link', async () => {
+  const w = shop(); const r = await buy(w);
+  assert.equal(r.http, 200); assert.equal(r.url, 'https://sandbox.przelewy24.pl/trnRequest/TK-P1'); assert.equal(r.payment.provider, 'p24');
+  const o = w.z.registers[0];
+  assert.deepEqual([o.merchantId, o.posId, o.sessionId, o.amount, o.currency, o.email, o.country, o.language, o.channel, o.timeLimit, o.waitForResult], [2002, 2002, 'P1', 10000, 'PLN', 'ala@example.com', 'PL', 'pl', 8192, 15, true]);
+  assert.equal(o.urlReturn, 'https://strona.example/platnosc/?id=P1'); assert.equal(o.urlStatus, 'https://fn.example/payments/notify/p24');
+  assert.deepEqual([w.db.rows.P1.externalId, w.db.rows.P1.sandbox], ['P1', true]);
+});
+await t('Przelewy24, start: Google Pay, karta i „inny sposób”; bez przelewu tradycyjnego', async () => {
+  for (const [m, c] of [['gpay', 131072], ['card', 4096], ['any', 8195]]) { const w = shop(); await buy(w, m); assert.equal(w.z.registers[0].channel, c); }
+});
+await t('Przelewy24, start: metoda niewłączona, odrzucona albo lista nie działa', async () => {
+  let w = shop(); w.z.methods = w.z.methods.filter((x) => x.id !== 265); await buy(w, 'gpay'); assert.equal(w.z.registers[0].channel, 8195);
+  w = shop(); w.z.methods.find((x) => x.id === 218).status = false; await buy(w, 'card'); assert.equal(w.z.registers[0].channel, 8195);
+  w = shop(); w.z.badChannel = 131072; assert.equal((await buy(w, 'gpay')).http, 200); assert.deepEqual(w.z.registers.map((x) => x.channel), [131072, 8195]);
+  w = shop(); w.z.methods = null; await buy(w, 'gpay'); assert.equal(w.z.registers[0].channel, 131072);
+});
+await t('Przelewy24, start: brak adresu e-mail i za długi adres (nigdy go nie skracamy)', async () => {
+  for (const email of [null, `${'a'.repeat(45)}@example.com`]) {
+    const w = shop(); const old = w.d.rpc; w.d.rpc = async (n, a, u) => { const r = await old(n, a, u); return n === 'start_online_payment' ? { ...r, email } : r; };
+    assert.equal((await buy(w)).http, 200); assert.equal(w.z.registers[0].email, 'saunazapiecek@gmail.com');
+  }
+});
+await t('Przelewy24, start: zły klucz, zły CRC, awaria → zdanie dla klienta, sekrety nie trafiają do dziennika', async () => {
+  for (const env of [{ ...P24, apiKey: 'zly' }, { ...P24, crc: 'zly' }]) {
+    fresh(); const w = world({}, env); const r = await buy(w); assert.equal(r.http, 502); assert.match(r.error, /nie odpowiada/); assert.equal(w.db.rows.P1.status, 'failed');
+    assert.match(w.logs.join(), /p24 register: http 40[01] Incorrect/); assert.doesNotMatch(w.logs.join() + JSON.stringify(r), /klucz-api|crc-tajne|zly/);
+  }
+  for (const env of [{ ...P24, crc: '' }, { ...P24, apiKey: undefined }, { ...P24, merchantId: '20o2' }, {}]) { fresh(); const w = world({}, env); assert.match((await buy(w)).error, /zapłać na miejscu/); }
+  fresh(); assert.equal(p24({ ...P24, env: 'production' }, fetch).sandbox, false); assert.equal(p24({ ...P24, env: 'prod' }, fetch).sandbox, true);
+});
+await t('Przelewy24, wpłata: zatwierdzona raz, zaksięgowana z kwotą i metodą', async () => {
+  for (const [id, w_] of [[154, 'blik'], [218, 'card'], [265, 'card'], [25, 'transfer'], [999, 'other']]) {
+    const w = shop(); await buy(w); assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'started');
+    w.z.pay('P1', id); assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'paid');
+    assert.deepEqual(w.db.rows.P1.settled, { state: 'paid', grosze: 10000, currency: 'PLN', with: w_, opStatus: 'PAID', opMethod: String(id), externalId: 'P1' }); assert.equal(w.z.tx.P1.verified, 1);
+  }
+  const w = shop(); w.z.methods = null; await buy(w); w.z.pay('P1', 181); await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.db.rows.P1.settled.with, 'blik', 'bez listy metod BLIK i tak rozpoznany');
+});
+await t('Przelewy24, wpłata niezatwierdzona nie opłaca bonu; próbujemy dalej', async () => {
+  let w = shop(); await buy(w); w.z.pay('P1'); w.z.verifyError = 'no';
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).http, 502); assert.equal(w.db.rows.P1.status, 'started');
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'paid');
+  w = shop(); await buy(w); w.z.pay('P1'); w.z.verifyError = 'race'; // telefon i powiadomienie w tej samej chwili
+  assert.equal((await w.call('/check', { id: 'P1' }, 'ala')).payment.status, 'paid');
+  w = shop(); await buy(w); w.z.pay('P1', 154, 2); await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.db.rows.P1.status, 'paid', 'zaksięgowana ręcznie w panelu'); assert.equal(w.z.tx.P1.verified, undefined);
+});
+await t('Przelewy24, bez wpłaty: czekamy, a po dwóch godzinach próba się kończy; oddane pieniądze to nie wpłata', async () => {
+  const w = shop(); await buy(w); w.db.rows.P1.startedAt = new Date(world.clock).toISOString();
+  world.clock += 119 * 60_000; await w.call('/check', { id: 'P1' }, 'ala'); assert.deepEqual([w.db.rows.P1.status, w.db.rows.P1.settled.opStatus], ['started', 'NEW']);
+  w.z.tx.P1.status = 0; await w.call('/check', { id: 'P1' }, 'ala'); assert.equal(w.db.rows.P1.status, 'started');
+  world.clock += 2 * 60_000; await w.call('/check', { id: 'P1' }, 'ala'); assert.deepEqual([w.db.rows.P1.status, w.db.rows.P1.settled.opStatus], ['cancelled', 'EXPIRED']);
+  const x = shop(); await buy(x); x.z.pay('P1', 154, 3); await x.call('/check', { id: 'P1' }, 'ala'); assert.deepEqual([x.db.rows.P1.status, x.db.rows.P1.settled.opStatus], ['cancelled', 'RETURNED']);
+});
+await t('Przelewy24, druga próba: otwartej nie da się zamknąć, ale najpierw pytamy, czy nie jest opłacona', async () => {
+  let w = shop(); await buy(w); const r = await buy(w, 'card');
+  assert.equal(r.url, 'https://sandbox.przelewy24.pl/trnRequest/TK-P2'); assert.deepEqual([w.db.rows.P1.status, w.db.rows.P2.status, w.slept.length], ['started', 'started', 0]);
+  w = shop(); await buy(w); w.z.pay('P1'); const p = await buy(w, 'card');
+  assert.deepEqual([p.url, p.payment.id, p.payment.status, w.db.rows.P2.status], [undefined, 'P1', 'paid', 'failed']);
+  w = shop(); await buy(w); w.z.down = true; assert.equal((await buy(w)).http, 502); assert.equal(Object.keys(w.z.tx).length, 1, 'bez odpowiedzi nie otwieramy drugiej');
+  w = shop(); w.db.add({ id: 'P0', provider: 'p24', externalId: 'P0', sandbox: false }); w.db.seq = 5; // prawdziwa wpłata, a wpisane są klucze testowe
+  assert.match((await buy(w)).error, /jeszcze się zamyka/);
+  w = shop(); w.db.add({ id: 'P0', provider: 'payu', externalId: 'PU1' }); w.db.seq = 5; assert.match((await buy(w)).error, /jeszcze się zamyka/, 'PayU bez kluczy: nie wiemy, czy opłacona');
+});
+await t('Przelewy24, powiadomienie: tylko dobrze podpisane, a wpłatę i tak sprawdzamy u operatora', async () => {
+  const w = shop(); await buy(w); w.z.pay('P1', 154, 0); const good = wire(w.z.tx.P1);
+  for (const raw of ['', 'x', '{}', '[]', 'null', good.replace('10000', '1'), good.replace(/"sign":".{6}/, '"sign":"000000'), good.replace(/"sign":".+"/, '"sign":7')]) assert.equal((await w.call('/notify/p24', raw, null)).http, 401, raw);
+  assert.ok(w.logs.includes('notify p24: bad signature')); assert.equal(w.db.rows.P1.settled, undefined);
+  assert.equal((await w.call('/notify/p24', good, null)).http, 200); assert.equal(w.db.rows.P1.status, 'started');
+  w.z.tx.P1.status = 1; assert.equal((await w.call('/notify/p24', good, null)).http, 200); assert.equal(w.db.rows.P1.status, 'paid'); assert.equal(w.z.tx.P1.verified, 1);
+  await w.call('/notify/p24', good, null); assert.equal(w.z.tx.P1.verified, 1, 'powtórka nic nie zmienia');
+});
+await t('Przelewy24, powiadomienie szybsze niż zapis numeru i wpłata po czasie', async () => {
+  fresh(); const w = world({}, { ...P24, env: 'production' }); w.db.add({ id: 'P1', provider: 'p24', status: 'new', sandbox: false });
+  w.z.tx.P1 = { sessionId: 'P1', amount: 10000, currency: 'PLN', refunds: [] }; w.z.pay('P1');
+  assert.equal((await w.call('/notify/p24', wire(w.z.tx.P1), null)).http, 200); assert.equal(w.db.rows.P1.status, 'paid'); assert.match(w.z.last.url, /^https:\/\/secure\.przelewy24\.pl\//);
+  const x = shop(); await buy(x); x.db.rows.P1.status = 'cancelled'; x.z.pay('P1'); await x.call('/notify/p24', wire(x.z.tx.P1), null);
+  assert.equal(x.db.rows.P1.settled.state, 'paid', 'o spóźnionych pieniądzach decyduje baza');
+});
+await t('Przelewy24, zwrot: zlecony raz, potwierdzony przez zegar, odrzucony i zrobiony w panelu', async () => {
+  const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala');
+  const row = w.db.rows.P1; const tick = async () => { w.db.due = [{ ...row, close: false }]; await w.call('/tick', {}, null, { 'x-sync-secret': SECRET }); };
+  assert.equal((await w.call('/refund', { id: 'P1' }, 'ala')).http, 400);
+  assert.equal((await w.call('/refund', { id: 'P1', amount: 40 }, 'pawel')).refund.status, 'pending');
+  assert.deepEqual([w.z.last.body.requestId, w.z.last.body.refundsUuid, w.z.last.body.urlStatus], ['R1', 'R1', 'https://fn.example/payments/notify/p24']);
+  assert.deepEqual(w.z.last.body.refunds, [{ orderId: w.z.tx.P1.orderId, sessionId: 'P1', amount: 4000, description: 'Zwrot Bon podarunkowy nr 1001' }]);
+  row.refund = { status: 'pending', ref: 'R1', grosze: 4000 }; await tick(); assert.deepEqual(row.refundResult, { state: 'pending' });
+  w.z.tx.P1.refunds[0].status = 1; w.z.tx.P1.refunds.push({ requestId: '', amount: 1000, status: 1 }); await tick(); assert.deepEqual(row.refundResult, { state: 'done', grosze: 5000 }); // razem z panelem
+  w.z.tx.P1.refunds = [{ requestId: 'R1', amount: 4000, status: 4 }]; row.refund = { status: 'pending', ref: 'R1', grosze: 4000 }; await tick(); assert.equal(row.refundResult.state, 'failed');
+  assert.equal(w.z.calls.filter((c) => c === 'POST /transaction/refund').length, 1);
+});
+await t('Przelewy24, zwrot: zgubiona odpowiedź nie oddaje pieniędzy dwa razy', async () => {
+  for (const refundsOff of [false, true]) {
+    const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); Object.assign(w.z, { refundsOff, lost: true });
+    assert.equal((await w.call('/refund', { id: 'P1' }, 'pawel')).later, true); w.db.due = [{ ...w.db.rows.P1, close: false }];
+    await w.call('/tick', {}, null, { 'x-sync-secret': SECRET }); assert.equal(w.z.tx.P1.refunds.length, 1); assert.deepEqual(w.db.rows.P1.refundResult, { state: 'pending' });
+  }
+});
+await t('Przelewy24, zwrot bez włączonej usługi podglądu: wynik z podpisanego powiadomienia', async () => {
+  const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); w.z.refundsOff = true; const row = w.db.rows.P1; const tx = w.z.tx.P1;
+  const posts = () => w.z.calls.filter((c) => c === 'POST /transaction/refund').length;
+  await w.call('/refund', { id: 'P1' }, 'pawel'); assert.deepEqual(row.refundResult, { state: 'pending' }); assert.equal(posts(), 1);
+  row.refund = { status: 'pending', ref: 'R1', grosze: 10000 }; delete row.refundResult; w.db.due = [{ ...row, close: false }];
+  await w.call('/tick', {}, null, { 'x-sync-secret': SECRET }); assert.equal(row.refundResult, undefined); assert.equal(posts(), 1, 'czekamy, nie zlecamy drugi raz');
+  assert.equal((await w.call('/notify/p24', told(tx).replace('"status":0', '"status":1'), null)).http, 401); assert.equal(row.refundResult, undefined);
+  await w.call('/notify/p24', told(tx, { status: 1 }), null); assert.equal(row.refundResult.state, 'failed');
+  row.refund = { status: 'pending', ref: 'R1', grosze: 10000 }; await w.call('/notify/p24', told(tx), null); assert.deepEqual(row.refundResult, { state: 'done', grosze: 10000 });
+  tx.status = 3; row.refund = { status: 'pending', ref: 'R1', grosze: 10000 }; delete row.refundResult; w.db.due = [{ ...row, close: false }]; // powiadomienie zginęło
+  await w.call('/tick', {}, null, { 'x-sync-secret': SECRET }); assert.deepEqual(row.refundResult, { state: 'done', grosze: 10000 });
+});
+await t('Przelewy24, wpłata po czasie i awaria przy zapisie: operator już milczy, więc zegar pyta sam', async () => {
+  for (const lost of ['settle', 'verify']) {
+    const w = shop(); await buy(w); const row = w.db.rows.P1; row.status = 'cancelled'; w.z.pay('P1');
+    if (lost === 'verify') w.z.verifyError = 'no';
+    else { const old = w.d.rpc; let broken = true; w.d.rpc = (n, a, u) => { if (n === 'payment_settle' && broken) { broken = false; throw new Error('deadlock'); } return old(n, a, u); }; }
+    assert.ok((await w.call('/notify/p24', wire(w.z.tx.P1), null)).http >= 500); assert.equal(row.settled, undefined);
+    if (lost === 'verify') w.z.tx.P1.status = 2; // przyjęli nasze potwierdzenie, tylko odpowiedź zginęła
+    assert.equal(w.z.tx.P1.status, 2);
+    w.db.due = [{ ...row, close: false }]; const r = await w.call('/tick', {}, null, { 'x-sync-secret': SECRET });
+    assert.deepEqual([r.checked, r.failed, row.settled?.state, row.settled?.grosze], [1, 0, 'paid', 10000], lost);
+  }
+});
+await t('Przelewy24, wynik zwrotu przychodzi, gdy operator akurat nie odpowiada: podpisana wiadomość wystarcza', async () => {
+  for (const [status, state] of [[0, 'done'], [1, 'failed']]) {
+    const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); const row = w.db.rows.P1;
+    row.refund = { status: 'pending', ref: 'R1', grosze: 4000 }; const raw = told(w.z.tx.P1, { status, amount: 4000 }); w.z.down = true;
+    assert.equal((await w.call('/notify/p24', raw, null)).http, 200); assert.equal(row.refundResult.state, state);
+  }
+  const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); w.db.rows.P1.refund = { status: 'pending', ref: 'R1', grosze: 4000 };
+  w.db.due = [{ ...w.db.rows.P1, close: false }]; w.z.down = true;
+  assert.equal((await w.call('/tick', {}, null, { 'x-sync-secret': SECRET })).failed, 1); assert.equal(w.db.rows.P1.refundResult, undefined, 'bez wiadomości awaria nic nie zmienia');
+});
+await t('Przelewy24, zwrot: „zwrócona” u operatora nie zastępuje zwrotu, którego jeszcze nie zleciliśmy', async () => {
+  const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); Object.assign(w.z, { refundsOff: true }); w.z.tx.P1.status = 3;
+  await w.call('/refund', { id: 'P1' }, 'pawel');
+  assert.equal(w.z.calls.filter((c) => c === 'POST /transaction/refund').length, 1); assert.deepEqual(w.db.rows.P1.refundResult, { state: 'pending' });
+});
+await t('Przelewy24, zwrot: brak środków, za duża kwota, nieznany powód, obce konto, brak kluczy', async () => {
+  const no = (message) => [409, { error: [{ orderId: 1, status: false, message }], code: 409 }];
+  for (const [answer, text] of [[no('Insufficient funds available'), /Za mało środków/], [no('The amount of refund exceeds available amount for the transaction'), /za duża/], [no('Transaction in wrong status - cannot refund'), /nie może teraz/],
+    [[401, { error: 'Incorrect authentication', code: 401 }], /panelu Przelewy24.*Załatwione inaczej/], [[400, { error: 'Invalid input parameters', code: 400 }], /kod 400/]]) {
+    const w = shop(); await buy(w); w.z.pay('P1'); await w.call('/check', { id: 'P1' }, 'ala'); w.z.refundError = answer; await w.call('/refund', { id: 'P1' }, 'pawel'); assert.match(w.db.rows.P1.refundResult.error, text);
+  }
+  const w = shop(); w.db.add({ id: 'P7', provider: 'p24', externalId: 'P7', status: 'paid' }); await w.call('/refund', { id: 'P7' }, 'pawel'); assert.match(w.db.rows.P7.refundResult.error, /nie zna tej wpłaty/);
+  fresh(); const n = world(ENV, {}); n.db.add({ id: 'P1', provider: 'p24', externalId: 'P1', status: 'paid' }); assert.match((await n.call('/refund', { id: 'P1' }, 'pawel')).error, /Konto Przelewy24 nie jest podłączone/);
+});
+await t('Przelewy24, stan dla właściciela: osobno dla każdego operatora', async () => {
+  fresh(); const s = async (env, env24, set = () => {}) => { const w = world(env, env24); set(w); return await w.call('/status', {}, 'pawel'); };
+  let r = await s({}, P24); assert.deepEqual([r.payu, r.p24], [{ ready: false }, { ready: true, sandbox: true }]);
+  r = await s(ENV, { ...P24, apiKey: 'zly' }); assert.deepEqual([r.payu, r.p24], [{ ready: true, sandbox: true }, { ready: false, sandbox: true, rejected: true }]);
+  r = await s(ENV, P24, (w) => { w.z.down = true; }); assert.deepEqual([r.http, r.payu.ready, r.p24], [200, true, { ready: false, sandbox: true, down: true }]);
 });
 const BUY = { id: 'P1', kind: 'voucher', provider: 'payu', sandbox: false, amount: 200, paidAt: '2026-12-23T23:30:00Z', terms: '2026-12-24', email: 'ola@example.com', name: 'Ola Lis',
   number: 1023, title: 'Bon <200>', validUntil: '2027-06-24', paidWith: 'blik', service: null, people: 1 };

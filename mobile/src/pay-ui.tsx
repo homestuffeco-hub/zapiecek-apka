@@ -15,10 +15,10 @@ export type Pay = {
   setWay: (w: PayWay) => void; setProvider: (p: string) => void; setAgreed: (v: boolean) => void;
 };
 
-/** Stan wyboru: domyślnie BLIK (gdy właściciel włączył płatności online), inaczej „na miejscu”. */
-export function usePay(can: Can): Pay {
+/** Stan wyboru: domyślnie BLIK (gdy właściciel włączył płatności online), inaczej „na miejscu”. `last` = operator poprzedniej próby. */
+export function usePay(can: Can, last: string | null = null): Pay {
   const [chosen, setWay] = useState<PayWay | null>(null);
-  const [picked, setProvider] = useState<string | null>(null);
+  const [picked, setProvider] = useState<string | null>(last);
   const [agreed, setAgreed] = useState(false);
   const way = payWay(chosen, can);
   return { can, way, choice: way === 'onsite' || way === 'transfer' ? way : 'online', provider: picked && can.online.includes(picked) ? picked : can.online[0] ?? '', agreed, setWay, setProvider, setAgreed };
@@ -135,10 +135,10 @@ export async function payNewOrder(kind: PayKind, itemId: string, pay: Pay) {
 type Item = { id: string; amount: number; payChoice: PayChoice | null; payment: Payment | null; createdAt: string };
 
 /** Zapłata za zamówienie, które już czeka (Mój bon, Mój karnet, ekran płatności). `replace`: jesteśmy już na ekranie płatności. */
-export function PayOrder({ kind, item, online, hours, method = null, replace = false, onChanged }: {
-  kind: PayKind; item: Item; online: string[]; hours: number | null; method?: PayMethod | null; replace?: boolean; onChanged: () => Promise<unknown>;
+export function PayOrder({ kind, item, online, hours, method = null, provider = null, replace = false, onChanged }: {
+  kind: PayKind; item: Item; online: string[]; hours: number | null; method?: PayMethod | null; provider?: string | null; replace?: boolean; onChanged: () => Promise<unknown>;
 }) {
-  const pay = usePay({ online, transfer: false });
+  const pay = usePay({ online, transfer: false }, provider);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const way: PayMethod = !touched && method ? method : isOnline(pay.way) ? pay.way : 'blik';

@@ -55,7 +55,8 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
       {x.refundStatus === 'done' ? <Text style={[as.body, { fontWeight: '700' }]}>Oddano już {money(x.refundAmount ?? 0)} w panelu {providerName(x.provider)}. Resztę oddaj też tam, a tutaj wybierz „Załatwione inaczej”.</Text> : null}
       {x.clientPhone ? <Btn kind="link" label={`Zadzwoń: ${x.clientPhone}`} onPress={() => Linking.openURL(`tel:${x.clientPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
       {x.refundStatus === 'failed' ? <Text style={[as.body, { color: A.danger }]}>Zwrot się nie udał{x.refundError ? `: ${x.refundError}` : '.'}</Text> : null}
-      {running ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest w trakcie. Sprawdzamy go sami co kilka minut.</Text> : form === 'refund' ? (
+      {x.refundStuck ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest zlecony, ale od kilku dni nie wiemy, czy doszedł. Sprawdź go w panelu {providerName(x.provider)}. Gdy pieniądze wróciły do klienta, wybierz „Załatwione inaczej”.</Text> : null}
+      {running && !x.refundStuck ? <Text style={[as.body, { fontWeight: '700' }]}>Zwrot {money(x.refundAmount ?? x.amount)} jest w trakcie. Sprawdzamy go sami, zwykle trwa to do kilku dni.</Text> : form === 'refund' ? (
         <>
           <Field label="Ile oddać (zł)" hint={`Najwyżej ${money(x.amount)}.`} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
           <Btn label={busy ? 'Zlecam zwrot…' : 'Oddaj pieniądze'} disabled={busy} onPress={askRefund} />
@@ -69,7 +70,7 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
         </>
       ) : (
         <>
-          {x.refundStatus === 'done' ? null : <Btn label="Oddaj pieniądze" disabled={busy} onPress={() => { setAmount(String(refundHint(x) ?? '').replace('.', ',')); setForm('refund'); }} />}
+          {x.refundStatus === 'done' || x.refundStuck ? null : <Btn label="Oddaj pieniądze" disabled={busy} onPress={() => { setAmount(String(refundHint(x) ?? '').replace('.', ',')); setForm('refund'); }} />}
           <Btn label="Załatwione inaczej" kind="secondary" disabled={busy} onPress={() => setForm('resolve')} />
         </>
       )}

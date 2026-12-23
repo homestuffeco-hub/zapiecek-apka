@@ -1,4 +1,4 @@
--- Testy migracji 0087: płatności online za bony i karnety Zapiecka (rozpoczęcie, księgowanie, podwójne i spóźnione wpłaty,
+-- Testy migracji 0087 i 0091 (Przelewy24): płatności online za bony i karnety Zapiecka (rozpoczęcie, księgowanie, podwójne i spóźnione wpłaty,
 -- zwroty, zagubione potwierdzenia, ustawienia właściciela, uprawnienia). pg_net i Vault zastąpione atrapami.
 \ir _helpers.sql
 create schema if not exists net;
@@ -72,7 +72,7 @@ select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_buil
 
 -- ===== ustawienia właściciela =====
 set test.uid = :'OWNER';
-select pg_temp.check(admin_payments()->'settings' = '{"payu": "off", "expireHours": 48}'::jsonb, 'ustawienia na start: wyłączone, 48 godzin');
+select pg_temp.check(admin_payments()->'settings' = '{"payu": "off", "p24": "off", "expireHours": 48}'::jsonb, 'ustawienia na start: wyłączone, 48 godzin');
 select pg_temp.expect_error($q$select admin_save_payment_settings('{"payu": "yes"}')$q$, 'wyłączone, próba albo włączone', 'zły tryb');
 select pg_temp.expect_error($q$select admin_save_payment_settings('{"payu": null}')$q$, 'wyłączone, próba albo włączone', 'pusty tryb');
 select pg_temp.expect_error($q$select admin_save_payment_settings('{"expireHours": 0}')$q$, 'od 1 do 720', 'zero godzin');
@@ -84,7 +84,7 @@ set test.uid = :'A';
 select pg_temp.check(app_voucher_shop()->'settings'->'payOnline' = '[]'::jsonb, 'tryb próby: klient ich nie widzi');
 select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'v0', 'provider', 'payu')), 'chwilowo niedostępna', 'tryb próby: klient nie zapłaci');
 set test.uid = :'OWNER';
-select pg_temp.check(admin_save_payment_settings('{"payu": "on", "expireHours": 24}') = '{"payu": "on", "expireHours": 24}'::jsonb, 'właściciel włącza płatności i ustawia godziny');
+select pg_temp.check(admin_save_payment_settings('{"payu": "on", "expireHours": 24}') = '{"payu": "on", "p24": "off", "expireHours": 24}'::jsonb, 'właściciel włącza płatności i ustawia godziny');
 select pg_temp.check(admin_voucher_overview()->>'pending' = '1', 'zwykłe zamówienie liczy się do „do opłacenia”');
 set test.uid = :'A';
 select pg_temp.check(app_voucher_shop()->'settings'->'payOnline' = '["payu"]'::jsonb and app_pass_shop()->'settings'->'payOnline' = '["payu"]'::jsonb, 'klient widzi płatność online');
@@ -537,3 +537,87 @@ do $$ begin for i in 1..30 loop
 select pg_temp.expect_error(format('select t_start(%L, %L, %L)', :'B', 'voucher', :'v13'), 'Za dużo prób', 'najwyżej 20 prób na godzinę');
 select payment_failed(id, 'x') from online_payments where status = 'new';
 select pg_temp.check(not exists (select 1 from online_payments where status = 'new') and (select status from online_payments where id = :'p1') = 'paid', 'nieudane otwarcie zapisane, opłacone nietknięte');
+
+-- ===== Przelewy24 (0091) =====
+insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000c003', 'iza@example.com', now(), '{"full_name": "Iza Maj"}');
+\set C '00000000-0000-0000-0000-00000000c003'
+create function public.t_p24(p_item uuid) returns jsonb language sql as $$
+  select start_online_payment(jsonb_build_object('kind', 'voucher', 'id', p_item, 'provider', 'p24', 'method', 'blik', 'terms', '2026-12-24')) $$;
+set role authenticated;
+set test.uid = :'OWNER';
+select pg_temp.expect_error($q$select admin_save_payment_settings('{"p24": "tak"}')$q$, 'wyłączone, próba albo włączone', 'Przelewy24: zły tryb');
+select admin_save_payment_settings('{"payu": "on"}');
+select pg_temp.check(admin_save_payment_settings('{"p24": "test"}') @> '{"payu": "on", "p24": "test"}', 'Przelewy24 włącza się osobno, PayU zostaje jak było');
+select pg_temp.check(app_voucher_shop()->'settings'->'payOnline' = '["payu", "p24"]'::jsonb, 'próba Przelewy24: właściciel widzi obu operatorów');
+set test.uid = :'C';
+select pg_temp.check(app_voucher_shop()->'settings'->'payOnline' = '["payu"]'::jsonb, 'próba Przelewy24: klient widzi samo PayU');
+select order_voucher('{"amount": 110, "payChoice": "online"}')->>'id' as z1 \gset
+select order_voucher('{"amount": 120, "payChoice": "online"}')->>'id' as z2 \gset
+select pg_temp.expect_error(format('select t_p24(%L)', :'z1'), 'chwilowo niedostępna', 'próba Przelewy24: klient nim nie zapłaci');
+set test.uid = :'OWNER';
+select admin_save_payment_settings('{"payu": "off", "p24": "on"}');
+set test.uid = :'C';
+select pg_temp.check(app_voucher_shop()->'settings'->'payOnline' = '["p24"]'::jsonb and app_pass_shop()->'settings'->'payOnline' = '["p24"]'::jsonb, 'same Przelewy24: klient widzi tylko je');
+select pg_temp.expect_error(format('select start_online_payment(%L)', jsonb_build_object('kind', 'voucher', 'id', :'z1', 'provider', 'payu', 'terms', '2026-12-24')), 'chwilowo niedostępna', 'wyłączone PayU nie przyjmie płatności');
+select t_p24(:'z1') as a1 \gset
+select :'a1'::jsonb->>'id' as q1 \gset
+reset role; reset test.uid;
+select pg_temp.check(:'a1'::jsonb->>'provider' = 'p24' and (:'a1'::jsonb->>'startedAt')::timestamptz > now() - interval '1 minute' and not payment_public_json(o) ? 'startedAt', 'funkcja serwerowa zna czas rozpoczęcia, telefon nie')
+  from online_payments o where o.id = :'q1';
+select payment_started(:'q1', :'q1', 'https://operator.example/q1', false);
+update online_payments set started_at = now() - interval '10 minutes', created_at = now() - interval '11 minutes' where id = :'q1';
+-- druga próba, gdy pierwszej nie da się zamknąć: klient mógłby zapłacić obie
+set role authenticated; set test.uid = :'C';
+select t_p24(:'z1') as a2 \gset
+select :'a2'::jsonb->>'id' as q2 \gset
+reset role; reset test.uid;
+select pg_temp.check(:'a2'::jsonb->'close'->0->>'id' = :'q1' and (:'a2'::jsonb->'close'->0->>'startedAt')::timestamptz between now() - interval '610 seconds' and now() - interval '590 seconds', 'poprzednia próba idzie do sprawdzenia z czasem rozpoczęcia');
+select payment_started(:'q2', :'q2', 'https://operator.example/q2', false);
+select pg_temp.check(payment_find(jsonb_build_object('provider', 'p24', 'externalId', :'q2'))->>'id' = :'q2', 'wpłata znaleziona po numerze Przelewy24');
+select payment_settle(:'q1', '{"state": "paid", "grosze": 11000, "currency": "PLN", "with": "blik", "opStatus": "PAID", "opMethod": "154"}');
+select payment_settle(:'q2', '{"state": "paid", "grosze": 11000, "currency": "PLN", "with": "card", "opStatus": "PAID", "opMethod": "218"}');
+select pg_temp.check((select status = 'active' and paid_with = 'blik' from vouchers where id = :'z1') and (select problem is null from online_payments where id = :'q1')
+  and (select problem = 'double' from online_payments where id = :'q2'), 'obie próby opłacone: bon działa, druga wpłata czeka na zwrot');
+-- pieniądze po czasie: próba już zakończona, zamówienie dalej czeka
+set role authenticated; set test.uid = :'C';
+select t_p24(:'z2')->>'id' as q3 \gset
+reset role; reset test.uid;
+select payment_started(:'q3', :'q3', 'https://operator.example/q3', false);
+select payment_settle(:'q3', '{"state": "cancelled", "opStatus": "EXPIRED"}');
+select pg_temp.check((select status from online_payments where id = :'q3') = 'cancelled' and (select status from vouchers where id = :'z2') = 'pending', 'próba bez wpłaty zakończona, zamówienie czeka');
+-- operator milknie po naszym potwierdzeniu, więc o zakończoną próbę pytamy jeszcze trzy dni, ale rzadko
+create function public.t_due(p uuid) returns boolean language sql as $$ select payment_is_due(o) from online_payments o where o.id = p $$;
+select pg_temp.check(not t_due(:'q3'), 'zakończona próba: nie pytamy od razu');
+update online_payments set checked_at = now() - interval '121 minutes' where id = :'q3';
+select pg_temp.check(t_due(:'q3'), 'zakończona próba: po dwóch godzinach pytamy jeszcze raz');
+select pg_temp.check((select x->>'status' = 'cancelled' and x->>'close' = 'false' from jsonb_array_elements(payments_due(50)) x where x->>'id' = :'q3'), 'funkcja serwerowa dostaje ją do sprawdzenia');
+update online_payments set checked_at = now() - interval '1 day', created_at = now() - interval '73 hours' where id = :'q3';
+select pg_temp.check(not t_due(:'q3'), 'po trzech dniach już nie pytamy');
+update online_payments set created_at = now() - interval '3 hours', op_status = 'RETURNED' where id = :'q3';
+select pg_temp.check(not t_due(:'q3'), 'próba zamknięta przez operatora: nie ma o co pytać');
+select payment_settle(:'q3', '{"state": "paid", "grosze": 12000, "currency": "PLN", "with": "transfer", "opStatus": "PAID"}');
+select pg_temp.check((select status = 'paid' and problem is null from online_payments where id = :'q3') and (select status from vouchers where id = :'z2') = 'active', 'spóźniona wpłata opłaca bon');
+-- zwrot przyjęty, a wynik nie przyszedł (podgląd zwrotów bywa wyłączony): po trzech dniach właściciel może zamknąć sprawę sam
+create function public.t_stuck(p uuid) returns text language sql as $$
+  select x->>'refundStuck' from jsonb_array_elements(admin_payments()->'review') x where x->>'id' = p::text $$;
+set role authenticated; set test.uid = :'OWNER';
+select pg_temp.check(t_stuck(:'q2') = 'false', 'wpłata bez zwrotu: nic nie utknęło');
+select admin_refund_begin(:'q2', 110);
+reset role; reset test.uid;
+select payment_refund_result(:'q2', '{"state": "pending"}');
+set role authenticated; set test.uid = :'OWNER';
+select pg_temp.check(t_stuck(:'q2') = 'false', 'świeży zwrot: czekamy');
+select pg_temp.expect_error(format('select admin_resolve_payment(%L)', :'q2'), 'w trakcie', 'świeżego zwrotu nie da się zamknąć ręcznie');
+reset role; reset test.uid;
+update online_payments set updated_at = now() - interval '73 hours', checked_at = now() - interval '31 minutes' where id = :'q2';
+select pg_temp.check(t_due(:'q2'), 'o zwrot w trakcie dalej pytamy');
+set role authenticated; set test.uid = :'OWNER';
+select pg_temp.check(t_stuck(:'q2') = 'true', 'zwrot bez wieści od trzech dni: właściciel to widzi');
+select admin_resolve_payment(:'q2', 'Sprawdzone w panelu Przelewy24');
+select pg_temp.check(t_stuck(:'q2') is null, 'i może go zamknąć');
+select pg_temp.expect_error(format('select payment_refund_stuck(o) from online_payments o where o.id = %L', :'q2'), 'permission denied', 'funkcja pomocnicza niedostępna z aplikacji');
+reset role; reset test.uid;
+update online_payments set checked_at = now() - interval '1 day' where id = :'q2';
+select pg_temp.check(not t_due(:'q2'), 'zamkniętego zwrotu już nie sprawdzamy');
+select payment_refund_result(:'q2', '{"state": "done", "grosze": 11000}');
+select pg_temp.check((select refund_status = 'done' and refund_amount = 110 and resolved_note = 'Sprawdzone w panelu Przelewy24' from online_payments where id = :'q2'), 'spóźniona wiadomość o zwrocie i tak się zapisze');

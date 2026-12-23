@@ -1,36 +1,7 @@
-// PayU (REST API 2.1) behind the common `Operator` interface; Przelewy24 will be the second implementation.
+// PayU (REST API 2.1) behind the common `Operator` interface.
 // Docs: https://developers.payu.com/europe/docs/  Tests with a fake PayU: supabase/tests/payments.test.mjs
 import { createHash } from 'node:crypto';
-
-export type Method = 'blik' | 'gpay' | 'card' | 'any';
-export type State = {
-  state: 'open' | 'cancelled' | 'paid';
-  grosze?: number;
-  currency?: string;
-  with?: 'blik' | 'card' | 'transfer' | 'other'; // = vouchers.paid_with
-  opStatus?: string;
-  opMethod?: string;
-};
-export type Refund = { ref: string | null; state: 'pending' | 'done' | 'failed'; grosze: number };
-export type NewOrder = {
-  id: string; grosze: number; currency: string; description: string; method: Method;
-  email?: string; ip: string; returnUrl: string; notifyUrl: string;
-};
-export type Notice = { externalId?: string; id?: string; refund: boolean };
-export interface Operator {
-  sandbox: boolean;
-  start(o: NewOrder): Promise<{ externalId: string; url: string }>;
-  status(externalId: string, id: string): Promise<State>;
-  cancel(externalId: string): Promise<void>;
-  refund(externalId: string, r: { ref: string; grosze: number; currency: string; description: string }): Promise<{ ok: boolean; error?: string }>;
-  refunds(externalId: string): Promise<Refund[] | null>; // null = this account has never had such an order
-  notice(headers: Headers, raw: string): Notice | null; // null = not signed by the operator
-  check(): Promise<void>;                               // are the keys good?
-}
-
-export class OperatorError extends Error {
-  rejected = false; // the operator does not accept our keys (anything else may be a passing failure)
-}
+import { OperatorError, same, type Operator, type State } from './operator.ts';
 
 export type PayuEnv = { env?: string; posId?: string; clientId?: string; clientSecret?: string; secondKey?: string };
 
@@ -49,12 +20,6 @@ export function paidWith(value: string): NonNullable<State['with']> {
   if (value === 'blik') return 'blik';
   if (['c', 'ap', 'jp', 'vm', 'ma'].includes(value)) return 'card';
   return BANKS.includes(value) ? 'transfer' : 'other';
-}
-
-function same(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ (b.charCodeAt(i % (b.length || 1)) || 0);
-  return diff === 0;
 }
 
 let token: { key: string; value: string; until: number } | null = null; // lives as long as the function instance

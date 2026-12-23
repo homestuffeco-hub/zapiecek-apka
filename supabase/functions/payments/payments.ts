@@ -1,12 +1,12 @@
 // Logic of the `payments` Edge Function (no Deno here, so tests run it in Node with a fake operator and database).
 // The rule of the whole file: an order is paid only when the operator, asked by us, says so. A phone or a notification
-// is just a hint to ask. All decisions about money are made in the database (migration 0087).
-import { OperatorError, type Method, type Operator, type State } from './payu.ts';
+// is just a hint to ask. All decisions about money are made in the database (migrations 0087 and 0091).
+import { OperatorError, type Method, type Operator, type Refund, type State } from './operator.ts';
 import { badPassword, day, letter, mailProblem, pageBody, PAGES, type Mailer, type Purchase } from './receipt.ts';
 
 export type Row = {
   id: string; kind: string; itemId: string | null; provider: string; method: Method; status: string; problem: boolean;
-  externalId: string | null; sandbox: boolean; grosze: number; currency: string; description: string;
+  externalId: string | null; sandbox: boolean; grosze: number; currency: string; description: string; startedAt?: string;
   refund: { status: string; ref: string | null; grosze: number } | null; // ref = null: made in the operator's own panel
 };
 type StartRow = Row & { close: Row[]; email: string | null };
@@ -22,6 +22,7 @@ export type Deps = {
   returnUrl: string; // the page to which the operator sends the client back
   selfUrl: string;   // the public address of this function
 };
+const NAMES: Record<string, string> = { payu: 'PayU', p24: 'Przelewy24' };
 // A sentence for the person (from `raise exception` in the database); everything else stays in the log.
 export class ForPerson extends Error {}
 
@@ -46,12 +47,12 @@ const foreign = (row: Row, op: Operator) => op.sandbox && !row.sandbox;
 async function sync(row: Row, d: Deps, close = false): Promise<Row> {
   const op = d.operator(row.provider);
   if (!op || !row.externalId || foreign(row, op)) return row;
-  let s: State = await op.status(row.externalId, row.id);
-  if (close && s.state === 'open') {
+  let s: State = await op.status(row.externalId, row.id, row.startedAt);
+  if (close && s.state === 'open' && op.cancel) {
     await op.cancel(row.externalId);
     for (const ms of [700, 1500]) { // the operator closes a started BLIK about a second later
       await d.sleep(ms);
-      s = await op.status(row.externalId, row.id);
+      s = await op.status(row.externalId, row.id, row.startedAt);
       if (s.state !== 'open') break;
     }
   }
@@ -59,13 +60,20 @@ async function sync(row: Row, d: Deps, close = false): Promise<Row> {
 }
 
 // The state of our refund, or of one made in the operator's own panel. A refund the operator has never heard of is sent (again).
-async function syncRefund(row: Row, d: Deps): Promise<Row> {
+// told = what a signed notification says about a refund.
+async function syncRefund(row: Row, d: Deps, told?: Refund): Promise<Row> {
   const op = d.operator(row.provider);
   if (!op || !row.externalId || foreign(row, op)) return row;
   const save = async (p: { state: string; grosze?: number; error?: string }) => await d.rpc('payment_refund_result', { p_id: row.id, p }, null) as Row;
   const ref = row.refund && ['requested', 'pending'].includes(row.refund.status) ? row.refund.ref : null; // our refund on its way
   if (ref && row.sandbox && !op.sandbox) return await save({ state: 'failed', error: 'To była płatność na próbę, nie ma czego oddawać. Wybierz „Załatwione inaczej”.' });
-  const list = await op.refunds(row.externalId);
+  // Only a refund the operator has already accepted may be recognised by a returned payment: one not sent yet has to be sent.
+  let list = await op.refunds(row.externalId, ref && row.refund!.status === 'pending' ? { ref, grosze: row.refund!.grosze } : undefined)
+    .catch((e) => { if (told) return 'hidden' as const; throw e; }); // the signed answer may come only once, so do not lose it
+  if (list === 'hidden') { // we may not read the refunds of this account, so only the operator's notification tells how it ended
+    if (!told && row.refund?.status !== 'requested') return row;
+    list = told ? [told] : [];
+  }
   if (!list) {
     return ref ? await save({ state: 'failed', error: 'Podłączone konto operatora nie zna tej wpłaty (czy zmieniono konto?). Oddaj pieniądze w panelu, w którym ją widać, i wybierz „Załatwione inaczej”.' }) : row;
   }
@@ -73,7 +81,9 @@ async function syncRefund(row: Row, d: Deps): Promise<Row> {
   if (!ref) return back ? await save({ state: 'done', grosze: back }) : row;
   const ours = list.find((x) => x.ref === ref);
   if (ours) return await save(ours.state === 'done' ? { state: 'done', grosze: back } : ours.state === 'failed' ? { state: 'failed', error: 'Operator anulował zwrot.' } : { state: 'pending' });
-  const r = await op.refund(row.externalId, { ref, grosze: row.refund!.grosze, currency: row.currency, description: `Zwrot: ${row.description}` });
+  const r = await op.refund(row.externalId, {
+    ref, grosze: row.refund!.grosze, currency: row.currency, description: `Zwrot: ${row.description}`, notifyUrl: `${d.selfUrl}/notify/${row.provider}`,
+  });
   return await save(r.ok ? { state: 'pending' } : { state: 'failed', error: r.error });
 }
 
@@ -88,7 +98,10 @@ async function start(body: Record<string, unknown>, user: string, ip: string, d:
         await d.rpc('payment_failed', { p_id: row.id, p_error: 'already-paid' }, null);
         return json(200, { payment: was });
       }
-      if (was.status === 'started') { // it could still be paid, so a second page would mean paying twice
+      // It could still be paid, so a second page would mean paying twice. An operator that cannot close a payment (Przelewy24) has at least
+      // just said that nothing is paid there; whoever pays both anyway gets one back (the database marks it as „double”).
+      const before = d.operator(old.provider);
+      if (was.status === 'started' && !(before && !before.cancel && !foreign(old, before))) {
         await d.rpc('payment_failed', { p_id: row.id, p_error: 'previous-open' }, null);
         throw new ForPerson('Poprzednia płatność jeszcze się zamyka. Poczekaj minutę i spróbuj ponownie.');
       }
@@ -99,7 +112,7 @@ async function start(body: Record<string, unknown>, user: string, ip: string, d:
     });
     const ok = await d.rpc('payment_started', { p_id: row.id, p_external: o.externalId, p_url: o.url, p_sandbox: op.sandbox }, null) as { ok: boolean; reason?: string };
     if (!ok.ok) {
-      await op.cancel(o.externalId).catch((e) => d.log(`cancel ${row.id}: ${message(e)}`));
+      await op.cancel?.(o.externalId).catch((e) => d.log(`cancel ${row.id}: ${message(e)}`));
       throw new ForPerson(ok.reason === 'sandbox' ? 'Płatności online są jeszcze w próbach. Zapłać na miejscu.'
         : ok.reason === 'item' ? 'To zamówienie nie czeka już na płatność.' : 'Ta płatność została otwarta drugi raz. Dokończ tę nowszą.');
     }
@@ -119,9 +132,14 @@ async function check(body: Record<string, unknown>, user: string, d: Deps): Prom
 }
 
 async function refund(body: Record<string, unknown>, user: string, d: Deps): Promise<Response> {
+  await d.rpc('admin_payments_waiting', {}, user); // only the owner gets through
   // without the keys the refund would hang as „w trakcie” and block „Załatwione inaczej”
-  if (!d.operator('payu')) throw new ForPerson('Konto PayU nie jest podłączone. Oddaj pieniądze w panelu PayU, a tutaj wybierz „Załatwione inaczej”.');
-  const row = await d.rpc('admin_refund_begin', { p_id: body.id, p_amount: body.amount ?? null }, user) as Row; // also: is it the owner?
+  const paid = await d.rpc('payment_find', { p: { id: body.id } }, null) as Row | null;
+  if (paid && !d.operator(paid.provider)) {
+    const name = NAMES[paid.provider];
+    throw new ForPerson(`Konto ${name} nie jest podłączone. Oddaj pieniądze w panelu ${name}, a tutaj wybierz „Załatwione inaczej”.`);
+  }
+  const row = await d.rpc('admin_refund_begin', { p_id: body.id, p_amount: body.amount ?? null }, user) as Row;
   try {
     const now = await syncRefund(row, d);
     return json(200, { refund: now.refund, later: now.refund?.status === 'requested' });
@@ -138,7 +156,7 @@ async function notify(provider: string, req: Request, d: Deps): Promise<Response
   if (raw.length > 100000) return json(413, { error: 'size' });
   const n = op.notice(req.headers, raw);
   if (!n) { // a wrong second key would otherwise be invisible: payments work, but every notification is refused
-    if ([...req.headers.keys()].some((k) => k.endsWith('signature'))) d.log(`notify ${provider}: bad signature`);
+    if ([...req.headers.keys()].some((k) => k.endsWith('signature')) || raw.includes('"sign"')) d.log(`notify ${provider}: bad signature`);
     return json(401, { error: 'signature' });
   }
   const row = await d.rpc('payment_find', { p: { id: n.id, provider, externalId: n.externalId } }, null) as Row | null;
@@ -147,7 +165,7 @@ async function notify(provider: string, req: Request, d: Deps): Promise<Response
   if (op.sandbox && !row.externalId) return json(200, { ok: true });
   // it can come before we have saved the operator's number; status() checks that the order is really this one
   const known = { ...row, externalId: row.externalId ?? n.externalId ?? null, sandbox: row.externalId ? row.sandbox : op.sandbox };
-  await (n.refund ? syncRefund(known, d) : sync(known, d));
+  await (n.refund ? syncRefund(known, d, n.told) : sync(known, d));
   return json(200, { ok: true });
 }
 
@@ -198,7 +216,7 @@ async function tick(d: Deps): Promise<Response> {
   let failed = 0;
   const one = async (row: Row & { close: boolean }) => {
     try {
-      await (row.status === 'started' ? sync(row, d, row.close) : syncRefund(row, d));
+      await (row.status === 'paid' ? syncRefund(row, d) : sync(row, d, row.close)); // also attempts we gave up on: money can come late
     } catch (e) { failed++; d.log(`tick ${row.id}: ${message(e)}`); }
   };
   for (let i = 0; i < due.length; i += 5) await Promise.all(due.slice(i, i + 5).map(one));
@@ -220,20 +238,22 @@ async function mail(d: Deps): Promise<'ok' | 'none' | 'rejected' | 'down'> {
   } finally { m?.close(); }
 }
 
-// For the owner's screen: are the keys in place and does the operator accept them.
-async function status(user: string, d: Deps): Promise<Response> {
-  await d.rpc('admin_payments_waiting', {}, user); // only the owner gets through
-  const post = mail(d); // never throws
-  const op = d.operator('payu');
-  if (!op) return json(200, { payu: { ready: false }, mail: await post });
+// For the owner's screen: are the keys in place and does the operator accept them. down = it does not answer, so we do not know.
+async function keys(provider: string, d: Deps): Promise<{ ready: boolean; sandbox?: boolean; rejected?: true; down?: true }> {
+  const op = d.operator(provider);
+  if (!op) return { ready: false };
   try {
     await op.check();
+    return { ready: true, sandbox: op.sandbox };
   } catch (e) {
-    if (!(e instanceof OperatorError && e.rejected)) throw e; // no connection: nothing wrong with the keys
     d.log(`status: ${message(e)}`);
-    return json(200, { payu: { ready: false, sandbox: op.sandbox, rejected: true }, mail: await post });
+    return { ready: false, sandbox: op.sandbox, ...(e instanceof OperatorError && e.rejected ? { rejected: true } : { down: true }) };
   }
-  return json(200, { payu: { ready: true, sandbox: op.sandbox }, mail: await post });
+}
+async function status(user: string, d: Deps): Promise<Response> {
+  await d.rpc('admin_payments_waiting', {}, user); // only the owner gets through
+  const [payu, p24, post] = await Promise.all([keys('payu', d), keys('p24', d), mail(d)]);
+  return json(200, { payu, p24, mail: post });
 }
 
 export async function handle(req: Request, d: Deps): Promise<Response> {

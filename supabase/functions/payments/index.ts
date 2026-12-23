@@ -1,12 +1,15 @@
-// Supabase Edge Function `payments` — online payments for vouchers and passes (PayU now, Przelewy24 next).
+// Supabase Edge Function `payments` — online payments for vouchers and passes (PayU and Przelewy24).
 //   POST /start, /check          the client's phone, with the client's own token
 //   POST /refund, /status        the owner's phone, with the owner's own token
 //   POST /notify/payu            PayU (signed with the second key)
+//   POST /notify/p24             Przelewy24 (signed with the CRC key)
 //   POST /tick                   the database every 5 minutes (header x-sync-secret, like calendar-sync)
 // Deployed without JWT verification: every path checks its caller itself.
 // Function secrets (Supabase → Edge Functions → Secrets), never in the repo:
 //   PAYU_ENV = sandbox | production, PAYU_POS_ID, PAYU_CLIENT_ID, PAYU_CLIENT_SECRET, PAYU_SECOND_KEY
+//   P24_ENV = sandbox | production, P24_MERCHANT_ID, P24_POS_ID (only when different), P24_API_KEY, P24_CRC
 //   MAIL_PASSWORD = the app password of CONTACT.email (receipt.ts), the mailbox that sends the confirmations
+import { p24 } from './p24.ts';
 import { ForPerson, handle } from './payments.ts';
 import { payu } from './payu.ts';
 import { CONTACT, SITE, type Mailer } from './receipt.ts';
@@ -92,6 +95,8 @@ Deno.serve((req) => handle(req, {
   operator: (provider) => provider === 'payu' ? payu({
     env: clean('PAYU_ENV'), posId: clean('PAYU_POS_ID'), clientId: clean('PAYU_CLIENT_ID'),
     clientSecret: clean('PAYU_CLIENT_SECRET'), secondKey: clean('PAYU_SECOND_KEY'),
+  }, fetch) : provider === 'p24' ? p24({
+    env: clean('P24_ENV'), merchantId: clean('P24_MERCHANT_ID'), posId: clean('P24_POS_ID'), apiKey: clean('P24_API_KEY'), crc: clean('P24_CRC'),
   }, fetch) : null,
   mailer,
   page,

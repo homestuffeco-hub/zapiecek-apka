@@ -1,13 +1,13 @@
 # Płatności online: jak działają i jak je włączyć
 
-Stan na 23.12.2026: gotowe w kodzie, sprawdzone na komputerze i w środowisku testowym PayU. **Nic nie jest jeszcze na żywo.**
-Operatorzy: PayU (gotowe), Przelewy24 (następna partia, ten sam szkielet). Obejmuje bony i karnety Zapiecka; bony i karnety masażystów dalej płaci się na miejscu.
+Stan na 23.12.2026: PayU i Przelewy24 gotowe w kodzie. PayU sprawdzone na komputerze i w ich środowisku testowym, Przelewy24 na razie tylko na komputerze (środowisko testowe dają dopiero po założeniu konta). **Nic nie jest jeszcze na żywo.**
+Operatorzy: PayU i Przelewy24, każdy z osobnym przełącznikiem w Panelu. Wystarczy jeden; gdy właściciel włączy obu, klient wybiera. Obejmuje bony i karnety Zapiecka; bony i karnety masażystów dalej płaci się na miejscu.
 
 ## Jak to działa dla klienta
 
 1. Przy bonie albo karnecie wybiera „Zapłać teraz”: BLIK, Google Pay, karta albo inny sposób. Może też jak dotąd wybrać „Na miejscu” albo „Przelewem”.
    Przed zapłatą widzi, kto sprzedaje, że ma 14 dni na rezygnację, i linki do dokumentów. Przy płatności online zaznacza zgodę na regulamin. Baza zapisuje, którą wersję i kiedy zaakceptował.
-2. Otwiera się bezpieczna strona PayU. Numeru karty ani kodu BLIK nigdy nie widzi ani nasza aplikacja, ani nasza baza.
+2. Otwiera się bezpieczna strona operatora (PayU albo Przelewy24). Po wybraniu BLIK-a powinna pokazać sam BLIK (do sprawdzenia przy próbie na prawdziwym koncie). Numeru karty ani kodu BLIK nigdy nie widzi ani nasza aplikacja, ani nasza baza.
 3. Po zapłacie wraca do aplikacji. Bon albo karnet uruchamia się sam i przychodzi powiadomienie.
    Dostaje też e-mail z potwierdzeniem zakupu i pełną treścią regulaminu, zasad bonów i karnetów oraz reklamacji. Prawo wymaga takiego potwierdzenia, sam link nie wystarcza.
 4. Nieopłacone zamówienie „Zapłać teraz” anuluje się samo po 48 godzinach (liczba do zmiany w Panelu).
@@ -15,26 +15,26 @@ Operatorzy: PayU (gotowe), Przelewy24 (następna partia, ten sam szkielet). Obej
 ## Jak to działa dla właściciela
 
 Panel → „Płatności online”:
-- **Do wyjaśnienia**: wpłaty, z którymi trzeba coś zrobić (podwójna, po anulowaniu, inna kwota, anulowany opłacony bon). „Oddaj pieniądze” zleca zwrot w PayU, „Załatwione inaczej” tylko zdejmuje wpłatę z listy.
-- **Wyłączone / Tylko dla mnie (próba) / Dla wszystkich**. „Dla wszystkich” da się włączyć dopiero przy działających kluczach prawdziwego konta.
+- **Do wyjaśnienia**: wpłaty, z którymi trzeba coś zrobić (podwójna, po anulowaniu, inna kwota, anulowany opłacony bon). „Oddaj pieniądze” zleca zwrot u operatora, który przyjął wpłatę, „Załatwione inaczej” tylko zdejmuje wpłatę z listy.
+- **Wyłączone / Tylko dla mnie (próba) / Dla wszystkich**, osobno dla PayU i dla Przelewy24. „Dla wszystkich” da się włączyć dopiero przy działających kluczach prawdziwego konta.
 - Czas na zapłatę i lista ostatnich wpłat.
 - Stan poczty i przy każdej wpłacie informacja, czy potwierdzenie zakupu wyszło. Gdy nie wyjdzie po 5 próbach, właściciel dostaje powiadomienie. „Wyślij potwierdzenie jeszcze raz” jest przy wpłacie na ekranie bonu albo karnetu.
 
 Zwrot za opłacony bon albo karnet: otworzyć go w Panelu, anulować, a potem oddać pieniądze w „Do wyjaśnienia”. Aplikacja podpowiada wartość niewykorzystanej części, a kwotę wpisuje właściciel.
 
-Jedną wpłatę oddaje się z jednego miejsca. Kto zaczął zwrot w panelu PayU, oddaje tam także resztę, a w aplikacji wybiera „Załatwione inaczej”. Aplikacja sama dopisze, ile razem oddano.
+Jedną wpłatę oddaje się z jednego miejsca. Kto zaczął zwrot w panelu operatora, oddaje tam także resztę, a w aplikacji wybiera „Załatwione inaczej”. Aplikacja sama dopisze, ile razem oddano.
 
 ## Zasady bezpieczeństwa
 
-- O tym, że zapłacono, decyduje wyłącznie odpowiedź PayU na pytanie naszego serwera. Telefon klienta i powiadomienie z PayU są tylko sygnałem, żeby zapytać.
+- O tym, że zapłacono, decyduje wyłącznie odpowiedź operatora na pytanie naszego serwera. Telefon klienta i powiadomienie od operatora są tylko sygnałem, żeby zapytać.
 - Kwotę bierze baza z zamówienia, nie telefon.
 - Zgubione potwierdzenia sprawdza automat co 5 minut (`zapiecek-payments`).
-- Klucze PayU są tylko w Supabase → Edge Functions → Secrets. Nigdy w repo, na Dysku ani w czacie.
+- Klucze PayU i Przelewy24 są tylko w Supabase → Edge Functions → Secrets. Nigdy w repo, na Dysku ani w czacie.
 - Klucze testowe nie przyjmą zamówienia od zwykłego klienta, nawet gdy płatności są ustawione na „Dla wszystkich”. Przy kluczach testowych prawdziwe wpłaty czekają nietknięte.
 - Na serwer wpisujemy tylko klucze **własnego** testowego punktu PayU, nigdy publicznego z ich dokumentacji. Klucze publiczne zna każdy, więc każdy mógłby wysłać nam podpisane powiadomienie.
 - Hasło do poczty to „hasło aplikacji” Google tylko dla tej funkcji. Gdy wycieknie, kasuje się je na koncie Google bez zmiany głównego hasła. Adres klienta nie trafia do dziennika funkcji.
-- Druga strona płatności za to samo zamówienie otwiera się dopiero, gdy PayU zamknie pierwszą. Gdy wpłata czeka na wyjaśnienie, klient nie zapłaci drugi raz.
-- „Dla wszystkich” włącza się w aplikacji na telefonie, nie w podglądzie, bo podgląd nie sprawdzi konta PayU.
+- Druga strona płatności PayU za to samo zamówienie otwiera się dopiero, gdy PayU zamknie pierwszą. Przelewy24 nie umie zamykać rozpoczętej płatności, więc serwer najpierw pyta, czy poprzednia nie jest opłacona. Gdyby klient mimo to zapłacił dwa razy, druga wpłata trafia do „Do wyjaśnienia” z przyciskiem zwrotu. Gdy wpłata czeka na wyjaśnienie, klient nie zapłaci kolejny raz.
+- „Dla wszystkich” włącza się w aplikacji na telefonie, nie w podglądzie, bo podgląd nie sprawdzi konta operatora.
 
 ## Warunki przed „Dla wszystkich”
 
@@ -62,14 +62,16 @@ Kroki dla Pawła z linkami są w osobnym dokumencie „Płatności online: instr
 ### 1a. BLIK i Przelewy24
 - **BLIK** nie ma osobnego konta: daje go operator. Zwykły BLIK (strona operatora) działa bez dodatkowych ustawień. Kod wpisywany w naszej aplikacji wymagałby zgłoszenia do PayU i osobnego punktu płatności.
 - **Google Pay** jest na stronie operatora. Otwieramy ją w przeglądarce telefonu (`openAuthSessionAsync`), a nie w WebView, więc osobna konsola Google najpewniej nie jest potrzebna. Do sprawdzenia przy próbie.
-- **Przelewy24** dopiero po PayU: 59 zł wraca tylko przy 10 płatnościach w 2 miesiące od startu umowy, więc konto zakładamy, gdy kod jest gotowy (migracja od 0091).
+- **Przelewy24** dopiero po starcie PayU: 59 zł wraca tylko przy 10 płatnościach w 2 miesiące od startu umowy. Kod jest gotowy (migracja 0091).
 - Przelewy24, niepewne: salony masażu są w ich umowie (OWU 2.0, Załącznik A, poz. 4) na liście zakazów dla kart. BLIK i przelewy tym zakazem nie są objęte. Paweł pyta przed rejestracją.
-- Przelewy24, dla programisty: `sessionId`, CRC, klucz API i pole „Adres IP” serwera. Supabase nie ma stałego adresu IP, więc o to też pytamy.
-- Przelewy24, do napisania razem z adapterem: krótki `timeLimit` (ok. 15 min, nigdy 0), bo nie ma tam anulowania płatności; po tym czasie z zapasem `status()` zwraca „anulowane”, a stan 0 oznacza „jeszcze nic”. Komunikat o drugiej próbie nie może obiecywać „za minutę”. Potrzebny test z operatorem, który nie umie anulować. Nie włączać e-maila P24 z linkiem do dokończenia płatności. Klucze zdejmować dopiero, gdy nie ma otwartych prób. Nazwa P24 wchodzi do polityki prywatności dopiero wtedy.
-- Przelewy24 wymaga na stronie zdjęcia przy ofercie, a po starcie informacji o operatorze w regulaminie i znaków metod płatności w stopce.
+- Przelewy24, o co poprosić ich na piśmie przy zakładaniu konta: (1) czy w polu „Adres IP” wolno wpisać `%`, bo nasz serwer nie ma stałego adresu; (2) o włączenie Google Pay i kart; (3) o włączenie usługi podglądu zwrotów (`refund/by/orderId`), bez której wynik zwrotu znamy tylko z ich powiadomienia; (4) o konto testowe (Moje konto → SANDBOX).
+- W panelu Przelewy24 zostawić **wyłączone** przypomnienia e-mail z linkiem do dokończenia płatności: klient mógłby zapłacić za anulowane zamówienie.
+- Przelewy24, jak to działa u nas: strona płatności żyje 15 minut i otwiera się raz, więc po powrocie klient zaczyna nową próbę. Próba bez wpłaty kończy się po 2 godzinach, ale przez 3 dni serwer pyta o nią jeszcze co 2 godziny, bo pieniądze mogą przyjść później. Wpłata zatwierdzona dopiero przez nasz serwer (`verify`); bez tego Przelewy24 odda ją klientowi po 30 dniach. Spóźniona wpłata i tak zostanie zaksięgowana albo trafi do wyjaśnienia. Kluczy nie zdejmować w ciągu 3 dni od ostatniej próby.
+- Zwrot w Przelewy24 idzie z ich salda, a prowizja nie wraca. „Za mało środków” przy zwrocie jest więc normalne: trzeba doładować saldo w ich panelu i ponowić. Gdy o zwrocie nie ma wieści przez 3 dni, Panel prosi o sprawdzenie go u operatora i pozwala wybrać „Załatwione inaczej”.
+- Przelewy24 wymaga na stronie zdjęcia przy ofercie, a po starcie znaków metod płatności w stopce. Nazwa operatora i dane PayPro S.A. są już w regulaminie, zasadach bonów, polityce prywatności, cookies i usuwaniu danych (dopisane 23.12, żeby nie zawiadamiać klientów drugi raz).
 
 ### 2. Serwer (robi Claude, każdy krok po zgodzie)
-1. Kopia bazy (`select public.backup_tick(true)`), potem migracja `0087_online_payments.sql` w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
+1. Kopia bazy (`select public.backup_tick(true)`), potem migracje `0087_online_payments.sql` i, po poprawkach z audytu (0088–0090), `0091_przelewy24.sql`, w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
 2. Funkcja `payments` z `supabase/functions/payments`, wdrożona bez sprawdzania JWT (`verify_jwt = false`), bo sama sprawdza każdego, kto ją woła.
 3. Strona powrotu `site/platnosc/` i nowe dokumenty opublikowane razem ze stroną www. Dzień publikacji = data wersji na stronach i `DOCS_VERSION`. Dzisiejsze pliki mają 24.12.2026, a dla osób z kontem 7.01.2027. Przy innym dniu trzeba zmienić obie daty w regulaminie i zasadach bonów, datę w pozostałych stronach i `DOCS_VERSION`.
 4. Dopiero potem jakakolwiek OTA z `main`. Bez migracji 0087 ekrany działają jak dotąd, ale Panel nie pokaże płatności.
@@ -83,7 +85,12 @@ Kroki dla Pawła z linkami są w osobnym dokumencie „Płatności online: instr
 | `PAYU_CLIENT_ID` | „Protokół OAuth – client_id” |
 | `PAYU_CLIENT_SECRET` | „Protokół OAuth – client_secret” |
 | `PAYU_SECOND_KEY` | „Drugi klucz (MD5)” |
-| `MAIL_PASSWORD` | hasło aplikacji do saunazapiecek@gmail.com (kroki niżej) |
+| `P24_ENV` | `sandbox` na próby, `production` na żywo |
+| `P24_MERCHANT_ID` | numer konta sprzedawcy (merchantId) |
+| `P24_POS_ID` | numer sklepu (posId), tylko gdy jest inny niż numer sprzedawcy |
+| `P24_API_KEY` | „Klucz do raportów” (klucz API) |
+| `P24_CRC` | klucz CRC |
+| `MAIL_PASSWORD` | hasło aplikacji do saunazapiecek@gmail.com (wpisane 23.12; kroki niżej na wypadek zmiany) |
 
 Potwierdzenia wychodzą z saunazapiecek@gmail.com i tam wracają odpowiedzi klientów. Adres jest wpisany w kodzie (`CONTACT` w `receipt.ts`), więc do ustawienia zostaje samo hasło aplikacji:
 1. Na koncie saunazapiecek@gmail.com włączyć weryfikację dwuetapową (bez niej Google nie pokazuje haseł do aplikacji).
@@ -97,11 +104,38 @@ Gmail przyjmuje ok. 500 wiadomości dziennie, a z Supabase działa tylko port 46
 ### 4. Próba i start
 1. Aktualizacja aplikacji (sama OTA, bez nowego APK).
 2. Panel → „Tylko dla mnie (próba)”. Właściciel kupuje najtańszy bon prawdziwym BLIK-iem, sprawdza bon, anuluje go i oddaje sobie pieniądze.
-3. Claude sprawdza w dzienniku funkcji, że powiadomienie z PayU dostało odpowiedź 200. Wpis „bad signature” oznacza zły `PAYU_SECOND_KEY`: płatności działają, ale potwierdzenia przychodzą dopiero z automatu co kilka minut.
+3. Claude sprawdza w dzienniku funkcji, że powiadomienie z PayU dostało odpowiedź 200. Wpis „bad signature” oznacza zły `PAYU_SECOND_KEY`: płatności działają, ale potwierdzenia przychodzą dopiero z automatu co kilka minut. W Przelewy24 zły `P24_CRC` wychodzi od razu: płatność się nie otworzy.
 4. Dopiero potem „Dla wszystkich”.
 5. Po starcie dodać na stronie głównej znak PayU z linkiem. Strona `/cennik/` pokaże płatność online sama po włączeniu „Dla wszystkich”.
 
 Do PayU trafia: adres e-mail i adres IP kupującego, kwota, nazwa i numer zamówienia. Adresu IP nie zapisujemy w bazie, a IPv6 zamieniamy na 127.0.0.1, bo PayU go nie przyjmuje.
+
+### Dzień publikacji dokumentów: 24.12.2026 (każdy krok po zgodzie)
+1. Strona: workflow `site.yml` z `main`. Potem sprawdzić na żywo datę w regulaminie, cennik i odnośniki.
+2. Aktualności w aplikacji: tytuł i treść poniżej.
+3. E-mail z saunazapiecek@gmail.com do osób z kontem (23.12.2026 było ich 6), adresy tylko w polu UDW, treść ta sama. Adresy brać z bazy w dniu wysyłki i nie zapisywać ich w repo.
+
+Temat i tytuł: **Nowy regulamin Sauny Zapiecek od 7 stycznia 2027**
+
+> Dzień dobry,
+>
+> mamy nowy regulamin aplikacji i usług Sauny Zapiecek oraz zasady bonów i karnetów. Przygotowujemy płatność online i chcemy, żeby wszystkie zasady były w jednym miejscu.
+>
+> Najważniejsze:
+> - Masaż lub wydarzenie odwołasz bez kosztów najpóźniej 3 godziny przed rozpoczęciem. Później wpłacone pieniądze przepadają.
+> - Bon lub karnet zamówiony w aplikacji możesz oddać w ciągu 14 dni od zapłaty.
+> - Gdy uruchomimy płatność online, za bon lub karnet zapłacisz w aplikacji: BLIK-iem, kartą, Google Pay albo przelewem online. Płatność obsłuży PayU albo Przelewy24, a potwierdzenie zakupu przyślemy e-mailem.
+> - W polityce prywatności opisaliśmy, jakie dane dostaje wtedy operator płatności.
+>
+> Regulamin obowiązuje Cię od 7 stycznia 2027 r. Jeśli wcześniej kupisz coś z płatnością online, zaakceptujesz go przy zakupie. Jeśli się nie zgadzasz, możesz do tego czasu usunąć konto w aplikacji.
+>
+> Regulamin: https://sauna-zapiecek.expo.app/regulamin/
+> Bony i karnety: https://sauna-zapiecek.expo.app/bony-i-karnety/
+> Polityka prywatności: https://sauna-zapiecek.expo.app/polityka-prywatnosci/
+>
+> Masz pytania? Odpisz na tę wiadomość albo zadzwoń: 793 463 105.
+>
+> Sauna Zapiecek
 
 ### Zmiana regulaminu w przyszłości
 Nowa treść na stronie, nowa data na stronie i `DOCS_VERSION` idą tego samego dnia. E-mail z potwierdzeniem bierze treść z aktualnej strony, więc przy różnych datach funkcja nie wyśle potwierdzenia i zawiadomi właściciela. Starą wersję stron trzeba zachować (jest w historii repo), żeby wysłać ją ręcznie komuś, kto kupił wcześniej.
@@ -139,7 +173,7 @@ Panel → „Płatności online” → „Wyłączone”. Działa od razu, bez a
 
 ## Dla programisty
 
-- Baza: `0087_online_payments.sql` (tabela `online_payments`, ustawienia w `locations.settings->'payments'`). Funkcja: `payments.ts` (logika), `payu.ts` (operator za wspólnym interfejsem `Operator`), `receipt.ts` (treść e-maila z potwierdzeniem), `index.ts` (Deno, poczta przez `nodemailer`).
+- Baza: `0087_online_payments.sql` i `0091_przelewy24.sql` (tabela `online_payments`, ustawienia w `locations.settings->'payments'`). Funkcja: `payments.ts` (logika), `operator.ts` (wspólny interfejs), `payu.ts` i `p24.ts` (operatorzy), `receipt.ts` (treść e-maila z potwierdzeniem), `index.ts` (Deno, poczta przez `nodemailer`).
 - Aplikacja: `src/payments.ts`, `src/pay-ui.tsx`, `src/pay-admin-ui.tsx`, `app/platnosc.tsx`, `app/admin/platnosci.tsx`.
 - Testy: `supabase/tests/payments.sql`, `supabase/tests/payments.test.mjs`, `mobile/tests/payments.test.mjs`.
 - Stara aplikacja działa z nową bazą, a nowa ze starą (brak `payOnline` = ekrany jak dotąd).
