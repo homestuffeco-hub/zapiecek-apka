@@ -8,7 +8,7 @@ import { returnText } from '@/src/massage-rules';
 import { needAccount } from '@/src/need-account';
 import { LoadFailed, useMine } from '@/src/no-connection';
 import { PassRow } from '@/src/pass-ui';
-import { BuyInfo, orderLabel, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
+import { BuyInfo, orderLabel, paidBefore, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
 import { atTherapist, entriesText, loadMyPasses, loadPassShop, orderPass, saving, usePasses, type PassOffer } from '@/src/passes';
 import { failTitle, newSaver } from '@/src/request-id';
 import { useSession } from '@/src/session';
@@ -46,6 +46,7 @@ function PassesBody() {
     setBusy(true);
     try {
       const p = await once([o.id, pay.choice], (requestId) => orderPass(o.id, pay.choice, requestId));
+      if (paidBefore(p, 'karnet')) { loadMyPasses(!!s.me).catch(() => {}); return; }
       if (pay.choice === 'online') { await payNewOrder('pass', p.id, pay); return; }
       setOpen(null);
       const t = p.transfer;

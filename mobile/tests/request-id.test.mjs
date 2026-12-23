@@ -126,6 +126,27 @@ await check('zamówienie karnetu przez klienta: po błędzie lista „Moje karne
   await twice(view, 'order_pass', p, () => press(view, 'Zamawiam · 316 zł'));
   assert.ok(db.calls.findIndex((c) => c.fn === 'app_my_passes') < db.calls.findLastIndex((c) => c.fn === 'order_pass'), 'świeża lista jeszcze przed ponowieniem');
 });
+// numer zostaje w telefonie po zerwanej odpowiedzi; gdy tamto zamówienie klient w międzyczasie opłacił, baza oddaje je zamiast nowego
+await check('drugi taki sam zakup po opłaceniu zamówienia, na które nie doszła odpowiedź: mówimy prawdę, a następne dotknięcie zamawia', async () => {
+  const again = 'To zamówienie doszło przy poprzedniej próbie i jest już zapłacone. Chcesz kupić drugi taki sam? Dotknij przycisku jeszcze raz.';
+  for (const [route, params, fn, item, label, title] of [['karnety', {}, 'order_pass', PASS, 'Zamawiam · 316 zł', 'Ten karnet jest już opłacony'],
+    ['bon-zamow', { offer: 'o1' }, 'order_voucher', VOUCHER, 'Zamawiam · 200 zł', 'Ten bon jest już opłacony']]) {
+    const view = await open(route, params);
+    if (route === 'karnety') await press(view, all(view(), 'Pressable').map((x) => x.props.accessibilityLabel).find((l) => l?.startsWith('Wybierz Karnet 5 wejść')));
+    db.calls = []; db.fail.add(fn);
+    await press(view, label);
+    db.fail.delete(fn);
+    const before = db.answers[fn], moves = routes.length;
+    db.answers[fn] = { ...item, state: 'active' };
+    await press(view, label);
+    assert.deepEqual([asked().title, asked().message], [title, again]);
+    assert.equal(routes.length, moves, 'zostajemy przy zakupie');
+    db.answers[fn] = before;
+    await press(view, label);
+    const [a, b, c] = ids(fn, p);
+    assert.equal(b, a); assert.match(String(c), UUID4); assert.notEqual(c, a, 'nowe zamówienie');
+  }
+});
 await check('bony masażysty: sprzedaż i użycie bonu', async () => {
   const { reloadCatalog } = await import('../src/catalog.ts');
   Object.assign(db.answers, { therapist_voucher_offers: { offers: [offer], settings: {} }, therapist_vouchers: { active: [VOUCHER] }, therapist_sell_voucher: VOUCHER, therapist_redeem_voucher: VOUCHER,

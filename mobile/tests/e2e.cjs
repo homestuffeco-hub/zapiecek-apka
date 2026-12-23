@@ -448,7 +448,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await pg.getByText('Odpowiedz', { exact: true }).click(); await pg.waitForTimeout(1800);
     check(psql("select count(*) from forum_posts p join forum_topics t on t.id = p.topic_id where t.title like 'Nowość: masaż gorącymi%' and p.as_staff") === '1'
       && (await body()).includes('zapisy w zakładce masaż'), 'Ławka: odpowiedź zapisana i widoczna');
-    await go('/admin/lawka');
+    await go('/admin/lawka'); await pg.getByLabel('Nazwa działu').nth(7).waitFor({ timeout: 15000 }).catch(() => {}); // wolny komputer
     t = await body();
     check(t.includes('brak zgłoszeń') && t.includes('zasady forum') && (await pg.getByLabel('Nazwa działu').count()) === 8, 'Ławka: panel moderacji (zgłoszenia, zasady, 8 działów)');
 

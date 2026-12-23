@@ -4,7 +4,7 @@ import { ScrollView, Text, TextInput, View } from 'react-native';
 import { needAccount } from '@/src/need-account';
 import { NotHere, useMine } from '@/src/no-connection';
 import { moneyFromText } from '@/src/number-text';
-import { BuyInfo, orderLabel, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
+import { BuyInfo, orderLabel, paidBefore, payNewOrder, payNote, PayPicker, termsMissing, usePay } from '@/src/pay-ui';
 import { failTitle, newSaver } from '@/src/request-id';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
@@ -78,6 +78,7 @@ export default function OrderVoucherScreen() {
     try {
       const order = { offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice: pay.choice };
       const v = await once(order, (requestId) => orderVoucher(order, requestId));
+      if (paidBefore(v, 'bon')) return;
       if (pay.choice === 'online') await payNewOrder('voucher', v.id, pay); else setDone(v);
     } catch (e) {
       notify(failTitle(e, 'Nie udało się zamówić'), (e as Error).message);

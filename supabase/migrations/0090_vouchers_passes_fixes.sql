@@ -408,6 +408,11 @@ begin
   update voucher_redemptions set undone_at = now() where id = r.id;
   update vouchers set balance = case when kind = 'amount' then balance + r.amount else balance end, status = 'active', updated_at = now()
     where id = v.id returning * into v;
+  -- a package given up late: the evening that stayed was cheaper by this payment (0088)
+  if b.status = 'cancelled' then
+    perform package_evening_alone(s.id) from bookings s
+      where s.promotion_group = b.promotion_group and s.id <> b.id and not s.promotion_main and s.status in ('pending', 'confirmed') and s.settled_at is null;
+  end if;
   return voucher_json(v, true) || v_out;
 end;
 $$;

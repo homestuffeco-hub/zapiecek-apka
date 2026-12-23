@@ -107,6 +107,13 @@ export function termsMissing(pay: Pay): boolean {
   return true;
 }
 
+/** Po zerwanej sieci baza oddaje tamto zamówienie. Gdy klient zdążył je opłacić, nowego nie ma i trzeba to powiedzieć. `what` = „bon” / „karnet”. */
+export function paidBefore(order: { state: string }, what: string): boolean {
+  if (order.state === 'pending') return false;
+  notify(`Ten ${what} jest już opłacony`, 'To zamówienie doszło przy poprzedniej próbie i jest już zapłacone. Chcesz kupić drugi taki sam? Dotknij przycisku jeszcze raz.');
+  return true;
+}
+
 /** Co się stanie po dotknięciu przycisku; `what` = „Bon z kodem” / „Karnet”. „Od razu” nie obiecujemy: bank bywa wolny. */
 export function payNote(pay: Pay, what: string, hours: number | null | undefined): string {
   return `${pay.way === 'blik' ? 'Kod BLIK wpiszesz' : 'Zapłacisz'} na bezpiecznej stronie ${providerName(pay.provider)}. ${what} pojawi się w aplikacji, gdy bank potwierdzi wpłatę, zwykle w kilka minut.${hours ? ` Na zapłatę masz ${hoursText(hours)}, potem zamówienie anuluje się samo.` : ''}`;

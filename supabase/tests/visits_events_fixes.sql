@@ -518,7 +518,7 @@ reset role; reset test.uid;
 select pg_temp.check(not has_function_privilege('anon', 'admin_event_contacts(uuid)', 'execute') and has_function_privilege('authenticated', 'admin_event_contacts(uuid)', 'execute'), 'kontakty: tylko dla zalogowanych (właściciela sprawdza funkcja)');
 select pg_temp.check(not has_function_privilege('anon', 'visit_cancel_until(uuid)', 'execute') and has_function_privilege('authenticated', 'visit_cancel_until(uuid)', 'execute'), 'termin odwołania: tylko dla zalogowanych');
 select pg_temp.check((select bool_and(not has_function_privilege(r, f, 'execute')) from unnest(array['anon', 'authenticated']) r,
-  unnest(array['booking_cancel_until(uuid)', 'booking_keeps_payment(bookings)', 'booking_kept_text(uuid)', 'assert_unpay_in_time(uuid)', 'event_people(uuid)', 'event_contacts(uuid)', 'event_tell(uuid, text)', 'bookings_cancel_reminders()', 'reset_booking_reminders(uuid)', 'staff_booking_notice(uuid, text)']) f), 'funkcje wewnętrzne nie wystają');
+  unnest(array['booking_cancel_until(uuid)', 'booking_keeps_payment(bookings)', 'booking_kept_text(uuid)', 'assert_unpay_in_time(uuid)', 'event_people(uuid)', 'event_contacts(uuid)', 'event_tell(uuid, text)', 'package_evening_alone(uuid)', 'bookings_cancel_reminders()', 'reset_booking_reminders(uuid)', 'staff_booking_notice(uuid, text)']) f), 'funkcje wewnętrzne nie wystają');
 select pg_temp.check((select bool_and(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'))
   from unnest(array['cancel_booking(uuid, boolean)', 'therapist_cancel_visit(uuid, text, boolean, boolean)', 'admin_remove_event(uuid)']) f), 'odwołanie: uprawnienia jak dotąd');
 select pg_temp.check((select count(*) from pg_proc where proname in ('cancel_booking', 'therapist_cancel_visit')) = 2, 'jedna wersja każdej funkcji odwołania');
@@ -562,6 +562,37 @@ select pg_temp.check((select count(*) = 2 and bool_and(t_status(b_trwa) = 'confi
 select pg_temp.check((select bool_and(t_status(b_rozliczony) = 'confirmed' and t_left(rozliczony) = 330) from pg_temp.wizyty), 'rozliczona wizyta zostaje, utarg się nie zmienia');
 select pg_temp.check((select bool_and(t_status(b_pakiet) = 'cancelled' and t_left(pakiet) = 330) from pg_temp.wizyty), 'wieczór z pakietu trwa: masaż się zwalnia, ale bon nie wraca');
 select pg_temp.check(not exists (select 1 from bookings where client_id in ('00000000-0000-0000-0000-00000000c023', '00000000-0000-0000-0000-00000000c024')), 'żadna wizyta nie zostaje powiązana z usuniętą osobą');
+
+-- ===== Wieczór z pakietu trwa, a klientka rezygnuje z masażu po terminie: za saunę płaci tylko tyle, ile nie pokrył bon, który przepadł =====
+-- wynik: masaż za 2 godziny opłacony bonem i wieczór za 0 zł, który trwa od godziny; p_amount null = bon na usługę (masaż z sauną)
+create function pg_temp.pack(p_amount numeric, p_day int, p_seats int default 1) returns uuid language plpgsql as $$
+declare v uuid := pg_temp.pay('00000000-0000-0000-0000-00000000c001', now() + interval '2 hours'); m uuid := pg_temp.visit(v);
+  e uuid := t_evening('00000000-0000-0000-0000-00000000c001', now() - interval '1 hour', now() + interval '5 hours', voucher_today() + p_day);
+begin
+  update booking_items set unit_price = 0, seats = p_seats where booking_id = e;
+  update voucher_redemptions set amount = p_amount where voucher_id = v;
+  if p_amount is null then
+    update vouchers set kind = 'service', service_id = md5('zapiecek:s-relaks')::uuid, value = 230, balance = null, status = 'used', evening = true, evening_booking_id = e where id = v;
+  end if;
+  perform t_pair(m, e);
+  return m;
+end $$;
+create function pg_temp.sauna(p_main uuid) returns numeric language sql as $$ select booking_due(id) from bookings where promotion_group = p_main and id <> p_main $$;
+select pg_temp.pack(170, 320) as k1, pg_temp.pack(20, 321) as k2, pg_temp.pack(20, 322, 2) as k3, pg_temp.pack(170, 323) as k4, pg_temp.pack(null, 324) as k5, pg_temp.pack(170, 325) as k6 \gset
+select id as k5e from bookings where promotion_group = :'k5' and id <> :'k5' \gset
+select pg_temp.check((select bool_and(pg_temp.sauna(m) = 0) from unnest(array[:'k1', :'k2', :'k3', :'k4', :'k5', :'k6']::uuid[]) m), 'pakiet: wieczór w cenie masażu');
+select count(therapist_cancel_visit(m, null, true, true)) as x from unnest(array[:'k1', :'k2', :'k3', :'k5', :'k6']::uuid[]) m \gset
+select therapist_cancel_visit(:'k4', null, true, false) \g /dev/null
+select pg_temp.check((select bool_and(late_cancel) from bookings where id in (:'k1', :'k2', :'k3', :'k5', :'k6')) and t_paid(:'k1') and not t_paid(:'k4'), 'rezygnacja klientki po terminie: bon przepada; odwołujemy my: wraca');
+select pg_temp.check(pg_temp.sauna(:'k1') = 0 and booking_due(:'k5e') = 0, 'bon pokrył cały pakiet: za trwający wieczór nie płaci drugi raz');
+select pg_temp.check(pg_temp.sauna(:'k2') = 40, 'bon pokrył 20 zł: zostaje 40 z 60 zł');
+select pg_temp.check(pg_temp.sauna(:'k3') = 100, 'dwa miejsca: zostaje 100 ze 120 zł');
+select pg_temp.check(pg_temp.sauna(:'k4') = 60, 'odwołujemy my: bon wrócił, wieczór za zwykłą cenę');
+-- „oddaj mimo to”: bon wraca, więc sauna znowu kosztuje tyle co zwykle; rozliczonego wieczoru nie ruszamy
+update bookings set settled_at = now() where promotion_group = :'k6' and id <> :'k6';
+select count(admin_undo_voucher_redemption(r.id)) as x from voucher_redemptions r where r.booking_id in (:'k1', :'k2', :'k5', :'k6') and r.undone_at is null \gset
+select pg_temp.check(pg_temp.sauna(:'k1') = 60 and pg_temp.sauna(:'k2') = 60 and booking_due(:'k5e') = 60, 'oddany mimo to bon: wieczór za zwykłą cenę');
+select pg_temp.check((select unit_price = 0 from booking_items where booking_id = (select id from bookings where promotion_group = :'k6' and id <> :'k6')), 'rozliczony wieczór zostaje, jak był');
 
 -- ===== 3. Długie imiona spoza formularzy =====
 select pg_temp.expect_error(format('update bookings set booked_for_name = repeat(%L, 121) where id = %L', 'x', :'n1'), 'bookings_booked_for_name_check', 'tabela nie przyjmie imienia 121 znaków');
