@@ -1,7 +1,8 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { ItemPayments } from '@/src/pay-admin-ui';
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
@@ -23,7 +24,11 @@ function AdminVoucher() {
   const [note, setNote] = useState('');
   const [edit, setEdit] = useState<Record<string, string> | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { voucherAdmin.get(id).then(setV).catch((e) => setError((e as Error).message)); }, [id]);
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    voucherAdmin.get(id).then((r) => { if (!cancelled) setV(r); }, (e) => { if (!cancelled) setError((e as Error).message); });
+    return () => { cancelled = true; };
+  }, [id]));
   const header = <Stack.Screen options={{ title: v ? `Bon nr ${v.number}` : 'Bon', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!v) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
 
@@ -38,6 +43,12 @@ function AdminVoucher() {
     } finally {
       setBusy(false);
     }
+  };
+  // klient mógł właśnie zapłacić online: nie anulujemy ważnego bonu z ekranu, który pokazuje jeszcze „do opłacenia”
+  const cancel = async () => {
+    const now = await voucherAdmin.get(v.id);
+    if (now.state !== v.state) { setV(now); throw new Error('Stan tego bonu właśnie się zmienił. Sprawdź go i zdecyduj jeszcze raz.'); }
+    return voucherAdmin.cancel(v.id, v.state === 'pending' ? 'Brak wpłaty' : 'Zwrot');
   };
   const live = v.state === 'active' || v.state === 'expired';
   const redeem = () => {
@@ -78,11 +89,13 @@ function AdminVoucher() {
         {v.state === 'pending' ? (
           <Card>
             <Text style={as.h2}>Klient zapłacił?</Text>
-            <Text style={as.hint}>{v.payChoice === 'transfer' ? `Sprawdź przelew z tytułem „Bon nr ${v.number}” na ${money(v.value)}.` : `Do zapłaty ${money(v.value)}.`} Po opłaceniu klient dostanie kod i powiadomienie.</Text>
+            <Text style={as.hint}>{v.payChoice === 'online' ? `Klient wybrał płatność online: po wpłacie bon uruchomi się sam. Zaznacz tu tylko wtedy, gdy zapłacił Ci na miejscu ${money(v.value)}.` : v.payChoice === 'transfer' ? `Sprawdź przelew z tytułem „Bon nr ${v.number}” na ${money(v.value)}.` : `Do zapłaty ${money(v.value)}.`} Po opłaceniu klient dostanie kod i powiadomienie.</Text>
             <View style={as.wrap}>{METHODS.map((m) => <Pill key={m} label={PAID_WITH[m]} selected={method === m} onPress={() => setMethod(m)} />)}</View>
             <Btn label={`Opłacony — ${PAID_WITH[method].toLowerCase()}`} onPress={busy ? undefined : () => run(() => voucherAdmin.markPaid(v.id, method), ['Bon opłacony', 'Kod jest aktywny.'])} />
           </Card>
         ) : null}
+
+        <ItemPayments itemId={v.id} stamp={v.state} />
 
         {v.state === 'active' ? (
           <Card>
@@ -165,7 +178,7 @@ function AdminVoucher() {
           <Btn kind="danger" label={v.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj bon (zwrot pieniędzy)'}
             onPress={() => confirmAsk(v.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować bon?',
               v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Kod przestanie działać. Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.',
-              'Zatwierdź anulowanie', () => run(() => voucherAdmin.cancel(v.id, v.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
+              'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {v.cancelReason && v.state === 'cancelled' ? <Text style={as.hint}>Powód: {v.cancelReason}</Text> : null}
       </ScrollView>

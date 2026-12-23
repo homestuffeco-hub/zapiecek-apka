@@ -121,6 +121,25 @@ export async function call<T = unknown>(fn: string, args: Record<string, unknown
   throw new ApiError('Brak połączenia z bazą', 'demo');
 }
 
+// ---------- wywołanie funkcji serwerowej (Edge Function), np. callFunction('payments/start', {…}) ----------
+const NO_FUNCTION = 'Płatności online są chwilowo niedostępne. Spróbuj ponownie za chwilę.';
+export async function callFunction<T = unknown>(path: string, body: Record<string, unknown>): Promise<T> {
+  await initBackend();
+  if (mode !== 'live' || !client) throw new ApiError('To działa w aplikacji, nie w podglądzie.', mode);
+  // supabase-js dołącza logowanie klienta; bez limitu czasu przycisk „Chwileczkę…” mógłby czekać bez końca
+  const { data, error } = await client.functions.invoke(path, { body, timeout: 45_000 });
+  if (error) throw await functionError(error);
+  return data as T;
+}
+
+/** Zdanie dla człowieka z odpowiedzi serwera ({error: '…'}); kody i strony błędów zamieniamy na ogólny komunikat. */
+export async function functionError(error: unknown): Promise<ApiError> {
+  const ctx = (error as { context?: { status?: number; json?: () => Promise<unknown> } } | null)?.context;
+  if (typeof ctx?.json !== 'function') return new ApiError('Brak połączenia z internetem. Spróbuj ponownie.', 'network');
+  const said = ((await ctx.json().catch(() => null)) as { error?: unknown } | null)?.error;
+  return new ApiError(typeof said === 'string' && /\S\s+\S/.test(said) ? said : NO_FUNCTION, String(ctx.status ?? ''));
+}
+
 // Bezpieczny zapis wartości jako literał SQL (podgląd). standard_conforming_strings = on (domyślnie w Supabase).
 export function sqlLiteral(v: unknown): string {
   if (v === null || v === undefined) return 'null';

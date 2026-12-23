@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
+import { orderLabel, payNewOrder, payNote, PayPicker, usePay } from '@/src/pay-ui';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
-import { Button, Card, Chip, notify, st } from '@/src/ui';
+import { Button, Card, notify, st } from '@/src/ui';
 import { loadShop, money, orderVoucher, packageLine, useVouchers, voucherAt, type Voucher } from '@/src/vouchers';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.bg, fontSize: 16 } as const;
@@ -20,8 +21,7 @@ export default function OrderVoucherScreen() {
   const [recipientName, setRecipient] = useState('');
   const [fromName, setFrom] = useState('');
   const [message, setMessage] = useState('');
-  const [chosenPay, setPay] = useState<'onsite' | 'transfer'>('onsite');
-  const payChoice = o?.therapistId ? 'onsite' : chosenPay; // a therapist's voucher is paid on site only
+  const pay = usePay({ online: shop?.payOnline ?? [], transfer: !!shop?.transfer, onsiteOnly: !!o?.therapistId }); // a therapist's voucher is paid on site only
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Voucher | null>(null);
   useEffect(() => { if (!shop) loadShop().catch(() => {}); }, [shop]);
@@ -76,7 +76,8 @@ export default function OrderVoucherScreen() {
     if (custom && !amount.trim()) return notify('Wpisz kwotę bonu');
     setBusy(true);
     try {
-      setDone(await orderVoucher({ offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice }));
+      const v = await orderVoucher({ offerId: o?.id ?? null, amount, recipientName, fromName, message, payChoice: pay.choice });
+      if (pay.choice === 'online') await payNewOrder('voucher', v.id, pay); else setDone(v);
     } catch (e) {
       notify('Nie udało się zamówić', (e as Error).message);
     } finally {
@@ -113,18 +114,14 @@ export default function OrderVoucherScreen() {
           multiline style={[input, { minHeight: 80, paddingTop: 12, textAlignVertical: 'top' }]} accessibilityLabel="Życzenia" />
 
         <Text style={st.section}>Płatność</Text>
-        {o?.therapistId ? <Text style={st.body}>Płatność na miejscu {at}.</Text> : (
-          <View style={st.wrap}>
-            <Chip label="Na miejscu" selected={payChoice === 'onsite'} onPress={() => setPay('onsite')} />
-            {shop?.transfer ? <Chip label="Przelewem" selected={payChoice === 'transfer'} onPress={() => setPay('transfer')} /> : null}
-          </View>
-        )}
-        <Text style={st.muted}>{payChoice === 'transfer'
+        {o?.therapistId ? <Text style={st.body}>Płatność na miejscu {at}.</Text> : <PayPicker pay={pay} />}
+        <Text style={st.muted}>{pay.choice === 'online' ? payNote(pay, 'Bon z kodem', shop?.payHours)
+          : pay.choice === 'transfer'
           ? 'Po zamówieniu pokażemy dane do przelewu. Bon z kodem dostaniesz, gdy przelew dotrze.'
           : o?.therapistId ? 'Gotówka, karta albo BLIK. Kod dostaniesz od razu po opłaceniu.'
           : 'Zapłacisz w Zapiecku gotówką, kartą albo BLIK-iem. Kod bonu dostaniesz od razu po opłaceniu.'}</Text>
 
-        <Button label={busy ? 'Chwileczkę…' : `Zamawiam${price > 0 ? ` · ${money(price)}` : ''}`} onPress={busy ? undefined : submit} />
+        <Button label={busy ? 'Chwileczkę…' : orderLabel(pay, price, 'Zamawiam')} onPress={busy ? undefined : submit} />
         {o?.therapistId ? <Text style={st.body}>Ten bon wykorzystasz tylko przy masażu {at}.{shop?.terms ? ' Poza tym obowiązują zasady bonów Zapiecka:' : ''}</Text> : null}
         {shop?.terms ?<Text style={st.muted}>{shop.terms}</Text> : null}
       </ScrollView>

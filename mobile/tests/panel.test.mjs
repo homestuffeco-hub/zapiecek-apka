@@ -9,7 +9,7 @@ const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
 const counts = {
   services: 15, therapists: 3, categories: 4, breakMin: 30, newInquiries: 2,
   vouchers: { pending: 1, active: 12 }, passes: { pending: 0, active: 4 },
-  sauna: { price: null, capacity: 23 }, events: 3, posts: 2, articles: 4,
+  sauna: { price: null, capacity: 23 }, events: 3, posts: 2, articles: 4, payments: 0,
 };
 const tiles = ownerTiles(counts);
 const groups = groupTiles(tiles);
@@ -40,6 +40,14 @@ t('kafelki trafiają tam, gdzie ustalono', () => {
 t('liczba czekających w grupie = nowe zapytania + bony i karnety do opłacenia', () => {
   assert.equal(groups.find((g) => g.id === 'dzis').waiting, 3);
   assert.equal(groups.find((g) => g.id === 'oferta').waiting, 0);
+});
+t('wpłaty online do wyjaśnienia: czerwony kafelek w „Dziś”', () => {
+  const tile = (n) => ownerTiles({ ...counts, payments: n }).find((x) => x.to === '/admin/platnosci');
+  assert.deepEqual([tile(null).sub, tile(null).alert], ['BLIK, karta, zwroty', 0]);
+  assert.deepEqual([tile(1).sub, tile(1).alert], ['1 wpłata do wyjaśnienia', 1]);
+  assert.equal(tile(2).sub, '2 wpłaty do wyjaśnienia');
+  assert.ok(tile(125).sub.length <= 28);
+  assert.equal(groupTiles(ownerTiles({ ...counts, payments: 2 })).find((g) => g.id === 'dzis').waiting, 5);
 });
 t('etykieta czekających po polsku', () => {
   assert.equal(waitingLabel(0), '');

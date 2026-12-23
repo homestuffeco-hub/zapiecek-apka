@@ -10,7 +10,20 @@ Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 - **Najważniejsza zasada (decyzja budującego):** masaż i wydarzenie klient odwołuje najpóźniej 3 godziny przed, później wpłata przepada; wyjątki są w regulaminie, punkt 7.
 - **Strona główna i pobieranie:** dopisany telefon, „Strefa saun” zamiast pojedynczych wieczorów, bez obietnicy Dukatów, iPhone „w planach”. Generator `tools/site-download.mjs` ma te same teksty.
 - **Nie opublikowane:** standardy ochrony małoletnich (projekt czeka na decyzję Pawła).
+- **Jak opublikowane:** z tego komputera, z gałęzi `dokumenty-strony` (`eas deploy --prod --export-dir <site>`, ta sama komenda co w `site.yml`); wszystkie 14 plików na żywo porównane z zatwierdzonymi, identyczne. Kolejne publikacje jak dotąd przez `site.yml` z `main`, ale dopiero gdy ta gałąź jest scalona i wypchnięta, inaczej wróci stara strona.
 - **W aplikacji nic się nie zmieniło.** Co trzeba w niej poprawić, żeby robiła dokładnie to, co mówią dokumenty, jest spisane w `0_SPIS.md`, punkty 7a–7d (do zrobienia przed Google Play).
+
+## 23.12.2026 — Płatności online za bony i karnety: PayU z BLIK-iem, Google Pay i kartą (w głównej wersji kodu; nic nie jest na żywo)
+
+- **Klient** przy bonie albo karnecie Zapiecka wybiera „Zapłać teraz” (BLIK jest pierwszy, pod nim Google Pay, karta i inny sposób), płaci na stronie PayU i wraca do aplikacji. Bon lub karnet uruchamia się sam. „Na miejscu” i „Przelewem” zostają jak były. Bony i karnety masażystów dalej płaci się na miejscu.
+- **Właściciel** ma w Panelu nowy ekran „Płatności online”: Wyłączone / Tylko dla mnie (próba) / Dla wszystkich, czas na zapłatę, ostatnie wpłaty oraz listę „Do wyjaśnienia” (podwójna wpłata, wpłata po anulowaniu, anulowany opłacony bon) z przyciskiem „Oddaj pieniądze”. Przy karnecie aplikacja podpowiada wartość niewykorzystanych wejść.
+- **Bezpieczeństwo:** kwotę podaje baza, a o tym, że zapłacono, decyduje tylko odpowiedź PayU na pytanie naszego serwera. Zgubione potwierdzenia sprawdza automat co 5 minut. Karty ani kodu BLIK aplikacja nigdy nie widzi. Klucze będą tylko w Supabase.
+- **Przegląd kodu przed zapisaniem:** ok. 20 potwierdzonych błędów, żaden krytyczny, wszystkie poprawione. Najważniejsze: druga strona płatności otwiera się dopiero, gdy PayU zamknie pierwszą (inaczej dało się zapłacić dwa razy); opłaconego przed chwilą bonu nie da się anulować z nieodświeżonego ekranu; zwrot w panelu PayU zapisuje się z prawdziwą kwotą; zwrot wpłaty, której PayU nie zna, od razu mówi, co zrobić, zamiast wisieć „w trakcie”; płatności dla wszystkich nie da się włączyć w podglądzie, który nie może sprawdzić konta PayU.
+- Przy okazji: ekran bonu i karnetu nie mówi już przez chwilę „Nie ma takiego bonu”, zanim aplikacja rozpozna zalogowaną osobę.
+- **Sprawdzone:** nowe testy bazy `payments.sql` 145 ok, wszystkie testy bazy razem 3143 ok (jedyny FAIL to znany „duplikat nazwy” w `app_api.sql`), funkcja serwerowa 32 OK, próby równoległe bez podwójnych opłaceń, pełna bramka PASS. W środowisku testowym PayU: płatność, odrzucony i ponowiony BLIK, druga próba, zwrot. Ekrany przeklikane w przeglądarce.
+- **Po dołączeniu do głównej wersji (`98b579e`)** sprawdzone jeszcze raz: pełna bramka PASS, funkcja serwerowa 32 OK, wszystkie testy bazy 3143 ok i ten sam jeden znany FAIL.
+- **Niesprawdzone, bo wymaga wdrożenia:** powiadomienia wysyłane przez PayU na nasz adres, automat w żywej bazie, powrót do aplikacji na prawdziwym telefonie i Google Pay.
+- **Przed startem:** konto PayU na firmę (Paweł), regulamin i ceny na stronie, wgranie migracji `0087`, funkcji i strony powrotu, klucze wpisane w Supabase, aktualizacja OTA (bez nowego APK). Kroki: `docs/22-platnosci-online.md`. Następna partia: Przelewy24.
 
 ## 22.12.2026, 23:50 — Porządki w Supabase: codzienna kopia poza Supabase znów działa, migracja 0086 (wydajność: polityki RLS i indeksy)
 

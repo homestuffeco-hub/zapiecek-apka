@@ -1,9 +1,10 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { entriesText, leftText, PAID_WITH, passAdmin, willRemainText, type Pass } from '@/src/passes';
+import { ItemPayments } from '@/src/pay-admin-ui';
 import { plural } from '@/src/plural';
 import { formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -25,7 +26,11 @@ function AdminPass() {
   const [note, setNote] = useState('');
   const [edit, setEdit] = useState<{ holderName: string; holderPhone: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { passAdmin.get(id).then(setP).catch((e) => setError((e as Error).message)); }, [id]);
+  useFocusEffect(useCallback(() => {
+    let cancelled = false;
+    passAdmin.get(id).then((r) => { if (!cancelled) setP(r); }, (e) => { if (!cancelled) setError((e as Error).message); });
+    return () => { cancelled = true; };
+  }, [id]));
   const header = <Stack.Screen options={{ title: p ? `Karnet nr ${p.number}` : 'Karnet', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!p) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
 
@@ -40,6 +45,12 @@ function AdminPass() {
     } finally {
       setBusy(false);
     }
+  };
+  // klient mógł właśnie zapłacić online: nie anulujemy ważnego karnetu z ekranu, który pokazuje jeszcze „do opłacenia”
+  const cancel = async () => {
+    const now = await passAdmin.get(p.id);
+    if (now.state !== p.state) { setP(now); throw new Error('Stan tego karnetu właśnie się zmienił. Sprawdź go i zdecyduj jeszcze raz.'); }
+    return passAdmin.cancel(p.id, p.state === 'pending' ? 'Brak wpłaty' : 'Zwrot');
   };
   const n = Math.min(entries, Math.max(1, p.left));
   const base = p.validUntil && p.validUntil > isoDate(new Date()) ? p.validUntil : isoDate(new Date());
@@ -70,11 +81,13 @@ function AdminPass() {
         {p.state === 'pending' ? (
           <Card>
             <Text style={as.h2}>Klient zapłacił?</Text>
-            <Text style={as.hint}>{p.payChoice === 'transfer' ? `Sprawdź przelew z tytułem „Karnet nr ${p.number}” na ${money(p.price)}.` : `Do zapłaty ${money(p.price)}.`}</Text>
+            <Text style={as.hint}>{p.payChoice === 'online' ? `Klient wybrał płatność online: po wpłacie karnet uruchomi się sam. Zaznacz tu tylko wtedy, gdy zapłacił Ci na miejscu ${money(p.price)}.` : p.payChoice === 'transfer' ? `Sprawdź przelew z tytułem „Karnet nr ${p.number}” na ${money(p.price)}.` : `Do zapłaty ${money(p.price)}.`}</Text>
             <View style={as.wrap}>{METHODS.map((m) => <Pill key={m} label={PAID_WITH[m]} selected={method === m} onPress={() => setMethod(m)} />)}</View>
             <Btn label={`Opłacony — ${PAID_WITH[method].toLowerCase()}`} onPress={busy ? undefined : () => run(() => passAdmin.markPaid(p.id, method), ['Karnet opłacony', 'Klient może nim płacić przy rezerwacji.'])} />
           </Card>
         ) : null}
+
+        <ItemPayments itemId={p.id} stamp={p.state} />
 
         {p.state === 'active' ? (
           <Card>
@@ -139,7 +152,7 @@ function AdminPass() {
           <Btn kind="danger" label={p.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj karnet (zwrot pieniędzy)'}
             onPress={() => confirmAsk(p.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować karnet?',
               p.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : 'Karnetem nie da się już płacić. Zrób to tylko przy zwrocie pieniędzy albo pomyłce.',
-              'Zatwierdź anulowanie', () => run(() => passAdmin.cancel(p.id, p.state === 'pending' ? 'Brak wpłaty' : 'Zwrot'), ['Anulowano']))} />
+              'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {p.state === 'cancelled' && p.cancelReason ? <Text style={as.hint}>Powód: {p.cancelReason}</Text> : null}
       </ScrollView>

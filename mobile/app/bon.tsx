@@ -1,24 +1,35 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Platform, ScrollView, Text, View } from 'react-native';
+import { PayInProgress, PayOrder } from '@/src/pay-ui';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, VoucherCard } from '@/src/voucher-ui';
 import { useCatalog } from '@/src/catalog';
-import { cancelMyOrder, loadMyVouchers, massageParams, money, plDate, useVouchers, voucherAt } from '@/src/vouchers';
+import { cancelMyOrder, loadMyVouchers, loadShop, massageParams, money, plDate, useVouchers, voucherAt } from '@/src/vouchers';
 
 // Mój bon: karta z kodem, wysyłka (PDF / WhatsApp), druk, historia wykorzystania, dane do przelewu.
 export default function MyVoucherScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useSession();
-  const { mine, mineLoaded } = useVouchers();
+  const { mine, mineLoaded, shop } = useVouchers();
   const v = mine.find((x) => x.id === id) ?? null;
   const [busy, setBusy] = useState(false);
   // a voucher for one length of a massage that has several: the booking screen opens on the first length, so say which one to pick
   const lengths = useCatalog().services.find((x) => x.id === v?.serviceId)?.variants ?? [];
   const minutes = lengths.length > 1 ? lengths.find((x) => x.id === v?.variantId)?.minutes : undefined;
-  useEffect(() => { if (!mineLoaded) loadMyVouchers(!!s.me).catch(() => {}); }, [mineLoaded, s.me?.id]);
+  // dopiero gdy wiadomo, kto jest zalogowany: inaczej ekran przez chwilę twierdzi „Nie ma takiego bonu”
+  useEffect(() => { if (s.ready && !mineLoaded) loadMyVouchers(!!s.me).catch(() => {}); }, [s.ready, mineLoaded, s.me?.id]);
+  // zapłata mogła dojść, gdy ekran leżał pod spodem albo aplikacja była w tle
+  const pending = v?.state === 'pending';
+  useFocusEffect(useCallback(() => {
+    if (!pending) return;
+    const load = () => { loadMyVouchers(true).catch(() => {}); loadShop().catch(() => {}); };
+    load();
+    const sub = AppState.addEventListener('change', (x) => { if (x === 'active') load(); });
+    return () => sub.remove();
+  }, [pending]));
   const header = <Stack.Screen options={{ title: 'Bon podarunkowy', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />;
   if (!v) return <View style={[st.screen, st.content]}>{header}<Text style={st.body}>{mineLoaded ? 'Nie ma takiego bonu.' : 'Wczytuję…'}</Text></View>;
 
@@ -47,11 +58,15 @@ export default function MyVoucherScreen() {
                 <Text style={st.muted}>Gdy przelew dotrze, pokażemy tu kod i wyślemy powiadomienie.</Text>
               </>
             ) : (
-              <Text style={st.body}>{v.therapistId ? `Zapłać na miejscu ${voucherAt(v) ?? 'u masażysty'}` : 'Zapłać przy wizycie w Zapiecku'} — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
+              <Text style={st.body}>{v.payChoice === 'online' ? 'Dokończ płatność' : v.therapistId ? `Zapłać na miejscu ${voucherAt(v) ?? 'u masażysty'}` : 'Zapłać przy wizycie w Zapiecku'} — od razu po opłaceniu zobaczysz tu kod bonu.</Text>
             )}
-            <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Zatwierdź anulowanie',
-              () => run(async () => { await cancelMyOrder(v.id); notify('Zamówienie anulowane'); router.back(); }))} />
+            {v.payment ? null : <Button label="Anuluj zamówienie" variant="ghost" onPress={busy ? undefined : () => confirmAsk('Anulować zamówienie?', `${v.title} (nr ${v.number})`, 'Zatwierdź anulowanie',
+              () => run(async () => { await cancelMyOrder(v.id); notify('Zamówienie anulowane'); router.back(); }))} />}
           </Card>
+        ) : null}
+        {v.state === 'pending' && v.payment ? <PayInProgress payment={v.payment} /> : null}
+        {v.state === 'pending' && !v.payment && !v.therapistId ? (
+          <PayOrder kind="voucher" item={{ ...v, amount: v.value }} online={shop?.payOnline ?? []} hours={shop?.payHours ?? null} onChanged={() => loadMyVouchers(true)} />
         ) : null}
 
         {v.state === 'active' ? (
