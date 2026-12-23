@@ -112,8 +112,8 @@ Do PayU trafia: adres e-mail i adres IP kupującego, kwota, nazwa i numer zamów
 
 ### Dzień publikacji dokumentów: 24.12.2026 (każdy krok po zgodzie)
 1. Strona: workflow `site.yml` z `main`. Potem sprawdzić na żywo datę w regulaminie, cennik i odnośniki.
-2. Aktualności w aplikacji: tytuł i treść poniżej.
-3. E-mail z saunazapiecek@gmail.com do osób z kontem (23.12.2026 było ich 6), adresy tylko w polu UDW, treść ta sama. Adresy brać z bazy w dniu wysyłki i nie zapisywać ich w repo.
+2. Aktualności w aplikacji: ten sam tytuł, krótsza treść (baza przyjmuje najwyżej 1000 znaków), „Krótka wersja” poniżej.
+3. E-mail z saunazapiecek@gmail.com do osób z kontem (23.12.2026 było ich 6), adresy tylko w polu UDW, pełna treść poniżej. Adresy brać z bazy w dniu wysyłki i nie zapisywać ich w repo.
 
 Temat i tytuł: **Nowy regulamin Sauny Zapiecek od 7 stycznia 2027**
 
@@ -136,6 +136,19 @@ Temat i tytuł: **Nowy regulamin Sauny Zapiecek od 7 stycznia 2027**
 > Masz pytania? Odpisz na tę wiadomość albo zadzwoń: 793 463 105.
 >
 > Sauna Zapiecek
+
+Krótka wersja do Aktualności:
+
+> Mamy nowy regulamin oraz zasady bonów i karnetów. Najważniejsze:
+>
+> • Masaż lub wydarzenie odwołasz bez kosztów najpóźniej 3 godziny przed rozpoczęciem. Później wpłacone pieniądze przepadają.
+> • Bon lub karnet zamówiony w aplikacji możesz oddać w ciągu 14 dni od zapłaty.
+> • Gdy uruchomimy płatność online, zapłacisz w aplikacji BLIK-iem, kartą, Google Pay albo przelewem online. Płatność obsłuży PayU albo Przelewy24.
+>
+> Regulamin obowiązuje Cię od 7 stycznia 2027 r. Jeśli wcześniej kupisz coś z płatnością online, zaakceptujesz go przy zakupie. Jeśli się nie zgadzasz, możesz do tego czasu usunąć konto w aplikacji.
+>
+> Całość: sauna-zapiecek.expo.app/regulamin
+> Pytania? Zadzwoń: 793 463 105.
 
 ### Zmiana regulaminu w przyszłości
 Nowa treść na stronie, nowa data na stronie i `DOCS_VERSION` idą tego samego dnia. E-mail z potwierdzeniem bierze treść z aktualnej strony, więc przy różnych datach funkcja nie wyśle potwierdzenia i zawiadomi właściciela. Starą wersję stron trzeba zachować (jest w historii repo), żeby wysłać ją ręcznie komuś, kto kupił wcześniej.
