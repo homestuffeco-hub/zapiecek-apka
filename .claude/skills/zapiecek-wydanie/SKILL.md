@@ -66,13 +66,15 @@ npx eas-cli@latest update --channel preview --environment preview --upload-sourc
 |---|---|---|
 | `preview` | `preview` | telefon budującego do prób; do czasu APK 1.2.0 także wszyscy klienci (wersja 1.1.0) |
 | `clients` | `production` | klienci, plik ze strony `/pobierz/` |
-| `production` | `production` | Google Play (AAB) |
+| `production` | `store` | Google Play (AAB); na tym kanale aplikacja nie proponuje pliku ze strony |
 
 Dopóki klienci mają 1.1.0, wysyłka na `preview` trafia od razu do wszystkich. Od 1.2.0 są dwa kroki z **tego samego commita**: najpierw `preview` i próba na telefonie budującego, potem:
 
 ```powershell
 npx eas-cli@latest update --channel production --environment production --upload-source-maps --message "krótki opis po polsku"
 ```
+
+Kanał `store` ma być podpięty do gałęzi `production`, wtedy ta sama wysyłka trafia też do osób ze sklepu. Raz, po pierwszym buildzie sklepowym (za zgodą): `npx eas-cli@latest channel:edit store --branch production`, sprawdzenie: `npx eas-cli@latest channel:view store`. Bez tego sklep nie dostaje żadnych aktualizacji.
 
 Nie używaj do tego `update:republish`: przenosi samą paczkę, bez map kodu, i raport o awarii nie wskaże miejsca w kodzie. `update:republish` zostaje do wycofywania.
 
@@ -94,7 +96,7 @@ Sprawdzenie na telefonie: zamknąć aplikację całkiem i otworzyć, najwyżej d
 
 ## 5c. Awarie (od APK 1.2.0)
 
-Aplikacja sama zgłasza błędy do EAS Observe (`mobile/src/crash-reports.ts`, tylko błędy, bez statystyk). Podgląd: expo.dev → projekt → Observe → Errors, narzędzie `observe_errors` w connectorze Expo albo `npx eas-cli@latest observe:errors`. Zajrzyj dzień po każdym wydaniu. Awaria natywna pojawia się dopiero po ponownym uruchomieniu aplikacji.
+Aplikacja zgłasza błędy do EAS Observe (`mobile/src/crash-reports.ts`, tylko błędy, bez statystyk) **tylko od osób, które włączyły „Raporty o awariach” w Koncie**. Domyślnie jest wyłączone, tak mówi polityka prywatności. Podgląd: expo.dev → projekt → Observe → Errors, narzędzie `observe_errors` w connectorze Expo albo `npx eas-cli@latest observe:errors`. Zajrzyj dzień po każdym wydaniu. Awaria natywna pojawia się dopiero po ponownym uruchomieniu aplikacji.
 
 **Pusta lista nie dowodzi, że wszystko działa.** Nie zgłaszają się: odrzucone obietnice (async bez `catch`), błędy połknięte przez `catch`, zawieszenia bez zamknięcia (ANR), brak pamięci i bardzo wczesna awaria, zanim moduł ruszy.
 

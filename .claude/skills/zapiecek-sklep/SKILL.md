@@ -18,7 +18,7 @@ Sprawdź w kodzie, co już zrobione, i odhacz tutaj.
 - [ ] Klawiatura nie zasłania pól: na telefonach od 17.12 (`KeyboardAvoidingView` w `app/_layout.tsx`), czeka na sprawdzenie na telefonie.
 - [x] `SYSTEM_ALERT_WINDOW` usunięte przez `android.blockedPermissions` w `app.json` (działa od nowego APK).
 - [ ] Zbieranie awarii: w kodzie od 19.12 (`src/crash-reports.ts`), w polityce dopisane w `site/`. Zadziała od APK 1.2.0; wtedy opublikuj stronę i zmień datę polityki. Odpowiedzi do formularza niżej, w części 3.
-- [ ] Wersja ze sklepu nie może proponować pliku ze strony: `checkInstallVersion` w `src/app-updates.ts` pokazuje „Pobierz” na każdym Androidzie, a Google zabrania aktualizacji poza sklepem. Najprościej osobny kanał dla profilu `production` (np. `store`) i pominięcie sprawdzania na tym kanale. Zdecydować przed pierwszym buildem do sklepu.
+- [x] (w kodzie od 23.12) Wersja ze sklepu nie proponuje pliku ze strony: profil `production` ma własny kanał `store`, a `checkInstallVersion` w `src/app-updates.ts` go pomija. Po pierwszym buildzie podepnij kanał do gałęzi `production` (skill `zapiecek-wydanie`, część 5a).
 - [ ] „Nie pamiętam hasła” działa dla zwykłego klienta (własna poczta wysyłająca w Supabase).
 - [x] (opublikowane 17.12, Paweł ma ją przeczytać) Polityka na stronie zgodna z prawdą.
 - [ ] Biblioteki zgodne z Expo: `npx expo install --check`.
@@ -41,7 +41,7 @@ Status przedsiębiorcy: nowe konto deklaruje od razu. Dane kontaktowe będą pub
 ## 3. Formularze w Play Console
 
 Przygotuj odpowiedzi do wklejenia, wyprowadzone z kodu i polityki, nie z pamięci:
-- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi o zdrowiu, wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach. Dla raportów o awariach zaznacz Crash logs, Device or other IDs i Approximate location (Expo zapisuje adres IP i kraj): zebrane, nieudostępniane, wymagane, cel Analytics. [źródło](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/) Odpowiedzi muszą zgadzać się z polityką.
+- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi o zdrowiu, wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach. Dla raportów o awariach zaznacz Crash logs, Device or other IDs i Approximate location (Expo zapisuje adres IP i kraj): zebrane, nieudostępniane, **opcjonalne** (klient włącza je sam w Koncie), cel Analytics. [źródło](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/) Odpowiedzi muszą zgadzać się z polityką.
 - **Usuwanie konta:** w aplikacji Konto → Usuń konto, w sieci `https://sauna-zapiecek.expo.app/usuwanie-danych/`. [zasada](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)
 - **Deklaracja zdrowotna:** aplikacja zbiera uwagi o zdrowiu do masażu. Strona Google nie rozstrzyga wprost takich aplikacji, więc opisz to zgodnie z prawdą. Teksty o saunie i masażu bez obietnic leczenia. [zasada](https://support.google.com/googleplay/android-developer/answer/16679511?hl=en)
 - **Dostęp dla sprawdzających:** stałe konto klienta z e-mailem i hasłem, bez kodów SMS, instrukcja po angielsku. Konto testowe nie może mieć roli właściciela z prawdziwymi danymi klientów. [zasada](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en)
@@ -55,7 +55,7 @@ Przygotuj odpowiedzi do wklejenia, wyprowadzone z kodu i polityki, nie z pamięc
 
 ## 5. Build do sklepu
 
-Sklep przyjmuje AAB: profil `production` (kanał `production`), nie APK z `preview`. `eas-app-stores` opisuje wysyłkę; pierwszy cel to zawsze ścieżka testowa. Po wgraniu sprawdź w Play Console: App bundle explorer (16 KB, kod DEX) i raport przed premierą.
+Sklep przyjmuje AAB: profil `production` (kanał `store`), nie APK z `preview`. `eas-app-stores` opisuje wysyłkę; pierwszy cel to zawsze ścieżka testowa. Po wgraniu sprawdź w Play Console: App bundle explorer (16 KB, kod DEX) i raport przed premierą.
 
 Google podpisuje wersję ze sklepu innym kluczem, więc telefon nie zaktualizuje nią APK ze strony: trzeba odinstalować starą i zainstalować nową. Zaplanuj komunikat dla obecnych użytkowników. Jeśli logowanie albo Firebase używa odcisku SHA, dodaj tam klucz Google Play.
 

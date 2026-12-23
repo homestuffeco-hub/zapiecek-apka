@@ -9,6 +9,7 @@ import { cancelBooking, reloadAvailability, useAvailability } from '@/src/availa
 import { changePassword, deleteMyAccount, refreshed, signOut, sureWrite, type ApiError } from '@/src/backend';
 import { forgetLogin } from '@/src/login-memory';
 import { versionLabel } from '@/src/app-updates';
+import { CrashReportsCard } from '@/src/crash-card';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
@@ -349,6 +350,8 @@ export default function AccountScreen() {
             <Text style={{ color: C.accent, fontWeight: '700' }}>🎨</Text>
           </Card>
         </Pressable>
+
+        <CrashReportsCard />
 
         {live && s.me ? <PasswordChange /> : null}
         {live && s.me ? <Button label="Wyloguj" variant="ghost" onPress={logOut} /> : null}

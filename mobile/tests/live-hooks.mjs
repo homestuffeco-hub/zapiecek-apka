@@ -22,6 +22,7 @@ const STUBS = {
   './ui': `export const notify = (title, message) => { globalThis.__ALERTS__.push({ title, message }); }; export const confirmAsk = (title, message, yes, onYes, onNo) => { globalThis.__ASKS__.push({ title, message, onYes, onNo }); };
     export const st = {}; export const Card = ${BOX}, PrivacyLink = () => null; export const Button = ({ label, onPress }) => { globalThis.__BUTTONS__.set(label, onPress); return "[" + label + "]"; }; export const TextLink = Button;`,
   './login-ui': 'export const LoginScreen = () => "EKRAN LOGOWANIA", NamePrompt = () => null;',
+  './crash-card': 'export const CrashReportsCard = () => null;',
   './theme': 'export const C = {}; export const isHex = () => true; export const PALETTES = [];',
   './theme-ui': 'export const choiceName = () => "";',
   './appearance': 'export const syncTheme = async () => {}; export const useAppearance = () => ({ mine: null });',

@@ -1,6 +1,8 @@
 // Zgłaszanie awarii (EAS Observe): błędy aplikacji i awarie Androida widać na expo.dev → Observe → Errors.
 //
 // Wysyłamy tylko błędy. Statystyki szybkości (sampleRate 0) i zapis ruchu w sieci (networkTraces) są wyłączone.
+// Bez zgody klienta moduł niczego nie zbiera i nie wysyła: tak ustawia go wtyczka w app.json (consent: not-granted).
+// Zgodę daje i cofa przełącznik w Koncie (src/crash-consent.ts), zgodnie z polityką prywatności.
 //
 // expo-observe to moduł natywny: jest dopiero w APK nowszych niż 1.1.0. Ten sam kod trafia aktualizacją także na starsze
 // telefony, a samo `import 'expo-observe'` bez modułu w środku wywraca aplikację przy starcie. Dlatego najpierw sprawdzamy,
@@ -26,6 +28,14 @@ if (process.env.EXPO_OS !== 'web') {
   } catch {
     // zgłaszanie awarii nigdy nie może samo wywrócić aplikacji
   }
+}
+
+/** Czy ta wersja aplikacji umie zgłaszać awarie (moduł jest dopiero w pliku nowszym niż 1.1.0). */
+export const crashReportsAvailable = (): boolean => observe !== null;
+
+/** Zgoda klienta. Moduł zapamiętuje ją w telefonie; po cofnięciu przestaje zbierać i kasuje niewysłane raporty. */
+export async function allowCrashReports(on: boolean): Promise<void> {
+  await observe?.setConsent(on ? 'granted' : 'not-granted');
 }
 
 /**

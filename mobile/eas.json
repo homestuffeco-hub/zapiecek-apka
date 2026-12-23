@@ -40,7 +40,7 @@
     },
     "production": {
       "autoIncrement": true,
-      "channel": "production",
+      "channel": "store",
       "uploadSourceMaps": true,
       "android": {
         "image": "latest",

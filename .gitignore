@@ -8,5 +8,17 @@ web-build/
 .env
 .env.*
 !.env.example
+# klucze Google Play i Firebase, pliki i hasła podpisu, kopie bazy
+credentials.json
+*service-account*.json
+*adminsdk*.json
+pc-api-*.json
+sauna-zapiecek*.json
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+*.json.gz
 # scratch SQL test runners with a separate template (worktree, parallel batches)
 supabase/run-one-p*.tmp.sh

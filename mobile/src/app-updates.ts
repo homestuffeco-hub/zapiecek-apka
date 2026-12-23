@@ -56,6 +56,9 @@ async function updateNowIfFresh(): Promise<void> {
 // Zmiany natywne (nowy moduł, uprawnienia) wymagają nowego APK — tego nie da się przysłać „samo”.
 // Strona www publikuje app-version.json (tools/site-download.mjs): najnowsza wersja, minimalna i link.
 // Starsza niż minimalna → komunikat przy każdym uruchomieniu; starsza niż najnowsza → najwyżej co 3 dni.
+// Aplikacja ze sklepu (profil „production” w eas.json, kanał „store”) aktualizuje się tylko przez sklep: Google zabrania
+// proponowania pliku spoza niego, więc tam tego pytania nie ma.
+const STORE_CHANNEL = 'store';
 const VERSION_URL = 'https://sauna-zapiecek.expo.app/app-version.json';
 const ASKED_KEY = 'zapiecek.versionAsked.v1';
 const ASK_EVERY_MS = 3 * 24 * 3600_000;
@@ -66,7 +69,7 @@ export function installedVersion(): string | undefined {
 }
 
 async function checkInstallVersion(): Promise<void> {
-  if (Platform.OS !== 'android') return; // iPhone — w przyszłości ze sklepu
+  if (Platform.OS !== 'android' || Updates.channel === STORE_CHANNEL) return; // iPhone — w przyszłości ze sklepu
   let info: AppVersionInfo | null = null;
   try {
     const r = await fetch(`${VERSION_URL}?t=${Date.now()}`);

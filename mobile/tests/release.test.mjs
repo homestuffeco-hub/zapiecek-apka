@@ -20,7 +20,7 @@ await t('aktualizacja trafia tylko do tej samej wersji pliku', () => assert.deep
 // ── eas.json ──
 await t('klienci nie są na kanale próbnym', () => {
   assert.equal(eas.clients?.channel, 'production');
-  assert.equal(eas.production.channel, 'production');
+  assert.equal(eas.production.channel, 'store', 'aplikacja ze sklepu ma własny kanał');
   assert.equal(eas.preview.channel, 'preview');
 });
 await t('plik dla klientów: APK na telefony, kolejny numer', () => {
@@ -34,14 +34,25 @@ await t('awarie wskażą miejsce w kodzie (mapy źródeł)', () => { for (const 
 
 await t('awarie samego Androida da się odczytać (symbole R8)', () => { for (const p of ['preview', 'clients', 'production']) assert.equal(eas[p]?.android?.uploadDebugSymbols, true, p); });
 
+await t('aplikacja ze sklepu nie proponuje pliku spoza sklepu', () => {
+  const src = text('../src/app-updates.ts');
+  assert.match(src, new RegExp(`STORE_CHANNEL = '${eas.production.channel}'`));
+  assert.match(src, /async function checkInstallVersion\(\): Promise<void> \{\s+if \(Platform\.OS !== 'android' \|\| Updates\.channel === STORE_CHANNEL\) return;/);
+});
+await t('bez dostępu do pamięci telefonu i rysowania po ekranie', () => {
+  for (const p of ['SYSTEM_ALERT_WINDOW', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']) assert.ok(app.android.blockedPermissions.includes(`android.permission.${p}`), p);
+});
+await t('raporty o awariach są wyłączone, dopóki klient się nie zgodzi', () =>
+  assert.deepEqual(app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-observe'), ['expo-observe', { consent: 'not-granted' }]));
+
 // ── src/crash-reports.ts ──
-const configured = [], reported = [];
+const configured = [], reported = [], consents = [];
 let sent = 0;
 let loads = 0, n = 0;
 globalThis.require = (name) => {
   assert.equal(name, 'expo-observe'); loads++;
   if (globalThis.__BROKEN__) throw new Error('moduł uszkodzony');
-  return { Observe: { configure: (c) => configured.push(c), reportError: (e) => { if (globalThis.__BROKEN__) throw e; reported.push(e); }, dispatchEvents: async () => { sent++; if (globalThis.__OFFLINE__) throw new Error('brak sieci'); } } };
+  return { Observe: { configure: (c) => configured.push(c), setConsent: async (c) => { if (globalThis.__FULL__) throw new Error('brak miejsca'); consents.push(c); }, reportError: (e) => { if (globalThis.__BROKEN__) throw e; reported.push(e); }, dispatchEvents: async () => { sent++; if (globalThis.__OFFLINE__) throw new Error('brak sieci'); } } };
 };
 const load = (os, native) => { process.env.EXPO_OS = os; globalThis.__NATIVE__ = native; return import(`../src/crash-reports.ts?${n++}`); };
 const BOTH = { ExpoObserve: {}, ExpoAppMetrics: {} };
@@ -81,6 +92,21 @@ await t('expo-observe nigdzie nie jest wczytywane bez sprawdzenia', () => {
   assert.deepEqual(loads.map((l) => l.split(':')[0]), ['src/crash-reports.ts'], loads.join(' | '));
   const src = text('../src/crash-reports.ts');
   assert.ok(src.indexOf("requireOptionalNativeModule('ExpoObserve')") < src.indexOf("require('expo-observe')"));
+});
+await t('zgoda: domyślnie nie, przełącznik włącza i wyłącza, a błąd zapisu nie zostawia „włączone”', async () => {
+  const kept = new Map(), AsyncStorage = (await import('@react-native-async-storage/async-storage')).default;
+  Object.assign(AsyncStorage, { getItem: async (k) => kept.get(k) ?? null, setItem: async (k, v) => { kept.set(k, v); }, removeItem: async (k) => { kept.delete(k); } });
+  process.env.EXPO_OS = 'android'; globalThis.__NATIVE__ = BOTH;
+  const { readCrashConsent, setCrashConsent } = await import('../src/crash-consent.ts'), { crashReportsAvailable } = await import('../src/crash-reports.ts');
+  assert.equal(crashReportsAvailable(), true);
+  assert.deepEqual([await readCrashConsent(), consents], [false, []], 'samo uruchomienie o nic nie prosi modułu');
+  await setCrashConsent(true); assert.deepEqual([await readCrashConsent(), consents.at(-1)], [true, 'granted']);
+  await setCrashConsent(false); assert.deepEqual([await readCrashConsent(), consents.at(-1)], [false, 'not-granted']);
+  globalThis.__FULL__ = true;
+  await assert.rejects(setCrashConsent(true)); assert.equal(await readCrashConsent(), false);
+  globalThis.__FULL__ = false; await setCrashConsent(true); globalThis.__FULL__ = true;
+  await assert.rejects(setCrashConsent(false)); assert.equal(await readCrashConsent(), true, 'cofnięcie się nie zapisało: nie udajemy, że wyłączone');
+  globalThis.__FULL__ = false;
 });
 await t('ekran błędu jest podłączony i zgłasza awarię', () => {
   assert.match(text('../app/_layout.tsx'), /export \{ ErrorScreen as ErrorBoundary \} from '@\/src\/error-screen';/);

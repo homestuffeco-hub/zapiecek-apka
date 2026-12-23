@@ -22,7 +22,11 @@
       "predictiveBackGestureEnabled": false,
       "allowBackup": false,
       "package": "pl.saunazapiecek.app",
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "googleServicesFile": "./google-services.json"
     },
     "web": {
@@ -58,6 +62,12 @@
           "photosPermission": "Zapiecek potrzebuje dostępu do zdjęć, żeby dodać zdjęcie do Twojego profilu.",
           "cameraPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-observe",
+        {
+          "consent": "not-granted"
         }
       ],
       [
