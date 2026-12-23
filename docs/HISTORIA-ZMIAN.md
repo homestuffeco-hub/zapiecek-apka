@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026, 21:56 — Płatności online wgrane do bazy i na telefony, wyłączone do czasu kont u operatorów
+
+- **Klient nie widzi zmiany:** bon i karnet dalej zamawia się z zapłatą na miejscu. „Zapłać teraz” (BLIK, Google Pay, karta) pojawi się dopiero, gdy Paweł włączy operatora w Panelu, a do tego potrzebne jest konto PayU (czekamy na ich odpowiedź).
+- **Właściciel** ma w Panelu nowy ekran „Płatności online”. Oba przełączniki (PayU i Przelewy24) są na „Wyłączone”.
+- **Poprawiony tekst przy bonach:** zniknęło „Bonu nie można wymienić na gotówkę” i „wieczory w saunie”. Teraz zgadza się z regulaminem na stronie.
+- **Baza** (za zgodą budującego, po świeżej kopii z 21:41): migracja 0087 w czterech częściach i 0091. Wszystkie 41 zmienionych funkcji zgadza się z kodem, tabela wpłat jest zamknięta dla telefonów, automat co 5 minut działa. Migracje 0088–0090 z audytu nie są wgrane i nie mają z tymi wspólnych funkcji.
+- **Serwer płatności** (funkcja `payments`): pliki zgodne z kodem, bez logowania lub sekretu odmawia, na wezwanie z bazy odpowiada 200.
+- **Aktualizacja na telefony (OTA)** na kanał `preview`, wersja 1.1.0, commit `cc9a165`, po pełnej bramce PASS i po wyczyszczeniu cache Metro (paczka web 3,6 MB, Android 5,7 MB). Grupa: e88b2099-5da6-4f90-8541-6bbd6bdf6ef0; poprzednia (do wycofania): ed2e460c-5f56-4ae0-bae6-4bf8311b6410.
+- **Awaria** = aplikacja się nie otwiera albo nie da się zamówić bonu lub karnetu → `npx eas-cli@latest update:rollback e88b2099-5da6-4f90-8541-6bbd6bdf6ef0`. Baza działa też ze starszą aplikacją.
+- **Jeszcze niesprawdzone:** poczta z potwierdzeniami (właściciel zobaczy stan w Panelu → Płatności online) oraz prawdziwa płatność, powiadomienia od operatora i zwrot, bo do tego trzeba kluczy.
+
 ## 23.12.2026, wieczór — Krótka instrukcja dla Claude (`CLAUDE.md`)
 
 - **Po co:** instrukcja miała 81 tysięcy znaków. Tak długi tekst gorzej działa, a najważniejsze zasady były dopiero na jego końcu.

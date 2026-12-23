@@ -1,6 +1,6 @@
 # Płatności online: jak działają i jak je włączyć
 
-Stan na 23.12.2026: PayU i Przelewy24 gotowe w kodzie. PayU sprawdzone na komputerze i w ich środowisku testowym, Przelewy24 na razie tylko na komputerze (środowisko testowe dają dopiero po założeniu konta). **Nic nie jest jeszcze na żywo.**
+Stan na 23.12.2026, 21:56: PayU i Przelewy24 są w bazie, na serwerze i na telefonach, ale **oba wyłączone**, więc klient ich nie widzi. Brakuje kont u operatorów i kluczy. PayU sprawdzone na komputerze i w ich środowisku testowym, Przelewy24 na razie tylko na komputerze (środowisko testowe dają dopiero po założeniu konta).
 Operatorzy: PayU i Przelewy24, każdy z osobnym przełącznikiem w Panelu. Wystarczy jeden; gdy właściciel włączy obu, klient wybiera. Obejmuje bony i karnety Zapiecka; bony i karnety masażystów dalej płaci się na miejscu.
 
 ## Jak to działa dla klienta
@@ -70,8 +70,9 @@ Kroki dla Pawła z linkami są w osobnym dokumencie „Płatności online: instr
 - Zwrot w Przelewy24 idzie z ich salda, a prowizja nie wraca. „Za mało środków” przy zwrocie jest więc normalne: trzeba doładować saldo w ich panelu i ponowić. Gdy o zwrocie nie ma wieści przez 3 dni, Panel prosi o sprawdzenie go u operatora i pozwala wybrać „Załatwione inaczej”.
 - Przelewy24 wymaga na stronie zdjęcia przy ofercie, a po starcie znaków metod płatności w stopce. Nazwa operatora i dane PayPro S.A. są już w regulaminie, zasadach bonów, polityce prywatności, cookies i usuwaniu danych (dopisane 23.12, żeby nie zawiadamiać klientów drugi raz).
 
-### 2. Serwer (robi Claude, każdy krok po zgodzie)
-1. Kopia bazy (`select public.backup_tick(true)`), potem migracje `0087_online_payments.sql` i, po poprawkach z audytu (0088–0090), `0091_przelewy24.sql`, w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
+### 2. Serwer: ZROBIONE 23.12.2026 (baza 21:45, funkcja 21:49, strona 21:30)
+Kroki zostają na wypadek następnych zmian.
+1. Kopia bazy (`select public.backup_tick(true)`), potem migracje `0087_online_payments.sql` i `0091_przelewy24.sql` (0088–0090 z audytu nie mają z nimi wspólnych funkcji, wejdą osobno), w częściach do 20 KB na granicach `-- =====`, porównanie md5 funkcji i `get_advisors`.
 2. Funkcja `payments` z `supabase/functions/payments`, wdrożona bez sprawdzania JWT (`verify_jwt = false`), bo sama sprawdza każdego, kto ją woła.
 3. Strona powrotu `site/platnosc/` i nowe dokumenty opublikowane razem ze stroną www. Dzień publikacji = data wersji na stronach i `DOCS_VERSION`. Dzisiejsze pliki mają 24.12.2026, a dla osób z kontem 7.01.2027. Przy innym dniu trzeba zmienić obie daty w regulaminie i zasadach bonów, datę w pozostałych stronach i `DOCS_VERSION`.
 4. Dopiero potem jakakolwiek OTA z `main`. Bez migracji 0087 ekrany działają jak dotąd, ale Panel nie pokaże płatności.
@@ -102,7 +103,7 @@ Zmiana głównego hasła do konta Google unieważnia hasła do aplikacji. Wtedy 
 Gmail przyjmuje ok. 500 wiadomości dziennie, a z Supabase działa tylko port 465 (25 i 587 są zablokowane).
 
 ### 4. Próba i start
-1. Aktualizacja aplikacji (sama OTA, bez nowego APK).
+1. Aktualizacja aplikacji: ZROBIONE 23.12.2026, 21:56 (sama OTA, bez nowego APK).
 2. Panel → „Tylko dla mnie (próba)”. Właściciel kupuje najtańszy bon prawdziwym BLIK-iem, sprawdza bon, anuluje go i oddaje sobie pieniądze.
 3. Claude sprawdza w dzienniku funkcji, że powiadomienie z PayU dostało odpowiedź 200. Wpis „bad signature” oznacza zły `PAYU_SECOND_KEY`: płatności działają, ale potwierdzenia przychodzą dopiero z automatu co kilka minut. W Przelewy24 zły `P24_CRC` wychodzi od razu: płatność się nie otworzy.
 4. Dopiero potem „Dla wszystkich”.
