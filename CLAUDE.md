@@ -78,7 +78,7 @@ Te skille mają pierwszeństwo przed ogólnymi skillami Expo, React Native i Sup
 - Logowanie: jeden ekran dla wszystkich. Klient widzi Facebook, Google i e-mail; telefon jest ukryty (`settings.login.hidden`). Dostęp właściciela tylko z zaproszenia (`owner_invites`) i tylko przez Google lub Facebook.
 - Powiadomienia push są głównym kanałem, bez nocnych wysyłek. SMS tylko transakcyjny. Kody SMS do logowania wysyła wyłącznie telefon Pawła, bez płatnej usługi.
 - Zgody na promocje są domyślnie włączone. To otwarta sprawa prawna w `0_SPIS.md`: nie zmieniaj bez decyzji budującego.
-- Płatności online (PayU, Przelewy24): gotowe w kodzie, nie na żywo. Stan i warunki: `docs/22-platnosci-online.md`.
+- Płatności online (PayU, Przelewy24): na żywo od 23.12.2026, ale wyłączone do czasu kont u operatorów. Stan i warunki: `docs/22-platnosci-online.md`.
 - Zmiana, która dotyka zbieranych danych, płatności albo odwołań, wymaga też poprawki dokumentów w `site/` i nowej daty.
 - Przed sprzedażą aplikacji innym salonom: wielodostępność, bo `is_admin()` jest globalne.
 
