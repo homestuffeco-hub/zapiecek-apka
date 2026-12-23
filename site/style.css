@@ -64,6 +64,11 @@ footer .firm { flex-basis: 100%; border-top: 1px solid var(--line); margin: 12px
   .list td { display: block; border: 0; padding: 2px 0; }
   .list td:nth-child(3)::before { content: "Jak długo: "; color: var(--muted); }
 }
+.prices td:nth-child(2) { white-space: nowrap; font-weight: 700; }
+@media (max-width: 560px) {
+  .prices td:nth-child(3)::before { content: "Ważność: "; }
+  .prices td:nth-child(3):empty::before { content: none; }
+}
 .doc h3 { font-size: 18px; margin: 22px 0 6px; }
 .doc ol { padding-left: 24px; }
 .note > :first-child { margin-top: 0; }

@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `CLAUDE.md` i w kolejnych dokumentach w `docs/`.
 
+## 23.12.2026 — Strona www: cennik bonów i karnetów (`/cennik/`; w kodzie, jeszcze nieopublikowany)
+
+- Nowa strona z cenami, ważnością i sposobem zakupu. Do tej pory ceny były tylko w aplikacji, a operator płatności ogląda stronę sprzedawcy.
+- **Ceny pobierają się same z aplikacji:** po zmianie w Panelu strona pokazuje nową cenę od razu, bez poprawiania strony. Gdy pobranie się nie uda, widać ceny z podaną datą i zdanie, że najnowsze są w aplikacji.
+- BLIK, karta i gotówka na miejscu są opisane od razu. Zdanie o zapłacie w aplikacji pojawi się samo, gdy Paweł włączy płatności online dla wszystkich.
+- Odnośnik do cennika jest na stronie głównej i w stopce każdej strony. Strona „Cookies” mówi o połączeniu z bazą; żadne cookies się przy tym nie zapisują.
+- Sprawdzone w przeglądarce na telefonie i szerokim ekranie: prawdziwa oferta, brak sieci, błąd serwera, pusta oferta, karnety, bon u masażysty, długie nazwy i próba wstrzyknięcia kodu w nazwie. 254 odnośniki na 12 stronach bez błędu.
+- Do decyzji Pawła: bon „Rytuał Zapiecek” jest w sprzedaży, a sam rytuał jest wyłączony z oferty. Cennik pokazuje to, co aplikacja.
+
 ## 23.12.2026, 13:36 — Strona www: komplet dokumentów (regulamin, bony, reklamacje, forum, cookies) i nowa polityka prywatności
 
 - **Nowe strony** na https://sauna-zapiecek.expo.app: regulamin aplikacji i usług (`/regulamin/`), zasady bonów i karnetów (`/bony-i-karnety/`), reklamacje i zwroty z formularzem odstąpienia od umowy (`/reklamacje/`), zasady forum i opinii (`/zasady-forum/`), cookies i pamięć telefonu (`/cookies/`). Polityka prywatności i usuwanie danych napisane od nowa. Każda strona ma tę samą stopkę z linkami i danymi firmy.

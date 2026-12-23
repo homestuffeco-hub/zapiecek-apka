@@ -60,6 +60,7 @@ Jedną wpłatę oddaje się z jednego miejsca. Kto zaczął zwrot w panelu PayU,
 3. Claude sprawdza w dzienniku funkcji, że powiadomienie z PayU dostało odpowiedź 200. Wpis „bad signature” oznacza zły `PAYU_SECOND_KEY`: płatności działają, ale potwierdzenia przychodzą dopiero z automatu co kilka minut.
 4. Dopiero potem „Dla wszystkich”.
 5. Polityka prywatności: dopisać operatora płatności. Do PayU trafia adres e-mail kupującego, kwota i nazwa zamówienia.
+6. Strona `/bony-i-karnety/`, punkt 1: dopisać zapłatę w aplikacji (BLIK, Google Pay, karta przez PayU). Strona `/cennik/` pokaże to sama po włączeniu „Dla wszystkich”.
 
 ### Wyłączenie awaryjne
 Panel → „Płatności online” → „Wyłączone”. Działa od razu, bez aktualizacji aplikacji. Rozpoczęte płatności dokończą się normalnie, a klient z niezapłaconym zamówieniem może przejść na płatność na miejscu.
