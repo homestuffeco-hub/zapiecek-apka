@@ -15,7 +15,7 @@ function refundLine(x: Info, worth: number, why: string): string | null {
   return [`Do oddania najwyżej ${money(x.refundAmount)}: ${why}${back > 0 ? `, z tego ${money(back)} wróciło już przez płatności online` : ''}.`,
     x.paidOnline ? 'Klient zapłacił online, więc pieniądze oddasz w Panelu, w „Płatności online”: po anulowaniu ta wpłata pojawi się tam na górze, w „Do wyjaśnienia”.' : null].filter(Boolean).join(' ');
 }
-export const voucherRefund = (v: Voucher) => (v.source === 'reward' && v.refundAmount != null ? 'Nie ma nic do oddania: ten bon był nagrodą.'
+export const voucherRefund = (v: Voucher) => (v.source === 'reward' && v.refundAmount != null ? 'Nie ma nic do oddania: ten bon wydaliśmy bez opłaty.'
   : refundLine(v, voucherWorthLeft(v), v.kind === 'amount' ? `na bonie zostało ${money(v.balance)}` : `bon kosztował ${money(v.value)} i nie był użyty`));
 export const passRefund = (p: Pass) =>
   refundLine(p, passWorthLeft(p), `${plural(p.left, 'zostało', 'zostały', 'zostało')} ${entriesText(p.left)} z ${p.entries} (karnet kosztował ${money(p.price)})`);

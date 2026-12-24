@@ -53,6 +53,14 @@ t('o zdrowie aplikacja nie pyta: rozpoznaje takie teksty, a zwykłe przepuszcza'
   const no = ['Jaki zapach olejku lubisz?', 'Lekki nacisk', 'Zgadzam się na mocniejszy nacisk', 'Masaż z obciążeniem', 'Wolę ciszę w trakcie masażu', 'Znam zasady sauny', 'Skąd o nas wiesz?', ''];
   assert.deepEqual([yes.filter((x) => !asksHealth(x)), no.filter(asksHealth)], [[], []]);
 });
+t('o zdrowie inaczej: potoczne pytania, literówki i pisownia bez polskich znaków też nie przejdą', () => {
+  const yes = ['Czy masz schorzenia kręgosłupa?', 'Masz jakieś dolegliwości?', 'Czy masz problemy z kręgosłupem?', 'Czy masz problem z sercem?', 'Masz żylaki lub zakrzepicę?', 'Czy masz epilepsję lub astmę?', 'Czy leczysz się na coś?',
+    'Czy karmisz piersią?', 'Czy są przeciwskazania?', 'Czy masz chore plecy?', 'Czy bierzesz jakiś lek?', 'Czy jesteś ciężarna?', 'Czy masz endoprotezę?', 'Czy przeszedłeś zawał?', 'Czy masz stan zapalny?', 'Czy masz nadcisnienie?',
+    'Czy masz wysokie ciśnienie?', 'Czy jestes w ciazy?', 'Czy masz wadę serca?', 'Czy jesteś po porodzie?', 'Czy masz bóle głowy?', 'Bolesne miejsca', 'Masz gorączkę albo infekcję?', 'Czy jesteś chora?'];
+  const no = ['Zdrowa herbata czy kawa po masażu?', 'Jaki nacisk lubisz (bez bólu)?', 'Jakie ciśnienie wody lubisz w jacuzzi?', 'Czy przyjeżdżasz z Bolesławca?', 'Z całego serca zapraszamy', 'Para z Serca', 'Czy lubisz choreografię parzenia?',
+    'Która świeca: lawenda czy zapalona wanilia?', 'Lekko czy mocno?', 'Czy przyjdziesz z dzieckiem?', 'Masz karnet?', 'Wolisz kobietę czy mężczyznę?', 'Czy zjesz z nami kolację?'];
+  assert.deepEqual([yes.filter((x) => !asksHealth(x)), no.filter(asksHealth)], [[], []]);
+});
 t('pytanie o zdrowie zapisane dawniej nie pokazuje się klientowi, a własne oświadczenie wraca do domyślnego', () => {
   const f = parseBookingForm({ massageHealthText: 'Nie mam przeciwwskazań', eventHealthText: 'Znam regulamin sauny', questions: [{ id: 'ciaza', label: 'Ciąża?' }, { id: 'olejek', label: 'Olejek?' }] });
   assert.deepEqual([f.massageHealthText, f.eventHealthText, f.questions.map((q) => q.id)], [BOOKING_FORM_DEFAULTS.massageHealthText, 'Znam regulamin sauny', ['olejek']]);

@@ -1,7 +1,7 @@
 // Panel → Raporty (0079): takings, days, clients, therapists' occupancy, promotions, vouchers and passes, rentals in a chosen range.
-import { Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Keyboard, ScrollView, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, DeskGate, Field, ModeBadge, Pill } from '@/src/admin-ui';
 import { METHOD_LABEL, METHODS } from '@/src/settlement';
 import { plural } from '@/src/plural';
@@ -90,7 +90,11 @@ function RevenueSection({ r }: { r: Report }) {
           {rev.therapists.map((t) => <Line key={t.id} label={t.name} value={money(t.total)} percent={barWidth(t.total, max)} color={t.color} />)}
         </View>
       ) : null}
-      {rev.unsettled > 0 ? <Text style={{ color: A.danger, fontWeight: '700' }}>Nierozliczone wizyty: {rev.unsettled}</Text> : null}
+      {rev.unsettled > 0 ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={{ minHeight: 48, justifyContent: 'center' }}>
+          <Text style={{ color: A.danger, fontWeight: '700' }}>Nierozliczone wizyty: {rev.unsettled}. Otwórz Plan dnia i dotknij „Rozlicz” ›</Text>
+        </Pressable>
+      ) : null}
     </Section>
   );
 }
@@ -123,7 +127,8 @@ function OccupancyItem({ o }: { o: OccupancyRow }) {
 }
 
 function ReportCards({ r }: { r: Report }) {
-  const { clients: c, vouchers: v, passes: p, rentals } = r;
+  const { clients: c, vouchers: v, passes: p, rentals, byTherapists: t } = r;
+  const theirs = [t.vouchers > 0 ? `bony ${money(t.vouchers)}` : '', t.passes > 0 ? `karnety ${money(t.passes)}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <RevenueSection r={r} />
@@ -153,6 +158,8 @@ function ReportCards({ r }: { r: Report }) {
       <Section title="Bony i karnety" hint="wg daty zapłaty i użycia">
         <Text style={as.body}>Bony sprzedane: {v.sold} ({money(v.soldValue)}) · wykorzystane: {v.redeemed} ({money(v.redeemedValue)})</Text>
         <Text style={as.body}>Karnety sprzedane: {p.sold} ({money(p.soldValue)}) · wejścia: {p.used} (≈ {money(p.usedValue)})</Text>
+        {theirs ? <Text style={as.hint}>W tym sprzedaż masażystów: {theirs}</Text> : null}
+        {t.sauna > 0 ? <Text style={as.hint}>W tym za saunę z bonów masażystów: {money(t.sauna)}</Text> : null}
       </Section>
       <Section title="Wynajmy na wyłączność" hint="wg terminu wynajmu">
         <Text style={as.body}>{rentals.count} {plural(rentals.count, 'wynajem', 'wynajmy', 'wynajmów')} · {money(rentals.total)}</Text>

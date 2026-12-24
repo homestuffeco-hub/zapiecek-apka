@@ -5,8 +5,8 @@ import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
-import { bookLabel, phoneOnly, RULES_LINK, RULES_MISSING } from '@/src/booking-terms';
-import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
+import { bookLabel, phoneOnly, RULES_MISSING } from '@/src/booking-terms';
+import { BookingTerms, PhoneOnly, SafetyCheck } from '@/src/booking-terms-ui';
 import { notifyBooked } from '@/src/calendar-link';
 import { CallUs } from '@/src/call-us';
 import { formatPrice, hasRulesFor, isBookable, isCatalogLoaded, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
@@ -316,17 +316,8 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
             )}
 
             <SectionTitle>5. Przed masażem</SectionTitle>
-            {form.massageHealthOn ? (
-              <>
-                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel={form.massageHealthText} onPress={() => setHealthOk(!healthOk)}
-                  style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
-                  <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
-                  <Text style={[st.body, { flex: 1 }]}>{form.massageHealthText}</Text>
-                </Pressable>
-                <TextLink label={RULES_LINK} onPress={() => router.push('/wiedza')} />
-              </>
-            ) : null}
-            <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. cisza, mocniejszy nacisk) — opcjonalnie"
+            {form.massageHealthOn ? <SafetyCheck label={form.massageHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
+            <TextInput value={note} onChangeText={setNote} multiline accessibilityLabel="Uwagi dla masażysty" placeholder="Uwagi dla masażysty (np. cisza, mocniejszy nacisk) — opcjonalnie"
               placeholderTextColor="#8A7B6E"
               style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
             <Text style={st.muted}>Nie wpisuj tu informacji o zdrowiu. Jeśli coś może mieć znaczenie przy masażu, powiedz o tym masażyście na miejscu, zanim zacznie.</Text>

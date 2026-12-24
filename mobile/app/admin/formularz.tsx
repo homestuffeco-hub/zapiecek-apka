@@ -34,12 +34,14 @@ function BookingFormAdmin() {
     const { questions, error } = cleanQuestions(form.questions);
     if (error) return notify('Popraw pytania', error);
     if (form.massageHealthText.trim().length > 300 || form.eventHealthText.trim().length > 300) return notify('Potwierdzenie: najwyżej 300 znaków');
-    if (asksHealth(form.massageHealthText) || asksHealth(form.eventHealthText)) return notify('Zmień treść potwierdzenia', NO_HEALTH);
+    // wyłączone potwierdzenie ma schowane pole, więc jego starej treści nie blokujemy: zapisze się tekst domyślny
+    if ((form.massageHealthOn && asksHealth(form.massageHealthText)) || (form.eventHealthOn && asksHealth(form.eventHealthText))) return notify('Zmień treść potwierdzenia', NO_HEALTH);
+    const own = (v: string) => (asksHealth(v) ? null : v.trim() || null);
     setBusy(true);
     try {
       await saveConfig('bookingForm', {
-        massageHealthOn: form.massageHealthOn, massageHealthText: form.massageHealthText.trim() || null,
-        eventHealthOn: form.eventHealthOn, eventHealthText: form.eventHealthText.trim() || null,
+        massageHealthOn: form.massageHealthOn, massageHealthText: own(form.massageHealthText),
+        eventHealthOn: form.eventHealthOn, eventHealthText: own(form.eventHealthText),
         questions,
       });
       dirty.current = false;

@@ -46,7 +46,7 @@ function ClientView() {
         {w ? (
           <>
             <Card>
-              <Text style={as.h2}>{w.name}</Text>
+              <Text style={as.h2}>{w.name ?? w.phone ?? 'Klient'}</Text>
               <Text style={as.hint}>{[w.email, w.phone].filter(Boolean).join(' · ')}</Text>
               {w.phone ? <Btn kind="link" label={`Zadzwoń: ${w.phone}`} onPress={() => Linking.openURL(`tel:${w.phone!.replace(/[^+0-9]/g, '')}`)} /> : null}
               <Text style={as.body}>{w.visits} {plural(w.visits, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')} · na miejscu zapłacono {zl(w.spent)}</Text>

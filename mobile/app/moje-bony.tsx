@@ -452,7 +452,7 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
           {lists.active.map(row)}
           {!lists.active.length ? <Text style={as.hint}>Nie ma teraz aktywnych bonów. Sprzedane i opłacone pojawią się tutaj.</Text> : null}
 
-          {lists.rewards.length ? <Text accessibilityRole="header" style={as.h2}>Bony w prezencie ({lists.rewards.length})</Text> : null}
+          {lists.rewards.length ? <Text accessibilityRole="header" style={as.h2}>Wydane bez opłaty ({lists.rewards.length})</Text> : null}
           {lists.rewards.map(row)}
 
           {lists.used.length ? (

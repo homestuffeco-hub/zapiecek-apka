@@ -17,10 +17,10 @@ let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
 
 t('skan widzi ekrany i logikę', () => assert.ok(code.length > 150 && code.some(([f]) => f === 'app/masaz.tsx'), String(code.length)));
-t('bez programu nagród: dukaty, pieczątki, lojalność', () => assert.deepEqual(hits(/dukat|pieczątk|lojalno/i), []));
-t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i), []));
+t('bez programu nagród: dukaty, pieczątki, lojalność, nagrody', () => assert.deepEqual(hits(/dukat|pieczątk|lojalno|nagrod|nagród/i), []));
+t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i, ['src/booking-form.ts']), []));
 // booking-form.ts rozpoznaje takie słowa, content-seed.ts to artykuł, kiedy nie iść do sauny
-t('o chorobach, ciąży i lekach tylko tam, gdzie wolno', () => assert.deepEqual(hits(/przeciwwskaz|ciąż[ayęą]|alergi|padacz|nowotwor/i, ['src/booking-form.ts', 'src/content-seed.ts']), []));
+t('o chorobach, ciąży i lekach tylko tam, gdzie wolno', () => assert.deepEqual(hits(/przeciwwskaz|ciąż[ayęą]|alergi|padacz|nowotwor|chorob/i, ['src/booking-form.ts', 'src/content-seed.ts']), []));
 t('żadne pole ani napis nie pyta o zdrowie', () => {
   const asked = code.flatMap(([f, src]) => [...src.matchAll(/(?:placeholder|label|title)="([^"]+)"/g)].filter((m) => asksHealth(m[1])).map((m) => `${f}: ${m[1]}`));
   assert.deepEqual(asked, []);

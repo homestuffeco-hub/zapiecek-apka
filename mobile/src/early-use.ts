@@ -1,6 +1,6 @@
 // 14 dni na zwrot bonu albo karnetu zamówionego w aplikacji (0092). Gdy klient chce nim zapłacić za wizytę przed końcem tych dni, musi to potwierdzić.
 // Pytamy raz na bon i raz na karnet, a datę potwierdzenia zapisuje baza. Obiecują to zasady na stronie (site/bony-i-karnety, punkt 6).
-// Bez `earlyUntil` nie ma o co pytać: starsza baza, sprzedaż na miejscu, nagroda, już potwierdzone albo po 14 dniach.
+// Bez `earlyUntil` nie ma o co pytać: starsza baza, sprzedaż na miejscu, bon bez opłaty, już potwierdzone albo po 14 dniach.
 import { call } from './backend';
 import { passConfirmed, type Pass } from './passes';
 import { confirmAsk } from './ui';

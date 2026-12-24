@@ -79,7 +79,7 @@ await check('bon wykorzystany w recepcji: krótkie pytanie, bez słowa o wizycie
   assert.equal(asked().message, '150 zł wróci na bon.');
 });
 
-await check('teksty kwoty: bon na usługę, część wróciła online, nic do oddania, nagroda', async () => {
+await check('teksty kwoty: bon na usługę, część wróciła online, nic do oddania, bon bez opłaty', async () => {
   const { voucherRefund, passRefund, futureVisitsText } = await import('../src/refund-text.ts');
   const { parseVoucher } = await import('../src/vouchers.ts');
   const { parsePass } = await import('../src/passes.ts');
@@ -88,7 +88,7 @@ await check('teksty kwoty: bon na usługę, część wróciła online, nic do od
   assert.equal(v({ balance: 500, refundAmount: 400 }), 'Do oddania najwyżej 400 zł: na bonie zostało 500 zł, z tego 100 zł wróciło już przez płatności online.');
   assert.equal(v({ balance: 500, refundAmount: 0 }), 'Nie ma nic do oddania: pieniądze wróciły już przez płatności online.');
   assert.equal(v({ balance: 0, refundAmount: 0 }), 'Nie ma nic do oddania.');
-  assert.equal(v({ source: 'reward', refundAmount: 0 }), 'Nie ma nic do oddania: ten bon był nagrodą.');
+  assert.equal(v({ source: 'reward', refundAmount: 0 }), 'Nie ma nic do oddania: ten bon wydaliśmy bez opłaty.');
   assert.equal(k({ left: 5, refundAmount: 316 }), 'Do oddania najwyżej 316 zł: zostało 5 wejść z 5 (karnet kosztował 316 zł).');
   assert.deepEqual([v({ refundAmount: undefined }), k({ refundAmount: undefined }), futureVisitsText(undefined, 'bon'), futureVisitsText(0, 'karnet')], [null, null, null, null]);
   assert.match(futureVisitsText(5, 'bon'), /^Tym bonem opłaconych jest 5 przyszłych wizyt\. Najpierw odwołaj je/);

@@ -111,7 +111,7 @@ function TimeOffs({ owner, myId }: { owner: boolean; myId: string | null }) {
         <>
           <Card>
             <Text style={as.h2}>{owner ? `${t.name}: wolne` : 'Wolne'}</Text>
-            <Text style={as.hint}>Urlop, szkolenie, choroba — przez te dni klienci nie zobaczą wolnych godzin. Jeśli są już umówione wizyty, najpierw je przenieś albo odwołaj.</Text>
+            <Text style={as.hint}>Urlop, szkolenie albo inny powód. W te dni klienci nie zobaczą wolnych godzin. Jeśli są już umówione wizyty, najpierw je przenieś albo odwołaj.</Text>
             {!upcoming.length ? <Text style={as.hint}>Na razie bez wolnego.</Text> : null}
             {upcoming.map((off) => (
               <View key={off.id} style={line}>

@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
+import { BY_PHONE_PROMO, phoneOnly } from '@/src/booking-terms';
 import { formatPrice, isBookable, serviceLabel, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
@@ -151,6 +152,7 @@ function AdminPromotion() {
             <Pill label="Bez masażu" selected={!d.serviceId} onPress={() => upd({ serviceId: null, variantId: null })} />
             {services.map((s) => <Pill key={s.id} label={serviceLabel(s)} selected={d.serviceId === s.id} onPress={() => upd({ serviceId: s.id, variantId: s.variants[0]?.id ?? null })} />)}
           </View>
+          {service && phoneOnly(service, []) ? <Text style={as.hint}>{BY_PHONE_PROMO}</Text> : null}
           {service && service.variants.length ? (
             <>
               <Label>Czas masażu</Label>

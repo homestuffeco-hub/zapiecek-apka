@@ -56,6 +56,13 @@ await check('raporty: zamknięte bez przełącznika, otwarte z przełącznikiem'
   await asRole(person(NONE));
   assert.ok(!now.includes(CLOSED));
 });
+await check('raporty: udział masażystów w bonach i karnetach oraz droga do nierozliczonych wizyt', async () => {
+  await asRole(person({ ...NONE, reports: true }));
+  db.answers.admin_report = { revenue: { total: 0, count: 0, byMethod: {}, byKind: {}, unsettled: 2, vouchersSoldTherapists: 120, vouchersSaunaFromTherapists: 50, passesSoldTherapists: 0 } };
+  const s = await open('admin/raporty'), all = words(s).replaceAll('\u00A0', ' ');
+  delete db.answers.admin_report; await asRole(person(NONE));
+  assert.deepEqual(['W tym sprzedaż masażystów: bony 120 zł', 'W tym za saunę z bonów masażystów: 50 zł', 'Nierozliczone wizyty: 2. Otwórz Plan dnia'].map((x) => all.includes(x)), [true, true, true], all.slice(0, 1500));
+});
 await check('raporty: utarg za dziś, który przyszedł za późno, nie staje pod „Ten miesiąc”, a bez sieci nie zostaje stara kwota', async () => {
   await asRole(person({ ...NONE, reports: true }));
   let slow = true; const sum = (n) => ({ revenue: { total: n, count: 1, byMethod: {}, byKind: {} } });

@@ -7,7 +7,7 @@ import {
   authProviders, cleanCode, getMode, resetPasswordWithCode, sendPasswordReset, sendPhoneCode, setMyName, signIn, signInWithProvider,
   signUp, verifyPhoneCode, type LoginMethod,
 } from './backend';
-import { confirmMethod, METHOD_LABEL, readMemory, setPendingMethod, type LoginMemory } from './login-memory';
+import { canUse, confirmMethod, METHOD_LABEL, readMemory, setPendingMethod, type LoginMemory } from './login-memory';
 import { retry } from './session';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, type ConsentKey } from './settings';
 import { C } from './theme';
@@ -34,10 +34,7 @@ export function LoginScreen() {
     authProviders().then(setEnabled).catch(() => setEnabled({}));
     readMemory().then(setMemory).catch(() => {});
   }, []);
-  // Bez odpowiedzi z Supabase (brak sieci) pokazujemy wszystkie drogi — i tak nic nie zadziała, dopóki nie wróci internet.
-  const known = !!enabled && Object.keys(enabled).length > 0;
-  const shown = ORDER.filter((m) => !known || getMode() !== 'live'
-    || (m === 'email' ? enabled!.email !== false : m === 'phone' ? !!enabled!.phone : !!enabled![m]));
+  const shown = getMode() === 'live' ? ORDER.filter((m) => canUse(m, enabled)) : ORDER;
 
   const choose = async (m: LoginMethod) => {
     if (!(await confirmMethod(m))) return;

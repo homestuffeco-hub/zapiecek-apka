@@ -28,7 +28,8 @@ export const ROUTES: { route: string; label: string }[] = [
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
   { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' },
 ];
-// Wiadomość sprzed aktualizacji może prowadzić do ekranu, którego aplikacja już nie ma: wtedy otwiera się Konto.
+// Wiadomość sprzed aktualizacji może prowadzić do ekranu, którego aplikacja już nie ma: powiadomienie otwiera wtedy Konto,
+// a skrzynka jej nie pokazuje, bo mówi o rzeczy, której klient nie znajdzie.
 const GONE = ['/portfel'];
 export const messageRoute = (route: string): string => (GONE.includes(route) ? '/konto' : route);
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
@@ -86,7 +87,9 @@ export async function reloadInbox(loggedIn: boolean) {
   }
   if (mode !== 'live' || !loggedIn) { setInbox({ items: [], unread: 0, loaded: true }); return; }
   const r = await call<{ unread: number; items: InboxItem[] }>('app_my_inbox');
-  setInbox({ items: (r?.items ?? []).map((x) => ({ ...x, id: String(x.id) })), unread: Number(r?.unread ?? 0), loaded: true });
+  const all = r?.items ?? [], items = all.filter((x) => !GONE.includes(x.route ?? ''));
+  const hidden = all.filter((x) => !x.read).length - items.filter((x) => !x.read).length;
+  setInbox({ items: items.map((x) => ({ ...x, id: String(x.id) })), unread: Math.max(0, Number(r?.unread ?? 0) - hidden), loaded: true });
 }
 
 /** Licznik na dzwonku po przeczytaniu albo usunięciu jednej wiadomości (bez id: wszystkich). */

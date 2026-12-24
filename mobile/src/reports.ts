@@ -19,6 +19,8 @@ export type Report = {
   rentals: { count: number; total: number };
   vouchers: { sold: number; soldValue: number; redeemed: number; redeemedValue: number };
   passes: { sold: number; soldValue: number; used: number; usedValue: number };
+  /** The therapists' share of the sales above (0084); `sauna` = the sauna part of their vouchers, which belongs to the owner. */
+  byTherapists: { vouchers: number; sauna: number; passes: number };
   clients: { new: number; returning: number; unknown: number };
   promotions: PromotionRow[];
   occupancy: OccupancyRow[];
@@ -140,6 +142,7 @@ export function parseReport(raw: unknown, from: string, to: string): Report {
     rentals: { count: num(rent.count), total: num(rent.total) },
     vouchers: { sold: num(v.sold), soldValue: num(v.soldValue), redeemed: num(v.redeemed), redeemedValue: num(v.redeemedValue) },
     passes: { sold: num(p.sold), soldValue: num(p.soldValue), used: num(p.used), usedValue: num(p.usedValue) },
+    byTherapists: { vouchers: num(rev.vouchersSoldTherapists), sauna: num(rev.vouchersSaunaFromTherapists), passes: num(rev.passesSoldTherapists) },
     clients: { new: num(c.new), returning: num(c.returning), unknown: num(c.unknown) },
     promotions: rowsOf(r.promotions).map((x) => ({ id: String(x.id ?? ''), title: str(x.title), bookings: num(x.bookings), revenue: num(x.revenue), archived: x.archived === true })),
     occupancy: rowsOf(r.occupancy).map((o) => ({

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { alerts, all, button, check, close, count, db, done, idle, show, signIn, text } from './screen.mjs';
 
-const { bookLabel, BY_PHONE, FIXED_DATE, NO_PRICE_YET, phoneOnly, RULES_LINK, RULES_MISSING, usesDevice } = await import('../src/booking-terms.ts');
+const { bookLabel, BY_PHONE, BY_PHONE_NO_NUMBER, FIXED_DATE, NO_PRICE_YET, phoneOnly, RULES_LINK, RULES_MISSING, usesDevice } = await import('../src/booking-terms.ts');
 
 // ---------- same teksty ----------
 await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient naprawdę będzie płacił', () => {
@@ -11,8 +11,8 @@ await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient napraw
     ['Rezerwuję z obowiązkiem zapłaty · 160 zł', 'Rezerwuję z obowiązkiem zapłaty', 'Rezerwuję', 'Rezerwuję', 'Rezerwuję · karnet']);
 });
 await check('zabiegi z prądem, impulsami i ultradźwiękami po nazwie z cennika; zwykły masaż nie', () => {
-  const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy'];
-  const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', ''];
+  const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja'];
+  const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', 'Pradawny rytuał', 'Stół elektrycznie podnoszony', 'System relaksu', ''];
   assert.deepEqual([yes.filter((n) => !usesDevice(n)), no.filter((n) => usesDevice(n))], [[], []]);
 });
 
@@ -72,6 +72,15 @@ await check('potwierdzenie zasad: bez zaznaczenia prośba o nie, po zaznaczeniu 
   all(show(Wydarzenia), 'Pressable').find((p) => text(p) === 'Zarezerwuj bilet').props.onPress();
   await button(show(Wydarzenia), 'Rezerwuję z obowiązkiem zapłaty · 80 zł').props.onPress(); await idle();
   assert.deepEqual([alerts.map((a) => a.title), !!button(show(Wydarzenia), RULES_LINK), !!checkbox(show(Wydarzenia), 'Znam zasady bezpiecznego korzystania z sauny')], [[RULES_MISSING[0]], true, true]);
+  db.answers.app_config = saved; await syncConfig(); await idle();
+});
+await check('zabieg z prądem bez numeru telefonu: prośba, żeby zapytać na miejscu; Blog wyłączony: bez linku do zasad', async () => {
+  const saved = db.answers.app_config;
+  db.answers.app_config = { texts: { 'kontakt.telefon': 'brak' }, features: { blog: false }, bookingForm: {} }; await syncConfig(); await idle();
+  globalThis.__PARAMS__ = { s: 'm2' }; close(); show(Masaz);
+  assert.deepEqual(has(show(Masaz), BY_PHONE, BY_PHONE_NO_NUMBER, 'Zadzwoń:'), [true, true, false]);
+  const s = await open('m1');
+  assert.deepEqual([!!checkbox(s, 'Znam zasady bezpiecznego masażu'), !!button(s, RULES_LINK)], [true, false]);
   db.answers.app_config = saved; await syncConfig(); await idle();
 });
 await check('ekran masażu nie obiecuje listy oczekujących ani telefonu od masażysty', async () => {

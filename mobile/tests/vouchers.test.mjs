@@ -103,7 +103,7 @@ const sale = (x) => ({ offerId: null, kind: 'amount', title: '', value: '90', re
 const p1 = v.parseVoucher({ id: 'a', therapistId: 't1', therapist: 'Ania', source: 'reward' });
 assert.deepEqual([p1.therapistId, p1.therapist, p1.source, v.voucherAt(p1)], ['t1', 'Ania', 'reward', 'u: Ania']);
 assert.deepEqual([parsed.therapistId, parsed.therapist, parsed.source, v.voucherAt(parsed)], [null, null, 'admin', null]);
-assert.ok(v.shareText(p1).includes('u: Ania') && !v.shareText(parsed).includes('u:')); ok('41 odczyt masażysty i nagrody, dopisek „u: Ania”');
+assert.ok(v.shareText(p1).includes('u: Ania') && !v.shareText(parsed).includes('u:')); ok('41 odczyt masażysty i bonu bez opłaty, dopisek „u: Ania”');
 const o0 = await tv.offers();
 assert.ok(o0.offers.length === 2 && o0.offers.every((x) => x.therapistId === 't-ania') && o0.settings.minAmount === 50);
 assert.equal((await tv.offers('t-darek')).offers.length, 0); ok('42 oferta masażysty: tylko jego bony');
@@ -144,12 +144,12 @@ assert.equal((await tv.undo(undefined, red.redemptions[0].id)).balance, 90); ok(
 const lists = await tv.list();
 assert.ok(lists.rewards.length === 1 && lists.rewards[0].source === 'reward' && !lists.active.some((x) => x.source === 'reward'));
 assert.equal((await tv.redeem(undefined, lists.rewards[0].id)).state, 'used');
-assert.ok((await tv.list()).used.some((x) => x.id === lists.rewards[0].id)); ok('52 nagrody z karty osobno, do wykorzystania u Ani');
+assert.ok((await tv.list()).used.some((x) => x.id === lists.rewards[0].id)); ok('52 bony bez opłaty osobno, do wykorzystania u Ani');
 // therapist_find_voucher: {ok, voucher} | {ok: false, error}
 assert.equal(v.parseFound({ ok: true, voucher: { id: 'a', therapistId: 't1', therapist: 'Ania' } }).therapist, 'Ania');
 assert.throws(() => v.parseFound({ ok: false, error: 'Za dużo prób. Spróbuj za godzinę.' }), /Za dużo prób/);
 assert.throws(() => v.parseFound(null), /u Ciebie/); ok('53 odpowiedź bazy na kod: bon albo powód');
-assert.deepEqual([v.voucherAtLine({ title: 'Masaż gratis u: Ania', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon 150 zł', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon', therapist: null })],
+assert.deepEqual([v.voucherAtLine({ title: 'Masaż bez opłaty u: Ania', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon 150 zł', therapist: 'Ania' }), v.voucherAtLine({ title: 'Bon', therapist: null })],
   [null, 'u: Ania', null]); ok('54 „u: Ania” tylko raz');
 const { getCatalog, therapistDoes } = await import('../src/catalog.ts');
 assert.deepEqual(v.massageParams({ therapistId: 't-ania', serviceId: 's-relaks' }), { t: 't-ania', s: 's-relaks' });

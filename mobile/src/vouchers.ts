@@ -77,7 +77,7 @@ export const FILTERS: { key: VoucherFilter; label: string }[] = [
 ];
 // „u: Ania” next to a therapist's voucher; null = Zapiecek.
 export const voucherAt = (v: { therapist: string | null }) => (v.therapist ? `u: ${v.therapist}` : null);
-// The same as a separate line under the title; null when the title already ends with it (rewards: „Masaż gratis u: Ania”).
+// The same as a separate line under the title; null when the title already ends with it (np. „Masaż bez opłaty u: Ania”).
 export const voucherAtLine = (v: { title: string; therapist: string | null }) => { const at = voucherAt(v); return at && !v.title.trim().endsWith(at) ? at : null; };
 // ---------- massage + sauna voucher (0084) ----------
 const cents = (n: number) => Math.round(n * 100);
@@ -688,7 +688,7 @@ function demoVouchers(): DemoVoucher[] {
         source: 'app', buyerName: 'Ola Kowalska', buyerPhone: '600 500 600', buyerAccount: true, offerId: 'vo-ania-relaks', therapistId: DEMO_THERAPIST, therapist: 'Ania' }),
       demoBase({ id: 'v-ania-active', kind: 'amount', title: 'Bon 150 zł u Ani', value: 150, balance: 150, status: 'active', paidWith: 'cash', paidAt: new Date().toISOString(),
         validUntil: addMonths(t, 6), recipientName: 'Ty', fromName: 'Magda', mine: 'received', offerId: 'vo-ania-150', therapistId: DEMO_THERAPIST, therapist: 'Ania' }),
-      demoBase({ id: 'v-ania-reward', kind: 'amount', title: 'Masaż gratis u: Ania', value: 170, balance: 170, status: 'active', paidWith: 'other', paidAt: new Date().toISOString(),
+      demoBase({ id: 'v-ania-reward', kind: 'amount', title: 'Masaż bez opłaty u: Ania', value: 170, balance: 170, status: 'active', paidWith: 'other', paidAt: new Date().toISOString(),
         validUntil: addMonths(t, 3), source: 'reward', holderName: 'Ewa Lis', therapistId: DEMO_THERAPIST, therapist: 'Ania' }),
     ];
   }

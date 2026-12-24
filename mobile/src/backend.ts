@@ -341,8 +341,9 @@ export function authProviders(): Promise<Partial<Record<OAuthProvider | 'email' 
       try {
         const { data } = await client!.rpc('app_login_options');
         const hidden = (data as { hidden?: unknown } | null)?.hidden;
-        if (Array.isArray(hidden)) for (const m of hidden as unknown[]) if (m === 'google' || m === 'facebook' || m === 'phone') on[m] = false;
-      } catch { /* brak funkcji / sieci — pokazujemy to, co włączone w Supabase */ }
+        if (Array.isArray(hidden)) { for (const m of hidden as unknown[]) if (m === 'google' || m === 'facebook' || m === 'phone') on[m] = false; }
+        else on.phone = false; // bez tej odpowiedzi nie wiadomo, czy kody SMS działają
+      } catch { on.phone = false; /* brak sieci: reszta tak, jak włączone w Supabase */ }
       return on;
     } catch {
       providersCache = null; // spróbuj ponownie następnym razem

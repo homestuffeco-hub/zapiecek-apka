@@ -87,6 +87,10 @@ await check('skrzynka: bez odpowiedzi bazy nie mówi „Na razie pusto”, a pus
   const view = await open('wiadomosci'), before = has(view, FAILED, 'Na razie pusto');
   db.fail = new Set(); await press(view, AGAIN);
   const after = has(view, 'Do zobaczenia jutro', FAILED);
+  db.answers.app_my_inbox = { unread: 3, items: [
+    { id: 7, title: 'Stara', body: 'O programie, którego już nie ma', route: '/portfel', routeId: null, kind: 'info', createdAt: day(0, 1), read: false },
+    { id: 8, title: 'Nowa', body: 'Zapraszamy', route: '/', routeId: null, kind: 'info', createdAt: day(0, 1), read: false }] };
+  { const push = await import('../src/push.ts'); await push.reloadInbox(true); assert.deepEqual([push.getInbox().items.map((x) => x.title), push.getInbox().unread], [['Nowa'], 2]); }
   db.answers.app_my_inbox = { unread: 0, items: [] };
   assert.deepEqual([before, after, has(await open('wiadomosci'), 'Na razie pusto', FAILED)], [[true, false], [true, false], [true, false]]);
 });

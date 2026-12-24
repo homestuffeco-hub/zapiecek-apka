@@ -11,6 +11,12 @@ export type LoginMemory = { userId: string; method: LoginMethod; name: string | 
 const KEY = 'zapiecek.login.v1';
 
 export const METHOD_LABEL: Record<LoginMethod, string> = { facebook: 'Facebook', google: 'Google', phone: 'telefon', email: 'e-mail' };
+/** Czy pokazać ten sposób logowania. Bez odpowiedzi z serwera (brak sieci) zostają drogi, które działają zawsze;
+ *  numer telefonu tylko wtedy, gdy serwer potwierdzi, że jest włączony. */
+export function canUse(m: LoginMethod, enabled: Partial<Record<string, boolean>> | null): boolean {
+  if (!enabled || !Object.keys(enabled).length) return m !== 'phone';
+  return m === 'email' ? enabled.email !== false : !!enabled[m];
+}
 // „przez Facebooka”, „przez Google”, „numerem telefonu”, „e-mailem”
 export const viaText = (m: LoginMethod) => ({ facebook: 'przez Facebooka', google: 'przez Google', phone: 'numerem telefonu', email: 'e-mailem' })[m];
 

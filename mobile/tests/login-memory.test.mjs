@@ -6,6 +6,12 @@ import { auth, check, count, db, done, signIn, sleep } from './live-client.mjs';
 const backend = await import('../src/backend.ts');
 await backend.initBackend();
 const lm = await import('../src/login-memory.ts');
+{
+  const ways = (on) => ['facebook', 'google', 'email', 'phone'].filter((m) => lm.canUse(m, on));
+  assert.deepEqual([ways(null), ways({}), ways({ google: true, facebook: false, email: true, phone: false }), ways({ google: true, facebook: true, phone: true })],
+    [['facebook', 'google', 'email'], ['facebook', 'google', 'email'], ['google', 'email'], ['facebook', 'google', 'email', 'phone']]);
+  console.log('OK 0 numer telefonu przy logowaniu tylko, gdy serwer potwierdzi, że działa');
+}
 const KEY = 'zapiecek.login.v1', store = globalThis.__STORE__, asks = globalThis.__ASKS__;
 const account = (id, methods, minutesAgo = 0) => ({ id, email: `${id}@example.com`, fullName: `Imię ${id}`, role: 'client', therapistId: null, methods, createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString() });
 const old = account('stare', ['google'], 60 * 24 * 90);

@@ -51,6 +51,7 @@ export function demoReport(from: string, to: string, today: string): Report {
   r.revenue.vouchersSold = 300; r.revenue.passesSold = 765;
   r.vouchers = { sold: 2, soldValue: 300, redeemed: 1, redeemedValue: 200 };
   r.passes = { sold: 1, soldValue: 765, used: 2, usedValue: 306 };
+  r.byTherapists = { vouchers: 100, sauna: 50, passes: 0 };
   r.rentals = { count: 1, total: 480 };
   const unknown = Math.floor(visits / 4), fresh = Math.ceil(visits / 5);
   r.clients = { new: fresh, returning: Math.floor((visits - unknown - fresh) / 2), unknown };

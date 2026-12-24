@@ -117,6 +117,8 @@ await t('odpowiedź bazy: braki nie wywracają ekranu, liczby z tekstu', () => {
   assert.deepEqual(r.clients, { new: 1, returning: 2, unknown: 3 });
   assert.equal(r.promotions[0].archived, true);
   assert.equal(r.occupancy[0].pct, null);
+  const { byTherapists } = parseReport({ revenue: { vouchersSoldTherapists: '120', vouchersSaunaFromTherapists: 50, passesSoldTherapists: 300 } }, '2026-12-01', '2026-12-31');
+  assert.deepEqual([byTherapists, empty.byTherapists], [{ vouchers: 120, sauna: 50, passes: 300 }, { vouchers: 0, sauna: 0, passes: 0 }]);
 });
 await t('dane przykładowe: sumy się zgadzają i są powtarzalne', () => {
   const r = demoReport('2026-12-01', '2026-12-31', '2026-12-22');

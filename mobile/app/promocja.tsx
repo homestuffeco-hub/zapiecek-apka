@@ -3,8 +3,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { bookLabel, phoneOnly, RULES_LINK, RULES_MISSING } from '@/src/booking-terms';
-import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
+import { bookLabel, phoneOnly, RULES_MISSING } from '@/src/booking-terms';
+import { BookingTerms, PhoneOnly, SafetyCheck } from '@/src/booking-terms-ui';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { notifyBooked } from '@/src/calendar-link';
@@ -22,7 +22,7 @@ import { getSessionState, refreshBookings, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatTime, freeSlots, isoDate, timeRange, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { C } from '@/src/theme';
-import { Button, Card, CheckRow, Chip, SectionTitle, TextLink, notify, st } from '@/src/ui';
+import { Button, Card, Chip, SectionTitle, notify, st } from '@/src/ui';
 
 const DAYS_SHOWN = DAYS_FETCHED - 1; // kalendarz: dwa miesiące w przód (baza oddaje najwyżej 62 dni naraz)
 const CAL = { text: C.text, muted: C.muted, accent: C.accent, onAccent: C.onAccent, soft: C.soft };
@@ -264,12 +264,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
           <>
             {sections}
 
-            {healthOn ? (
-              <>
-                <CheckRow label={healthLabel} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
-                <TextLink label={RULES_LINK} onPress={() => router.push('/wiedza')} />
-              </>
-            ) : null}
+            {healthOn ? <SafetyCheck label={healthLabel} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
 
             <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
             {cancelNote ? <Text style={st.muted}>{cancelNote}</Text> : null}
