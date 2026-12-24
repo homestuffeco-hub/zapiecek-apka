@@ -20,7 +20,8 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Stare powiadomienia i linki:** powiadomienie o bonie otwiera Konto, a stary link pokazuje „Tego ekranu nie ma”.
 - **Zanim to wyjdzie do ludzi:** strona i aplikacja 1.2.0 muszą wyjść razem, bo aplikacja otwiera `/karnety/`. Telefony z wersją 1.1.0 dalej mają bony, dopóki nie dostaną nowego pliku albo właściciel nie wyłączy ich w Panelu (Funkcje aplikacji). Przed włączeniem płatności online trzeba wdrożyć funkcję `payments`, bo bierze zasady z nowego adresu.
 - **Pilnuje tego test** `store-rules.test.mjs`: pada, gdy słowo o bonach wróci do aplikacji albo na stronę.
-- **Jak przywrócić:** cofnąć (`git revert`) od najnowszego trzy zmiany: „Bony wycięte z instrukcji”, „Bony wycięte ze strony” i „Bony wycięte z aplikacji”. Pełna wersja z bonami i Dukatami jest też na gałęzi `wydanie-1.2.0` (3ccba75). Powrót nie wymaga nowego pliku APK, bo moduł do druku został w aplikacji.
+- **Kiedy wrócą:** dopiero gdy Google zatwierdzi aplikację i odpowie, jak robić bony. Wtedy nowy plik do sprawdzenia i poprawione formularze w Play Console, nigdy po cichu zwykłą aktualizacją.
+- **Jak przywrócić kod:** `git revert` wszystkich zmian z gałęzi `bez-bonow` po `cde3a85`, od najnowszej. Sprawdzone 24.12.2026 na kopii: kod wrócił co do znaku. Gdy zatrzyma się na tym pliku albo na `CLAUDE.md`, zostawić nowszy tekst. Pełna wersja z bonami i Dukatami jest też na gałęzi `wydanie-1.2.0` (3ccba75). Kroki: `notatki-sesji\2026-12-24-bony-plan-usuniecia.md`.
 
 ## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
 
