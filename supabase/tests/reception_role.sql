@@ -418,7 +418,7 @@ select t_ref(:'ALA', null) as x \gset
 -- wizyta z bonem na usługę: droższy masaż wyszedłby za darmo
 select t_paid(:'bd', :'vown') as free \gset
 set test.uid = :'REC';
-select pg_temp.expect_error(format('select admin_edit_massage(%L, %L)', :'bd', jsonb_build_object('serviceId', :'relaks', 'variantId', :'v60')), 'z bonu na usługę', 'masażu opłaconego bonem na usługę nie zamieni');
+select pg_temp.expect_error(format('select admin_edit_massage(%L, %L)', :'bd', jsonb_build_object('serviceId', :'relaks', 'variantId', :'v60')), 'jest opłacona z góry', 'masażu opłaconego bonem na usługę nie zamieni');
 select t_unpaid(:'free') as x \gset
 select admin_edit_massage(:'bd', jsonb_build_object('serviceId', :'relaks', 'variantId', :'v60')) as x \gset
 select t_paid(:'g2b', :'vown') as free \gset

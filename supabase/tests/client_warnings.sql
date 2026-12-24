@@ -51,7 +51,7 @@ select pg_temp.expect_error(format('select admin_block_client(%L, %L)', :'ALA', 
 select admin_save_client_flags(jsonb_build_object('clientId', :'ALA', 'blockReason', 'Prywatna uwaga')) as x \gset
 select admin_block_client(:'ALA', 'Trzy odwołania w ostatniej chwili') as bl \gset
 select pg_temp.check((:'bl'::jsonb->>'blocked')::boolean and :'bl'::jsonb->>'blockReason' = 'Prywatna uwaga', 'zablokowana, prywatna uwaga zostaje osobno');
-select pg_temp.check(t_msgs(:'ALA', :'BLOCK' || 'Powód: Trzy odwołania w ostatniej chwili.%telefonicznie%bony i karnety%14 dni%') = 1, 'klientka dostaje powód, drogę odwołania i wie, że bony i karnety są ważne');
+select pg_temp.check(t_msgs(:'ALA', :'BLOCK' || 'Powód: Trzy odwołania w ostatniej chwili.%telefonicznie%opłacone karnety%14 dni%') = 1, 'klientka dostaje powód, drogę odwołania i wie, że karnety są ważne');
 select pg_temp.check(t_msgs(:'ALA', '%Prywatna uwaga%') = 0, 'prywatna uwaga właściciela nie wychodzi do klientki');
 select admin_block_client(:'ALA', 'Trzy odwołania w ostatniej chwili') as x \gset
 select pg_temp.check(t_msgs(:'ALA', :'BLOCK') = 1, 'drugie kliknięcie nie wysyła drugiej wiadomości');
