@@ -44,7 +44,7 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'oferta', label: 'Przerwy i godziny', sub: c.breakMin ? `${c.breakMin} min między masażami` : 'bez przerw między masażami', to: '/przerwy' },
     { group: 'oferta', label: 'Zasoby', sub: 'gabinety, sauny, jacuzzi', to: '/admin/zasoby' },
     { group: 'oferta', label: 'Ceny wg dnia', sub: 'weekendy, święta, godziny', to: '/ceny-dni' },
-    { group: 'oferta', label: 'Formularz rezerwacji', sub: 'oświadczenie, własne pytania', to: '/admin/formularz' },
+    { group: 'oferta', label: 'Formularz rezerwacji', sub: 'zasady, własne pytania', to: '/admin/formularz' },
     { group: 'oferta', label: 'Grafik masażystów', sub: 'dyżury i godziny pracy', to: '/grafik' },
     { group: 'oferta', label: 'Wolne masażystów', sub: 'urlopy, wyprzedzenie, limity', to: '/wolne' },
     { group: 'oferta', label: 'Zamknięcia i święta', sub: 'przerwy z komunikatem', to: '/admin/zamkniecia' },
