@@ -58,7 +58,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
     }
   };
   const cancel = async (g: Guest) => {
-    const pack = await saunaAdmin.packageInfo(g.bookingId).catch(() => null);
+    let pack: Awaited<ReturnType<typeof saunaAdmin.packageInfo>>;
+    try { pack = await saunaAdmin.packageInfo(g.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const note = guestCancelNote({ client: g.settle && g.settle.clientId, phone: g.phone }, !!endsAt && +endsAt <= Date.now());
     askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
       rules, hasAccount: !!g.settle?.clientId, pack }, async (byClient) => {

@@ -90,6 +90,14 @@ await check('część pakietu: zawsze pytamy, kto odwołuje; gdy my, druga czę�
   assert.deepEqual([sent('therapist_cancel_visit').p_by_client, count('admin_cancel_package_part')], [true, 0]);
   db.answers.booking_package_info = null;
 });
+await check('bez sieci nie wiadomo, czy to pakiet: mówimy o tym i niczego nie odwołujemy', async () => {
+  until = inHours(40);
+  const view = await open('admin/rezerwacja', massage(48));
+  db.fail.add('booking_package_info');
+  await press(view, 'Odwołaj tę wizytę');
+  db.fail.clear();
+  assert.deepEqual([asked().title, asked().buttons, count('therapist_cancel_visit'), count('admin_cancel_package_part')], ['Nie udało się', undefined, 0, 0]);
+});
 await check('dwa szybkie dotknięcia „Odwołaj”: jedno pytanie', async () => {
   until = inHours(2);
   const view = await open('wizyta', massage(5)), tap = button(view(), 'Odwołaj wizytę').props.onPress;
@@ -114,6 +122,11 @@ await check('gość wydarzenia: 2 h przed pytanie, odpowiedź trafia do bazy', a
   assert.equal(asked().title, 'Kto odwołuje?');
   await choose(view, 'Klient zrezygnował');
   assert.deepEqual(sent('cancel_booking'), { p_booking: 'g1', p_by_client: true });
+  const calls = count('cancel_booking');
+  db.fail.add('booking_package_info');
+  await press(view, 'Odwołaj');
+  db.fail.clear();
+  assert.deepEqual([asked().title, asked().buttons, count('cancel_booking')], ['Nie udało się', undefined, calls], 'bez sieci nie wiadomo, czy to pakiet');
 });
 await check('klient: baza podaje dłuższy termin po przeniesieniu wydarzenia, a bez niego liczymy jak dotąd', async () => {
   const { canCancelNow, cancelUntil } = await import('../src/massage-rules.ts');

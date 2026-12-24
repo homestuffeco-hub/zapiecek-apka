@@ -8,7 +8,7 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
 \set ALA '00000000-0000-0000-0000-00000000c001'
 \set OLA '00000000-0000-0000-0000-00000000c002'
 select (now() at time zone 'Europe/Warsaw')::date as today \gset
-select (:'today'::date + 11)::text as d11, (:'today'::date + 12)::text as d12, (:'today'::date + 13)::text as d13, (:'today'::date + 14)::text as d14, (:'today'::date + 15)::text as d15, (:'today'::date + 16)::text as d16 \gset
+select (:'today'::date + 11)::text as d11, (:'today'::date + 12)::text as d12, (:'today'::date + 13)::text as d13, (:'today'::date + 14)::text as d14, (:'today'::date + 15)::text as d15, (:'today'::date + 16)::text as d16, (:'today'::date + 17)::text as d17, (:'today'::date + 18)::text as d18 \gset
 create function public.t_massage(p_client uuid, p_start timestamptz, p_price numeric default 170) returns uuid language plpgsql security definer set search_path = public as $$
 declare b uuid; r uuid; p uuid;
 begin
@@ -33,6 +33,16 @@ begin
 end $$;
 create function public.t_pair(p_main uuid, p_other uuid) returns void language sql security definer set search_path = public as
   $$ update bookings set promotion_group = p_main, promotion_main = (id = p_main) where id in (p_main, p_other) $$;
+-- pakiet opłacony bonem na masaż i saunę (0084): cały bon jest przy masażu
+create function public.t_paid(p_main uuid, p_evening uuid) returns bigint language plpgsql security definer set search_path = public as $$
+declare v vouchers;
+begin
+  insert into vouchers (code, location_id, kind, title, value, status, paid_at, valid_until, evening, massage_part, sauna_part, evening_booking_id)
+    values (gen_random_uuid(), current_location(), 'service', 'Masaż i sauna', 250, 'used', now(), current_date + 90, true, 190, 60, p_evening) returning * into v;
+  insert into voucher_redemptions (voucher_id, booking_id) values (v.id, p_main);
+  return v.number;
+end $$;
+create function public.t_voucher(p_number bigint) returns text language sql security definer set search_path = public as 'select status from vouchers where number = p_number';
 create function public.t_b(p uuid) returns jsonb language sql security definer set search_path = public as 'select to_jsonb(b) from bookings b where id = p';
 create function public.t_active(p uuid) returns int language sql security definer set search_path = public as 'select count(*)::int from resource_reservations where booking_id = p and active';
 create function public.t_price(p uuid) returns numeric language sql security definer set search_path = public as 'select sum(unit_price * seats) from booking_items where booking_id = p';
@@ -108,6 +118,22 @@ select t_pair(:'m6', :'w6');
 select admin_cancel_package_part(:'m6', null, false);
 select pg_temp.check(t_price(:'w6') between 98 and 99, 'pozostała część nie kosztuje więcej niż cały pakiet');
 select pg_temp.check(t_msgs(:'OLA', 'Wizyta odwołana%') = 0 and t_tasks('%' || to_char(:'d16'::date, 'DD.MM') || '%') = 1, '„bez wiadomości”: klientka nic nie dostaje, zadanie zostaje');
+
+-- ---------- pakiet opłacony bonem ----------
+select t_massage(:'OLA', pg_temp.at(:'d17', '14:00'), 250) as m7 \gset
+select t_ticket(:'OLA', t_session('sauna_evening', null, pg_temp.at(:'d17', '17:00'), pg_temp.at(:'d17', '23:00'), :'d17')) as w7 \gset
+select t_paid(:'m7', :'w7') as v7 \gset
+select t_pair(:'m7', :'w7');
+select admin_cancel_package_part(:'w7');
+select pg_temp.check(t_msgs(:'OLA', 'Rezerwacja odwołana%Za odwołaną część nie płacisz, a opłaconą, na przykład bonem, rozliczymy%') = 1, 'bon: klientka wie, że odwołaną część rozliczymy');
+select pg_temp.check(t_msgs(:'OLA', '%zapłacić mniej%') = 0, 'nikt nie każe płacić za pakiet z bonu');
+select pg_temp.check(t_voucher(:v7) = 'used' and t_tasks('%' || to_char(:'d17'::date, 'DD.MM') || '%Opłacone bonem nr ' || :v7 || ', w nim za saunę 60 zł') = 1, 'odwołany wieczór: masaż dalej na bon, zadanie mówi, ile w bonie było za saunę');
+select t_massage(:'OLA', pg_temp.at(:'d18', '14:00'), 250) as m8 \gset
+select t_ticket(:'OLA', t_session('sauna_evening', null, pg_temp.at(:'d18', '17:00'), pg_temp.at(:'d18', '23:00'), :'d18')) as w8 \gset
+select t_paid(:'m8', :'w8') as v8 \gset
+select t_pair(:'m8', :'w8');
+select admin_cancel_package_part(:'m8');
+select pg_temp.check(t_voucher(:v8) = 'active' and t_tasks('%' || to_char(:'d18'::date, 'DD.MM') || '%Bon nr ' || :v8 || ' wrócił do klienta') = 1, 'odwołany masaż: bon wrócił i zadanie o tym mówi');
 
 -- ---------- granice ----------
 select pg_temp.expect_error(format('select admin_cancel_package_part(%L)', :'w6'), 'To nie jest część pakietu', 'sama rezerwacja: zwykłe odwołanie');

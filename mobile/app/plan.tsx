@@ -15,8 +15,8 @@ import { settleParams, settleSummary, zl } from '@/src/loyalty';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
 // masażysta — swoje masaże (z uwagami klientów) i swoje dyżury.
-// do formularza: notatka obsługi do zmiany, uwagi klienta tylko do czytania
-const noteParams = (m: AgendaMassage) => ({ note: (m.split ? m.split.staffNote : m.note) ?? '', clientRemarks: m.split?.clientNote ?? '' });
+// do formularza: notatka obsługi do zmiany, uwagi klienta tylko do czytania; apart '1' = znamy podział
+const noteParams = (m: AgendaMassage) => ({ note: (m.split ? m.split.staffNote : m.note) ?? '', clientRemarks: m.split?.clientNote ?? '', apart: m.split ? '1' : '0' });
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
 

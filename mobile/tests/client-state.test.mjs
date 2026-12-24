@@ -32,6 +32,11 @@ const has = (view, ...what) => { const t = text(view()); return what.map((w) => 
 
 // ---------- forum ----------
 const OWNER_TOOLS = ['Ukryj', 'Przypnij', 'Zablokuj autora (7 dni)', 'Pisz jako „Sauna Zapiecek”'];
+await check('forum: wpisu usuniętego przez autora nie da się przywrócić, ukryty przez Zapiecek tak (0095)', async () => {
+  const usual = db.answers.app_forum_topic;
+  const shown = async (hiddenReason) => { db.answers.app_forum_topic = () => ({ ...usual(), hidden: true, hiddenReason }); return has(await open('lawka-temat', { id: 'q1' }), 'Przywróć', 'Przypnij'); };
+  try { assert.deepEqual([await shown('Usunięte przez autora'), await shown('Obraża kogoś')], [[false, true], [true, true]]); } finally { db.answers.app_forum_topic = usual; }
+});
 await check('forum: temat po zmianie konta nie pokazuje przycisków, podpisu ani szkicu poprzedniej osoby', async () => {
   const view = await open('lawka-temat', { id: 'q1' });
   assert.deepEqual([...has(view, 'Ukryj', 'Przypnij', 'Usuń mój wpis', 'Podpis: Sauna Zapiecek')], [true, true, true, true]);

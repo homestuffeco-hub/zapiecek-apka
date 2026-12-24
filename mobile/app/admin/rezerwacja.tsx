@@ -27,7 +27,7 @@ export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
 }
 
-type P = { bookingId?: string; kind?: string; name?: string; note?: string; clientRemarks?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string; walkIn?: string }; // walkIn '1' = klient bez konta (z planu dnia)
+type P = { bookingId?: string; kind?: string; name?: string; note?: string; clientRemarks?: string; apart?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string; walkIn?: string }; // walkIn '1' = klient bez konta (z planu dnia)
 
 function EditBooking() {
   const p = useLocalSearchParams<P>();
@@ -66,7 +66,7 @@ function EditBooking() {
     if (!p.bookingId) return;
     const edit: Parameters<typeof editBooking>[1] = {};
     if (name.trim() !== (p.name ?? '').trim()) edit.forName = name.trim();
-    if (note.trim() !== (p.note ?? '').trim()) edit.note = note.trim();
+    if (note.trim() !== (p.note ?? '').trim()) { edit.note = note.trim(); edit.apart = p.apart === '1'; }
     let when: Date | null = null;
     if (massage) {
       const m = /^(\d{1,2})[:.](\d{2})$/.exec(time.trim());
@@ -135,7 +135,8 @@ function EditBooking() {
   const cancel = async () => {
     if (!p.bookingId) return;
     // pakiet z promocji albo z bonu: gdy odwołujemy my, druga część zostaje do decyzji klienta (0095), więc zawsze pytamy, kto odwołuje
-    const pack = await saunaAdmin.packageInfo(p.bookingId).catch(() => null);
+    let pack: Awaited<ReturnType<typeof saunaAdmin.packageInfo>>;
+    try { pack = await saunaAdmin.packageInfo(p.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
     askCancel({ bookingId: p.bookingId, title: 'Odwołać wizytę?', message: `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}`, yes: 'Odwołaj wizytę',
       rules, hasAccount, pack }, async (byClient) => {

@@ -43,8 +43,8 @@ select set_config('push.test_now', '', false) as x \gset
 \ir _helpers.sql
 set role authenticated;
 set test.uid = :'OWNER';
-select therapist_cancel_visit(:'b', 'Przepraszam', true) as x \gset
-select pg_temp.check((select count(*) >= 1 from t_msgs() where user_id = :'ALA' and body like '%Masaż, %Przepraszam%'), 'odwołanie: „Masaż, data”');
+select therapist_cancel_visit(:'b', 'Zapraszam na Masaż na ból w piątek', true) as x \gset
+select pg_temp.check((select count(*) >= 1 from t_msgs() where user_id = :'ALA' and body like '%Masaż, %Wiadomość: Zapraszam na Masaż na ból w piątek%'), 'odwołanie: „Masaż, data”, a słowa obsługi zostają, jak je napisała');
 
 -- ---------- bon z nazwą zabiegu ----------
 select x->>'id' as vid from (select admin_sell_voucher(jsonb_build_object('kind', 'service', 'title', 'masaż NA ból (kręgosłup + KARK) 60 min', 'value', 170, 'serviceId', :'s', 'variantId', :'v',
@@ -54,12 +54,16 @@ reset role; set role authenticated;
 \ir _helpers.sql
 select push_personal(:'ALA', 'info', 'Bon: Masaż na ból (kręgosłup + kark) 60 min', 'masaż NA ból (kręgosłup + KARK) 60 min · nr 7, a potem na masaż na ból i na masaż', '/bony', 'tst:1');
 select pg_temp.check((select title = 'Bon: Masaż 60 min' and body = 'Masaż 60 min · nr 7, a potem na Masaż i na masaż' from push_messages where dedupe_key = 'tst:1'), 'bon: nazwa zabiegu znika, reszta zostaje, wielkość liter bez znaczenia');
+update services set name = 'Relaks' where id = md5('zapiecek:s-plecy')::uuid;
+select push_personal(:'ALA', 'info', 'Relaks', 'Relaksacyjny wieczór, Relaks i superrelaks', '/konto', 'tst:5');
+select pg_temp.check((select title = 'Masaż' and body = 'Relaksacyjny wieczór, Masaż i superrelaks' from push_messages where dedupe_key = 'tst:5'), 'nazwa zabiegu tylko jako całe słowo');
+update services set name = 'Masaż na ból' where id = md5('zapiecek:s-plecy')::uuid;
 select push_personal(:'ALA', 'info', 'Forum: Masaż na ból', 'Masaż na ból — warto?', '/lawka-temat?id=1', 'tst:2');
 select push_personal(:'OWNER', 'info', 'Forum: Masaż na ból', 'Masaż na ból — warto?', '/admin/lawka', 'tst:3');
 select pg_temp.check((select count(*) = 2 from push_messages where dedupe_key in ('tst:2', 'tst:3') and title = 'Forum: Masaż na ból' and body = 'Masaż na ból — warto?'), 'forum: tytuły tematów bez zmian');
 select push_personal(:'ALA', 'info', 'Wieczór w saunie', 'Sobota, 17:00', '/konto', 'tst:4');
 select pg_temp.check((select title = 'Wieczór w saunie' from push_messages where dedupe_key = 'tst:4'), 'sauna i wydarzenia bez zmian');
-select pg_temp.check((select count(*) = 0 from push_messages where dedupe_key !~ '^tst:' and (title || body) ~* 'na ból'), 'nigdzie nie ma nazwy zabiegu');
+select pg_temp.check((select count(*) = 0 from push_messages where dedupe_key !~ '^tst:' and (title || replace(body, 'Zapraszam na Masaż na ból w piątek', '')) ~* 'na ból'), 'nigdzie nie ma nazwy zabiegu');
 -- w aplikacji nazwa zostaje
 select pg_temp.check(booking_title(:'b') = 'Masaż na ból (kręgosłup + kark)', 'w aplikacji dalej pełna nazwa');
 set role authenticated;

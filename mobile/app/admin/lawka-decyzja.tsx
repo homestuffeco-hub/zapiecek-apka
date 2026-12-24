@@ -26,7 +26,7 @@ function Decision() {
     setBusy(true);
     try {
       await forumAdmin.decide(kind, q.id, action, reason, days);
-      notify(ban ? 'Zablokowano' : 'Ukryto', 'Autor dostał wiadomość z powodem.');
+      notify(ban ? 'Zablokowano' : 'Ukryto', 'Autor, który ma konto, dostał wiadomość z powodem.');
       if (router.canGoBack()) router.back(); else router.replace('/admin/lawka');
     } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
   };

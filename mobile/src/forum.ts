@@ -22,6 +22,8 @@ export type ForumBan = { userId: string; nick: string; until: string | null; rea
 export type ForumSettings = { enabled: boolean; rules: string; sections: { key: string; name: string; description: string }[]; bannedWords: string[] };
 
 export const BADGE_LABEL: Record<'zapiecek' | 'masazysta', string> = { zapiecek: 'Zapiecek', masazysta: 'masażysta' };
+/** Powód ukrycia wpisu, który autor sam usunął. Taki wpis nie wraca na forum, pilnuje tego baza (0095). */
+export const DELETED_BY_AUTHOR = 'Usunięte przez autora';
 export const PREVIEW_FORUM = 'W podglądzie piszesz jako „Sauna Zapiecek”.';
 
 // „przed chwilą”, „15 min temu”, „3 h temu”, „wczoraj”, „12.12”
@@ -112,7 +114,7 @@ export async function acceptRules() {
 // Zamiast formularza pokaż zasady: zalogowany klient, który ich jeszcze nie zaakceptował (właściciel sam je pisze).
 export const mustAcceptRules = (home: ForumHome | null) => !!home && home.me.loggedIn && !home.owner && !home.me.acceptedRules;
 export async function deleteMine(kind: 'topic' | 'post', id: string) {
-  if (isDemo()) demo.hide(kind, id, 'Usunięte przez autora'); else await call('forum_delete_mine', { p_kind: kind, p_id: id });
+  if (isDemo()) demo.hide(kind, id, DELETED_BY_AUTHOR); else await call('forum_delete_mine', { p_kind: kind, p_id: id });
 }
 export async function report(kind: 'topic' | 'post', id: string, reason: string): Promise<'reported' | 'hidden'> {
   if (isDemo()) return 'reported';

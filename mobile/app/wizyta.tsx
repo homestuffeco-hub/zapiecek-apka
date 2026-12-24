@@ -18,7 +18,7 @@ import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from 
 import { confirmAsk, notify } from '@/src/ui';
 import { addVisit, cancelVisit, editVisit, isOutsideSchedule, type VisitEdit } from '@/src/visits';
 
-type P = { bookingId?: string; day?: string; start?: string; name?: string; phone?: string; note?: string; clientRemarks?: string; price?: string; minutes?: string; service?: string; what?: string;
+type P = { bookingId?: string; day?: string; start?: string; name?: string; phone?: string; note?: string; clientRemarks?: string; apart?: string; price?: string; minutes?: string; service?: string; what?: string;
   therapistId?: string; walkIn?: string; locked?: string }; // locked: 'package' = pakiet z sauną, 'price' = cena z promocji Zapiecka
 const DAYS_AHEAD = 60;
 const parseTime = (t: string) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(t.trim()); return m && +m[1] < 24 && +m[2] < 60 ? { h: +m[1], m: +m[2] } : null; };
@@ -124,7 +124,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
       // a typed price goes with a new massage even when it equals the old one; without it the database takes the price list
       ...(!priceLocked && cost != null && (cost !== oldPrice || (ownPrice && !!service && !!variant)) ? { price: cost } : {}),
       ...(name.trim() !== (p.name ?? '').trim() ? { forName: name.trim() } : {}), ...(!hasAccount && phone.trim() !== (p.phone ?? '').trim() ? { phone: phone.trim() } : {}),
-      ...(note.trim() !== (p.note ?? '').trim() ? { note: note.trim() } : {}),
+      ...(note.trim() !== (p.note ?? '').trim() ? { note: note.trim(), apart: p.apart === '1' } : {}),
     };
     if (!Object.keys(e).length) return notify('Nic nie zmieniono');
     const visible = e.start || e.resourceId || e.serviceId || e.price !== undefined;

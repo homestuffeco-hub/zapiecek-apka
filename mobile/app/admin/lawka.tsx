@@ -56,7 +56,7 @@ function ForumAdmin() {
             <Text style={as.hint}>Autor: {r.author}{r.reasons.length ? ` · powody: ${r.reasons.join(', ')}` : ''}</Text>
             <View style={as.wrap}>
               <Pill label="Ukryj" onPress={() => decide(r, 'hide')} />
-              <Pill label="Zostaw — w porządku" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'keep'), 'Wpis zostaje')} />
+              <Pill label="Zostaw — w porządku" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'keep'), 'Zgłoszenie zamknięte')} />
               <Pill label="Zablokuj autora" tone="danger" onPress={() => decide(r, 'ban')} />
               <Pill label="Zobacz temat" onPress={() => router.push({ pathname: '/lawka-temat', params: { id: r.topicId } })} />
             </View>

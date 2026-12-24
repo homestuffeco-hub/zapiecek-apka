@@ -4,7 +4,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ApiError } from '@/src/backend';
-import { ago, BADGE_LABEL, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumDecision, type ForumThread } from '@/src/forum';
+import { ago, BADGE_LABEL, DELETED_BY_AUTHOR, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumDecision, type ForumThread } from '@/src/forum';
 import { RulesGate } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
 import { NotHere, useLoad } from '@/src/no-connection';
@@ -151,7 +151,7 @@ function Thread() {
       {owner ? (
         <View style={st.wrap}>
           <Chip label="Edytuj" onPress={() => setEditing({ id: it.id, kind: it.kind, title: t.title, body: it.body, section: t.section })} />
-          <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : decide(it, 'hide'))} />
+          {it.hiddenReason === DELETED_BY_AUTHOR ? null : <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : decide(it, 'hide'))} />}
           {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (

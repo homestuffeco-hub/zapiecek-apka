@@ -5,11 +5,13 @@ insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) value
   ('00000000-0000-0000-0000-00000000c001', 'ala@example.com', now(), '{"full_name": "Ala Nowak"}'),
   ('00000000-0000-0000-0000-00000000c002', 'ola@example.com', now(), '{"full_name": "Ola Kot"}'),
   ('00000000-0000-0000-0000-00000000c003', 'ewa@example.com', now(), '{"full_name": "Ewa Lis"}'),
+  ('00000000-0000-0000-0000-00000000c004', 'iza@example.com', now(), '{"full_name": "Iza Wilk"}'),
   ('00000000-0000-0000-0000-00000000d001', 'ania@example.com', now(), '{"full_name": "Ania Masażystka"}');
 \set OWNER '00000000-0000-0000-0000-00000000a001'
 \set ALA '00000000-0000-0000-0000-00000000c001'
 \set OLA '00000000-0000-0000-0000-00000000c002'
 \set EWA '00000000-0000-0000-0000-00000000c003'
+\set IZA '00000000-0000-0000-0000-00000000c004'
 \set ANIA '00000000-0000-0000-0000-00000000d001'
 select md5('zapiecek:t-ania')::uuid as ta \gset
 select admin_link_therapist_account(:'ta', 'ania@example.com') as x \gset
@@ -91,6 +93,19 @@ select t_visit(:'EWA', now() + interval '1 second') as e4 \gset
 select pg_sleep(1.2) \g /dev/null
 select admin_mark_no_show(:'e4') as m5 \gset
 select pg_temp.check(not (:'m5'::jsonb->>'blocked')::boolean and t_msgs(:'EWA', :'WARN') = 2, 'po odblokowaniu wszystko od nowa: znów najpierw ostrzeżenie');
+
+-- ---------- nieobecność zaznaczona przez pomyłkę ----------
+select admin_save_client_settings('{"noShowLimit": 2}') as x \gset
+select t_visit(:'IZA', now() - interval '3 days') as i1 \gset
+select admin_mark_no_show(:'i1') as x \gset
+select pg_temp.check(t_msgs(:'IZA', :'WARN') = 1, 'próg 2: pierwsza nieobecność ostrzega');
+select admin_mark_no_show(:'i1', false) as x \gset
+select pg_temp.check(admin_client_notice(:'IZA') = '{"warnedAt": null, "reason": ""}', 'cofnięta nieobecność cofa ostrzeżenie, które wysłał automat');
+select admin_mark_no_show(:'i1') as x \gset
+select pg_temp.check(t_msgs(:'IZA', :'WARN') = 2 and admin_client_notice(:'IZA')->>'warnedAt' is not null, 'następna prawdziwa nieobecność znów najpierw ostrzega');
+select admin_warn_client(:'IZA', 'Spóźnienia') as x \gset
+select admin_mark_no_show(:'i1', false) as x \gset
+select pg_temp.check(admin_client_notice(:'IZA')->>'warnedAt' is not null and admin_client_notice(:'IZA')->>'reason' = 'Spóźnienia', 'ostrzeżenie wysłane przez właściciela zostaje');
 
 -- ---------- granice ----------
 select pg_temp.expect_error(format('select admin_warn_client(%L, %L)', :'OWNER', 'powód testowy'), 'Nie ma takiego klienta.', 'właściciela nie da się ostrzec');

@@ -2,8 +2,10 @@
 // Właściciel może to samo u każdej osoby (therapistId). Reguły i granice pilnuje baza.
 import { reloadAvailability } from './availability';
 import { ApiError, call, getMode, refreshed } from './backend';
+import { saveStaffNote } from './remarks';
 
-export type VisitEdit = { start?: Date; resourceId?: string; serviceId?: string; variantId?: string; price?: number; forName?: string; phone?: string; note?: string };
+/** `apart`: `note` to sama notatka obsługi, bez uwag klienta (0095). */
+export type VisitEdit = { start?: Date; resourceId?: string; serviceId?: string; variantId?: string; price?: number; forName?: string; phone?: string; note?: string; apart?: boolean };
 export type VisitTell = { clientNote?: string; notify?: boolean };
 export type NewVisit = { therapistId?: string; serviceId: string; variantId: string; start: Date; resourceId?: string | null; name: string; phone: string; note: string; price?: number };
 
@@ -15,8 +17,11 @@ const refresh = () => refreshed(reloadAvailability());
 
 export async function editVisit(id: string, e: VisitEdit, tell: VisitTell = {}, allowOutside = false) {
   noDemo();
-  await call('therapist_edit_visit', { p_booking: id, p: {
-    ...e, ...(e.start ? { start: e.start.toISOString() } : {}),
+  const { note, apart, ...rest } = e;
+  if (note !== undefined && apart) await saveStaffNote(id, note); // notatka pierwsza: gdy baza odrzuci nowy termin, ponowny zapis niczego nie zepsuje
+  const v = note !== undefined && !apart ? { ...rest, note } : rest;
+  if (Object.keys(v).length) await call('therapist_edit_visit', { p_booking: id, p: {
+    ...v, ...(e.start ? { start: e.start.toISOString() } : {}),
     ...(tell.clientNote?.trim() ? { clientNote: tell.clientNote.trim() } : {}), ...(tell.notify === undefined ? {} : { notify: tell.notify }), ...(allowOutside ? { allowOutside: true } : {}),
   } });
   await refresh();

@@ -24,6 +24,11 @@ export async function deleteRemarks(bookingId: string) {
   await call('delete_booking_remarks', { p_booking: bookingId });
 }
 
+/** Notatka obsługi osobno, słowo w słowo. Tylko gdy ekran zna podział; wspólny tekst zapisują funkcje edycji, a uwagi klienta oddziela od niego baza. */
+export async function saveStaffNote(bookingId: string, note: string) {
+  await call('set_staff_note', { p_booking: bookingId, p_note: note });
+}
+
 /** Podział dla obsługi. Gdy się nie uda, plan dnia pokazuje jeden wspólny tekst, tak jak dotąd. */
 export async function loadSplit(bookingIds: string[]): Promise<Map<string, Split>> {
   if (getMode() === 'demo' || !bookingIds.length) return new Map();

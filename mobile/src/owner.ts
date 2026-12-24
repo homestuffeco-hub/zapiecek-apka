@@ -9,7 +9,7 @@ import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from
 import { isoDate } from './slots';
 import { shiftStore } from './store';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
-import { loadSplit, type Split } from './remarks';
+import { loadSplit, saveStaffNote, type Split } from './remarks';
 import type { Quote } from './rental'; // tylko typ: rental.ts sam importuje owner.ts
 
 export type Task = { id: string; title: string; dueDate: string | null; important: boolean; done: boolean; doneAt: string | null };
@@ -124,18 +124,21 @@ export async function deleteTask(id: string) {
 }
 
 // ---------- edycja rezerwacji przez właściciela (0041, 0042) ----------
-export type BookingEdit = { forName?: string; note?: string; start?: Date; providerId?: string | null; resourceId?: string; seats?: number; sessionId?: string };
+/** `apart`: `note` to sama notatka obsługi, bez uwag klienta (0095). */
+export type BookingEdit = { forName?: string; note?: string; apart?: boolean; start?: Date; providerId?: string | null; resourceId?: string; seats?: number; sessionId?: string };
 export async function editBooking(bookingId: string, e: BookingEdit) {
   if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić rezerwacji.');
   const p: Record<string, unknown> = {};
   if (e.forName !== undefined) p.forName = e.forName;
-  if (e.note !== undefined) p.note = e.note;
+  if (e.note !== undefined && !e.apart) p.note = e.note;
   if (e.start) p.start = e.start.toISOString();
   if (e.providerId !== undefined) p.providerId = e.providerId;
   if (e.resourceId) p.resourceId = e.resourceId;
   if (e.seats) p.seats = e.seats;
   if (e.sessionId) p.sessionId = e.sessionId;
-  await call('admin_edit_booking', { p_booking: bookingId, p });
+  // notatka pierwsza: gdy baza odrzuci nowy termin, ponowny zapis niczego nie zepsuje
+  if (e.note !== undefined && e.apart) await saveStaffNote(bookingId, e.note);
+  if (Object.keys(p).length) await call('admin_edit_booking', { p_booking: bookingId, p });
 }
 // Rodzaj, czas trwania i cena zarezerwowanego masażu (0043): bez `price` cena idzie za cennikiem (u masażysty — jego cena).
 export async function editMassage(bookingId: string, e: { serviceId?: string; variantId?: string; price?: number }) {

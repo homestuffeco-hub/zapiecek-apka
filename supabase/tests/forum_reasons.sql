@@ -12,7 +12,9 @@ create function public.t_last(p_user uuid) returns text language sql security de
   'select title || '' | '' || body || '' | '' || coalesce(route, '''') from push_messages where user_id = p_user order by id desc limit 1';
 create function public.t_count(p_user uuid) returns int language sql security definer as
   'select count(*)::int from push_messages where user_id = p_user';
-grant execute on function public.t_msgs(uuid, text), public.t_last(uuid), public.t_count(uuid) to public;
+create function public.t_why(p_topic uuid) returns text language sql security definer as
+  'select case when hidden_at is not null then hidden_reason end from forum_topics where id = p_topic';
+grant execute on function public.t_msgs(uuid, text), public.t_last(uuid), public.t_count(uuid), public.t_why(uuid) to public;
 \set OWNER '00000000-0000-0000-0000-00000000a001'
 \set A '00000000-0000-0000-0000-00000000c001'
 \set B '00000000-0000-0000-0000-00000000c002'
@@ -102,6 +104,18 @@ set test.uid = :'A';
 select t_count(:'A') as n \gset
 select forum_delete_mine('topic', :'t2') as ok \gset
 select pg_temp.check(t_count(:'A') = :n, 'własne usunięcie nie wysyła wiadomości');
+-- wpis usunięty przez autora nie wraca na forum, gdy obsługa zamyka stare zgłoszenie
+select (forum_new_topic('{"section": "luzne", "title": "Temat do usunięcia", "body": "Treść"}')::text) as t5 \gset
+set test.uid = :'B';
+select forum_report('topic', :'t5', 'Inne') as ok \gset
+set test.uid = :'A';
+select forum_delete_mine('topic', :'t5') as ok \gset
+set test.uid = :'OWNER';
+select admin_forum_moderate('topic', :'t5', 'keep') as ok \gset
+select pg_temp.check(t_why(:'t5') = 'Usunięte przez autora', '„Zostaw” nie przywraca wpisu, który autor usunął');
+select pg_temp.check(t_last(:'B') like 'Twoje zgłoszenie%Nie ma go już na forum%', 'osoba zgłaszająca dowiaduje się, że wpisu nie ma: ' || coalesce(t_last(:'B'), '—'));
+select admin_forum_moderate('topic', :'t5', 'unhide') as ok \gset
+select pg_temp.check(t_why(:'t5') = 'Usunięte przez autora' and t_count(:'A') = :n, '„Przywróć” też go nie przywraca, autor nic nie dostaje');
 reset role;
 select pg_temp.expect_error($q$select forum_tell_author()$q$, 'denied', 'funkcja wewnętrzna niedostępna');
 set role anon;

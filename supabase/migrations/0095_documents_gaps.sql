@@ -33,11 +33,15 @@ language sql immutable set search_path = public as $$
 $$;
 revoke all on function forum_excerpt(text), forum_appeal_text() from public, anon, authenticated;
 
--- the reason given in admin_forum_decide goes into hidden_reason, although admin_forum_moderate writes there its own text
+-- the reason given in admin_forum_decide goes into hidden_reason, although admin_forum_moderate writes there its own text;
+-- a post deleted by its author stays deleted, also when the staff closes an old report about it ("Zostaw") or tries to bring it back
 create or replace function forum_set_reason() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.hidden_at is not null and new.hidden_reason = 'Ukryte przez Zapiecek' then
+  if new.hidden_at is null and old.hidden_at is not null and old.hidden_reason = 'Usunięte przez autora' then
+    new.hidden_at := old.hidden_at;
+    new.hidden_reason := old.hidden_reason;
+  elsif new.hidden_at is not null and new.hidden_reason = 'Ukryte przez Zapiecek' then
     new.hidden_reason := coalesce(nullif(current_setting('zapiecek.forum_reason', true), ''), new.hidden_reason);
   end if;
   return new;
@@ -158,7 +162,8 @@ select pg_temp.patch('app_forum_topic(uuid)', $x$case when v_owner then p.hidden
 -- 2. Remarks for the visit: the client's own ones apart from the staff's notes
 -- Until now bookings.notes held both, and the label of a promotion and of a returned voucher as well. Now there are two columns, and notes stays as the
 -- joined text for everything that reads it (the day plan, the guest list, old apps). It is filled by the trigger, never by hand:
--- * who writes only notes (old functions and old apps) changes the staff's note; the client's part at the beginning is recognised and stays as it was,
+-- * who writes only notes (old functions and old apps) changes the staff's note; the client's part is recognised and taken out, wherever it stands,
+-- * the new app writes the staff's note by set_staff_note, word for word,
 -- * the client's remarks are written by set_my_booking_note and removed by delete_booking_remarks,
 -- * 30 days after the visit the nightly job removes the client's remarks; the staff's notes stay.
 -- Everything saved so far becomes the staff's note: who wrote it cannot be told, so it must not be shown to a client or erased by itself. Before sending
@@ -168,6 +173,22 @@ alter table bookings add column if not exists client_note text check (length(cli
 alter table bookings add column if not exists staff_note text;
 revoke select (client_note, staff_note), insert (client_note, staff_note), update (client_note, staff_note) on bookings from anon, authenticated;
 update bookings set staff_note = notes where notes is not null and staff_note is null and client_note is null;
+
+-- the staff's part of the joined text: without the client's remarks, whole words only, so that "Usuń uwagi" really removes them
+create or replace function booking_staff_part(p_text text, p_client text) returns text
+language plpgsql immutable set search_path = public as $$
+declare
+  v_cut text;
+begin
+  if p_client is null or p_text is null then return p_text; end if;
+  if p_text = p_client then return null; end if;
+  if starts_with(p_text, p_client || ' · ') then return nullif(btrim(substr(p_text, length(p_client) + 4)), ''); end if;
+  v_cut := regexp_replace(p_text, '(^|[^[:alnum:]])' || regexp_replace(p_client, '([^[:alnum:][:space:]])', '\\\1', 'g') || '(?![[:alnum:]])', E'\\1\x01'); -- the first one
+  if position(E'\x01' in v_cut) = 0 then return p_text; end if;
+  return nullif(concat_ws(' · ', nullif(btrim(split_part(v_cut, E'\x01', 1), E' ·\n\r\t'), ''), nullif(btrim(ltrim(split_part(v_cut, E'\x01', 2), E' ·.,;\n\r\t')), '')), '');
+end;
+$$;
+revoke all on function booking_staff_part(text, text) from public, anon, authenticated;
 
 create or replace function bookings_join_notes() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -180,9 +201,7 @@ begin
     new.client_note := null; -- the account is deleted: nothing about the person stays
     new.staff_note := null;
   elsif new.notes is distinct from old.notes and new.client_note is not distinct from old.client_note and new.staff_note is not distinct from old.staff_note then
-    new.staff_note := case when v_text = new.client_note then null
-                           when starts_with(v_text, new.client_note || ' · ') then nullif(btrim(substr(v_text, length(new.client_note) + 4)), '')
-                           else v_text end;
+    new.staff_note := booking_staff_part(v_text, new.client_note);
   end if;
   new.notes := nullif(concat_ws(' · ', new.client_note, new.staff_note), '');
   return new;
@@ -223,6 +242,19 @@ language sql stable security definer set search_path = public as $$
   where b.id in (select x::uuid from jsonb_array_elements_text(p_bookings) x) and b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id());
 $$;
 
+-- the staff's note alone (the new app); the limits are the ones of admin_edit_booking and therapist_edit_visit
+create or replace function set_staff_note(p_booking uuid, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if length(v_note) > 500 then raise exception 'Notatka: najwyżej 500 znaków.'; end if;
+  update bookings b set staff_note = v_note
+    where b.id = p_booking and b.status in ('pending', 'confirmed') and b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id());
+  if not found then raise exception 'Nie ma takiej rezerwacji albo jest już odwołana.'; end if;
+end;
+$$;
+
 -- "Usuń uwagi": the client, or the staff of this visit when the client asks for it
 create or replace function delete_booking_remarks(p_booking uuid) returns void
 language plpgsql security definer set search_path = public as $$
@@ -232,8 +264,8 @@ begin
   if not found then raise exception 'Nie ma takiej rezerwacji.'; end if;
 end;
 $$;
-revoke all on function my_booking_remarks(), booking_remarks(jsonb), delete_booking_remarks(uuid) from public, anon;
-grant execute on function my_booking_remarks(), booking_remarks(jsonb), delete_booking_remarks(uuid) to authenticated;
+revoke all on function my_booking_remarks(), booking_remarks(jsonb), set_staff_note(uuid, text), delete_booking_remarks(uuid) from public, anon;
+grant execute on function my_booking_remarks(), booking_remarks(jsonb), set_staff_note(uuid, text), delete_booking_remarks(uuid) to authenticated;
 
 create or replace function erase_old_remarks() returns void
 language sql security definer set search_path = public as $$
@@ -269,9 +301,10 @@ language sql stable security definer set search_path = public as $$
   select case when booking_kind(p_booking) = 'masaz' then 'Masaż' else booking_title(p_booking) end;
 $$;
 
+-- true for a package to be paid on site and for one paid with a voucher
 create or replace function package_part_choice() returns text
 language sql immutable set search_path = public as $$
-  select 'Możesz ją zostawić i zapłacić mniej niż za cały pakiet albo odwołać w Koncie bez kosztów, także w ostatniej chwili. Odezwiemy się w tej sprawie'::text;
+  select 'Możesz ją zostawić albo odwołać w Koncie bez kosztów, także w ostatniej chwili. Za odwołaną część nie płacisz, a opłaconą, na przykład bonem, rozliczymy. Odezwiemy się w tej sprawie'::text;
 $$;
 
 -- the sentence about the other part of a package in the message about cancelling this one
@@ -289,6 +322,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   s bookings;
   v_all numeric := booking_price(new.id);
+  v_voucher text;
 begin
   for s in select * from bookings where promotion_group = new.promotion_group and id <> new.id
              and status in ('pending', 'confirmed') and settled_at is null loop
@@ -300,10 +334,16 @@ begin
         perform package_evening_alone(s.id);
         update booking_items set unit_price = least(unit_price, trunc(v_all / seats, 2)) where booking_id = s.id and v_all is not null;
       end if;
+      -- a voucher given back a moment ago has undone_at from this transaction
+      select case when s.promotion_main then '. Opłacone bonem nr ' || v.number || coalesce(', w nim za saunę ' || replace(trim_scale(v.sauna_part)::text, '.', ',') || ' zł', '')
+                  else '. Bon nr ' || v.number || ' wrócił do klienta' end into v_voucher
+        from voucher_redemptions r join vouchers v on v.id = r.voucher_id
+        where r.booking_id in (s.id, new.id) and (r.undone_at is null or r.undone_at = now()) order by r.id desc limit 1;
       insert into tasks (location_id, title, due_date, important, booking_id)
         select s.location_id, left('Zapytaj klienta, czy zostawia drugą część pakietu, i ustal cenę: '
             || left(coalesce(nullif(btrim(s.booked_for_name), ''), nullif(btrim((select full_name from profiles where id = s.client_id)), ''), 'Gość'), 60)
-            || ', ' || coalesce(booking_short_title(s.id) || ', ', '') || to_char(booking_start(s.id) at time zone push_tz(), 'DD.MM, HH24:MI'), 200),
+            || ', ' || coalesce(booking_short_title(s.id) || ', ', '') || to_char(booking_start(s.id) at time zone push_tz(), 'DD.MM, HH24:MI'), 200 - length(coalesce(v_voucher, '')))
+            || coalesce(v_voucher, ''),
           (now() at time zone push_tz())::date, true, s.id;
       perform notify_owners('Odwołana część pakietu', 'Druga część została. Zapytaj klienta, czy ją zostawia, i ustal cenę. Kogo zapytać, mówią zadania w planie dnia.',
         '/plan', 'packleft:' || txid_current());
@@ -400,13 +440,21 @@ begin
 end;
 $$;
 
--- one no-show before the limit (or at the limit, if nobody warned the client yet); once until the counter starts again
+-- one no-show before the limit (or at the limit, if nobody warned the client yet); once until the counter starts again.
+-- A no-show marked by mistake and taken back takes back the warning sent by itself, so the next real one warns first again.
 create or replace function bookings_warn_no_show() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   v_limit int := (client_settings()->>'noShowLimit')::int;
   v_count int := client_no_show_count(new.client_id);
 begin
+  if new.status <> 'no_show' then
+    if v_count < greatest(coalesce(v_limit, 1) - 1, 1) then
+      update client_flags f set warned_at = null, client_reason = '', updated_at = now()
+        where f.client_id = new.client_id and f.warned_at is not null and not f.blocked and f.client_reason ~ '^\d+ nieobecno[^ ]+ na umówionych wizytach$';
+    end if;
+    return null;
+  end if;
   if v_limit is null or v_count < greatest(v_limit - 1, 1)
      or exists (select 1 from client_flags f where f.client_id = new.client_id and (f.blocked or f.warned_at > coalesce(f.no_show_reset_at, '-infinity')))
      or exists (select 1 from profiles p where p.id = new.client_id and p.role = 'admin')
@@ -419,7 +467,7 @@ end;
 $$;
 drop trigger if exists bookings_warn_no_show on bookings;
 create trigger bookings_warn_no_show after update of status on bookings for each row
-  when (new.status = 'no_show' and old.status is distinct from 'no_show' and new.client_id is not null) execute function bookings_warn_no_show();
+  when ((new.status = 'no_show') is distinct from (old.status = 'no_show') and new.client_id is not null) execute function bookings_warn_no_show();
 
 create or replace function client_flags_block() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -508,14 +556,21 @@ revoke all on function client_contact_text(), client_no_show_text(int), client_s
 -- 5. The name of a massage may tell something about health ("Masaż dla kobiet w ciąży"), so it stays inside the app
 -- Every personal message goes through push_personal, so the name is hidden there, once for all texts (also the ones edited by the owner, vouchers and passes).
 -- Forum messages quote a public topic and stay as they are. Mass messages (push_fanout) are written by the owner and are not about anyone's visit.
+-- What the staff writes to the client about a visit stays word for word (zapiecek.own_words, set in visit_tell).
 create or replace function massage_names_hidden(p_text text) returns text
 language plpgsql stable security definer set search_path = public as $$
-declare v_names text;
+declare
+  v_names text;
+  v_own text := nullif(current_setting('zapiecek.own_words', true), '');
+  v_at int := coalesce(position(v_own in p_text), 0);
 begin
+  if v_at > 0 then
+    return massage_names_hidden(left(p_text, v_at - 1)) || v_own || massage_names_hidden(substr(p_text, v_at + length(v_own)));
+  end if;
   -- the longest name first: one name may be the beginning of another
   select string_agg(regexp_replace(btrim(name), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|' order by length(name) desc) into v_names
     from services where category = 'masaz' and length(btrim(name)) >= 4 and lower(btrim(name)) <> 'masaż';
-  return case when v_names is null then p_text else regexp_replace(p_text, '(' || v_names || ')', 'Masaż', 'gi') end;
+  return case when v_names is null then p_text else regexp_replace(p_text, '(?<![[:alnum:]])(' || v_names || ')(?![[:alnum:]])', 'Masaż', 'gi') end;
 end;
 $$;
 revoke all on function massage_names_hidden(text) from public, anon, authenticated;
@@ -523,6 +578,9 @@ revoke all on function massage_names_hidden(text) from public, anon, authenticat
 select pg_temp.patch('push_personal(uuid, text, text, text, text, text)', $x$select p_user, p_kind, p_title, p_body, p_route, p_dedupe,$x$,
   $x$select p_user, p_kind, case when p_route ~ '^/(admin/)?lawka' then p_title else massage_names_hidden(p_title) end,
          case when p_route ~ '^/(admin/)?lawka' then p_body else massage_names_hidden(p_body) end, p_route, p_dedupe,$x$);
+select pg_temp.patch('visit_tell(uuid, text, text, text, boolean, boolean)', $x$    perform push_personal(b.client_id, 'info', m->>'title', m->>'body', '/konto', 'visit' || v_key);$x$,
+  $x$    perform set_config('zapiecek.own_words', coalesce('Wiadomość: ' || p_note, ''), true);
+    perform push_personal(b.client_id, 'info', m->>'title', m->>'body', '/konto', 'visit' || v_key);$x$);
 select pg_temp.patch('calendar_desired(text, uuid)', $x$v_title := coalesce(booking_title(p_ref), 'Masaż');$x$, $x$v_title := 'Masaż';$x$);
 -- the examples next to the texts in the Panel say the same
 select pg_temp.patch('automation_text_defaults()', $x$"masaz": {"label": "Masaż", "sample": "Masaż relaksacyjny"}$x$, $x$"masaz": {"label": "Masaż (bez nazwy zabiegu)", "sample": "Masaż"}$x$);

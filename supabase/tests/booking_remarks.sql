@@ -53,7 +53,31 @@ select pg_temp.check(t_b(:'b1')->>'client_note' = 'Uraz lewego barku' and t_b(:'
 set test.uid = :'OWNER';
 select admin_edit_booking(:'b1', '{"note": ""}');
 select pg_temp.check(t_b(:'b1')->>'client_note' = 'Uraz lewego barku' and t_b(:'b1')->>'staff_note' is null, 'wyczyszczenie notatki zostawia uwagi klienta');
-select admin_edit_booking(:'b1', '{"note": "Stała klientka"}');
+-- stara aplikacja: dopisek w nowej linii, przed uwagami albo w środku zdania też nie zostawia kopii uwag klienta w notatce
+select admin_edit_booking(:'b1', '{"note": "Uraz lewego barku\nDzwonić po 17"}');
+select pg_temp.check(t_b(:'b1')->>'staff_note' = 'Dzwonić po 17' and t_b(:'b1')->>'notes' = 'Uraz lewego barku · Dzwonić po 17', 'dopisek w nowej linii: w notatce nie ma uwag klienta');
+select admin_edit_booking(:'b1', '{"note": "Pilne · Uraz lewego barku"}');
+select pg_temp.check(t_b(:'b1')->>'staff_note' = 'Pilne', 'dopisek przed uwagami: w notatce nie ma uwag klienta');
+select admin_edit_booking(:'b1', '{"note": "Pilne: Uraz lewego barku. Dzwonić po 17"}');
+select pg_temp.check(t_b(:'b1')->>'staff_note' not like '%Uraz%' and t_b(:'b1')->>'staff_note' like 'Pilne%Dzwonić po 17', 'uwagi w środku tekstu: w notatce zostaje tylko to, co dopisała obsługa');
+select admin_edit_booking(:'b1', '{"note": "Uraz lewego barkuj"}');
+select pg_temp.check(t_b(:'b1')->>'staff_note' = 'Uraz lewego barkuj', 'kawałek innego słowa to nie uwagi klienta');
+-- nowa aplikacja zapisuje notatkę osobno, więc własnych słów obsługi nikt nie wycina
+set test.uid = :'ANIA';
+select set_staff_note(:'b1', '  Klientka pisze: Uraz lewego barku ');
+select pg_temp.check(t_b(:'b1')->>'staff_note' = 'Klientka pisze: Uraz lewego barku' and t_b(:'b1')->>'client_note' = 'Uraz lewego barku', 'notatka z nowej aplikacji zapisana słowo w słowo');
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b1', repeat('a', 501)), 'najwyżej 500 znaków', 'za długa notatka');
+select set_staff_note(:'b1', ' ');
+select pg_temp.check(t_b(:'b1')->>'staff_note' is null and t_b(:'b1')->>'notes' = 'Uraz lewego barku', 'pusta notatka znika, uwagi klienta zostają');
+set test.uid = :'DAREK';
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b1', 'x'), 'Nie ma takiej rezerwacji', 'inny masażysta nie zmieni notatki');
+set test.uid = :'ALA';
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b1', 'x'), 'Nie ma takiej rezerwacji', 'klientka nie zmieni notatki obsługi');
+reset role; set role anon;
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b1', 'x'), 'permission denied', 'niezalogowany nie zmieni notatki');
+reset role; set role authenticated;
+set test.uid = :'OWNER';
+select set_staff_note(:'b1', 'Stała klientka');
 -- notatka obsługi nie blokuje już uwag klienta
 select admin_edit_booking(:'b2', '{"note": "Nowy ręcznik"}');
 set test.uid = :'ALA';
