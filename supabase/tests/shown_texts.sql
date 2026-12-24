@@ -1,8 +1,11 @@
--- Testy migracji 0099: bez słowa „bon” i „Dukaty” w zdaniach, które zobaczy osoba z aplikacją 1.2. Bez 0099 pada każda z siedmiu sytuacji.
+-- Testy migracji 0099: zdania z bazy, które zobaczy osoba z aplikacją 1.2: bez słów „bon” i „Dukaty” i bez porad o zdrowiu. Bez 0099 pada prawie wszystko.
 \ir _helpers.sql
 -- słowo „bon” w każdej odmianie (nie „bonus”) i wszystko o programie Dukaty
 create function public.t_clean(p text) returns boolean language sql immutable as
   $$ select p !~* '\m(bon|bony|bonu|bonów|bonowi|bonom|bonem|bonie|bonach|bonami)\M|dukat|pieczątk' $$;
+-- porady, choroby i słowa jak z gabinetu lekarskiego
+create function public.t_no_health(p text) returns boolean language sql immutable as
+  $$ select p !~* 'zdrow|chor(ob|uj|y)|ciąż|lekar|leczy|leczen|terap|rehabil|diagno|pacjent|przeciwwsk|\mból|migren|bezsenn|odporn|krążen|kręgosł|regener|toksyn' $$;
 create function public.t_last(p_user uuid) returns text language sql security definer set search_path = public as
   $$ select title || ' | ' || body from push_messages where user_id = p_user order by id desc limit 1 $$;
 create function public.t_visit(p_client uuid, p_start timestamptz, p_promo boolean) returns uuid language plpgsql security definer set search_path = public as $$
@@ -62,7 +65,15 @@ select pg_temp.check(:'s' like 'To Twoje własne konto.%' and t_clean(:'s'), 're
 reset role;
 select pg_temp.check(t_part() like 'Możesz ją zostawić%Za odwołaną część nie płacisz, a opłaconą rozliczymy.%' and t_clean(t_part()), 'odwołana część pakietu: ' || t_part());
 
--- ===== 2. Strażnik: „bon” i „Dukaty” tylko w funkcjach, do których dochodzi ktoś, kto ma bon albo Dukaty (aplikacja 1.1.0) =====
+-- ===== 2. Forum, na którym właściciel niczego jeszcze nie zmienił =====
+select set_config('test.uid', :'ALA', false) as x \gset
+select app_forum() as f \gset
+select pg_temp.check(:'f'::jsonb->>'rules' like '%Nie pisz o zdrowiu, swoim ani cudzym. Po poradę idź do lekarza.%'
+  and t_no_health(replace(:'f'::jsonb->>'rules', 'Nie pisz o zdrowiu, swoim ani cudzym. Po poradę idź do lekarza.', '')), 'zasady forum: prosimy, żeby nie pisać o zdrowiu, i nic więcej o nim nie ma');
+select pg_temp.check((select x->>'name' = 'Bezpieczne saunowanie' from jsonb_array_elements(:'f'::jsonb->'sections') x where x->>'key' = 'zdrowie')
+  and (select bool_and(t_no_health(concat_ws(' ', x->>'name', x->>'description'))) from jsonb_array_elements(:'f'::jsonb->'sections') x), 'działy forum bez obietnic i chorób; klucz działu ten sam, więc stare tematy zostają na miejscu');
+
+-- ===== 3. Strażnik: „bon” i „Dukaty” tylko w funkcjach, do których dochodzi ktoś, kto ma bon albo Dukaty (aplikacja 1.1.0) =====
 -- Funkcja spoza listy z takim słowem w cudzysłowie daje FAIL. Gdy bony wrócą, dopisz ją tutaj.
 \c - postgres
 \ir _helpers.sql
@@ -77,3 +88,12 @@ select pg_temp.check(not exists (select 1 from t_words where fn <> all (string_t
   'żadna inna funkcja nie mówi o bonach ani Dukatach: ' || coalesce((select string_agg(fn, ' ' order by fn) from t_words where fn <> all (string_to_array(:'LEFT', ' '))), 'czysto'));
 select pg_temp.check(not exists (select 1 from unnest(string_to_array(:'LEFT', ' ')) x where not exists (select 1 from t_words where fn = x)),
   'lista jest aktualna: ' || coalesce((select string_agg(x, ' ') || ' już bez tych słów' from unnest(string_to_array(:'LEFT', ' ')) x where not exists (select 1 from t_words where fn = x)), (select count(*) from t_words) || ' funkcji'));
+
+-- ===== 4. Strażnik: żadne zdanie w bazie nie radzi w sprawach zdrowia =====
+create temp table t_health as
+  select distinct p.proname::text as fn, m[1] as txt
+  from pg_proc p join pg_language l on l.oid = p.prolang and l.lanname in ('sql', 'plpgsql'),
+       regexp_matches(regexp_replace(replace(p.prosrc, chr(13), ''), '--[^\n]*', '', 'g'), '''((?:[^'']|'''')*)''', 'g') m
+  where p.pronamespace = 'public'::regnamespace and p.proname !~ '^t_'
+    and not t_no_health(replace(m[1], 'Nie pisz o zdrowiu, swoim ani cudzym. Po poradę idź do lekarza.', '')) and m[1] !~ '^[a-z/][A-Za-z_:/-]*$';
+select pg_temp.check(not exists (select 1 from t_health), 'funkcje bazy bez porad zdrowotnych: ' || coalesce((select string_agg(fn || ': ' || left(btrim(txt), 90), ' · ' order by fn) from t_health), 'czysto'));

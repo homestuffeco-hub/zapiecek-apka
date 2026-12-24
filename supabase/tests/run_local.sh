@@ -375,8 +375,8 @@ out=$(psql -d zapiecek_t84 -f tests/no_health.sql 2>&1)
 echo "no_health.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t85 1
-out=$(psql -d zapiecek_t85 -f tests/no_voucher_words.sql 2>&1)
-echo "no_voucher_words.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+out=$(psql -d zapiecek_t85 -f tests/shown_texts.sql 2>&1)
+echo "shown_texts.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0
 fresh zapiecek_t20 1
