@@ -101,7 +101,7 @@ function SellPass() {
         <Card>
           <ToggleRow label="Klient już zapłacił" hint={paid ? 'Karnet od razu aktywny' : 'Karnet czeka na płatność'} value={paid} onChange={setPaid} />
           {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
-          <Field label={s.isOwner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (dla Ciebie i właściciela)'} value={note} onChangeText={setNote} max={500} />
+          <Field label={s.isOwner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>

@@ -82,7 +82,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[as.body, { fontWeight: '700' }]}>{g.name} · {osob(g.seats)}</Text>
               <Text style={as.hint}>
-                {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note,
+                {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note?.replace('tel. (telefon ukryty)', 'telefon ukryty'),
                   g.source === 'admin' ? 'dopisany przez obsługę' : 'z aplikacji'].filter(Boolean).join(' · ')}
               </Text>
               {g.settle ? (

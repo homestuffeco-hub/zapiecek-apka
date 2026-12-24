@@ -109,6 +109,9 @@ export const usePasses = () => useSyncExternalStore(subscribe, () => state, () =
 export const getPassState = () => state;
 let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje karnetów osoby, która się wylogowała
 export function clearMyPasses() { shown = ++asked; set({ mine: [], mineLoaded: false }); }
+let person = 0; // jak w vouchers.ts
+/** Listy Panelu (nazwiska, telefony) znikają przy zmianie osoby i uprawnień recepcji (session.ts). */
+export function clearAdminPasses() { person++; set({ adminOffers: [], list: [], overview: null }); }
 const isDemo = () => getMode() === 'demo';
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -222,7 +225,9 @@ const refreshOffers = () => refreshed(passAdmin.offers(), loadPassShop());
 export const passAdmin = {
   async offers() {
     if (isDemo()) { set({ adminOffers: [...demoOffers()] }); return; }
-    set({ adminOffers: ((await call<Raw[]>('admin_pass_offers')) ?? []).map(parsePassOffer) });
+    const who = person;
+    const r = await call<Raw[]>('admin_pass_offers');
+    if (who === person) set({ adminOffers: (r ?? []).map(parsePassOffer) });
   },
   async saveOffer(d: PassOfferDraft): Promise<string> {
     let id: string;
@@ -286,7 +291,9 @@ export const passAdmin = {
         && (!q || String(p.number) === q || (p.holderName ?? '').toLowerCase().includes(q) || (p.holderPhone ?? '').replace(/\D/g, '').includes(q.replace(/\D/g, '') || '#'))) });
       return;
     }
-    set({ list: ((await call<Raw[]>('admin_passes', { p_filter: filter, p_search: search.trim() || null })) ?? []).map(parsePass) });
+    const who = person;
+    const r = await call<Raw[]>('admin_passes', { p_filter: filter, p_search: search.trim() || null });
+    if (who === person) set({ list: (r ?? []).map(parsePass) });
   },
   async get(id: string): Promise<Pass> {
     if (isDemo()) { const p = demoPasses().find((x) => x.id === id); if (!p) throw new ApiError('Nie ma takiego karnetu.'); return withState(p); }
@@ -302,7 +309,9 @@ export const passAdmin = {
         usedMonth: all.flatMap((p) => p.uses).filter((u) => !u.undone && u.at.slice(0, 7) === month).reduce((s, u) => s + u.entries, 0) } });
       return;
     }
+    const who = person;
     const r = await call<Raw>('admin_pass_overview');
+    if (who !== person) return;
     set({ overview: { pending: Number(r?.pending ?? 0), active: Number(r?.active ?? 0), entriesLeft: Number(r?.entriesLeft ?? 0),
       expiringSoon: Number(r?.expiringSoon ?? 0), soldMonth: Number(r?.soldMonth ?? 0), soldMonthValue: Number(r?.soldMonthValue ?? 0), usedMonth: Number(r?.usedMonth ?? 0) } });
   },

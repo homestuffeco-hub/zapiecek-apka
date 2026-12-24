@@ -3,7 +3,7 @@
 import { ApiError, call, getMode } from './backend';
 import { METHOD_LABEL, plDate, zl, type PayMethod } from './loyalty';
 import { entriesText } from './passes';
-import { formatDateTime } from './slots';
+import { formatDateTime, formatTime } from './slots';
 
 export type HistoryKind = 'booking' | 'voucher' | 'pass' | 'rental';
 export type HistoryRole = 'owner' | 'desk' | 'therapist' | 'client' | 'system';
@@ -30,6 +30,13 @@ export const parseHistory = (raw: unknown): HistoryEntry[] => (Array.isArray(raw
 export const whoText = (e: Pick<HistoryEntry, 'who' | 'role'>): string => (e.who ? `${e.who} (${ROLE[e.role]})` : ROLE[e.role]);
 
 const when = (v: unknown) => { const d = new Date(String(v)); return Number.isNaN(+d) ? null : formatDateTime(d); };
+/** Wynajem ma też koniec (fromEnd, toEnd): inaczej dłuższy termin wyglądałby jak brak zmiany. */
+const span = (from: unknown, to: unknown) => {
+  const a = when(from), b = to ? when(to) : null;
+  if (!a || !b) return a;
+  const end = new Date(String(to));
+  return end.toDateString() === new Date(String(from)).toDateString() ? `${a}–${formatTime(end)}` : `${a} – ${b}`;
+};
 const money = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : zl(Number(v)));
 const change = (from: unknown, to: unknown) => (from && to ? `${from} → ${to}` : to ? String(to) : null);
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
@@ -42,15 +49,15 @@ export function changeText(e: Pick<HistoryEntry, 'action' | 'detail' | 'kind'>):
   const d = e.detail, item = e.kind === 'voucher' || e.kind === 'pass';
   switch (e.action) {
     case 'created':
-      return item ? withDetail(d.unpaid ? (e.kind === 'pass' ? 'Nowy karnet, do opłacenia' : 'Nowy bon, do opłacenia') : 'Sprzedaż', paid(d) || null) : e.kind === 'rental' ? 'Nowe zapytanie albo wynajem' : 'Wpisana';
+      return item ? withDetail(d.unpaid ? (e.kind === 'pass' ? 'Nowy karnet, do opłacenia' : 'Nowy bon, do opłacenia') : 'Sprzedaż', paid(d) || null) : e.kind === 'rental' ? 'Nowe zapytanie albo wynajem' : 'Nowa rezerwacja';
     case 'cancelled': return item ? 'Anulowanie' : 'Odwołanie';
     case 'no_show': return 'Zaznaczona nieobecność';
-    case 'restored': return 'Przywrócona';
+    case 'restored': return 'Przywrócona rezerwacja';
     case 'settled': return withDetail('Rozliczenie', paid(d) || null);
     case 'unsettled': return withDetail('Cofnięte rozliczenie', paid(d) || null);
     case 'paid': return withDetail('Opłacenie', paid(d) || null);
     case 'edited': return withDetail('Poprawka', (Array.isArray(d.fields) ? d.fields : []).map((f) => FIELD[String(f)] ?? String(f)).join(', ') || null);
-    case 'moved': return withDetail('Zmiana', join(change(when(d.from), when(d.to)), change(d.therapistFrom, d.therapistTo), change(d.roomFrom, d.roomTo), priceChange(d)) || null);
+    case 'moved': return withDetail('Zmiana', join(change(span(d.from, d.fromEnd), span(d.to, d.toEnd)), change(d.therapistFrom, d.therapistTo), change(d.roomFrom, d.roomTo), priceChange(d)) || null);
     case 'service': return withDetail('Inny masaż', join(change(d.serviceFrom, d.serviceTo), priceChange(d)) || null);
     case 'price': return withDetail('Zmiana', priceChange(d));
     case 'seats': return withDetail('Liczba osób', `${d.seatsFrom ?? '?'} → ${d.seatsTo ?? '?'}`);

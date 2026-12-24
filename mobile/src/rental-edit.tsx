@@ -59,10 +59,11 @@ export function TermPicker({ value, onChange }: { value: Term; onChange: (t: Ter
 
 const sameKeys = (a: string[], b: string[]) => a.length === b.length && a.every((k) => b.includes(k));
 
-/** owner = false: recepcja (0094). Cena zostaje jak była (zmienia ją właściciel), a ukrytego telefonu nie da się wymazać. */
+/** owner = false: recepcja (0094). Cena idzie za cennikiem; gdy ustalił ją właściciel, on też zmienia, za co jest. Ukrytego telefonu nie da się wymazać. */
 export function RentalEditForm({ q, owner, busy, onSave, onClose }: { q: Inquiry; owner: boolean; busy: boolean; onSave: (patch: RentalEdit) => void; onClose: () => void }) {
   const phones = deskMay(useSession(), 'phones');
   const sauna = q.kind === 'sauna';
+  const locked = !owner && (!sauna || q.price !== q.quote); // cena nie z cennika: baza odmówi zmiany liczby osób i pozycji
   const oldKeys = q.packages.map((p) => p.key).filter(Boolean);
   const [term, setTerm] = useState<Term>(() => termOf(q.start!, q.end!));
   const [keys, setKeys] = useState(oldKeys);
@@ -102,7 +103,7 @@ export function RentalEditForm({ q, owner, busy, onSave, onClose }: { q: Inquiry
   return (
     <View style={{ gap: 12 }}>
       <TermPicker value={term} onChange={setTerm} />
-      {sauna ? (
+      {sauna && !locked ? (
         <>
           <Label>Co jest wynajęte</Label>
           <View style={as.wrap}>
@@ -110,12 +111,13 @@ export function RentalEditForm({ q, owner, busy, onSave, onClose }: { q: Inquiry
           </View>
         </>
       ) : null}
-      <Field label="Liczba osób" value={people} onChangeText={(t) => setPeople(t.replace(/\D/g, ''))} keyboardType="number-pad" />
-      {sauna ? <Field label="Witki (szt.)" value={whisks} onChangeText={(t) => setWhisks(t.replace(/\D/g, ''))} keyboardType="number-pad" /> : null}
+      {locked ? null : <Field label="Liczba osób" value={people} onChangeText={(t) => setPeople(t.replace(/\D/g, ''))} keyboardType="number-pad" />}
+      {sauna && !locked ? <Field label="Witki (szt.)" value={whisks} onChangeText={(t) => setWhisks(t.replace(/\D/g, ''))} keyboardType="number-pad" /> : null}
       {owner ? <Field label="Cena za wynajem (zł)" value={price} onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" />
-        : <Text style={as.hint}>{q.price != null ? `Cena zostaje: ${formatPrice(q.price)}. ` : ''}{calc && calc.total !== q.price ? `Według cennika byłoby ${formatPrice(calc.total)}. ` : ''}Cenę zmienia właściciel.</Text>}
+        : <Text style={as.hint}>{locked ? `${q.price != null ? `Cena: ${formatPrice(q.price)}. ` : ''}Ustalił ją właściciel, więc on zmienia też liczbę osób i to, co jest wynajęte.`
+          : `${calc && calc.total !== q.price ? `Nowa cena z cennika: ${formatPrice(calc.total)}${q.price != null ? ` (teraz ${formatPrice(q.price)})` : ''}. ` : q.price != null ? `Cena: ${formatPrice(q.price)}. ` : ''}Inną cenę ustala właściciel.`}</Text>}
       {owner && calc && calc.total !== nPrice ? <Btn kind="link" label={`Wg cennika: ${formatPrice(calc.total)}. Wpisz tę cenę`} style={{ alignSelf: 'flex-start' }} onPress={() => setPrice(String(calc!.total))} /> : null}
-      {calcError ? <Text style={as.hint}>Cennik: {calcError}{owner ? ' Cenę możesz wpisać dowolną.' : ''}</Text> : null}
+      {calcError && !locked ? <Text style={as.hint}>Cennik: {calcError}{owner ? ' Cenę możesz wpisać dowolną.' : ''}</Text> : null}
       <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} />
       {phones ? <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>

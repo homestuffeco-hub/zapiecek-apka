@@ -61,7 +61,9 @@ const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listene
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useOwner = () => useSyncExternalStore(subscribe, () => state, () => state);
 export const getOwnerState = () => state;
-export function clearOwner() { set({ tasks: [], inquiries: [], tasksLoaded: false, inquiriesLoaded: false }); }
+let person = 0; // spóźniona odpowiedź poprzedniej osoby nie wraca na listy
+/** Inna osoba na tym telefonie albo inne uprawnienia recepcji (session.ts): zadania i zapytania z telefonami klientów znikają. */
+export function clearOwner() { person++; set({ tasks: [], inquiries: [], tasksLoaded: false, inquiriesLoaded: false }); }
 
 const demo = getMode;
 const isDemo = () => demo() === 'demo';
@@ -77,7 +79,9 @@ const sortTasks = (list: Task[]) => [...list].sort((a, b) =>
 
 export async function reloadTasks() {
   if (isDemo()) { set({ tasks: sortTasks(demoTasks()), tasksLoaded: true }); return; }
+  const who = person;
   const r = await call<Raw[]>('admin_tasks', { p_include_done: true });
+  if (who !== person) return;
   set({ tasks: (r ?? []).map(parseTask), tasksLoaded: true });
 }
 
@@ -213,7 +217,9 @@ export async function submitInquiry(f: InquiryForm) {
 
 export async function reloadInquiries() {
   if (isDemo()) { set({ inquiries: [...demoInquiries()], inquiriesLoaded: true }); return; }
+  const who = person;
   const r = await call<Raw[]>('admin_inquiries');
+  if (who !== person) return;
   set({ inquiries: (r ?? []).map(parseInquiry), inquiriesLoaded: true });
 }
 

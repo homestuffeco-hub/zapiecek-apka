@@ -111,9 +111,57 @@ await check('wynajem: recepcja nie widzi pól ceny i notatki, a zmiana nie wysy�
   await press(view, 'Zmień wynajem');
   assert.ok(!all(view(), 'TextInput').some((x) => /Cena|Telefon/.test(x.props.accessibilityLabel ?? '')));
   type(view, 'Liczba osób', '6');
+  assert.ok(words(view).includes('Inną cenę ustala właściciel') && !words(view).includes('Cena zostaje'), words(view));
   await press(view, 'Zapisz zmiany'); await yes(view);
   assert.deepEqual(Object.keys(sent('admin_edit_rental').p).filter((k) => ['price', 'phone'].includes(k)), []);
   assert.equal(sent('admin_edit_rental').p.people, 6);
+});
+await check('wynajem z ceną właściciela: recepcja zmieni termin, ale nie liczbę osób', async () => {
+  const { reloadInquiries } = await import('../src/owner.ts');
+  db.answers.admin_inquiries = [{ ...inquiry, price: 700 }]; await reloadInquiries();
+  const view = await open('admin/zapytanie', { id: 'q1' });
+  await press(view, 'Zmień wynajem');
+  assert.ok(!all(view(), 'TextInput').some((x) => /Liczba osób|Witki/.test(x.props.accessibilityLabel ?? '')) && words(view).includes('Ustalił ją właściciel'), words(view));
+  assert.ok(words(view).includes('Jak długo'));
+});
+await check('cały obiekt bez ceny: recepcja nie zablokuje terminu, dopóki właściciel nie wpisze ceny', async () => {
+  const { reloadInquiries } = await import('../src/owner.ts');
+  const blocks = async (price) => {
+    db.answers.admin_inquiries = [{ ...inquiry, status: 'new', kind: 'venue', price, quote: null }]; await reloadInquiries();
+    const view = await open('admin/zapytanie', { id: 'q1' });
+    return all(view(), 'Pressable').some((x) => /^Zablokuj: /.test(text(x)));
+  };
+  assert.deepEqual([await blocks(null), await blocks(2500)], [false, true]);
+});
+await check('rozliczenie: recepcja nie wpisuje kwoty, wysyła dokładnie to, co jest do zapłaty', async () => {
+  db.answers.admin_settle_booking = { points: 17, multiplier: 1, stamp: false, rewards: 0, card: null, balance: 17, wallet: null, client: true };
+  const field = (view) => all(view(), 'TextInput').some((x) => /zapłacił na miejscu/.test(x.props.accessibilityLabel ?? ''));
+  const view = await open('admin/rozlicz', { b: 'b1', name: 'Ola', due: '169.5', price: '169.5', client: '1' });
+  assert.ok(!field(view) && words(view).includes('Taką wizytę rozlicza właściciel'), words(view));
+  await press(view, 'Gotówka');
+  const b = all(view(), 'Pressable').find((x) => /^Rozlicz /.test(text(x)));
+  b.props.onPress(); await idle();
+  assert.deepEqual([sent('admin_settle_booking').p_amount, sent('admin_settle_booking').p_method], [169.5, 'cash']);
+  const none = await open('admin/rozlicz', { b: 'b1', name: 'Ola' });
+  assert.ok(words(none).includes('rozliczy właściciel') && !all(none(), 'Pressable').some((x) => /^Rozlicz/.test(text(x))), words(none));
+  await asRole(person(NONE, { therapistId: 'ania' }));
+  const therapist = await open('admin/rozlicz', { b: 'b1', name: 'Ola', due: '170' });
+  const own = field(therapist);
+  await asRole(person(NONE));
+  assert.ok(own, 'masażysta przy swoich wizytach wpisuje kwotę jak dotąd');
+});
+await check('dane klientów znikają z pamięci: inna osoba na telefonie i wyłączony przełącznik', async () => {
+  const ow = await import('../src/owner.ts'), vo = await import('../src/vouchers.ts'), pa = await import('../src/passes.ts');
+  const fill = async () => { db.answers.admin_inquiries = [inquiry]; await ow.reloadInquiries(); await vo.voucherAdmin.list('all', ''); await vo.voucherAdmin.overview(); await pa.passAdmin.list('all', ''); };
+  const kept = () => [ow.getOwnerState().inquiries.length, vo.getVoucherState().list.length, vo.getVoucherState().overview ? 1 : 0, pa.getPassState().list.length];
+  await asRole(person({ ...NONE, phones: true })); await fill();
+  assert.deepEqual(kept(), [1, 1, 1, 1]);
+  db.answers.app_me = person(NONE); await ses.refreshRole();
+  assert.deepEqual(kept(), [0, 0, 0, 0], 'po wyłączeniu telefonów');
+  await fill(); await ses.refreshRole();
+  assert.deepEqual(kept(), [1, 1, 1, 1], 'bez zmiany uprawnień listy zostają');
+  const late = ow.reloadInquiries(); ow.clearOwner(); await late;
+  assert.equal(ow.getOwnerState().inquiries.length, 0, 'spóźniona odpowiedź nie wraca na listę');
 });
 await check('przyjęcie prośby: bez ceny od recepcji', async () => {
   db.answers.admin_inquiries = [{ ...inquiry, status: 'new' }];
@@ -123,6 +171,11 @@ await check('przyjęcie prośby: bez ceny od recepcji', async () => {
   b.props.onPress(); await yes(view);
   const args = sent('admin_accept_inquiry');
   assert.ok(args && (args.p_price ?? null) === null, JSON.stringify(args));
+});
+await check('wpisanie wizyty: recepcja nie ma pola ceny, także zanim wybierze masażystę', async () => {
+  const view = await open('wizyta', { walkIn: '1' });
+  assert.ok(words(view).includes('U kogo'), words(view).slice(0, 200));
+  assert.ok(!all(view(), 'TextInput').some((x) => /Cena/.test(x.props.accessibilityLabel ?? '')) && !words(view).includes('Cena tej wizyty'));
 });
 await check('odwołanie masażu przez recepcję idzie zwykłym odwołaniem, nie funkcją masażysty', async () => {
   const view = await open('admin/rezerwacja', { bookingId: 'b1', kind: 'massage', start: new Date(Date.now() + 172_800_000).toISOString(), therapistId: 'ania', name: 'Ola', service: 'Masaż', price: '170' });

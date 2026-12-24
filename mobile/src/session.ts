@@ -16,8 +16,9 @@ import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 import { dropStalePush, registerForPush } from './notifications';
 import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
-import { clearMyVouchers, loadMyVouchers, loadShop } from './vouchers';
-import { clearMyPasses, loadMyPasses, loadPassShop } from './passes';
+import { clearAdminVouchers, clearMyVouchers, loadMyVouchers, loadShop } from './vouchers';
+import { clearAdminPasses, clearMyPasses, loadMyPasses, loadPassShop } from './passes';
+import { clearOwner } from './owner';
 import { clearWallet, loadWallet } from './loyalty';
 import { clearForum } from './forum';
 import { hideReviewed } from './reviews';
@@ -88,6 +89,8 @@ const loadMine = (mine: boolean) => Promise.all([
   loadMyPasses(mine).catch(() => {}),
   loadWallet(mine).catch(() => {}),
 ]);
+// Listy Panelu z danymi klientów: przy zmianie konta i po zmianie uprawnień recepcji (0094).
+function clearPanel() { clearOwner(); clearAdminVouchers(); clearAdminPasses(); }
 // Dane jednej osoby znikają od razu: po wylogowaniu i przy zmianie konta, zanim baza cokolwiek odpowie.
 function clearPerson() {
   loadMySettings(false).catch(() => {}); reloadInbox(false).catch(() => {});
@@ -128,7 +131,7 @@ async function loadAll(n: number) {
     if (seen !== userId) {
       const left = seen !== null;
       seen = userId;
-      clearForum(); clearMyVouchers(); clearMyPasses(); clearWallet(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
+      clearForum(); clearMyVouchers(); clearMyPasses(); clearWallet(); clearPanel(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
       if (left) {
         clearPerson();
         set({ me: null, isOwner: ownerFor(mode, null), desk: null, bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });
@@ -184,7 +187,10 @@ export async function refreshRole() {
   try { me = await fetchMe(); } catch { return; }
   if (!me || n !== attempt || state.me?.id !== id) return;
   if (ownerFor('live', me)) return load(); // został właścicielem: inny katalog i inne ekrany
-  if (JSON.stringify([me.desk ?? null, me.therapistId]) !== JSON.stringify([state.me.desk ?? null, state.me.therapistId])) set({ me, desk: deskFor('live', me) });
+  if (JSON.stringify([me.desk ?? null, me.therapistId]) !== JSON.stringify([state.me.desk ?? null, state.me.therapistId])) {
+    clearPanel(); // np. wyłączone telefony: wczytane wcześniej listy je jeszcze mają. Otwarty ekran wczytuje się od nowa (DeskGate)
+    set({ me, desk: deskFor('live', me) });
+  }
 }
 
 let started = false;

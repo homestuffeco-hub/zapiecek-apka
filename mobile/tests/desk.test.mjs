@@ -107,7 +107,7 @@ await t('kafelek właściciela prowadzi do ekranu roli', () => {
 
 const say = (action, detail = {}, kind = 'booking') => H.changeText({ action, detail, kind });
 await t('historia: każda czynność po polsku', () => {
-  assert.equal(say('created'), 'Wpisana');
+  assert.equal(say('created'), 'Nowa rezerwacja');
   assert.equal(say('created', { amount: 250, with: 'cash' }, 'voucher'), 'Sprzedaż: 250 zł · gotówka');
   assert.equal(say('created', { amount: 600, unpaid: true }, 'pass'), 'Nowy karnet, do opłacenia: 600 zł');
   assert.equal(say('created', {}, 'rental'), 'Nowe zapytanie albo wynajem');
@@ -126,6 +126,10 @@ await t('historia: każda czynność po polsku', () => {
   assert.equal(say('czegos_takiego_nie_znam'), 'Zmiana stanu');
   assert.match(say('moved', { from: '2027-01-10T14:00:00Z', to: '2027-01-11T15:00:00Z', therapistFrom: 'Ania', therapistTo: 'Darek' }), /^Zmiana: .+ → .+ · Ania → Darek$/);
   assert.equal(say('moved', { from: 'śmieci', to: null }), 'Zmiana');
+  // wynajem: ten sam początek, dłużej do końca dnia
+  const rent = (h) => new Date(2027, 0, 10, h).toISOString();
+  assert.match(say('moved', { from: rent(16), fromEnd: rent(19), to: rent(16), toEnd: rent(22) }), /^Zmiana: .+16:00–19:00 → .+16:00–22:00$/);
+  assert.match(say('moved', { from: rent(16), fromEnd: rent(19), to: rent(20), toEnd: rent(26) }), /→ .+20:00 – .+02:00$/);
 });
 await t('historia: kto, co i strony', async () => {
   assert.equal(H.whoText({ who: 'Kasia Lis', role: 'desk' }), 'Kasia Lis (recepcja)');

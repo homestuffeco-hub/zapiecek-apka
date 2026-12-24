@@ -180,7 +180,12 @@ function AdminInquiry() {
           </Card>
         ) : null}
 
-        {!accepted && q.status !== 'rejected' ? (
+        {!accepted && q.status !== 'rejected' && !owner && basePrice == null ? (
+          <Card>
+            <Label>Przyjmij i zablokuj termin</Label>
+            <Text style={as.body}>Najpierw cena: wpisuje ją właściciel. Potem zablokujesz tu termin.</Text>
+          </Card>
+        ) : !accepted && q.status !== 'rejected' ? (
           <Card>
             <Label hint={sauna ? 'Termin z prośby klienta — zmień, jeśli umówiliście inny' : 'Gdy klient potwierdzi — zablokuj cały obiekt na ten czas'}>Przyjmij i zablokuj termin</Label>
             <TermPicker value={term} onChange={setTerm} />

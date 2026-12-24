@@ -165,6 +165,9 @@ export const useVouchers = () => useSyncExternalStore(subscribe, () => state, ()
 export const getVoucherState = () => state;
 let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje bonów osoby, która się wylogowała
 export function clearMyVouchers() { shown = ++asked; set({ mine: [], mineLoaded: false }); }
+let person = 0; // spóźniona odpowiedź poprzedniej osoby nie wraca na listy Panelu
+/** Listy Panelu (nazwiska, telefony, kody) znikają przy zmianie osoby i uprawnień recepcji (session.ts). */
+export function clearAdminVouchers() { person++; set({ adminOffers: [], settings: null, list: [], overview: null }); }
 const isDemo = () => getMode() === 'demo';
 
 // ---------- odczyt z bazy ----------
@@ -312,7 +315,9 @@ const refreshOffers = () => refreshed(voucherAdmin.offers(), loadShop());
 export const voucherAdmin = {
   async offers() {
     if (isDemo()) { set({ adminOffers: [...demoOffers()], settings: demoSettings() }); return; }
+    const who = person;
     const r = await call<Raw>('admin_voucher_offers');
+    if (who !== person) return;
     set({ adminOffers: ((r?.offers as Raw[]) ?? []).map(parseOffer), settings: parseSettings((r?.settings as Raw) ?? {}) });
   },
   async saveOffer(d: OfferDraft): Promise<string> {
@@ -381,7 +386,9 @@ export const voucherAdmin = {
       set({ list: list.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       return;
     }
+    const who = person;
     const r = await call<Raw[]>('admin_vouchers', { p_filter: filter, p_search: search.trim() || null });
+    if (who !== person) return;
     set({ list: (r ?? []).map(parseVoucher) });
   },
   async get(id: string): Promise<Voucher> {
@@ -395,7 +402,9 @@ export const voucherAdmin = {
   },
   async overview() {
     if (isDemo()) { set({ overview: demoOverview() }); return; }
+    const who = person;
     const r = await call<Raw>('admin_voucher_overview');
+    if (who !== person) return;
     set({ overview: {
       pending: Number(r?.pending ?? 0), active: Number(r?.active ?? 0), activeValue: Number(r?.activeValue ?? 0), expiringSoon: Number(r?.expiringSoon ?? 0),
       soldMonth: Number(r?.soldMonth ?? 0), soldMonthValue: Number(r?.soldMonthValue ?? 0), redeemedMonthValue: Number(r?.redeemedMonthValue ?? 0),

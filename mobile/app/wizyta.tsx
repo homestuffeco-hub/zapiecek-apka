@@ -43,7 +43,7 @@ function VisitForm({ p, owner, desk, myId }: { p: P; owner: boolean; desk: boole
   const staff = cat.therapists.filter((t) => t.active);
   const [therapistId, setTherapistId] = useState<string | null>(p.therapistId ?? myId ?? null);
   const t = staff.find((x) => x.id === therapistId) ?? null;
-  const listOnly = desk && therapistId !== myId; // cudza wizyta wpisywana przez recepcję: cena z cennika i godzina z grafiku
+  const listOnly = desk && (!myId || therapistId !== myId); // cudza wizyta wpisywana przez recepcję: cena z cennika i godzina z grafiku
   const [name, setName] = useState(p.name ?? '');
   const [phone, setPhone] = useState(p.phone ?? '');
   const [note, setNote] = useState(p.note ?? '');

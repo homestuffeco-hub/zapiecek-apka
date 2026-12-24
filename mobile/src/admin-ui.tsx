@@ -245,7 +245,8 @@ export function OwnerGate({ children, title }: { children: React.ReactNode; titl
 // Lista tych ekranów jest zamknięta: tests/desk.test.mjs pilnuje, żeby każdy inny ekran Panelu miał OwnerGate.
 export function DeskGate({ children, title, need }: { children: React.ReactNode; title: string; need?: DeskRight }) {
   useEffect(() => { refreshRole(); }, []); // odebrana rola albo wyłączony przełącznik zamyka też już otwartą aplikację
-  return <Gate title={title} allowed={(s) => (need ? deskMay(s, need) : s.isOwner || !!s.desk)}>{children}</Gate>;
+  // klucz: po zmianie przełącznika ekran wczytuje dane od nowa, już według nowych uprawnień
+  return <Gate key={JSON.stringify(useSession().desk)} title={title} allowed={(s) => (need ? deskMay(s, need) : s.isOwner || !!s.desk)}>{children}</Gate>;
 }
 
 function Gate({ children, title, allowed }: { children: React.ReactNode; title: string; allowed: (s: ReturnType<typeof useSession>) => boolean }) {

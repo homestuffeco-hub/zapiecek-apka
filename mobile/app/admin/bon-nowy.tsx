@@ -110,7 +110,7 @@ function SellVoucher() {
           <Label hint="Gdyby bon zginął — znajdziesz go po imieniu albo telefonie.">Kupujący (opcjonalnie)</Label>
           <Field label="Imię i nazwisko" value={buyerName} onChangeText={setBuyer} max={80} />
           <Field label="Telefon" value={buyerPhone} onChangeText={setPhone} max={30} keyboardType="phone-pad" />
-          <Field label={owner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (dla Ciebie i właściciela)'} value={note} onChangeText={setNote} max={500} />
+          <Field label={owner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>
