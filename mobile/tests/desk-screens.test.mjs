@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { all, button, check, close, db, done, idle, open, press, sent, show, signInOwner, text, type, yes } from './panel.mjs';
+import { all, asked, button, check, close, db, done, idle, open, press, sent, show, signInOwner, text, type, yes } from './panel.mjs';
 
 // kilka ekranów bierze z telefonu i z src/ rzeczy, których wspólne atrapy nie mają
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(name, context, next) {
@@ -184,6 +184,51 @@ await check('odwołanie masażu przez recepcję idzie zwykłym odwołaniem, nie 
   await press(view, 'Odwołaj tę wizytę'); await yes(view);
   assert.ok(sent('cancel_booking'));
   assert.equal(sent('therapist_cancel_visit'), undefined);
+});
+const visit = (more = {}) => ({ bookingId: 'b1', kind: 'massage', start: new Date(Date.now() + 172_800_000).toISOString(), therapistId: 'ania', name: 'Ola', service: 'Masaż', price: '170', apart: '1', ...more });
+await check('uwagi klienta: recepcja czyta, usuwa tylko właściciel i masażysta przy swojej wizycie (0096)', async () => {
+  const see = async (name, more) => { const v = await open(name, visit({ clientRemarks: 'Uraz barku', note: 'Woli ciszę', ...more })); return [words(v).includes('Uraz barku'), !!button(v(), 'Usuń uwagi klienta')]; };
+  const desk = await see('admin/rezerwacja');
+  db.answers.app_catalog = { categories: [], services: [], therapists: [{ id: 'ania', name: 'Ania', active: true, allServices: true, serviceIds: [] }], rooms: [] };
+  await asRole(person(NONE, { therapistId: 'ania' }));
+  const therapist = await see('wizyta');
+  await asRole(person(undefined, { role: 'admin' }));
+  const owner = await see('admin/rezerwacja');
+  await asRole(person(NONE));
+  assert.deepEqual([desk, therapist, owner], [[true, false], [true, true], [true, true]]);
+});
+await check('notatka: recepcja ją zapisze, a tej z ukrytym telefonem nie dostaje do poprawiania', async () => {
+  db.answers.set_staff_note = null;
+  let view = await open('admin/rezerwacja', visit({ note: 'Woli ciszę' }));
+  type(view, 'Notatka (np. telefon)', 'Woli ciszę i ciepło');
+  await press(view, 'Zapisz zmiany'); await yes(view);
+  assert.deepEqual(sent('set_staff_note'), { p_booking: 'b1', p_note: 'Woli ciszę i ciepło' });
+  view = await open('admin/rezerwacja', visit({ note: 'mąż: (telefon ukryty)' }));
+  assert.ok(!all(view(), 'TextInput').some((x) => /Notatka/.test(x.props.accessibilityLabel ?? '')) && words(view).includes('mąż: (telefon ukryty)') && words(view).includes('poprawia ją właściciel'), words(view));
+});
+await check('część pakietu: recepcja odwołuje ją bez dopisku, a zadanie i cena są u właściciela', async () => {
+  db.answers.booking_package_info = { promotion: null, other: 'Wieczór w saunie', start: new Date(Date.now() + 180_000_000).toISOString() };
+  db.answers.admin_cancel_package_part = null;
+  const view = await open('admin/rezerwacja', visit());
+  await press(view, 'Odwołaj tę wizytę');
+  assert.equal(asked().title, 'Kto odwołuje?');
+  assert.ok(asked().message.includes('Właściciel dostanie zadanie') && !/ustal cenę|w planie dnia/.test(asked().message), asked().message);
+  asked().buttons.find((b) => b.text === 'My odwołujemy').onPress(); await idle();
+  assert.deepEqual(sent('admin_cancel_package_part'), { p_booking: 'b1' });
+  assert.match(asked().message, /Właściciel dostał zadanie/);
+  db.answers.booking_package_info = null;
+});
+await check('po wizycie recepcja może ją rozliczyć, ale nie dostaje przycisków zmiany, które i tak odmówią (0096)', async () => {
+  const row = (id, h) => ({ bookingId: id, start: new Date(Date.now() + (h - 1) * 3_600_000).toISOString(), end: new Date(Date.now() + h * 3_600_000).toISOString(), client: 'Ola ' + id, service: 'Masaż', minutes: 60, therapistId: 'darek',
+    therapist: 'Darek', room: 'Gabinet 1', color: '#888', status: 'confirmed', walkIn: false, due: 170, price: 170 });
+  db.answers.app_day_agenda = { owner: true, massages: [row('przed', 3), row('po', -1)], shifts: [], events: [], rentals: [], tasks: [] };
+  db.answers.booking_remarks = [];
+  const count = async (label) => { const v = await open('plan'); return all(v(), 'Pressable').filter((x) => text(x) === label).length; };
+  const desk = [await count('Zmień termin / dane'), await count('Rozlicz')];
+  await asRole(person(undefined, { role: 'admin' }));
+  const owner = await count('Zmień termin / dane');
+  await asRole(person(NONE));
+  assert.deepEqual([desk, owner], [[1, 2], 2]);
 });
 await check('Panel: kafelki roli; po odebraniu roli znikają od razu przy wejściu', async () => {
   const Panel = async () => words(await open('(tabs)/panel'));

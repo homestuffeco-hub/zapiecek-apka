@@ -8,6 +8,8 @@ export const HEALTH_HINT = 'Nie wpisuj informacji o zdrowiu bez zgody klienta.';
 
 export type MyRemark = { bookingId: string; start: Date | null; note: string };
 export type Split = { clientNote: string | null; staffNote: string | null };
+/** Tekst, w którym baza zakryła recepcji telefon albo e-mail (0094): takiego nie nadpisze, więc ekran nie daje jej pola. */
+export const hasHidden = (text: string | null | undefined): boolean => /\((telefon|e-mail) ukryty\)/.test(text ?? '');
 
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
 

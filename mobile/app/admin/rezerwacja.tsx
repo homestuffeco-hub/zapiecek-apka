@@ -16,7 +16,7 @@ import { HistoryLink } from '@/src/history-ui';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { moneyFromText } from '@/src/number-text';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
-import { HEALTH_HINT } from '@/src/remarks';
+import { hasHidden, HEALTH_HINT } from '@/src/remarks';
 import { ClientRemarks } from '@/src/remarks-ui';
 import { saunaAdmin } from '@/src/sauna';
 import { useSession } from '@/src/session';
@@ -142,13 +142,13 @@ function EditBooking() {
     try { pack = await saunaAdmin.packageInfo(p.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell || !owner ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
     askCancel({ bookingId: p.bookingId, title: 'Odwołać wizytę?', message: `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}`, yes: 'Odwołaj wizytę',
-      rules, hasAccount, pack }, async (byClient) => {
+      rules, hasAccount, pack, owner }, async (byClient) => {
       setBusy(true); setCancelling(true);
       try {
         const keepOther = !!pack && !byClient; // recepcja odwołuje bez dopisku, klient zawsze dostaje wiadomość (0094, 0096)
         if (owner) await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }, byClient, keepOther);
         else await saunaAdmin.cancelGuest(p.bookingId!, byClient, keepOther);
-        notify('Wizyta odwołana', pack ? packageDone(byClient) : undefined); router.back();
+        notify('Wizyta odwołana', pack ? packageDone(byClient, owner) : undefined); router.back();
       }
       catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
       finally { setBusy(false); setCancelling(false); }
@@ -202,8 +202,13 @@ function EditBooking() {
 
         <Card>
           <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
-          {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} /> : null}
-          <Field label="Notatka (np. telefon)" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} multiline />
+          {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} canDelete={owner} /> : null}
+          {!owner && hasHidden(p.note) ? (
+            <>
+              <Label hint="Jest w niej ukryty telefon albo e-mail, więc poprawia ją właściciel.">Notatka</Label>
+              <Text style={as.body}>{p.note}</Text>
+            </>
+          ) : <Field label="Notatka (np. telefon)" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} multiline />}
         </Card>
         <Btn label={busy ? 'Zapisuję…' : 'Zapisz zmiany'} onPress={busy ? undefined : save} disabled={busy} />
 

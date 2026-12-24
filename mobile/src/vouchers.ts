@@ -101,14 +101,17 @@ export const deskEveningHint = (v: { evening: boolean }, owner: boolean) =>
   (v.evening ? `Ten bon obejmuje też wejście na saunę tego samego dnia. Tutaj wieczór nie zapisze się sam: ${owner ? 'dopisz klienta do listy gości' : 'poproś właściciela, żeby dopisał klienta do listy gości'}.` : null);
 
 /** Po odwołaniu części pakietu: co z drugą. */
-export const packageDone = (byClient: boolean) => (byClient ? 'Odwołane są obie części pakietu.' : 'Druga część pakietu została. W planie dnia jest zadanie, żeby zapytać o nią klienta.');
+export const packageDone = (byClient: boolean, owner: boolean) => (byClient ? 'Odwołane są obie części pakietu.'
+  : `Druga część pakietu została. ${owner ? 'W planie dnia jest' : 'Właściciel dostał'} zadanie, żeby zapytać o nią klienta.`);
 // Two bookings made from one voucher: a package without a promotion.
 export const VOUCHER_PACKAGE = 'To pakiet z bonu: masaż + wejście na saunę';
-// The owner cancels one half of a package: what happens to the other half (0095). promotion is null for a voucher package (booking_package_info).
+// We cancel one half of a package: what happens to the other half (0095). promotion is null for a voucher package (booking_package_info).
+// The reception (0096) neither sets prices nor sees tasks, so the rest goes to the owner.
 export type PackageOther = { promotion: string | null; other: string; start: string };
-export const packageCancelText = (p: PackageOther) =>
+export const packageCancelText = (p: PackageOther, owner: boolean) =>
   `${p.promotion ? `To część promocji „${p.promotion}”` : VOUCHER_PACKAGE}. Druga część: ${p.other}, ${formatDateTime(new Date(p.start))}.\n\n`
-  + 'My odwołujemy: druga część zostaje. Zapytaj klienta, czy ją zostawia, i ustal cenę. Zadanie o tym będzie w planie dnia.\n\nKlient zrezygnował: odwołają się obie części.';
+  + `My odwołujemy: druga część zostaje. ${owner ? 'Zapytaj klienta, czy ją zostawia, i ustal cenę. Zadanie o tym będzie w planie dnia.'
+    : 'Właściciel dostanie zadanie, żeby zapytać o nią klienta i ustalić cenę.'}\n\nKlient zrezygnował: odwołają się obie części.`;
 
 // „Wykorzystaj” on a therapist's voucher → parameters of /masaz: the person and the massage from the voucher
 // (an amount voucher: the first massage this person does, so that the screen does not open on somebody else's).

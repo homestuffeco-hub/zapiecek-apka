@@ -116,6 +116,7 @@ await t('historia: każda czynność po polsku', () => {
   assert.equal(say('settled', { amount: 170.5, with: 'card' }), 'Rozliczenie: 170,50 zł · karta');
   assert.equal(say('unsettled', { amount: 170 }), 'Cofnięte rozliczenie: 170 zł');
   assert.equal(say('edited', { fields: ['name', 'phone', 'nowe'] }), 'Poprawka: imię, telefon, nowe');
+  assert.equal(say('edited', { fields: ['note', 'clientNote'] }), 'Poprawka: notatka, uwagi klienta');
   assert.equal(say('service', { serviceFrom: 'Masaż 60 min', serviceTo: 'Masaż 90 min', priceFrom: 170, priceTo: 220 }), 'Inny masaż: Masaż 60 min → Masaż 90 min · cena: 170 zł → 220 zł');
   assert.equal(say('price', { priceFrom: null, priceTo: 100 }), 'Zmiana: cena: brak → 100 zł');
   assert.equal(say('seats', { seatsFrom: 2, seatsTo: 4 }), 'Liczba osób: 2 → 4');

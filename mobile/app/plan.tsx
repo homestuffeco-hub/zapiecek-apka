@@ -130,8 +130,8 @@ function DayPlan() {
                         what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist}`, price: m.price, pass: m.pass, s: m.settle! }) })} />
                   </View>
                 ) : null}
-                {/* swoją wizytę masażysta zmienia po swojemu (także cenę), nawet gdy ma też rolę recepcji */}
-                {a.owner && !own(m) && !m.settle?.settled ? (
+                {/* swoją wizytę masażysta zmienia po swojemu (także cenę), nawet gdy ma też rolę recepcji; po wizycie recepcja już jej nie zmieni (0096) */}
+                {a.owner && !own(m) && !m.settle?.settled && (session.isOwner || +m.end > Date.now()) ? (
                   <Btn kind="link" label="Zmień termin / dane" style={{ alignSelf: 'flex-start' }}
                     onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
                       ...noteParams(m), start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0',

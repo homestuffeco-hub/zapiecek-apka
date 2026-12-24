@@ -64,8 +64,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
     try { pack = await saunaAdmin.packageInfo(g.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const note = guestCancelNote({ client: g.settle && g.settle.clientId, phone: g.phone }, !!endsAt && +endsAt <= Date.now());
     askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
-      rules, hasAccount: !!g.settle?.clientId, pack }, async (byClient) => {
-      try { await saunaAdmin.cancelGuest(g.bookingId, byClient, !!pack && !byClient); if (pack) notify('Rezerwacja odwołana', packageDone(byClient)); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+      rules, hasAccount: !!g.settle?.clientId, pack, owner: isOwner }, async (byClient) => {
+      try { await saunaAdmin.cancelGuest(g.bookingId, byClient, !!pack && !byClient); if (pack) notify('Rezerwacja odwołana', packageDone(byClient, isOwner)); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });
   };
 
@@ -95,13 +95,13 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
                 </View>
               ) : null}
             </View>
-            {g.settle?.settled ? null : (
+            {/* po końcu zmienia i odwołuje tylko właściciel (0094, 0096), więc recepcja nie dostaje przycisków, które i tak odmówią */}
+            {g.settle?.settled || (!isOwner && endsAt && +endsAt <= Date.now()) ? null : (
               <View style={{ alignItems: 'flex-end' }}>
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
                   kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`,
                   start: startsAt?.toISOString() ?? '', walkIn: g.settle && !g.settle.clientId ? '1' : '0' } })} />
-                {/* po końcu odwołuje tylko właściciel (0094), więc recepcja nie dostaje przycisku, który i tak odmówi */}
-                {isOwner || !endsAt || +endsAt > Date.now() ? <Btn label="Odwołaj" kind="link" onPress={() => cancel(g)} /> : null}
+                <Btn label="Odwołaj" kind="link" onPress={() => cancel(g)} />
               </View>
             )}
           </View>

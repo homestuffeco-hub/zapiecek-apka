@@ -15,7 +15,7 @@ export const HISTORY_PAGE = 50;
 
 const ROLE: Record<HistoryRole, string> = { owner: 'właściciel', desk: 'recepcja', therapist: 'masażysta', client: 'klient', system: 'automat' };
 const KIND: Record<HistoryKind, string> = { booking: 'Rezerwacja', voucher: 'Bon', pass: 'Karnet', rental: 'Wynajem' };
-const FIELD: Record<string, string> = { name: 'imię', note: 'notatka', phone: 'telefon', text: 'treść bonu', buyer: 'dane klienta', people: 'liczba osób', packages: 'co jest wynajęte' };
+const FIELD: Record<string, string> = { name: 'imię', note: 'notatka', clientNote: 'uwagi klienta', phone: 'telefon', text: 'treść bonu', buyer: 'dane klienta', people: 'liczba osób', packages: 'co jest wynajęte' };
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);

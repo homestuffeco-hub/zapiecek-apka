@@ -157,7 +157,7 @@ function VisitForm({ p, owner, desk, myId }: { p: P; owner: boolean; desk: boole
       <Card>
         <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
         {hasAccount ? (p.phone ? <Text style={as.hint}>Telefon z konta klienta: {p.phone}</Text> : null) : <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="np. 600 100 200" />}
-        {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} /> : null}
+        {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} canDelete /> : null}
         <Field label="Notatka" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} multiline />
       </Card>
 

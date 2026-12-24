@@ -24,15 +24,15 @@ export const whoText = (r: Rules): string => (r.cancelEnforce
   ? 'Klient zrezygnował: bon albo wejście z karnetu przepada, a w karcie klienta zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: bon albo wejście wraca, a klientowi nic nie zapisujemy.'
   : 'Klient zrezygnował: w jego karcie zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: klientowi nic nie zapisujemy.\n\nBon i wejście z karnetu wracają w obu przypadkach.');
 
-type Ask = { bookingId: string; title: string; message: string; yes: string; rules: Rules; hasAccount: boolean; pack?: PackageOther | null };
+type Ask = { bookingId: string; title: string; message: string; yes: string; rules: Rules; hasAccount: boolean; pack?: PackageOther | null; owner?: boolean }; // owner: tylko do tekstu o pakiecie
 let asking = false; // drugie dotknięcie, zanim baza poda termin, nie otwiera drugiego pytania
 /** Zwykłe „Na pewno?”, a po terminie u klienta z kontem i przy pakiecie (0095) „Kto odwołuje?”. `run(true)` = zrezygnował klient. */
-export async function askCancel({ bookingId, title, message, yes, rules, hasAccount, pack }: Ask, run: (byClient: boolean) => void) {
+export async function askCancel({ bookingId, title, message, yes, rules, hasAccount, pack, owner = false }: Ask, run: (byClient: boolean) => void) {
   if (asking) return;
   asking = true;
   let late: boolean;
   try { late = hasAccount && await pastCancel(bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } finally { asking = false; }
   if (!late && !pack) return confirmAsk(title, message, yes, () => run(false));
-  chooseAsk('Kto odwołuje?', [message, pack && packageCancelText(pack), late && `Termin bezpłatnego odwołania już minął.\n\n${whoText(rules)}`].filter(Boolean).join('\n\n'),
+  chooseAsk('Kto odwołuje?', [message, pack && packageCancelText(pack, owner), late && `Termin bezpłatnego odwołania już minął.\n\n${whoText(rules)}`].filter(Boolean).join('\n\n'),
     [{ label: 'My odwołujemy', onPress: () => run(false) }, { label: 'Klient zrezygnował', onPress: () => run(true) }]);
 }
