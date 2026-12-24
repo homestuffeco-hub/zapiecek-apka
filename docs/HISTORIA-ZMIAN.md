@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, wieczór: Wspólna wersja 1.2.0 opublikowana (strona, plik do pobrania i baza)
+
+- **Baza:** migracje 0097 (Dukaty wstrzymane), 0098 (bez danych o zdrowiu) i 0099 (teksty komunikatów) są na żywo od ok. 20:25, po świeżej kopii. Wpisy niżej, które mówią „nie na żywo”, opisują stan sprzed tej chwili.
+- **Treści na żywo:** opisy masaży, wydarzeń, masażysty i artykuły bez porad zdrowotnych. Zdjęte dwa zdjęcia. Jak cofnąć: `notatki-sesji\narzedzia-2026-12-24\teksty-bez-porad-cofniecie.sql`.
+- **Plik dla ludzi:** APK 1.2.0 numer 8 z commita `49db8f5`, 32 MB, na stronie `/pobierz/`. Wersja 1.1.0 zaproponuje aktualizację; `min` zostaje 1.0.0, więc nikogo nie blokuje.
+- **Próba na telefonie budującego przed publikacją:** ramka UWAGA, rezerwacja masażu bez pytań o zdrowie, powiadomienie, odwołanie, Panel, wysłanie zdjęcia, klienci, Plan dnia.
+- **Strona:** nowe dokumenty z datą 25.12.2026, bez bonów i Dukatów, ramka na każdej podstronie.
+- **Google Play:** plik AAB numer 9 z tego samego commita zlecony do budowy, jeszcze niewysłany do sklepu.
 ## 24.12.2026: Trzy drobne poprawki: raporty, elektronika w szatni, zapalenie świec (w kodzie, nie na telefonach ani na żywej bazie)
 
 - **Raporty, nierozliczone wizyty:** przycisk do Planu dnia jest teraz tylko w raporcie za dziś, bo Plan zaczyna się od dziś. Przy innym zakresie jest zwykły tekst: ile wizyt czeka i gdzie je zobaczyć (właściciel na karcie klienta, recepcja przez „Znajdź klienta”).
