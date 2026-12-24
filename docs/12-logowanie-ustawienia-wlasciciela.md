@@ -70,7 +70,7 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 
 ---
 
-## 3. Facebook — ZROBIONE, działa dla wszystkich od 23.12.2026, 18:15
+## 3. Facebook — ZROBIONE, włączone dla wszystkich od 23.12.2026, 18:15 (niepotwierdzone: 24.12 dwie próby bez powrotu z Facebooka)
 Tego kroku nie trzeba powtarzać. Opis zostaje na wypadek zakładania aplikacji Meta od nowa.
 
 Aplikacja jest gotowa: przycisk „Kontynuuj z Facebookiem” pojawi się sam, gdy Facebook zostanie włączony w Supabase

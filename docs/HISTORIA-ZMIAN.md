@@ -16,7 +16,8 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Aktualizacja na telefony (OTA)**, za zgodą budującego, na kanał `preview`, wersja 1.1.0, commit `cefc8a9`, po pełnej bramce PASS i próbach ekranów w przeglądarce. Grupa: f06caf49-69f4-457f-b4eb-2c41cc0b7b69; poprzednia (do wycofania): e88b2099-5da6-4f90-8541-6bbd6bdf6ef0.
 - **Paczka** zbudowana od czystego stanu i sprawdzona przed wysłaniem (Android 5,55 MB, żywa baza, nowe napisy, bez „7 stycznia”). Po wysłaniu pobrana tak, jak robi to telefon: zgodna co do bajta, razem z obrazkami.
 - **Awaria** = aplikacja się nie otwiera, klient nie może zarezerwować masażu albo Panel nie odwołuje wizyty → `npx eas-cli@latest update:rollback f06caf49-69f4-457f-b4eb-2c41cc0b7b69`. Baza działa też ze starszą aplikacją.
-- **Jeszcze niesprawdzone na prawdziwym telefonie:** czy aplikacja się otwiera po aktualizacji i czy w Panelu działają nowe ekrany.
+- **Próba na telefonie budującego, 02:40–02:45, konto klienta:** aktualizacja doszła, logowanie Google działa, bony, karnety i zmiana kolorów też. Wszystkie zapytania do bazy bez błędów. **Panel właściciela na telefonie jeszcze niesprawdzony.**
+- **Facebook do wyjaśnienia:** dwie próby o 02:41 otworzyły stronę Facebooka, ale Facebook nie odesłał z powrotem do aplikacji. Od publikacji aplikacji w Meta (23.12, 18:15) nie było żadnego udanego logowania Facebookiem, wszystkie wcześniejsze były przed nią. Powód widać tylko na ekranie telefonu, potrzebny zrzut.
 - **Wersja 1.2.0 do sklepu** (nowsze biblioteki i ikony) przeszła pełną bramkę i czeka na gałęzi `wersja-1.2.0`. Do `main` wejdzie dopiero przy budowaniu nowego pliku.
 
 ## 24.12.2026, 02:11 — Poprawki bazy z audytu (0088–0090) wgrane na żywo
