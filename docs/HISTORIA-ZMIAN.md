@@ -3,6 +3,18 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Bony wycięte z aplikacji i strony (gałąź `bez-bonow`, nieopublikowane)
+
+- **Po co:** Google dwa razy odrzucił aplikację. Wersja do sklepu ma być prosta, a bony wrócą, gdy Google zatwierdzi aplikację (decyzja budującego z 24.12.2026).
+- **Co zniknęło:** sklep z bonami, „Moje bony”, dodawanie bonu z kodem, płacenie bonem za wizytę, cały dział Bony w Panelu i u masażysty, bony w raportach, historii i powiadomieniach pisanych w Panelu. To 9 ekranów i cały ich kod, nie sam przełącznik.
+- **Karnety zostają** i działają jak dotąd. Numer konta do przelewu i włącznik „Zamawianie w aplikacji” były tylko w ustawieniach bonów, więc przeszły do Panel → Karnety → Karnety w ofercie.
+- **Strona:** zasady karnetów mają nowy adres `/karnety/`. Stary `/bony-i-karnety/` od razu tam przenosi, bo jest w starszych aplikacjach i w wysłanych e-mailach. Cennik pokazuje same karnety. Bez bonów są też regulamin, polityka prywatności, reklamacje, usuwanie danych, cookies, zasady forum i strona pobierania.
+- **Baza bez zmian:** tabele, funkcje i dane bonów zostały. Polityka prywatności mówi o nich jako o „zamówieniach z dawnej oferty”.
+- **Stare powiadomienia i linki:** powiadomienie o bonie otwiera Konto, a stary link pokazuje „Tego ekranu nie ma”.
+- **Zanim to wyjdzie do ludzi:** strona i aplikacja 1.2.0 muszą wyjść razem, bo aplikacja otwiera `/karnety/`. Telefony z wersją 1.1.0 dalej mają bony, dopóki nie dostaną nowego pliku albo właściciel nie wyłączy ich w Panelu (Funkcje aplikacji). Przed włączeniem płatności online trzeba wdrożyć funkcję `payments`, bo bierze zasady z nowego adresu.
+- **Pilnuje tego test** `store-rules.test.mjs`: pada, gdy słowo o bonach wróci do aplikacji albo na stronę.
+- **Jak przywrócić:** cofnąć (`git revert`) od najnowszego trzy zmiany: „Bony wycięte z instrukcji”, „Bony wycięte ze strony” i „Bony wycięte z aplikacji”. Pełna wersja z bonami i Dukatami jest też na gałęzi `wydanie-1.2.0` (3ccba75). Powrót nie wymaga nowego pliku APK, bo moduł do druku został w aplikacji.
+
 ## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
 
 - **Po co:** klient ma zawsze widzieć, że nie jesteśmy lekarzami i nie udzielamy porad lekarskich.

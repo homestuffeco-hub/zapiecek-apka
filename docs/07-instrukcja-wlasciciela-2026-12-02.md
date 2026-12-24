@@ -10,7 +10,7 @@ Wersja z 02.12.2026. Na końcu jest ściąga **„Co odpowiedzieć klientowi”*
 2. Otwórz aplikację → **Konto** → **Załóż konto**. Wpisz adres e-mail, na który masz zaproszenie właściciela, i wymyśl hasło.
 3. Otwórz e-mail z potwierdzeniem i kliknij link. Strona, która się otworzy, może pokazać błąd. Nie przejmuj się: konto i tak jest już potwierdzone.
 4. Wróć do aplikacji i zaloguj się. W zakładce **Konto** pojawi się **Panel właściciela**, a także **Plan dnia** i **Grafik**.
-5. Gdy aplikacja zapyta o powiadomienia, wybierz **Zezwól**. Dzięki temu dowiesz się o nowym zamówieniu bonu, karnetu albo o zapytaniu o wynajem.
+5. Gdy aplikacja zapyta o powiadomienia, wybierz **Zezwól**. Dzięki temu dowiesz się o nowym zamówieniu karnetu albo o zapytaniu o wynajem.
 
 > Panel widzi tylko konto z zaproszenia. Klient go nie zobaczy, nawet jeśli bardzo się postara.
 
@@ -37,7 +37,7 @@ Na górze widać, co dzieje się dziś:
 - liczba osób w saunie,
 - najbliższe wydarzenie.
 
-Niżej są kafelki do wszystkich ustawień, opisane w rozdziałach 3–9. Kafelek robi się czerwony, gdy coś na Ciebie czeka, np. bon do opłacenia.
+Niżej są kafelki do wszystkich ustawień, opisane w rozdziałach 3–8. Kafelek robi się czerwony, gdy coś na Ciebie czeka, np. karnet do opłacenia.
 
 ### Lista zadań (w Panelu)
 To Twoje to-do: dopisujesz rzecz do zrobienia i odhaczasz ją, gdy zrobione. Zadania widać też w Planie dnia.
@@ -99,33 +99,13 @@ Kiedy wieczór jest pełny, klienci zapisują się na listę oczekujących. Gdy 
 
 ---
 
-## 6. Bony podarunkowe
-
-Bon jest na kwotę (np. 200 zł) albo na konkretną usługę (np. Rytuał Zapiecek). Każdy ma kod w postaci **ZAP-XXXX-XXXX**.
-
-**Sprzedaż w recepcji albo przez telefon**: Panel → Bony → **Sprzedaj bon**. Zaznacz, czy jest opłacony od razu.
-
-**Zamówienie z aplikacji** (klient płaci na miejscu albo przelewem):
-1. Dostajesz powiadomienie o nowym zamówieniu, a kafelek Bony robi się czerwony.
-2. Gdy pieniądze dotrą, otwórz bon. W sekcji „Klient zapłacił?” wybierz sposób płatności (gotówka, karta, BLIK albo przelew) i dotknij **Opłacony**.
-3. Klient dostaje powiadomienie „Bon gotowy” i od tej chwili widzi kod. Ważność liczy się od dnia płatności.
-
-**Realizacja, gdy klient przychodzi z bonem**: Panel → Bony → wpisz kod w polu sprawdzania kodu → **Wykorzystaj**.
-- Bon na kwotę możesz wykorzystywać w częściach. Aplikacja pokazuje, ile zostało.
-- Jeśli się pomylisz, wejdź w historię bonu i wybierz **Cofnij**.
-
-Na karcie bonu możesz go też **przedłużyć**, **poprawić** albo **anulować**.
-
-**Oferta i ustawienia** (Panel → Bony → Oferta): rodzaje bonów, ceny, ważność (teraz 6 miesięcy), numer konta do przelewu i regulamin.
-
----
-
-## 7. Karnety
+## 6. Karnety
 
 Karnet to kilka wejść kupionych taniej, np. 5 masaży relaksacyjnych 60 min za 765 zł. Jest imienny.
 
 - **Sprzedaż**: Panel → Karnety → **Sprzedaj karnet**. Wybierasz klienta z aplikacji albo wpisujesz imię i telefon.
-- **Zamówienie z aplikacji**: działa tak samo jak przy bonach, czyli otwórz karnet i dotknij **Opłacony**.
+- **Zamówienie z aplikacji**: dostajesz powiadomienie, a kafelek Karnety robi się czerwony. Gdy pieniądze dotrą, otwórz karnet, wybierz sposób płatności i dotknij **Opłacony**. Ważność liczy się od tego dnia.
+- **Karnety w ofercie**: rodzaje, ceny, ważność i regulamin. Na dole ustawiasz też, czy klient może zamawiać w aplikacji, i numer konta do przelewu.
 - **Klient płaci karnetem sam**: przy rezerwacji włącza „Zapłać karnetem” i wejście odlicza się samo. Gdy klient odwoła wizytę, wejście wraca na karnet.
 - **Odbij wejście w recepcji**: dla klienta, który przyszedł bez rezerwacji w aplikacji. Otwórz karnet i wybierz **Odbij wejście**. Jeśli się pomylisz, wybierz **Cofnij**.
 - **Karnet na saunę**: dodaj go sam w Panel → Karnety → Oferta, gdy ustawisz już cenę wieczoru. Aplikacja podpowie przy tym ofertę typu „5 w cenie 4”.
@@ -139,14 +119,14 @@ Panel → **Program lojalnościowy**. Pełny opis: `docs/10-program-lojalnosciow
 - **Kampania na martwy sezon:** wybierz **+ Nowa kampania**, potem gotowy pomysł **Martwy sezon** i **Zapisz**. Aplikacja przygotuje powiadomienie do klientów — przeczytaj je i wyślij.
 - **Prezent dla klienta:** wybierz **Portfel klienta** i wpisz imię. Możesz dodać dukaty z powodem (klient zobaczy powód) albo pieczątkę za wizytę sprzed aplikacji.
 - **Powitanie, urodziny, polecenia:** włączasz je i ustawiasz kwoty w **Zasadach programu**.
-- **Utarg:** góra ekranu programu, z wyborem dziś, 7 dni albo ten miesiąc. Widać sposób płatności, rodzaj wizyty, sprzedane bony i karnety oraz wizyty po terminie, których nikt nie rozliczył.
+- **Utarg:** góra ekranu programu, z wyborem dziś, 7 dni albo ten miesiąc. Widać sposób płatności, rodzaj wizyty, sprzedane karnety oraz wizyty po terminie, których nikt nie rozliczył.
 
 ---
 
-## 8. Powiadomienia push — Twój darmowy marketing
+## 7. Powiadomienia push — Twój darmowy marketing
 
 **Panel → Powiadomienia → Nowe**
-1. Wybierz gotowy szablon, np. wolne miejsca dziś, nowe wydarzenie albo bony na prezent, i popraw tekst.
+1. Wybierz gotowy szablon, np. wolne miejsca dziś albo nowe wydarzenie, i popraw tekst.
 2. Wybierz odbiorców: wszyscy, ostatni goście, „dawno nie byli”, uczestnicy wydarzenia albo osoby wolne dziś wieczorem.
 3. Wyślij teraz albo zaplanuj wysyłkę. Przed wysłaniem zobaczysz, do ilu osób dotrze wiadomość.
 4. Możesz zaznaczyć **„Wyślij też na WhatsApp”**: aplikacja przygotuje tekst do wklejenia na WhatsApp.
@@ -156,7 +136,7 @@ Panel → **Program lojalnościowy**. Pełny opis: `docs/10-program-lojalnosciow
 - powiadomienie o zwolnionym miejscu dla osób z listy oczekujących,
 - „wolne miejsca dziś” (od 13:00, gdy jest co najmniej 5 wolnych),
 - „dawno Cię nie było” (czwartek 11:00),
-- przypomnienie o kończącym się bonie albo karnecie.
+- przypomnienie o kończącym się karnecie.
 
 Aplikacja nie wysyła niczego w nocy. Klient sam wybiera, jak często i o czym chce dostawać powiadomienia, więc nie bój się wysyłać.
 
@@ -164,15 +144,15 @@ Aplikacja nie wysyła niczego w nocy. Klient sam wybiera, jak często i o czym c
 
 ---
 
-## 9. Aktualności, Wiedza, zapytania o wynajem
+## 8. Aktualności, Wiedza, zapytania o wynajem
 
-- **Aktualności**: wpisy i promocje na ekranie Start. Do wpisu możesz dodać przycisk, np. „Kup bon” albo „Zarezerwuj”.
+- **Aktualności**: wpisy i promocje na ekranie Start. Do wpisu możesz dodać przycisk, np. „Kup karnet” albo „Zarezerwuj masaż”.
 - **Wiedza**: artykuły, np. jak saunować albo jakie są przeciwwskazania. Są już 4 gotowe.
 - **Zapytania o wynajem**: klient wysyła prośbę o wynajem całego obiektu. Ty ustawiasz status, notatkę i cenę. **Przyjmij i zablokuj termin** zamyka wtedy cały obiekt dla innych rezerwacji. Aplikacja odmówi, jeśli w tym terminie są już goście sauny albo masaże.
 
 ---
 
-## 10. Co odpowiedzieć klientowi (ściąga)
+## 9. Co odpowiedzieć klientowi (ściąga)
 
 **„Jak zarezerwować masaż?”**
 Zakładka **Rezerwuj** → **Masaż**. Wybierasz masaż, dzień, godzinę i masażystę (albo „Dowolna osoba”), a potem potwierdzasz. Można dopisać uwagi dla masażysty.
@@ -193,12 +173,6 @@ Sprawdź dwie rzeczy:
 
 Trzeba też być zalogowanym.
 
-**„Kupiłem bon, gdzie jest kod?”**
-Kod pokaże się w **Konto → Moje bony**, gdy tylko bon zostanie opłacony. Bon da się wysłać jako PDF albo przez WhatsApp.
-
-**„Dostałem bon w prezencie.”**
-**Bony** → **Dostałeś bon?** → wpisz kod. Bon dopisze się do Twojego konta.
-
 **„Jak płacić karnetem?”**
 Przy rezerwacji włącz **Zapłać karnetem**. Jeśli odwołasz wizytę, wejście wróci na karnet.
 
@@ -206,19 +180,19 @@ Przy rezerwacji włącz **Zapłać karnetem**. Jeśli odwołasz wizytę, wejści
 Tej funkcji jeszcze nie ma — jest w przygotowaniu. Na razie napisz do nas.
 
 **„Jak usunąć konto?”**
-**Konto** → **Usuń konto**. Zaplanowane wizyty zostaną odwołane. Opłacone bony zostają ważne.
+**Konto** → **Usuń konto**. Zaplanowane wizyty zostaną odwołane. Kto ma karnet, niech najpierw go wykorzysta albo się odezwie.
 
 **„Czy jest na iPhone'a?”**
 Jeszcze nie. Wkrótce.
 
 ---
 
-## 11. Co jeszcze przed startem dla klientów
+## 10. Co jeszcze przed startem dla klientów
 
 - [ ] Ceny masaży (teraz przykładowe)
 - [ ] Cena wieczoru w saunie
 - [ ] Godziny pracy Ani
 - [ ] Kto robi jakie masaże
 - [ ] Konta masażystów (Siergiej, Darek, Ania)
-- [ ] Numer konta do przelewów za bony i karnety
+- [ ] Numer konta do przelewów za karnety
 - [ ] Logo jako ikona aplikacji (wyślij do Claude)
