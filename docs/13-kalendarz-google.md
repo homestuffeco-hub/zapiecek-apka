@@ -77,3 +77,7 @@ a potem zwraca wynik bez `calendarId` (przy odczycie bez `targetId`): baza zosta
 403 `quotaExceeded` to dłuższy limit użycia i wraca z kodem 429 (stan `error`, spokojny opis). Każde inne 403 to brak uprawnień.
 Każde zadanie z paczki musi mieć wynik, bo zadanie bez wyniku baza uznaje za wykonane. Stan ustawia ostatni wynik w paczce,
 więc udane zapisy funkcja daje na koniec.
+
+**Prawo robota u masażysty:** odczyt (`events.list`) zwraca `accessRole`. Przy `reader` i `freeBusyReader` funkcja po udanym odczycie dokłada
+drugi wynik z kodem 403 dla tego samego `targetId`: baza zapisuje zajęte godziny, a jako stan zostawia „brak prawa zapisu”.
+Bez tego udany odczyt co 4 minuty ustawiałby „Działa”. Gdy Google nie poda `accessRole`, zostaje „Działa”.

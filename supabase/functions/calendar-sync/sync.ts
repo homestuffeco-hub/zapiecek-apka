@@ -224,28 +224,36 @@ export function busyFrom(items: GEvent[]) {
   return out;
 }
 
+// Prawa robota, z którymi Google pozwala tylko czytać (accessRole w odpowiedzi events.list, sprawdzone 24.12.2026).
+const READ_ONLY = ['reader', 'freeBusyReader'];
+
+/** Zajęte godziny masażysty. Do jego kalendarza zawsze też zapisujemy wizyty, więc przy samym prawie do odczytu po udanym
+ *  wyniku idzie drugi, „brak prawa zapisu”: baza zapisze zajęte godziny, a jako stan zostawi ten ostatni. */
 async function runPull(google: Google, p: Pull) {
   const g = { ...google };
   const items: GEvent[] = [];
   let pageToken: string | undefined;
+  let role = '';
   for (let page = 0; page < 10; page++) {
     const q = new URLSearchParams({
       timeMin: new Date(p.from).toISOString(), timeMax: new Date(p.to).toISOString(),
       singleEvents: 'true', maxResults: '2500', showDeleted: 'false',
-      fields: 'items(status,transparency,start,end,extendedProperties),nextPageToken',
+      fields: 'accessRole,items(status,transparency,start,end,extendedProperties),nextPageToken',
     });
     if (pageToken) q.set('pageToken', pageToken);
     const r = await ask(g, 'GET', `${API}/calendars/${enc(p.calendarId)}/events?${q}`);
     if (r.status !== 200) {
       const limit = limitOf(r.status, r.data);
-      return { ...p, targetId: limit === 'short' ? undefined : p.targetId, ok: false, code: limit ? 429 : r.status, error: explain(r.status, r.data), busy: [] };
+      return [{ ...p, targetId: limit === 'short' ? undefined : p.targetId, ok: false, code: limit ? 429 : r.status, error: explain(r.status, r.data), busy: [] }];
     }
-    const d = r.data as { items?: GEvent[]; nextPageToken?: string };
+    const d = r.data as { accessRole?: string; items?: GEvent[]; nextPageToken?: string };
+    role = d.accessRole ?? role;
     items.push(...(d.items ?? []));
     pageToken = d.nextPageToken;
     if (!pageToken) break;
   }
-  return { targetId: p.targetId, from: p.from, to: p.to, ok: true, code: 200, error: null, busy: busyFrom(items) };
+  const read = { targetId: p.targetId, from: p.from, to: p.to, ok: true, code: 200, error: null, busy: busyFrom(items) };
+  return READ_ONLY.includes(role) ? [read, { ...read, ok: false, code: 403, error: explain(403, null), busy: [] }] : [read];
 }
 
 async function mapLimit<T, R>(list: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
@@ -285,7 +293,7 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch, clock: Cl
   const google: Google = { f: timed, token, left, sleep: clock.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))), gap: GAP_MS };
   // Najpierw zajęte godziny masażystów (blokują rezerwacje, a to jedno zapytanie na kalendarz), potem zapisy.
   const pullResults = await mapLimit(pulls, 3, (p) => runPull(google, p).catch((e) =>
-    ({ ...p, targetId: left() < MIN_LEFT_MS ? undefined : p.targetId, ok: false, code: 0, error: `Błąd połączenia z Google: ${(e as Error).message}`, busy: [] })));
+    [{ ...p, targetId: left() < MIN_LEFT_MS ? undefined : p.targetId, ok: false, code: 0, error: `Błąd połączenia z Google: ${(e as Error).message}`, busy: [] }]));
   const byCalendar = new Map<string, Op[]>();
   for (const op of ops.slice(0, MAX_OPS)) byCalendar.set(op.calendarId, [...(byCalendar.get(op.calendarId) ?? []), op]);
   const done = await mapLimit([...byCalendar.values()], CALENDARS_AT_ONCE, (list) => runCalendar(google, list));
@@ -293,6 +301,6 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch, clock: Cl
   return json(200, {
     serviceEmail: sa.client_email,
     results,
-    pulls: pullResults,
+    pulls: pullResults.flat(),
   });
 }

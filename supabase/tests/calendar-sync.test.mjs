@@ -283,4 +283,30 @@ await t('limit przy odczycie zajętych godzin: ponowienie, a gdy nie ustąpi —
   assert.deepEqual([out.pulls[0].code, out.pulls[0].targetId], [403, 't1']);
 });
 
+// ===== Masażysta dał robotowi samo prawo do odczytu =====
+// Co zrobi baza z odczytami (calendar_apply_response, 0032): po kolei, o stanie decyduje ostatni wynik.
+const pullStatus = (pulls, before) => pulls.filter((p) => p.targetId === 't1')
+  .reduce((_s, p) => (p.ok ? 'ok' : [403, 404].includes(p.code) ? 'no_access' : 'error'), before);
+const readAs = (role) => (c) => (c.method !== 'GET' ? (/reader/i.test(role) ? noRight : OK) : { status: 200, body: {
+  ...(role && c.url.includes('accessRole') ? { accessRole: role } : {}),
+  items: [{ status: 'confirmed', start: { dateTime: '2026-12-11T10:00:00Z' }, end: { dateTime: '2026-12-11T11:00:00Z' } }] } });
+const pullT1 = { targetId: 't1', calendarId: 'ania@gmail.com', from: '2026-12-10T00:00:00Z', to: '2026-12-20T00:00:00Z' };
+await t('samo prawo do odczytu: zajęte godziny wchodzą, a stan mówi o braku prawa zapisu', async () => {
+  for (const role of ['reader', 'freeBusyReader']) {
+    for (const ops of [[], [{ ...up, calendarId: 'ania@gmail.com' }]]) { // sam odczyt oraz odczyt z zapisem
+      const out = await lab(readAs(role)).run({ ops, pulls: [pullT1] });
+      assert.equal(out.pulls.filter((p) => p.ok && p.busy.length === 1).length, 1, 'zajęte godziny nadal blokują rezerwacje');
+      assert.equal(pullStatus(out.pulls, 'ok'), 'no_access', role);
+      assert.match(out.pulls.at(-1).error, /Robot nie ma prawa zapisu/);
+    }
+  }
+});
+await t('prawo zapisu (także bez wglądu w prywatne) albo brak informacji o prawie → „Działa”, bez straszenia', async () => {
+  for (const role of ['writer', 'owner', 'writerWithoutPrivateAccess', '']) {
+    const out = await lab(readAs(role)).run({ pulls: [pullT1] });
+    assert.equal(out.pulls.length, 1);
+    assert.equal(pullStatus(out.pulls, 'no_access'), 'ok', `po naprawie uprawnień „brak dostępu” znika sam (${role})`);
+  }
+});
+
 console.log(`${ok}/${ok} OK`);

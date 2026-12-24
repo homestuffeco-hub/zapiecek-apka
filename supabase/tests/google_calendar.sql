@@ -261,6 +261,19 @@ select calendar_apply_response(null::calendar_requests, 200, jsonb_build_object(
   jsonb_build_object('op', 'delete', 'calendarId', 'pawel.saunowy@gmail.com', 'eventId', 'kbx2', 'kind', 'booking', 'ref', gen_random_uuid(), 'ok', true, 'code', 204)))) is null as x \gset
 select pg_temp.check((select status = 'ok' and last_error is null from calendar_targets where kind = 'owner'), 'jeden zły wpis i udany po nim: kalendarz „działa”');
 
+-- ===== Samo prawo do odczytu: funkcja zwraca udany odczyt, a po nim drugi wynik „brak prawa zapisu” =====
+select id as tid from calendar_targets where kind = 'provider' \gset
+select jsonb_build_object('targetId', :'tid', 'from', :'mon13'::timestamptz - interval '1 day', 'to', :'mon13'::timestamptz + interval '2 days', 'ok', true, 'code', 200,
+  'busy', jsonb_build_array(jsonb_build_object('start', :'mon15'::timestamptz, 'end', :'mon15'::timestamptz + interval '1 hour'))) as odczyt \gset
+delete from availability_exceptions where source = 'google';
+select calendar_apply_response(null::calendar_requests, 200, jsonb_build_object('pulls', jsonb_build_array(:'odczyt'::jsonb,
+  jsonb_build_object('targetId', :'tid', 'ok', false, 'code', 403, 'error', 'Robot nie ma prawa zapisu')))) is null as x \gset
+select pg_temp.check((select status = 'no_access' and last_error = 'Robot nie ma prawa zapisu' from calendar_targets where id = :'tid'),
+  'samo prawo do odczytu: stan „brak dostępu” mimo udanego odczytu');
+select pg_temp.check(t_busy(:'tania') = 1, 'samo prawo do odczytu: zajęte godziny nadal blokują rezerwacje');
+select calendar_apply_response(null::calendar_requests, 200, jsonb_build_object('pulls', jsonb_build_array(:'odczyt'::jsonb))) is null as x \gset
+select pg_temp.check((select status = 'ok' and last_error is null from calendar_targets where id = :'tid'), 'po daniu prawa zapisu „brak dostępu” znika przy następnym odczycie');
+
 -- ===== Uprawnienia =====
 \c - tester
 \ir _helpers.sql

@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Kalendarz masażysty, „Działa” tylko z prawem zapisu (w kodzie, funkcja jeszcze niewdrożona)
+
+Gdy masażysta dał robotowi samo prawo do odczytu, aplikacja przez większość czasu pokazywała „Działa”, choć jego wizyty nie trafiały do Google. Udany odczyt zajętych godzin, co kilka minut, zakrywał błąd zapisu.
+
+- **Teraz:** przy każdym odczycie funkcja `calendar-sync` sprawdza też, jakie prawo ma robot. Przy samym odczycie masażysta widzi „Robot nie ma prawa zapisu” z podpowiedzią, co wybrać.
+- **Zajęte godziny** z jego kalendarza dalej blokują rezerwacje.
+- **Po poprawieniu uprawnień** komunikat znika sam, przy następnym odczycie (do ok. 5 minut). Zaległe wizyty dochodzą w ciągu godziny.
+- **Testy:** `calendar-sync.test.mjs` 28, `google_calendar.sql` 52. Osiem kolejnych kroków odtworzonych na lokalnej bazie z udawanym Google: przed poprawką stan przeskakiwał między „Działa” i „brak dostępu”, po poprawce jest stały.
+- **Do wdrożenia za zgodą:** ta sama funkcja `calendar-sync`, razem z poprawką limitu niżej. Bez zmian w bazie.
+
 ## 24.12.2026: Kalendarz Google, chwilowy limit to nie „brak dostępu” (w kodzie, funkcja jeszcze niewdrożona)
 
 Przy pierwszym podłączeniu kalendarza właściciela Google przyjęło siedem wpisów, a przy ósmym chwilowo przyhamowało. Aplikacja pokazała wtedy „Robot nie ma prawa zapisu”, choć wszystko działało i kolejne próby same to naprawiały.
