@@ -3,6 +3,20 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 16:18: Baza 0092–0096 wgrana na żywo
+
+- **Co działa od teraz, bez aktualizacji telefonów:** kto wyłączył „Wiadomości od Zapiecka”, nie dostanie promocji. W powiadomieniach o wizycie jest samo „Masaż”, bez nazwy zabiegu. Uwagi klienta są osobno od notatek obsługi i kasują się same 30 dni po wizycie. Gdy odwołamy wydarzenie z pakietu, masaż zostaje, a klient dostaje wiadomość. Zanim aplikacja sama zablokuje komuś rezerwacje, wyśle ostrzeżenie.
+- **Co czeka na nową aplikację:** rola „Recepcja / Menedżer” (do tego czasu nikomu jej nie nadawać), przycisk „Usuń uwagi”, pytanie o wizytę przed końcem 14 dni na zwrot, ostrzeżenie i powód blokady wpisywane przez właściciela oraz powody decyzji na forum. Opisy są we wpisach niżej. Dopisek „nie na żywo” dotyczy w nich już tylko ekranów i strony.
+- **Uważaj do czasu aktualizacji telefonów:** stara aplikacja mówi właścicielowi, że odwołanie wydarzenia odwoła też masaż z pakietu, a masaż zostaje.
+- **Przebieg:** 8 kroków między 16:04 a 16:18, wszystkie weszły. Kopia `zapiecek-baza-2026-12-24-1613` ze statusem „ok”, zrobiona przed krokiem 6, jedynym, który przepisuje dane.
+- **Kontrola:** po każdym kroku żywa baza była co do znaku taka jak na próbie. Na końcu: funkcje 692 `0d4aa62e`, kolumny 741 `866320b6`, ograniczenia, indeksy i reguły 796 `98a86747`, wyzwalacze 58 `7d8a867f`. Wszystkie dotychczasowe notatki do rezerwacji są przepisane, żadna nie zginęła.
+- **Cofnięcie:** najpierw telefony, jeśli nowa aplikacja już wyszła, potem pliki z `supabase/rollback` od 0096 do 0092.
+
+## 24.12.2026: Strona, regulamin bez zmian i nowa polityka (w kodzie, jeszcze nieopublikowane)
+
+- **Regulamin** jest znowu słowo w słowo taki jak na żywej stronie. Jedno zdanie o usuwaniu uwag czeka na jego następną wersję, zapisane w `docs/22-platnosci-online.md`.
+- **Polityka prywatności** mówi na górze, co jest nowe: rola Recepcja / Menedżer, „Dodaj do kalendarza”, usuwanie uwag oraz ostrzeżenia i powody blokad. Datą będzie dzień publikacji strony. Dziś jest wpisany 24 grudnia 2026, do zmiany w jednym miejscu, w wierszu pod tytułem strony. Zasady forum też mają nową treść, więc dostały tę samą datę.
+
 ## 24.12.2026: Bramka na GitHubie znowu przechodzi (same testy, aplikacja bez zmian)
 
 - **Co było:** po pushu Bramka na GitHubie padała na dwóch testach wolnych godzin masażu. Testy liczyły godziny w strefie komputera, a serwer GitHuba nie jest ustawiony na czas polski. Aplikacja liczy dobrze.

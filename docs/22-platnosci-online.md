@@ -155,6 +155,12 @@ Krótka wersja do Aktualności:
 ### Zmiana regulaminu w przyszłości
 Nowa treść na stronie, nowa data na stronie i `DOCS_VERSION` idą tego samego dnia. E-mail z potwierdzeniem bierze treść z aktualnej strony, więc przy różnych datach funkcja nie wyśle potwierdzenia i zawiadomi właściciela. Starą wersję stron trzeba zachować (jest w historii repo), żeby wysłać ją ręcznie komuś, kto kupił wcześniej.
 
+**Czeka na następną wersję regulaminu** (wycofane 24.12.2026 decyzją budującego, żeby regulamin został taki jak na żywej stronie). Punkt o uwagach przed masażem, po słowach „więc zmianę zgłoś telefonicznie lub na miejscu.”, dopisać:
+
+> Usuniesz je w Koncie, a 30 dni po wizycie znikną same.
+
+To samo mówi już polityka prywatności (punkty 4 i 9), a robi baza 0095 z nowymi ekranami.
+
 ### Zanim włączymy logowanie numerem telefonu
 Konto założone numerem telefonu nie ma adresu e-mail, więc przy zakupie trzeba o niego zapytać. Dziś takie potwierdzenie kończy się powiadomieniem dla właściciela.
 
