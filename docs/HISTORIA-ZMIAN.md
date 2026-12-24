@@ -3,6 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Bramka na GitHubie znowu przechodzi (same testy, aplikacja bez zmian)
+
+- **Co było:** po pushu Bramka na GitHubie padała na dwóch testach wolnych godzin masażu. Testy liczyły godziny w strefie komputera, a serwer GitHuba nie jest ustawiony na czas polski. Aplikacja liczy dobrze.
+- **Co teraz:** oba testy mają ustawiony czas polski, a bramka na komputerze puszcza każdy test od razu w czasie polskim i w czasie serwera (UTC). Taki błąd wyjdzie więc przed pushem. Bramka trwa około 10 sekund dłużej.
+
 ## 24.12.2026: przycisk „Dodaj do kalendarza” dla klienta (w kodzie, jeszcze nie na żywo)
 
 Klient może wpisać swój termin do własnego kalendarza. Przycisk otwiera Kalendarz Google z gotowym wpisem, a klient sam go zapisuje.

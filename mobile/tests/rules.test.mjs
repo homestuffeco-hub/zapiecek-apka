@@ -7,6 +7,8 @@ import { OLD_RULES, leadFor, readRules } from '../src/massage-rules.ts';
 import { freeSlots } from '../src/slots.ts';
 import { describeTimeOff, fmtPlDate, parsePlDate, timeOffRange, wholeDays } from '../src/time-off.ts';
 
+process.env.TZ = 'Europe/Warsaw'; // stałe godziny masażysty są w czasie polskim, a serwer GitHuba liczy w UTC
+
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
 
