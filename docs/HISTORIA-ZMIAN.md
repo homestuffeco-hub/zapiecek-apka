@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Mniejszy plik na Androida (w kodzie, działa od następnego zbudowanego pliku)
+
+- **Po co:** plik 1.2.0 numer 6 ma 56,4 mln bajtów, a miejsce, z którego klienci go pobierają, przyjmuje najwyżej 52,4 mln. Najwięcej urosły grafiki ekranu startowego.
+- **Co teraz:** biblioteki w środku pliku są spakowane (oficjalne ustawienie Expo `useLegacyPackaging` w `mobile/app.json`). Z wyliczenia plik będzie miał około 32–33 mln bajtów, czyli pobierze się też szybciej.
+- **Bez zmian:** ekran startowy (te same grafiki co do bajta), ikona, starsze telefony 32-bitowe, numer wersji i iPhone.
+- **Dlaczego nie samo zmniejszenie grafik:** mandala ma tyle szczegółów, że w dobrej jakości plik miałby ok. 52,2 mln bajtów, czyli prawie bez zapasu.
+- **Do sprawdzenia na telefonie:** instalacja w miejsce starej wersji i czas startu. Telefon rozpakowuje biblioteki przy instalacji, a według dokumentacji Androida niespakowane wczytują się szybciej.
+
 ## 24.12.2026: Bramka na GitHubie znowu przechodzi (same testy, aplikacja bez zmian)
 
 - **Co było:** po pushu Bramka na GitHubie padała na dwóch testach wolnych godzin masażu. Testy liczyły godziny w strefie komputera, a serwer GitHuba nie jest ustawiony na czas polski. Aplikacja liczy dobrze.
