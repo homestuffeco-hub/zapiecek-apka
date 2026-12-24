@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 02:37 — Strona bez daty 7 stycznia
+
+- Z regulaminu i z zasad bonów i karnetów zniknęło zdanie, że osoby ze starszym kontem nowe zasady obowiązują od 7 stycznia 2027 r. Strona mówi teraz to samo, co robi aplikacja. Reszta strony bez zmian. Za zgodą budującego.
+- Opublikowane z tego komputera komendą z `site.yml`. Wszystkie 13 plików (12 podstron i `app-version.json`) porównane na żywo z repo, zgodne; linki do strony z aplikacji otwierają właściwe podstrony.
+- Dobrze wiedzieć: zaraz po publikacji główny adres jeszcze chwilę pokazywał stary tekst. Adres bez ukośnika na końcu (`/regulamin`) otwiera stronę główną, dlatego linki podajemy z ukośnikiem (`/regulamin/`).
+
 ## 24.12.2026, 02:35 — Poprawki po audycie na telefonach
 
 - **Co widać po aktualizacji:** gdy odwołujemy wizytę po terminie, Panel pyta, kto rezygnuje, bo od tego zależy, czy bon albo wejście wraca. Przy odwołanym wydarzeniu jest lista „Do obdzwonienia”. W karcie klienta widać odwołania w ostatniej chwili. Przy słabej sieci powtórzone kliknięcie nie sprzeda drugiego bonu ani karnetu. Pełna lista: wpis z 23.12, wieczór.
@@ -66,7 +72,7 @@ Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10,
 
 **Bez daty 7 stycznia (decyzja budującego 23.12)**
 
-- Zasada 3 godzin działa od razu po wgraniu 0088, także dla osób z kontem. Z regulaminu i zasad bonów w `site/` zniknęło zdanie „obowiązuje Cię od 7 stycznia 2027 r.”. Na stronę wejdzie to dopiero przy następnej publikacji, za zgodą.
+- Zasada 3 godzin działa od razu po wgraniu 0088, także dla osób z kontem. Z regulaminu i zasad bonów w `site/` zniknęło zdanie „obowiązuje Cię od 7 stycznia 2027 r.”. Na stronie od 24.12, 02:37.
 - Datę dopisała sesja od płatności, bo punkt 15 regulaminu obiecuje osobom z kontem 14 dni wyprzedzenia. E-mail z tą datą już wyszedł i nie da się go cofnąć. Wpis w Aktualnościach dalej ją podaje, do poprawienia w Panelu albo za zgodą.
 
 **Kody SMS (gotowe w kodzie, jeszcze nie działają)**
