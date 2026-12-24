@@ -37,7 +37,7 @@ assert.equal(times(run({ th: [gosc], shifts: [{ id: 'n', therapistId: 'go', star
 
 // --- 19.12.2026: przerwa między masażami (0065), przykłady Pawła
 import { breakFor, cancelText, missingBreak, nextAfter, OLD_RULES, readRules } from '../src/massage-rules.ts';
-import { parseHM, typedHM } from '../src/slots.ts';
+import { parseHM, typedHM, worksOn } from '../src/slots.ts';
 const all = { id: 'st', name: 'Stały', external: false, hours: { 6: ['10:00', '20:00'] }, breakMin: 30 };
 const visit = (from, to, breakMin = 30, id = 'st') => ({ roomId: 'g1', therapistId: id, start: from, end: to, breakMin });
 const after = (list, from) => times(list).split(' ').filter((x) => x >= from)[0];
@@ -62,3 +62,35 @@ assert.deepEqual(['9:15', '9.15', '915', '9', '24:00', '24:30', '12:60', 'abc', 
 // pole z zaznaczoną godziną: nowy tekst zastępuje starą („9” to 9:00), a kasowanie po znaku jeszcze niczego nie zmienia
 assert.deepEqual([['17:00', '9'], ['17:00', '1'], ['1', '12'], ['17:00', '22'], ['10:0', '10'], ['10', '1'], ['17:00', '25:00'], ['17:00', '10:3'], ['17:00', '']].map(([a, b]) => typedHM(a, b)),
   ['09:00', null, '12:00', '22:00', null, null, null, null, null]); ok('30 godzina wpisana jedną cyfrą w miejsce starej');
+
+// --- 24.12.2026: stałe godziny są w czasie polskim, także gdy telefon jest w innej strefie (te same chwile, pokazane zegarem telefonu)
+{
+  const tz = process.env.TZ, ZONES = ['Europe/London', 'Asia/Kolkata', 'America/New_York', 'Asia/Manila', 'America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Auckland'];
+  // wszystkie starty z kilku kolejnych dni telefonu; `hours` w sobotę
+  const starts = (zone, y, mo, d, hours) => {
+    process.env.TZ = zone;
+    const from = new Date(Date.UTC(y, mo, d - 6));
+    return [0, 1, 2].flatMap((k) => freeSlots({ day: new Date(y, mo, d - 1 + k), serviceId: 'x', durationMin: 60, rooms, therapists: [{ ...staly, hours }], shifts: [], busy: [], now: from }));
+  };
+  const iso = (s) => s.map((x) => x.start.toISOString()).join(' ');
+  try {
+    for (const [name, y, mo, d] of [['zima', 2026, 11, 5], ['lato', 2027, 6, 10], ['Ameryka ma już czas letni, Polska jeszcze nie', 2027, 2, 20]]) {
+      const pl = starts('Europe/Warsaw', y, mo, d, { 6: ['10:00', '18:00'] });
+      assert.deepEqual([pl.length, pl[0].time, pl.at(-1).time], [15, '10:00', '17:00'], name);
+      for (const zone of ZONES) {
+        const there = starts(zone, y, mo, d, { 6: ['10:00', '18:00'] });
+        assert.equal(iso(there), iso(pl), `${zone}, ${name}`);
+        assert.ok(there.every((s) => s.time === `${String(s.start.getHours()).padStart(2, '0')}:${String(s.start.getMinutes()).padStart(2, '0')}`), `${zone}: godzina na przycisku = godzina wizyty w Koncie`);
+      }
+    }
+    ok('31 telefon w innej strefie: te same wizyty co w Polsce');
+    process.env.TZ = 'Europe/Warsaw';
+    const sunday = (y, mo, d) => times(freeSlots({ day: new Date(y, mo, d), serviceId: 'x', durationMin: 60, rooms, therapists: [{ ...staly, hours: { 0: ['10:00', '12:00'] } }], shifts: [], busy: [], now: new Date(y, mo, d - 3) }));
+    assert.deepEqual([sunday(2027, 2, 28), sunday(2027, 9, 31)], ['10:00 10:30 11:00', '10:00 10:30 11:00']); ok('32 dzień zmiany czasu: stałe godziny bez przesunięcia');
+    const late = freeSlots({ day: new Date(2026, 11, 5), serviceId: 'x', durationMin: 60, rooms, therapists: [{ ...staly, hours: { 6: ['22:00', '24:00'] } }], shifts: [], busy: [], now });
+    assert.equal(times(late), '22:00 22:30 23:00'); ok('33 praca do północy');
+    process.env.TZ = 'Asia/Tokyo';
+    assert.deepEqual([worksOn(staly, new Date(2026, 11, 5), []), worksOn({ ...staly, hours: { 6: ['18:00', '20:00'] } }, new Date(2026, 11, 5), []), worksOn({ ...staly, hours: { 6: ['18:00', '20:00'] } }, new Date(2026, 11, 6), [])],
+      [true, false, true]); ok('34 kropka przy dniu: dzień telefonu, w którym jest ta praca');
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+}
