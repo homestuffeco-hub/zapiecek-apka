@@ -16,10 +16,19 @@ Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez nieg
 - **Baza `0092_early_use_consent.sql`:** data `early_consent_at` przy bonie i karnecie, funkcja `confirm_early_use`, w danych dla klienta `earlyUntil` (do kiedy pytać), dla właściciela `earlyAt`. Święta, także Wielkanoc i Boże Ciało, liczy sama (`is_day_off`). 0088–0090 są już na żywo, więc można wgrywać. Stara aplikacja działa dalej, tylko nie pyta.
 - **Polityka prywatności** wymienia tę datę wśród zapisywanych danych. Strona jeszcze nieopublikowana.
 
+## 24.12.2026, 02:35 — Poprawki po audycie na telefonach
+
+- **Co widać po aktualizacji:** gdy odwołujemy wizytę po terminie, Panel pyta, kto rezygnuje, bo od tego zależy, czy bon albo wejście wraca. Przy odwołanym wydarzeniu jest lista „Do obdzwonienia”. W karcie klienta widać odwołania w ostatniej chwili. Przy słabej sieci powtórzone kliknięcie nie sprzeda drugiego bonu ani karnetu. Pełna lista: wpis z 23.12, wieczór.
+- **Aktualizacja na telefony (OTA)**, za zgodą budującego, na kanał `preview`, wersja 1.1.0, commit `cefc8a9`, po pełnej bramce PASS i próbach ekranów w przeglądarce. Grupa: f06caf49-69f4-457f-b4eb-2c41cc0b7b69; poprzednia (do wycofania): e88b2099-5da6-4f90-8541-6bbd6bdf6ef0.
+- **Paczka** zbudowana od czystego stanu i sprawdzona przed wysłaniem (Android 5,55 MB, żywa baza, nowe napisy, bez „7 stycznia”). Po wysłaniu pobrana tak, jak robi to telefon: zgodna co do bajta, razem z obrazkami.
+- **Awaria** = aplikacja się nie otwiera, klient nie może zarezerwować masażu albo Panel nie odwołuje wizyty → `npx eas-cli@latest update:rollback f06caf49-69f4-457f-b4eb-2c41cc0b7b69`. Baza działa też ze starszą aplikacją.
+- **Jeszcze niesprawdzone na prawdziwym telefonie:** czy aplikacja się otwiera po aktualizacji i czy w Panelu działają nowe ekrany.
+- **Wersja 1.2.0 do sklepu** (nowsze biblioteki i ikony) przeszła pełną bramkę i czeka na gałęzi `wersja-1.2.0`. Do `main` wejdzie dopiero przy budowaniu nowego pliku.
+
 ## 24.12.2026, 02:11 — Poprawki bazy z audytu (0088–0090) wgrane na żywo
 
 - **Co działa od teraz, bez aktualizacji telefonów:** masaż i wydarzenie klient odwoła w aplikacji najpóźniej 3 godziny przed, później bon albo wejście z karnetu przepada (Paweł może je oddać przyciskiem „Cofnij”). Gdy odwołamy albo przeniesiemy wydarzenie, klienci dostaną wiadomość. Czasu masażu, za który ktoś zapłacił, nie da się skasować. Reszta listy: wpis niżej.
-- **Czeka na aktualizację telefonów (osobna zgoda):** nowe ekrany, na przykład pytanie w Panelu, kto rezygnuje, i lista gości do obdzwonienia.
+- **Ekrany weszły osobno, o 02:35 (wpis wyżej):** na przykład pytanie w Panelu, kto rezygnuje, i lista gości do obdzwonienia.
 - **Przebieg:** za zgodą budującego, po świeżej kopii z 23:17 (suma kontrolna zgodna) i zapasie starych funkcji. 0088 weszła 23.12 między 23:18 a 23:21, 0089 i 0090 24.12 między 02:09 a 02:11. W przerwie nikt niczego innego nie wgrał.
 - **Kontrola po wgraniu:** żywa baza jest taka sama jak baza z testów: treść 80 zmienionych i nowych funkcji, dostępy wszystkich 610 funkcji, wyzwalacze, ograniczenia, indeksy, kolumny i reguły dostępu. Liczby rezerwacji bez zmian, automaty bez błędów, doradca Supabase nie zgłasza żadnej nowej funkcji pomocniczej.
 - **Próba na żywo** (wycofana, bez śladu): listy bonów i karnetów, goście wydarzenia i automaty działają, a ostatni moment na odwołanie biletu wypada 3 godziny przed. Samego odwołania przez klienta na żywo nie sprawdzono, bo nie było żadnej przyszłej wizyty klienta z kontem; na bazie z testów działa.
@@ -27,7 +36,7 @@ Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez nieg
 - **Czerwona bramka na GitHubie po pushu z 23.12:** padł jeden test (`refund-text`), bo czekał na godzinę w polskiej strefie, a serwer GitHuba liczy w UTC. Aplikacja była w porządku. Test sam ustawia teraz polską strefę i przechodzi także w UTC.
 - **Płatności online:** Paweł przysłał zrzuty ze swojego telefonu. Ekran się otwiera, PayU i Przelewy24 są wyłączone, a przy poczcie jest „Poczta działa”.
 
-## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (baza na żywo od 24.12, ekrany czekają na aktualizację)
+## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (baza i ekrany na żywo od 24.12)
 
 Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10, bo czekają na decyzje, i wersja 1.2.0 do sklepu.
 
