@@ -8,7 +8,7 @@ import { deskMay, loadDeskClient, visitState, type DeskClient } from '@/src/desk
 import { leftText, passAdmin, type ClientHit } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { formatDateTime, isoDate } from '@/src/slots';
-import { money, plDate } from '@/src/vouchers';
+import { money, plDate } from '@/src/shop';
 
 export default function DeskClientScreen() {
   return <DeskGate title="Znajdź klienta"><FindClient /></DeskGate>;

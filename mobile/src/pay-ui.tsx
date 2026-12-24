@@ -7,7 +7,7 @@ import { acceptTerms, beginPayment, hoursText, isOnline, METHODS, payOnsite, pay
 import { formatDateTime } from './slots';
 import { C } from './theme';
 import { Button, Card, CheckRow, Chip, confirmAsk, notify, st, TextLink } from './ui';
-import { money } from './vouchers';
+import { money } from './shop';
 
 type Can = { online: string[]; transfer: boolean; onsiteOnly?: boolean };
 export type Pay = {

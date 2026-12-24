@@ -2,8 +2,9 @@
 // Starsza baza nie zna tych liczb: wtedy funkcje oddają null albo dawny, krótszy tekst.
 import { entriesText, passWorthLeft, type Pass } from './passes';
 import { plural } from './plural';
+import { money } from './shop';
 import { formatDateTime } from './slots';
-import { money, voucherWorthLeft, type Redemption, type Voucher } from './vouchers';
+import { voucherWorthLeft, type Redemption, type Voucher } from './vouchers';
 
 type Info = { refundAmount?: number | null; futureVisits?: number; paidOnline?: boolean };
 

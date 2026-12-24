@@ -6,7 +6,7 @@ import { A, as, Btn, Card, Field } from './admin-ui';
 import { methodLabel, parseRefund, paymentAdmin, paymentState, problemText, providerName, receiptState, refundHint, usedText, type AdminPayment } from './payments';
 import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
-import { money } from './vouchers';
+import { money } from './shop';
 
 export const openItem = (x: AdminPayment) => { if (x.itemId) router.push({ pathname: x.kind === 'pass' ? '/admin/karnet' : '/admin/bon', params: { id: x.itemId } }); };
 const when = (x: AdminPayment) => formatDateTime(new Date(x.paidAt ?? x.createdAt));

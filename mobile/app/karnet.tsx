@@ -12,7 +12,7 @@ import { plural } from '@/src/plural';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, notify, st } from '@/src/ui';
-import { money, plDate } from '@/src/vouchers';
+import { money, plDate } from '@/src/shop';
 
 const BOOK: Record<string, { label: string; to: '/masaz' | '/wydarzenia' }> = {
   sauna: { label: 'Zobacz wydarzenia', to: '/wydarzenia' },

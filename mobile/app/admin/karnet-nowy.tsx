@@ -8,7 +8,7 @@ import { failTitle, newSaver } from '@/src/request-id';
 import { HEALTH_HINT } from '@/src/remarks';
 import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
-import { money, type PaidWith } from '@/src/vouchers';
+import { money, type PaidWith } from '@/src/shop';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 

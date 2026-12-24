@@ -12,7 +12,7 @@ import {
 } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { confirmAsk, notify } from '@/src/ui';
-import { money, plDate, TIME_OFF, type PaidWith } from '@/src/vouchers';
+import { money, plDate, TIME_OFF, type PaidWith } from '@/src/shop';
 
 const EMPTY: PassOfferDraft = { id: null, title: '', description: '', serviceId: null, variantId: null, entries: 5, price: '', validMonths: 3, visible: true };
 const draftOf = (o: PassOffer): PassOfferDraft => ({ id: o.id, title: o.title, description: o.description, serviceId: o.serviceId, variantId: o.variantId,

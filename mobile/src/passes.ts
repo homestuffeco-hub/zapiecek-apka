@@ -7,9 +7,9 @@ import { moneyForDb, moneyFromText } from './number-text';
 import { demoShopPay, demoWaiting, NO_ONLINE, parsePayment, parseProviders, registerDemoItem, type PayChoice, type Payment } from './payments';
 import type { Raw } from './sauna';
 import { plural } from './plural';
+import { addMonths, movedBy, PAID_WITH, type PaidWith } from './shop';
 import { isoDate } from './slots';
-import { seedPassOffers } from './voucher-seed';
-import { addMonths, movedBy, PAID_WITH, type PaidWith } from './vouchers';
+import { seedPassOffers } from './pass-seed';
 
 export type PassKind = 'sauna' | 'massage' | 'event';
 export type PassState = 'pending' | 'active' | 'expired' | 'used' | 'cancelled';

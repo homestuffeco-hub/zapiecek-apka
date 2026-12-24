@@ -15,7 +15,7 @@ import { useSession } from '@/src/session';
 import { formatDateTime, isoDate } from '@/src/slots';
 import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
-import { addMonths, earlyLine, money, plDate, type PaidWith } from '@/src/vouchers';
+import { addMonths, earlyLine, money, plDate, type PaidWith } from '@/src/shop';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 

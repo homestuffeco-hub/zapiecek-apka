@@ -6,7 +6,7 @@ import { priceFor, serviceLabel, therapistDoes, useCatalog } from '@/src/catalog
 import { entriesText, passAdmin, passTitleQuestion, usePasses, withPassTitle, type PassOfferDraft } from '@/src/passes';
 import { useSauna } from '@/src/sauna';
 import { confirmAsk, notify } from '@/src/ui';
-import { money } from '@/src/vouchers';
+import { money } from '@/src/shop';
 
 // Karnet w ofercie: na co (sauna / masaż z czasem / rodzaj wydarzenia), ile wejść, cena, ważność, widoczność.
 export default function PassOfferScreen() {

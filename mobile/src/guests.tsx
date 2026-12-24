@@ -13,7 +13,7 @@ import { useSession } from './session';
 import { failTitle } from './sure-booking';
 import { notify } from './ui';
 import { settleParams, settleSummary } from './settlement';
-import { packageDone } from './vouchers';
+import { packageDone } from './packages';
 
 /** `start`, `end` = when the event starts and ends (the booking screen offers "Nieobecność" after the start; nobody is told about
  *  a cancelled booking after the end); a sauna evening finds its own hours by `day`. */

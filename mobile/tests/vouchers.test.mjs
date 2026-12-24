@@ -185,7 +185,7 @@ assert.match(v.packageCancelText({ ...half, promotion: 'Zima' }, true), /^To cz�
 const byVoucher = v.packageCancelText({ ...half, promotion: null }, true), byDesk = v.packageCancelText({ ...half, promotion: null }, false);
 assert.ok(byVoucher.includes('ustal cenę. Zadanie o tym będzie w planie dnia') && byDesk.includes('Właściciel dostanie zadanie') && !/ustal cenę|w planie dnia/.test(byDesk)); // recepcja nie ustala cen i nie widzi zadań (0096)
 assert.ok(v.packageDone(false, true).includes('W planie dnia jest zadanie') && v.packageDone(false, false).includes('Właściciel dostał zadanie') && v.packageDone(true, false) === v.packageDone(true, true));
-assert.ok(byVoucher.startsWith('To pakiet z bonu: masaż + wejście na saunę. Druga część: Wieczór w saunie, ') && !byVoucher.includes('null'));
+assert.ok(byVoucher.startsWith('To pakiet: masaż + wejście na saunę. Druga część: Wieczór w saunie, ') && !byVoucher.includes('null'));
 const oe = v.parseOffer({ id: 'o', evening: true, massagePart: '170', saunaPart: '60', people: 2 });
 assert.deepEqual([oe.evening, oe.massagePart, oe.saunaPart, v.packageLine(oe), v.parseOffer({ id: 'o' }).evening], [true, 170, 60, 'masaż + wejście na saunę tego samego dnia (dla 2 osób)', false]);
 ok('59 odczyt bonu z sauną; stara baza = bez sauny');

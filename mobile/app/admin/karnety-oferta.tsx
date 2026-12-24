@@ -5,7 +5,7 @@ import { A, act, AdminSwitch, as, Btn, Card, Field, ModeBadge, OwnerGate, Bottom
 import { saveConfig, useSavedConfig } from '@/src/app-config';
 import { entriesText, passAdmin, saving, usePasses } from '@/src/passes';
 import { notify } from '@/src/ui';
-import { money, TIME_OFF } from '@/src/vouchers';
+import { money, TIME_OFF } from '@/src/shop';
 
 // Karnety w ofercie: co klient może kupić. Przełącznik chowa karnet, strzałki zmieniają kolejność.
 // Od 0071 także regulamin karnetu (ustawienia aplikacji, documents.passRules) — klient widzi go w sklepie z karnetami.

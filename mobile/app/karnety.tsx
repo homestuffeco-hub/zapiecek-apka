@@ -14,7 +14,7 @@ import { failTitle, newSaver } from '@/src/request-id';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
 import { Button, Card, notify, st } from '@/src/ui';
-import { money } from '@/src/vouchers';
+import { money } from '@/src/shop';
 
 // Karnety: płacisz z góry za kilka wejść (taniej), potem rezerwujesz w aplikacji jednym dotknięciem „Zapłać karnetem”.
 export default function PassesScreen() {

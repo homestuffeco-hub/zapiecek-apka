@@ -23,7 +23,7 @@ import { useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { cancelVisit } from '@/src/visits';
-import { packageDone } from '@/src/vouchers';
+import { packageDone } from '@/src/packages';
 
 export default function EditBookingScreen() {
   return <DeskGate title="Zmień rezerwację"><EditBooking /></DeskGate>;

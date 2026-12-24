@@ -2,7 +2,8 @@
 // Uruchom w folderze mobile: node --experimental-strip-types tools/gen-voucher-seed.ts
 // Stałe identyfikatory (md5) i „on conflict do nothing”: ponowne wgranie nie nadpisze zmian właściciela.
 import { writeFileSync } from 'node:fs';
-import { seedPassOffers, seedVoucherOffers } from '../src/voucher-seed.ts';
+import { seedPassOffers } from '../src/pass-seed.ts';
+import { seedVoucherOffers } from '../src/voucher-seed.ts';
 
 const id = (key: string) => `md5('zapiecek:${key}')::uuid`;
 const q = (s: string | null | undefined) => (s == null || s === '' ? 'null' : `'${s.replace(/'/g, "''")}'`);

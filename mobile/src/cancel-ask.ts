@@ -3,8 +3,8 @@
 // Termin podaje baza, ta sama, która potem decyduje: zna drugą część pakietu i wydarzenia, które sami przełożyliśmy (po zmianie nikt nie jest spóźniony).
 import { type ApiError, call, getMode } from './backend';
 import type { MassageRules } from './massage-rules';
+import { packageCancelText, type PackageOther } from './packages';
 import { chooseAsk, confirmAsk, notify } from './ui';
-import { packageCancelText, type PackageOther } from './vouchers';
 
 type Rules = Pick<MassageRules, 'cancelEnforce'>;
 

@@ -7,12 +7,16 @@ import { moneyForDb, moneyFromText } from './number-text';
 import { demoShopPay, demoWaiting, NO_ONLINE, parsePayment, parseProviders, registerDemoItem, type PayChoice, type Payment } from './payments';
 import { plural } from './plural';
 import type { Raw } from './sauna';
-import { formatDateTime, isoDate } from './slots';
+import { PACKAGE } from './packages';
+import { addMonths, money, movedBy, plDate, type PaidWith } from './shop';
+import { isoDate } from './slots';
 import { seedVoucherOffers } from './voucher-seed';
+
+export { packageCancelText, packageDone, type PackageOther } from './packages';
+export { addMonths, earlyLine, money, movedBy, PAID_WITH, plDate, TIME_OFF, type PaidWith } from './shop';
 
 export type VoucherKind = 'amount' | 'service';
 export type VoucherState = 'pending' | 'active' | 'expired' | 'used' | 'cancelled';
-export type PaidWith = 'cash' | 'card' | 'blik' | 'transfer' | 'other';
 export type VoucherOffer = {
   id: string; kind: VoucherKind; title: string; description: string; price: number; serviceId: string | null; variantId: string | null;
   people: number; validMonths: number; ownValidity: boolean; visible: boolean; service: string | null; minutes: number | null;
@@ -22,8 +26,6 @@ export type VoucherOffer = {
   evening: boolean; massagePart?: number | null; saunaPart?: number | null;
   timeOff?: boolean; // 0090: ten czas masażu jest wyłączony, więc sklep bonu nie pokazuje
 };
-/** Podpis przy ofercie bonu i karnetu, której klient nie widzi, bo jej czas masażu jest wyłączony. */
-export const TIME_OFF = 'Klienci tego nie widzą: ten czas masażu jest wyłączony. Wejdź w edycję i wybierz inny czas.';
 export type ShopSettings = {
   onlineOrders: boolean; customAmount: boolean; minAmount: number; maxAmount: number; validMonths: number; transfer: boolean; terms: string;
   payOnline: string[]; payHours: number | null; // 0087: operatorzy płatności online i ile godzin czeka zamówienie „Zapłać teraz”
@@ -70,7 +72,6 @@ export type VoucherFilter = 'all' | VoucherState;
 export const STATE_LABEL: Record<VoucherState, string> = {
   pending: 'Czeka na płatność', active: 'Aktywny', expired: 'Wygasł', used: 'Wykorzystany', cancelled: 'Anulowany',
 };
-export const PAID_WITH: Record<PaidWith, string> = { cash: 'Gotówka', card: 'Karta', blik: 'BLIK', transfer: 'Przelew', other: 'Inaczej' };
 export const FILTERS: { key: VoucherFilter; label: string }[] = [
   { key: 'pending', label: 'Do opłacenia' }, { key: 'active', label: 'Aktywne' }, { key: 'expired', label: 'Wygasłe' },
   { key: 'used', label: 'Wykorzystane' }, { key: 'cancelled', label: 'Anulowane' }, { key: 'all', label: 'Wszystkie' },
@@ -100,18 +101,8 @@ export const packageLine = (v: { evening: boolean; people: number }) =>
 export const deskEveningHint = (v: { evening: boolean }, owner: boolean) =>
   (v.evening ? `Ten bon obejmuje też wejście na saunę tego samego dnia. Tutaj wieczór nie zapisze się sam: ${owner ? 'dopisz klienta do listy gości' : 'poproś właściciela, żeby dopisał klienta do listy gości'}.` : null);
 
-/** Po odwołaniu części pakietu: co z drugą. */
-export const packageDone = (byClient: boolean, owner: boolean) => (byClient ? 'Odwołane są obie części pakietu.'
-  : `Druga część pakietu została. ${owner ? 'W planie dnia jest' : 'Właściciel dostał'} zadanie, żeby zapytać o nią klienta.`);
 // Two bookings made from one voucher: a package without a promotion.
-export const VOUCHER_PACKAGE = 'To pakiet z bonu: masaż + wejście na saunę';
-// We cancel one half of a package: what happens to the other half (0095). promotion is null for a voucher package (booking_package_info).
-// The reception (0096) neither sets prices nor sees tasks, so the rest goes to the owner.
-export type PackageOther = { promotion: string | null; other: string; start: string };
-export const packageCancelText = (p: PackageOther, owner: boolean) =>
-  `${p.promotion ? `To część promocji „${p.promotion}”` : VOUCHER_PACKAGE}. Druga część: ${p.other}, ${formatDateTime(new Date(p.start))}.\n\n`
-  + `My odwołujemy: druga część zostaje. ${owner ? 'Zapytaj klienta, czy ją zostawia, i ustal cenę. Zadanie o tym będzie w planie dnia.'
-    : 'Właściciel dostanie zadanie, żeby zapytać o nią klienta i ustalić cenę.'}\n\nKlient zrezygnował: odwołają się obie części.`;
+export const VOUCHER_PACKAGE = PACKAGE;
 
 // „Wykorzystaj” on a therapist's voucher → parameters of /masaz: the person and the massage from the voucher
 // (an amount voucher: the first massage this person does, so that the screen does not open on somebody else's).
@@ -123,26 +114,12 @@ export function massageParams(v: { therapistId: string | null; serviceId: string
 }
 export const PREVIEW_NO_ORDER = 'W podglądzie zamawianie bonów jest wyłączone — klient zamawia w aplikacji po zalogowaniu. Ty sprzedajesz bony w Panelu → Bony.';
 
-// „120 zł”, „120,50 zł”
-export const money = (n: number | null | undefined) =>
-  n == null ? '' : `${Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2).replace('.', ',')} zł`;
-// „2027-05-30” → „30.05.2027”
-export const plDate = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
-export const addMonths = (iso: string, n: number) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  const t = new Date(y, m - 1 + n, 1);
-  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-  return isoDate(new Date(t.getFullYear(), t.getMonth(), Math.min(d, last)));
-};
 // Niewykorzystana część zapłaconego bonu w złotych (tak samo liczy baza, item_refund_info w 0090).
 export const voucherWorthLeft = (v: { paidAt: string | null; source: string; kind: VoucherKind; balance: number | null; value: number; redemptions: Redemption[] }) =>
   (!v.paidAt || v.source === 'reward' ? 0 : v.kind === 'amount' ? Math.min(v.balance ?? 0, v.value) : v.redemptions.some((r) => !r.undone) ? 0 : v.value);
 // Co zostało na bonie — krótko, do list.
 export const voucherWorth = (v: Voucher) =>
   v.kind === 'amount' ? (v.state === 'active' || v.state === 'expired' ? `zostało ${money(v.balance)}` : money(v.value)) : money(v.value);
-/** Linijka dla właściciela przy bonie i karnecie (0092); null = klient nie musiał potwierdzać albo jeszcze tego nie zrobił. */
-export const earlyLine = (v: { earlyAt?: string | null }) =>
-  (v.earlyAt ? `Klient potwierdził ${plDate(isoDate(new Date(v.earlyAt)))}, że chce skorzystać przed końcem 14 dni na zwrot.` : null);
 // Tekst do wysłania obdarowanemu (WhatsApp, SMS, Messenger).
 export function shareText(v: Voucher) {
   return [
@@ -301,12 +278,6 @@ const salePayload = (f: SaleForm, requestId?: string) => ({
 });
 
 // ---------- właściciel ----------
-/** Pozycja `id` o jedno miejsce w górę albo w dół (bony i karnety w ofercie). */
-export function movedBy<T extends { id: string }>(list: T[], id: string, dir: -1 | 1): T[] {
-  const l = [...list], i = l.findIndex((x) => x.id === id), j = i + dir;
-  if (i >= 0 && j >= 0 && j < l.length) [l[i], l[j]] = [l[j], l[i]];
-  return l;
-}
 // Oferta z formularza w tym samym kształcie, w jakim oddaje ją baza (ekran nie czeka na świeżą listę).
 function offerFrom(d: OfferDraft, id: string): VoucherOffer {
   const old = state.adminOffers.find((o) => o.id === id), { services, therapists } = getCatalog();
