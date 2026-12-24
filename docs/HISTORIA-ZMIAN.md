@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 03:15 — Wersja 1.2.0: pasek z przyciskami telefonu w kolorach aplikacji (plik do sklepu w budowie)
+
+- **Po co:** przy ciemnych kolorach pasek z przyciskami na dole telefonu świecił na jasno (zrzut budującego z 02:48). Teraz jest ciemny przy ciemnych paletach, a jasny przy jasnych i w Panelu.
+- Nowy moduł `expo-navigation-bar`, wczytywany tylko przez `mobile/src/nav-bar.ts` po sprawdzeniu, że jest w pliku aplikacji. Wersja 1.1.0 działa bez niego jak dotąd.
+- Test `tests/status-bar.test.mjs` najpierw padał, teraz 9/9. Pełna bramka `--strict-deps`: PASS (24.12, 03:13).
+- **Do sprawdzenia na telefonie po zainstalowaniu 1.2.0:** ciemna paleta, potem wejście do Panelu i powrót: pasek zmienia kolor razem z ikonkami na górze.
+
 ## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (gotowe, czeka na wysyłkę)
 
 - **Uwaga ze zrzutów budującego (02:50 i 02:51):** w Panelu białe ikonki telefonu (godzina, zasięg, bateria) ginęły na jasnym tle. Teraz na jasnych ekranach właściciela i masażysty są ciemne, a u klienta dalej zależą od wybranych kolorów.
