@@ -135,7 +135,9 @@ async function prepare() {
     for (let i = 0; i < 3 && !(await ala.pg.getByRole('button', { name: new RegExp(`^${name}( — niedostępny)?$`) }).count()); i++) await ala.pg.getByLabel('Następny miesiąc').click();
     return ala.btn(name).count();
   };
-  check(await dayInCalendar(20) === 1 && await dayInCalendar(21) === 0, 'Promocja: dzień 20. do wyboru, 21. już nie');
+  // limit liczy się co do godziny (jak w bazie), więc 20. dzień otwiera się dopiero o tej porze, o której ktoś patrzy
+  const open = inDays(19).getDay() === 6 ? 18 : 19; // w sobotę nikt tu nie masuje
+  check(await dayInCalendar(open) === 1 && await dayInCalendar(21) === 0, 'Promocja: przedostatni dzień do wyboru, 21. już nie');
   check(await chosen(ala, 'Dowolna osoba'), 'Promocja: domyślnie „Dowolna osoba”, gdy właściciel ją dopuszcza');
 
   // 4 i 5: „Dowolna osoba” wyłączona
