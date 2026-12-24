@@ -2,8 +2,8 @@
 -- Why: a new therapist gets the program switched on by default (loyalty_settings_for, 0026), and the new app has no screen to switch it off.
 --   The same happens when somebody who was inactive comes back, and the old app can still switch it on with "Przywróć zalecane" + "Zapisz".
 -- What: one key in locations.settings, "loyaltyPaused". When it is true, both programs read as switched off, whatever is saved for them.
---   Points, cards, vouchers and saved rules stay as they are. Refunds of points still work (kind "refund").
--- To bring the program back: remove the key. Undo of the whole file: supabase/rollback/0097_cofnij.sql. Test: supabase/tests/loyalty_pause.sql.
+--   Points, cards and vouchers stay as they are (normal expiry still applies). Refunds of points still work (kind "refund").
+-- To bring the program back: remove the key, then switch it on again (rules saved in the meantime are stored as switched off). Undo of the whole file: supabase/rollback/0097_cofnij.sql. Test: supabase/tests/loyalty_pause.sql.
 create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $f$
 declare
   d text := replace(pg_get_functiondef(p_fn), E'\r', '');
@@ -41,6 +41,9 @@ select pg_temp.patch('therapist_save_loyalty(jsonb)', $x$    perform loyalty_che
 select pg_temp.patch('admin_adjust_dukaty(uuid, int, text, uuid)', $x$  if p_points > 0 then$x$,
   $x$  if p_points > 0 and loyalty_paused() then raise exception 'Programu Dukaty już nie ma. Nie da się dodać dukatów.'; end if;
   if p_points > 0 then$x$);
+select pg_temp.patch('admin_adjust_stamps(uuid, int, text)', $x$  if p_delta = 1 then$x$,
+  $x$  if p_delta = 1 and loyalty_paused() then raise exception 'Programu Dukaty już nie ma. Nie da się dodać pieczątki.'; end if;
+  if p_delta = 1 then$x$);
 
 -- =====================================================================
 -- 3. No "Dukaty wkrótce przepadną" when there is no way to pay with them

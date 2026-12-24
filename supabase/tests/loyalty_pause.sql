@@ -35,6 +35,8 @@ select pg_temp.check(not t_on(null) and not t_on(:'tania'), 'zawieszony: wyłąc
 select pg_temp.expect_error($$select admin_save_loyalty_settings('{"enabled": true}')$$, 'już nie ma', 'stara aplikacja nie włączy programu Zapiecka');
 select pg_temp.expect_error(format('select therapist_save_loyalty(%L)', jsonb_build_object('id', :'tania', 'enabled', true)), 'już nie ma', 'ani programu masażystki');
 select pg_temp.expect_error(format('select admin_adjust_dukaty(%L, 50, %L)', :'A', 'prezent'), 'już nie ma', 'nie da się dodać dukatów ręcznie');
+select pg_temp.expect_error(format('select admin_adjust_stamps(%L, 1)', :'A'), 'już nie ma', 'ani dodać pieczątki');
+select pg_temp.expect_error(format('select admin_adjust_stamps(%L, -1)', :'A'), 'nie ma pieczątek', 'zdjęcie pieczątki działa jak dotąd');
 select admin_save_loyalty_settings('{"minRedeem": 200}') as x \gset
 select pg_temp.check((select (:'x'::jsonb->>'minRedeem')::int = 200 and not (:'x'::jsonb->>'enabled')::boolean), 'inne zasady da się zapisać, program zostaje wyłączony');
 
