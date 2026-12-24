@@ -14,6 +14,8 @@ import { AppSwitch, Button, Card, Chip, confirmAsk, notify, st } from '@/src/ui'
 
 const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe porady', 'Zgłaszam tę osobę', 'Inne'];
 
+const TOUCH = { top: 15, bottom: 15, left: 7, right: 7 }; // małe napisy pod wpisem: pole dotyku ok. 48 pt wysokości, bez zmiany wyglądu
+
 type Item = { kind: 'topic' | 'post'; id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
   createdAt: string; hidden: boolean; hiddenReason: string | null; editedAt: string | null };
 
@@ -127,17 +129,17 @@ function Thread() {
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {it.mine ? (
-          <Pressable accessibilityRole="button" onPress={() => confirmAsk(first ? 'Usunąć temat?' : 'Usunąć wpis?', 'Inni nie będą go już widzieć.', 'Usuń',
+          <Pressable accessibilityRole="button" hitSlop={TOUCH} onPress={() => confirmAsk(first ? 'Usunąć temat?' : 'Usunąć wpis?', 'Inni nie będą go już widzieć.', 'Usuń',
             () => act(() => deleteMine(it.kind, it.id), 'Usunięto').then(() => { if (first) router.back(); }))}>
             <Text style={[st.muted, { fontSize: 13 }]}>Usuń mój wpis</Text>
           </Pressable>
         ) : (
           <>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
+            <Pressable accessibilityRole="button" hitSlop={TOUCH} accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
             </Pressable>
             {it.authorId && it.badge !== 'zapiecek' ? (
-              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
+              <Pressable accessibilityRole="button" hitSlop={TOUCH} onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
                 () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
                 <Text style={[st.muted, { fontSize: 13 }]}>Zablokuj u mnie tę osobę</Text>
               </Pressable>
@@ -151,7 +153,7 @@ function Thread() {
       {owner ? (
         <View style={st.wrap}>
           <Chip label="Edytuj" onPress={() => setEditing({ id: it.id, kind: it.kind, title: t.title, body: it.body, section: t.section })} />
-          {it.hiddenReason === DELETED_BY_AUTHOR ? null : <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : decide(it, 'hide'))} />}
+          {it.hiddenReason === DELETED_BY_AUTHOR ? null : <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : it.badge === 'zapiecek' ? act(() => forumAdmin.moderate(it.kind, it.id, 'hide')) : decide(it, 'hide'))} />}
           {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (

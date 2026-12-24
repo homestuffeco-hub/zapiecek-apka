@@ -3,7 +3,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
-import { forumAdmin, type ForumBan, type ForumDecision, type ForumReport, type ForumSettings } from '@/src/forum';
+import { forumAdmin, STAFF_AUTHOR, type ForumBan, type ForumDecision, type ForumReport, type ForumSettings } from '@/src/forum';
 import { plural } from '@/src/plural';
 import { notify } from '@/src/ui';
 
@@ -55,9 +55,9 @@ function ForumAdmin() {
             <Text style={as.body}>{r.text}</Text>
             <Text style={as.hint}>Autor: {r.author}{r.reasons.length ? ` · powody: ${r.reasons.join(', ')}` : ''}</Text>
             <View style={as.wrap}>
-              <Pill label="Ukryj" onPress={() => decide(r, 'hide')} />
+              <Pill label="Ukryj" onPress={() => (r.author === STAFF_AUTHOR ? act(() => forumAdmin.moderate(r.kind, r.id, 'hide'), 'Wpis ukryty') : decide(r, 'hide'))} />
               <Pill label="Zostaw — w porządku" onPress={() => act(() => forumAdmin.moderate(r.kind, r.id, 'keep'), 'Zgłoszenie zamknięte')} />
-              <Pill label="Zablokuj autora" tone="danger" onPress={() => decide(r, 'ban')} />
+              {r.author === STAFF_AUTHOR ? null : <Pill label="Zablokuj autora" tone="danger" onPress={() => decide(r, 'ban')} />}
               <Pill label="Zobacz temat" onPress={() => router.push({ pathname: '/lawka-temat', params: { id: r.topicId } })} />
             </View>
           </Card>

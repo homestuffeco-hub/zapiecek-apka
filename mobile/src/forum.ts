@@ -24,6 +24,8 @@ export type ForumSettings = { enabled: boolean; rules: string; sections: { key: 
 export const BADGE_LABEL: Record<'zapiecek' | 'masazysta', string> = { zapiecek: 'Zapiecek', masazysta: 'masażysta' };
 /** Powód ukrycia wpisu, który autor sam usunął. Taki wpis nie wraca na forum, pilnuje tego baza (0095). */
 export const DELETED_BY_AUTHOR = 'Usunięte przez autora';
+/** Podpis pod wpisami Zapiecka (forum_nick w bazie). Klient nie może się tak nazwać. */
+export const STAFF_AUTHOR = 'Sauna Zapiecek';
 export const PREVIEW_FORUM = 'W podglądzie piszesz jako „Sauna Zapiecek”.';
 
 // „przed chwilą”, „15 min temu”, „3 h temu”, „wczoraj”, „12.12”

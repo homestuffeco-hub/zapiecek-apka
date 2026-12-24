@@ -37,6 +37,28 @@ await check('forum: wpisu usuniętego przez autora nie da się przywrócić, ukr
   const shown = async (hiddenReason) => { db.answers.app_forum_topic = () => ({ ...usual(), hidden: true, hiddenReason }); return has(await open('lawka-temat', { id: 'q1' }), 'Przywróć', 'Przypnij'); };
   try { assert.deepEqual([await shown('Usunięte przez autora'), await shown('Obraża kogoś')], [[false, true], [true, true]]); } finally { db.answers.app_forum_topic = usual; }
 });
+await check('forum: wpis Zapiecka właściciel ukrywa od razu, bez powodu i bez „Zablokuj autora” (sam jest autorem)', async () => {
+  const usual = db.answers.app_forum_topic, decision = () => globalThis.__ROUTES__.at(-1)?.pathname;
+  const report = (id, author) => ({ kind: 'topic', id, topicId: id, text: id, author, hidden: false, count: 1, reasons: ['Inne'], lastAt: day(0, 8) });
+  Object.assign(db.answers, { admin_forum_moderate: null, admin_forum_bans: [], admin_forum_settings: { enabled: true, rules: '', sections: [], bannedWords: [] },
+    app_forum_topic: () => ({ ...usual(), author: 'Sauna Zapiecek', authorId: null, badge: 'zapiecek', mine: false }) });
+  const HIDE = { p_kind: 'topic', p_id: 'q1', p_action: 'hide' };
+  await signAs(user('u1', 'Paweł', 'admin'));
+  try {
+    await press(await open('lawka-temat', { id: 'q1' }), 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [HIDE, undefined], 'temat');
+    db.answers.admin_forum_reports = [report('q1', 'Sauna Zapiecek')];
+    const own = await open('admin/lawka');
+    assert.equal(!!button(own(), 'Zablokuj autora'), false);
+    await press(own, 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [HIDE, undefined], 'Panel');
+    db.answers.admin_forum_reports = [report('q2', 'Jan K.')];
+    const guest = await open('admin/lawka');
+    assert.equal(!!button(guest(), 'Zablokuj autora'), true);
+    await press(guest, 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [undefined, '/admin/lawka-decyzja'], 'wpis gościa: najpierw powód');
+  } finally { db.answers.app_forum_topic = usual; close(); await signAs(user('u1', 'Ala Nowak')); }
+});
 await check('forum: temat po zmianie konta nie pokazuje przycisków, podpisu ani szkicu poprzedniej osoby', async () => {
   const view = await open('lawka-temat', { id: 'q1' });
   assert.deepEqual([...has(view, 'Ukryj', 'Przypnij', 'Usuń mój wpis', 'Podpis: Sauna Zapiecek')], [true, true, true, true]);
