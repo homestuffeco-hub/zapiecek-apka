@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, Pill, ToggleRow } from './admin-ui';
+import { BY_PHONE_HINT, usesDevice } from './booking-terms';
 import { BADGES, newId, useCatalog, type Service } from './catalog';
 import { ServiceCard } from './components';
 import { moneyFromText } from './number-text';
@@ -34,6 +35,7 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
         <Field label="Nazwa" max={60} value={s.name} onChangeText={(name) => set({ name })} placeholder="np. Masaż relaksacyjny" autoFocus={isNew} />
         <Field label="Krótki opis" hint="Jedno zdanie widoczne na liście" max={120} value={s.short} onChangeText={(short) => set({ short })} placeholder="np. Całe ciało, spokojne tempo, ciepły olej" />
         <Field label="Pełny opis" hint="Klient zobaczy go po wybraniu masażu" max={4000} value={s.description} onChangeText={(description) => set({ description })} multiline placeholder="Dla kogo, jak wygląda, czego się spodziewać…" />
+        {usesDevice(`${s.name} ${s.short} ${s.description}`) ? <Text style={as.hint}>{BY_PHONE_HINT}</Text> : null}
       </Card>
 
       <Card>

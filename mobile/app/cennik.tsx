@@ -4,6 +4,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, AdminSwitch, as, Btn, Card, Field, ModeBadge, Row } from '@/src/admin-ui';
+import { BY_PHONE_HINT, usesDevice } from '@/src/booking-terms';
 import { badgeLabel, formatPrice, isBookable, offersVariant, ownServices, setTherapistPrice, setTherapistService, therapistDoes, useCatalog, type Service, type Therapist, type Variant } from '@/src/catalog';
 import { moneyFromText } from '@/src/number-text';
 import { useSession } from '@/src/session';
@@ -184,6 +185,7 @@ function SharedExtras({ sv, t, who, run }: { sv: Service; t: Therapist; who?: st
         <>
           <Field label="Krótki opis" hint="Puste pola = opis Zapiecka" max={120} value={short} onChangeText={setShort} placeholder={sv.short} />
           <Field label="Pełny opis" max={4000} value={desc} onChangeText={setDesc} multiline placeholder={sv.description} />
+          {usesDevice(`${short} ${desc}`) ? <Text style={as.hint}>{BY_PHONE_HINT} Także u innych osób, które go robią.</Text> : null}
           <Btn label="Zapisz opis" onPress={saveText} />
         </>
       ) : null}

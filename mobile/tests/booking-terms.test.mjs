@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { alerts, all, button, check, close, count, db, done, idle, show, signIn, text } from './screen.mjs';
 
-const { bookLabel, BY_PHONE, FIXED_DATE, NO_PRICE_YET, RULES_LINK, RULES_MISSING, usesDevice } = await import('../src/booking-terms.ts');
+const { bookLabel, BY_PHONE, FIXED_DATE, NO_PRICE_YET, phoneOnly, RULES_LINK, RULES_MISSING, usesDevice } = await import('../src/booking-terms.ts');
 
 // ---------- same teksty ----------
 await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient naprawdę będzie płacił', () => {
@@ -16,13 +16,21 @@ await check('zabiegi z prądem, impulsami i ultradźwiękami po nazwie z cennika
   assert.deepEqual([yes.filter((n) => !usesDevice(n)), no.filter((n) => usesDevice(n))], [[], []]);
 });
 
+await check('prąd dopiero w opisie z cennika albo we własnym opisie masażysty też oznacza umawianie przez telefon', () => {
+  const s = (short, description) => ({ id: 's', name: 'Kark i barki', short, description }), ania = (texts) => [{ id: 'ania', texts }];
+  assert.deepEqual([
+    phoneOnly(s('', 'Masaż delikatnymi impulsami, które prowadzi masażysta.'), []), phoneOnly(s('Z użyciem BEM', ''), []),
+    phoneOnly(s('', ''), ania({ s: { short: '', description: 'Pracuję ultradźwiękami.' } })), phoneOnly(s('Ciepły olej', 'Spokojne tempo.'), ania({ inny: { short: 'BEM' } })), phoneOnly(s('', ''), ania(undefined)),
+  ], [true, true, true, false, false]);
+});
+
 // ---------- prawdziwe ekrany ----------
 const tomorrow = (h) => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(h, 0, 0, 0); return d.toISOString(); };
 const service = (id, name) => ({ id, categoryId: 'c1', name, short: '', description: '', visible: true, variants: [{ id: `v-${id}`, minutes: 60, price: 150 }] });
 const event = (id, price) => ({ id, serviceId: 'noc', typeId: 'noc', type: 'Noc', title: `Wydarzenie ${id}`, description: '', start: tomorrow(18), end: tomorrow(22), capacity: 10, taken: 0, left: 10, price, status: 'open', photos: [], mine: 0 });
 Object.assign(db.answers, {
   app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [],
-  app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Pierwszy raz z REM'), { ...service('m3', 'Nowość'), variants: [{ id: 'v-m3', minutes: 60, price: null }] }],
+  app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Pierwszy raz z REM'), { ...service('m4', 'Kark i barki'), description: 'Masaż delikatnymi impulsami.' }, { ...service('m3', 'Nowość'), variants: [{ id: 'v-m3', minutes: 60, price: null }] }],
     therapists: [{ id: 'ania', name: 'Ania', bio: '', external: false, active: true, allServices: true, serviceIds: [], color: '#111111' }], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_availability: { busy: [], shifts: [{ id: 'z1', therapistId: 'ania', start: tomorrow(8), end: tomorrow(20) }] },
   app_events: { types: [{ id: 'noc', name: 'Noc' }], events: [event('platne', 80), event('bezceny', null)] }, book_appointment: 'b1',
@@ -48,6 +56,8 @@ await check('zabieg z prądem: karta z telefonem zamiast godzin, uwag i przycisk
   globalThis.__PARAMS__ = { s: 'm2' }; close(); show(Masaz); db.calls = [];
   const s = show(Masaz), hour = (v) => all(v, 'Pressable').some((p) => String(p.props.accessibilityLabel).startsWith('Godzina'));
   assert.deepEqual([...has(s, 'Pierwszy raz z REM', BY_PHONE, 'Zadzwoń:', 'Rezerwuję'), hour(s), all(s, 'TextInput').length], [true, true, true, false, false, 0]);
+  globalThis.__PARAMS__ = { s: 'm4' }; close(); show(Masaz);
+  assert.deepEqual([...has(show(Masaz), 'Kark i barki', BY_PHONE), hour(show(Masaz))], [true, true, false]);
   assert.equal(hour(await open('m1')), true);
 });
 await check('potwierdzenie zasad: bez zaznaczenia prośba o nie, po zaznaczeniu rezerwacja; masaż i wydarzenie', async () => {

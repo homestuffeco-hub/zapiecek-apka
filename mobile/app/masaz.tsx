@@ -5,7 +5,7 @@ import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
-import { bookLabel, RULES_LINK, RULES_MISSING, usesDevice } from '@/src/booking-terms';
+import { bookLabel, phoneOnly, RULES_LINK, RULES_MISSING } from '@/src/booking-terms';
 import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
 import { notifyBooked } from '@/src/calendar-link';
 import { CallUs } from '@/src/call-us';
@@ -185,7 +185,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
     );
   }
 
-  const byPhone = usesDevice(service.name); // zabieg z prądem umawia obsługa, nie aplikacja
+  const byPhone = phoneOnly(service, staff.filter((t) => therapistDoes(t, service.id))); // zabieg z prądem umawia obsługa, nie aplikacja
   const usePass = payPass && pass ? pass : null;
   const slotPrice = slot ? priceForAt(therapist, service, variant, slot.start, cat.priceRules) : undefined;
   const noPrice = !usePass && slotPrice === null;

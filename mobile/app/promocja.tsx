@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { bookLabel, RULES_LINK, RULES_MISSING, usesDevice } from '@/src/booking-terms';
+import { bookLabel, phoneOnly, RULES_LINK, RULES_MISSING } from '@/src/booking-terms';
 import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
@@ -74,7 +74,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
   const [time, setTime] = useState<string | null>(null);
   const [eveningDate, setEveningDate] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
-  const byPhone = !!service && usesDevice(service.name); // zabieg z prądem umawia obsługa, nie aplikacja
+  const byPhone = !!service && phoneOnly(service, able); // zabieg z prądem umawia obsługa, nie aplikacja
   const [saving, setSaving] = useState(false);
   // wariant ceny (0057): jeden — wybrany od razu, kilka — klient wybiera
   const [optionIdx, setOptionIdx] = useState<number | null>(promo.options.length === 1 ? 0 : null);
