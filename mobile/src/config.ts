@@ -14,6 +14,6 @@ export const RETURNS_URL = 'https://sauna-zapiecek.expo.app/reklamacje/';
 export const COOKIES_URL = 'https://sauna-zapiecek.expo.app/cookies/';
 export const FORUM_RULES_URL = 'https://sauna-zapiecek.expo.app/zasady-forum/';
 /** Data wersji regulaminu i zasad karnetów na stronie, którą klient akceptuje przy zapłacie. Nowa wersja na stronie = zmiana tutaj i OTA tego samego dnia. */
-export const DOCS_VERSION = '2026-12-24';
+export const DOCS_VERSION = '2026-12-25';
 // Nazwa connectora Supabase w claude.ai (dla podglądu).
 export const PREVIEW_CONNECTOR = 'Supabase';

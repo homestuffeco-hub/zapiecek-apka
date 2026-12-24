@@ -49,7 +49,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Zdrowie:** aplikacja o nie nie pyta. O przeciwwskazaniach rozmawiamy na miejscu albo przez telefon. Polityka uczciwie opisuje starsze uwagi i starszą wersję aplikacji.
 - **Zmienione strony:** polityka prywatności, regulamin, bony i karnety, pobierz, reklamacje, usuwanie danych, zasady forum.
 - **Zmiany regulaminu (punkt 14):** drobne i korzystne działają od dnia publikacji. Te, które coś klientowi odbierają, nadal ogłaszamy 14 dni wcześniej. Tę wersję wprowadzamy od razu, bo w aplikacji są na razie tylko konta testowe (decyzja budującego z 24.12.2026).
-- **Data do wpisania:** na sześciu stronach jest `[[DATA]]`. Ma to być dzień publikacji strony. Dzień wybiera budujący. Tę samą datę trzeba wpisać w `DOCS_VERSION` w `mobile/src/config.ts`, zanim powstanie plik do sklepu. Do tego czasu test `payments.test.mjs` celowo pada.
+- **Data dokumentów:** 25 grudnia 2026, planowany dzień publikacji strony. Jest na sześciu stronach i w `DOCS_VERSION` w `mobile/src/config.ts`. Gdy publikacja się przesunie, trzeba zmienić oba miejsca.
 
 ## 24.12.2026: Wersja do Google Play bez Dukatów i bez pytań o zdrowie (gałąź `sklep-bez-dukatow`, nie na telefonach)
 
