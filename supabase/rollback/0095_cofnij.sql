@@ -59,6 +59,7 @@ drop trigger bookings_forget_tasks on bookings;
 drop trigger bookings_warn_no_show on bookings;
 drop trigger client_flags_block on client_flags;
 drop trigger client_flags_tell on client_flags;
+drop trigger calendar_booking_person on bookings;
 
 -- dwie funkcje podmienione w całości: treść sprzed 0095
 CREATE OR REPLACE FUNCTION public.set_my_booking_note(p_booking uuid, p_note text)
@@ -136,7 +137,8 @@ drop function forum_excerpt(text),
   admin_warn_client(uuid, text),
   admin_block_client(uuid, text),
   massage_names_hidden(text),
-  set_promotion_lowest(uuid, jsonb);
+  set_promotion_lowest(uuid, jsonb),
+  calendar_on_booking_person();
 alter table bookings drop column client_note, drop column staff_note;
 -- kalendarz Google wraca do pełnych nazw (kolejka wysyła tylko to, co się zmieniło)
 select calendar_enqueue('booking', e.ref) from (select distinct ref from calendar_events where kind = 'booking') e;

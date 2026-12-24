@@ -6,8 +6,10 @@
 -- 5. Health: the name of a massage stays in the app, messages and Google Calendar say just "Masaż".
 -- 6. Promotions: the lowest price of the last 30 days next to the reduced one.
 -- 7. Google Calendar: when an account is deleted, past visits stay there without the name and the phone number.
---- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
---- Existing functions are changed in place, like in 0089 and 0093: each text must occur exactly once, otherwise the migration stops.
+--
+-- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
+--
+-- Existing functions are changed in place, like in 0089 and 0093: each text must occur exactly once, otherwise the migration stops.
 -- So changes made to the same functions by 0094 stay. When the file is sent in parts, each part starts with this helper.
 create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $f$
 declare
@@ -623,3 +625,25 @@ $$;
 revoke all on function set_promotion_lowest(uuid, jsonb) from public, anon;
 grant execute on function set_promotion_lowest(uuid, jsonb) to authenticated;
 select pg_temp.patch('promotion_json(promotions)', $x$'massageTiming', pr.massage_timing, 'options', pr.options,$x$, $x$'massageTiming', pr.massage_timing, 'options', pr.options, 'lowest', pr.lowest_prices,$x$);
+
+-- =====================================================================
+-- 7. Google Calendar: the entry of a visit has the client's name and phone number, and it was sent again only when the status changed.
+-- Deleting an account (delete_my_account and profiles_before_delete) clears the person from past visits without touching their status.
+-- Only visits that already have an entry are queued: an old visit that never was in the calendar does not appear there now.
+create or replace function calendar_on_booking_person() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    if exists (select 1 from calendar_events where kind = 'booking' and ref = new.id) then
+      perform calendar_enqueue('booking', new.id);
+    end if;
+  exception when others then null; -- like calendar_on_booking: the calendar never stops a booking or the deletion of an account
+  end;
+  return null;
+end;
+$$;
+revoke all on function calendar_on_booking_person() from public, anon, authenticated;
+drop trigger if exists calendar_booking_person on bookings;
+create trigger calendar_booking_person after update of client_id, booked_for_name on bookings for each row
+  when (old.client_id is distinct from new.client_id or old.booked_for_name is distinct from new.booked_for_name)
+  execute function calendar_on_booking_person();

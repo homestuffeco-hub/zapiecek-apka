@@ -1,4 +1,4 @@
-// Testy liczenia wolnych godzin masażu. Uruchom: node --experimental-strip-types tests/slots.test.mjs
+// Testy liczenia wolnych godzin masażu. Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/slots.test.mjs
 import { freeSlots } from '../src/slots.ts';
 import assert from 'node:assert/strict';
 const day = new Date(2026, 11, 5); // sobota 5 gru
