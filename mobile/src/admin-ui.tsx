@@ -199,7 +199,7 @@ export const as = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderColor: A.line, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: A.text, backgroundColor: '#FFFDFB' },
   pill: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, borderWidth: 1, borderColor: A.line, justifyContent: 'center', backgroundColor: A.card },
   pillText: { fontSize: 14, fontWeight: '600', color: A.text },
-  btn: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   step: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: A.card },
   stepText: { fontSize: 20, fontWeight: '700', color: A.text },
   // tło pełne: przez półprzezroczyste prześwitywała lista pod przyciskiem

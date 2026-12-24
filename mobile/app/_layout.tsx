@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView } from 'react-native';
+import { AppState, KeyboardAvoidingView } from 'react-native';
 import 'react-native-reanimated';
 import { startAutoUpdates } from '@/src/app-updates';
 import { initBackend } from '@/src/backend';
@@ -69,7 +69,12 @@ const navTheme = {
 // Osobno, żeby zmiana ekranu odświeżała tylko ikonki, a nie cały układ.
 function AppStatusBar() {
   const style = barStyle(useSegments(), C.dark);
-  useEffect(() => { setNavBarStyle(style); }, [style]);
+  // Po powrocie do aplikacji (np. z logowania Google) okno bywa nowe i nie pamięta koloru dolnych przycisków.
+  useEffect(() => {
+    setNavBarStyle(style);
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active') setNavBarStyle(style); });
+    return () => sub.remove();
+  }, [style]);
   return <StatusBar style={style} />;
 }
 

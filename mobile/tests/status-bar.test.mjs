@@ -51,47 +51,53 @@ test('dolny pasek z przyciskiem w Panelu ma pełne tło, więc lista pod nim nie
 });
 
 test('układ aplikacji korzysta z tej reguły', () => {
-  const layout = readFileSync(new URL('_layout.tsx', APP), 'utf8');
+  const layout = readFileSync(new URL('_layout.tsx', APP), 'utf8').replace(/\r\n/g, '\n');
   assert.match(layout, /const style = barStyle\(useSegments\(\), C\.dark\);/);
   assert.match(layout, /<StatusBar style=\{style\} \/>/);
-  assert.match(layout, /useEffect\(\(\) => \{ setNavBarStyle\(style\); \}, \[style\]\);/, 'dolny pasek telefonu idzie za ikonkami na górze');
+  const bar = layout.slice(layout.indexOf('function AppStatusBar()'), layout.indexOf('function RootLayoutNav()'));
+  assert.match(bar, /\n\s*setNavBarStyle\(style\);\n/, 'dolny pasek telefonu idzie za ikonkami na górze');
+  assert.match(bar, /AppState\.addEventListener\('change', \(state\) => \{ if \(state === 'active'\) setNavBarStyle\(style\); \}\)/, 'po powrocie do aplikacji (np. z logowania Google) dolny pasek dostaje kolor jeszcze raz');
+  assert.match(bar, /return \(\) => sub\.remove\(\);\n\s*\}, \[style\]\);/, 'nasłuch jest sprzątany');
   assert.match(layout, /<AppStatusBar \/>/);
 });
 
 // ── Pasek z przyciskami na dole telefonu (Android, moduł jest w pliku od 1.2.0) ──
-// Uwaga z 24.12.2026: przy ciemnych kolorach pasek świecił na jasno.
+// Uwagi z 24.12.2026: przy ciemnych kolorach pasek świecił na jasno, a po pierwszym logowaniu przez Google przyciski były
+// białe na białym. Android potrafi utworzyć okno od nowa, więc ten sam kolor trzeba umieć ustawić drugi raz.
 const styles = [];
-let loads = 0, n = 0;
-globalThis.require = (name) => {
-  assert.equal(name, 'expo-navigation-bar'); loads++;
-  if (globalThis.__BROKEN__) throw new Error('moduł uszkodzony');
-  return { NavigationBar: { setStyle: (s) => { if (globalThis.__FAILS__) throw new Error('nie działa'); styles.push(s); } } };
-};
+let n = 0;
+const BAR = { ExpoNavigationBar: { setStyle: async (s) => { styles.push(s); } } };
 const loadBar = (os, native) => { process.env.EXPO_OS = os; globalThis.__NATIVE__ = native; return import(`../src/nav-bar.ts?${n++}`); };
-const BAR = { ExpoNavigationBar: {} };
 
-test('stary plik aplikacji, iPhone i strona: modułu dolnego paska nikt nie wczytuje', async () => {
-  const before = loads;
+test('stary plik aplikacji, iPhone i strona: dolnego paska nikt nie rusza', async () => {
   for (const [os, native] of [['android', {}], ['ios', BAR], ['web', BAR]]) (await loadBar(os, native)).setNavBarStyle('light');
-  assert.equal(loads, before);
+  assert.deepEqual(styles, []);
 });
 
 test('nowy plik aplikacji: dolny pasek dostaje ten sam kolor, co ikonki', async () => {
   const { setNavBarStyle } = await loadBar('android', BAR);
   setNavBarStyle('light'); setNavBarStyle('dark');
-  assert.deepEqual(styles, ['light', 'dark']);
+  assert.deepEqual(styles.splice(0), ['light', 'dark']);
+});
+
+test('ten sam kolor drugi raz też idzie do telefonu, bo okno mogło powstać od nowa', async () => {
+  const { setNavBarStyle } = await loadBar('android', BAR);
+  setNavBarStyle('dark'); setNavBarStyle('dark');
+  assert.deepEqual(styles.splice(0), ['dark', 'dark']);
 });
 
 test('kłopot z dolnym paskiem nie wywraca aplikacji', async () => {
-  const works = await loadBar('android', BAR);
-  globalThis.__FAILS__ = true; works.setNavBarStyle('light'); globalThis.__FAILS__ = false;
-  globalThis.__BROKEN__ = true; (await loadBar('android', BAR)).setNavBarStyle('light'); globalThis.__BROKEN__ = false;
+  const unhandled = []; const note = (e) => unhandled.push(e); process.on('unhandledRejection', note);
+  (await loadBar('android', { ExpoNavigationBar: { setStyle: () => { throw new Error('nie działa'); } } })).setNavBarStyle('light');
+  (await loadBar('android', { ExpoNavigationBar: { setStyle: async () => { throw new Error('brak okna'); } } })).setNavBarStyle('light');
+  (await loadBar('android', { ExpoNavigationBar: {} })).setNavBarStyle('light');
+  await new Promise((r) => setTimeout(r, 20)); process.off('unhandledRejection', note);
+  assert.deepEqual(unhandled, []);
 });
 
-test('moduł dolnego paska nigdzie nie jest wczytywany bez sprawdzenia', () => {
+test('biblioteki dolnego paska nikt nie importuje: pamięta kolor i nie ustawia go drugi raz, a starszy plik wywraca', () => {
   const src = readFileSync(new URL('../src/nav-bar.ts', import.meta.url), 'utf8');
-  const check = src.indexOf("requireOptionalNativeModule('ExpoNavigationBar')");
-  assert.ok(check > 0 && check < src.indexOf("require('expo-navigation-bar')"));
-  assert.doesNotMatch(src, /^import .*'expo-navigation-bar'/m);
+  assert.match(src, /requireOptionalNativeModule<\w+>\('ExpoNavigationBar'\)/);
+  assert.doesNotMatch(src, /(from|require\(|import\()\s*'expo-navigation-bar'/);
   for (const file of files()) assert.doesNotMatch(readFileSync(new URL(file, APP), 'utf8'), /expo-navigation-bar/, file);
 });

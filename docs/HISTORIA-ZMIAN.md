@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: wersja 1.2.0, przyciski telefonu na dole i odstęp w długich przyciskach (w kodzie, jeszcze nie na telefonach)
+
+- Po pierwszym logowaniu przez Google przyciski telefonu na samym dole były białe na białym tle. Po ponownym otwarciu aplikacji były już szare i czytelne (zrzuty budującego z 10:27 i 10:35).
+- Najbardziej prawdopodobna przyczyna: Android tworzy okno od nowa przy powrocie z przeglądarki, a biblioteka paska pamięta, że kolor już ustawiła, i nie robi tego drugi raz. Teraz aplikacja ustawia kolor bezpośrednio i powtarza to przy każdym powrocie na ekran.
+- Napis w kilku liniach nie dotyka już ramki przycisku.
+- Dotyczy tylko wersji 1.2.0. Wystarczy zwykła aktualizacja, bez nowego pliku.
+
 ## 24.12.2026, 09:52 — Wersja 1.2.0: nowy plik do Google Play, z ekranami z 09:12
 
 - **Po co drugi plik:** poprzedni (numer 4, z 03:35) powstał przed nowymi ekranami. Ten ma dokładnie te same ekrany co telefony z wersją 1.1.0, a do tego pasek z przyciskami telefonu w kolorach aplikacji.
