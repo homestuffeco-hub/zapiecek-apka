@@ -39,16 +39,21 @@ create function public.t_job(p uuid) returns boolean language sql security defin
 create function public.t_op(p uuid) returns jsonb language sql security definer as $f$
   update calendar_jobs set run_after = now();
   select coalesce((select x from jsonb_array_elements(calendar_claim(100)->'ops') x where (x->>'ref')::uuid = p limit 1), '{}') $f$;
+-- to samo dla wszystkich kalendarzy tej wizyty: [ile, ile z imieniem albo telefonem]
+create function public.t_left(p uuid, p_like text) returns int[] language sql security definer as $f$
+  update calendar_jobs set run_after = now();
+  select array[count(*), count(*) filter (where x::text ~ p_like)]::int[] from jsonb_array_elements(calendar_claim(100)->'ops') x where (x->>'ref')::uuid = p $f$;
 create function public.t_forget(p uuid) returns void language sql security definer as 'delete from calendar_events where ref = p';
 create function public.t_set(p uuid, p_name text) returns void language sql security definer as 'update bookings set booked_for_name = p_name where id = p';
 create function public.t_note(p uuid) returns void language sql security definer as 'update bookings set staff_note = ''Dzwonić po 17'', client_id = client_id where id = p';
-grant execute on function public.t_back(uuid, int), public.t_synced(), public.t_job(uuid), public.t_op(uuid), public.t_forget(uuid), public.t_set(uuid, text), public.t_note(uuid) to public;
+grant execute on function public.t_back(uuid, int), public.t_synced(), public.t_job(uuid), public.t_op(uuid), public.t_left(uuid, text), public.t_forget(uuid), public.t_set(uuid, text), public.t_note(uuid) to public;
 
 \c - tester
 \ir _helpers.sql
 set role authenticated;
 set test.uid = :'OWNER';
 select admin_save_calendar('{"calendarId": "zapiecek@example.com"}') is not null as x \gset
+select admin_set_therapist_calendar(:'ta', 'ania.kalendarz@example.com') is not null as x \gset
 set test.uid = :'ALA';
 select book_appointment(:'sv', :'room1', :'ta', pg_temp.at(:'d'::date, '09:00'), '{}', null, :'v1') as b1 \gset
 select book_appointment(:'sv', :'room1', :'ta', pg_temp.at(:'d'::date, '11:00'), '{}', null, :'v1') as b2 \gset
@@ -57,7 +62,7 @@ set test.uid = :'OLA';
 select book_appointment(:'sv', :'room1', :'ta', pg_temp.at(:'d'::date, '15:00'), '{}', null, :'v1') as b4 \gset
 select t_back(:'b1', 40), t_back(:'b2', 41), t_back(:'b4', 42) \gset
 select t_synced() as n \gset
-select pg_temp.check(:n = 4, 'na start: cztery wizyty w kalendarzu Google (' || :n || ')');
+select pg_temp.check(:n = 8, 'na start: cztery wizyty w kalendarzu Zapiecka i masażystki (' || :n || ')');
 select t_forget(:'b2') is null as x \gset
 
 -- ---------- zwykłe zmiany nie dokładają pracy ----------
@@ -75,6 +80,7 @@ select t_op(:'b1') as op1 \gset
 select pg_temp.check((:'op1'::jsonb)->>'op' = 'upsert' and (:'op1'::jsonb)->>'eventId' = 'kb' || replace(:'b1', '-', ''), 'ten sam wpis, poprawiony, a nie nowy');
 select pg_temp.check((:'op1'::jsonb)::text not like '%Alicja%' and (:'op1'::jsonb)::text not like '%Nowak%' and (:'op1'::jsonb)::text not like '%600100200%'
   and (:'op1'::jsonb)->'event'->>'description' like 'Klient: Gość%', 'we wpisie nie ma już imienia ani telefonu');
+select pg_temp.check(t_left(:'b1', '(Alicja|Nowak|Lis|600100200)') = array[2, 0], 'oba kalendarze, Zapiecka i masażystki: bez imienia i telefonu');
 select pg_temp.check(not t_job(:'b2'), 'stara wizyta, której nie ma w kalendarzu, nie dostaje nowego wpisu');
 select pg_temp.check(t_op(:'b3')->>'op' = 'delete', 'przyszła wizyta znika z kalendarza, jak dotąd');
 

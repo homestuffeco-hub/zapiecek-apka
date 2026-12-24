@@ -45,7 +45,9 @@ await check('forum: wpis Zapiecka właściciel ukrywa od razu, bez powodu i bez 
   const HIDE = { p_kind: 'topic', p_id: 'q1', p_action: 'hide' };
   await signAs(user('u1', 'Paweł', 'admin'));
   try {
-    await press(await open('lawka-temat', { id: 'q1' }), 'Ukryj');
+    const topic = await open('lawka-temat', { id: 'q1' });
+    assert.deepEqual(has(topic, 'Zgłoś'), [false], 'właściciel nie zgłasza sam siebie');
+    await press(topic, 'Ukryj');
     assert.deepEqual([sent('admin_forum_moderate'), decision()], [HIDE, undefined], 'temat');
     db.answers.admin_forum_reports = [report('q1', 'Sauna Zapiecek')];
     const own = await open('admin/lawka');

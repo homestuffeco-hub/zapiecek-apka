@@ -133,7 +133,7 @@ function Thread() {
             () => act(() => deleteMine(it.kind, it.id), 'Usunięto').then(() => { if (first) router.back(); }))}>
             <Text style={[st.muted, { fontSize: 13 }]}>Usuń mój wpis</Text>
           </Pressable>
-        ) : (
+        ) : owner && it.badge === 'zapiecek' ? null : ( // właściciel nie zgłasza sam siebie: ma „Ukryj” i „Edytuj”
           <>
             <Pressable accessibilityRole="button" hitSlop={TOUCH} accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>

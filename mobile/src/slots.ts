@@ -81,6 +81,11 @@ export function workWindows(t: Therapist, day: Date, shifts: Shift[]): [number, 
   return out;
 }
 export const worksOn = (t: Therapist, day: Date, shifts: Shift[]) => workWindows(t, day, shifts).length > 0;
+/** Stałe godziny w tym dniu do pokazania w grafiku, na zegarze telefonu jak dyżury: „10:00–18:00”; null = brak. */
+export function weeklyText(t: Therapist, day: Date): string | null {
+  const clock = (min: number) => { const m = min === 24 * 60 ? min : ((min % (24 * 60)) + 24 * 60) % (24 * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+  return weeklyWindows(t.hours, day).map(([from, to]) => `${clock(from)}–${clock(to)}`).join(', ') || null;
+}
 
 export function freeSlots(opts: {
   day: Date;

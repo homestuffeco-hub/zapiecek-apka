@@ -68,7 +68,7 @@
     <li><strong>Powiadomienia:</strong> identyfikator telefonu do powiadomień push i rodzaj systemu, gdy zgodzisz się na powiadomienia, oraz informacja, że wiadomość została przeczytana.</li>
     <li><strong>Losowe numery instalacji:</strong> jeden nadaje Google (Firebase) przy pierwszym uruchomieniu aplikacji, żeby dało się doręczać powiadomienia. Drugiego używa Expo, gdy aplikacja sprawdza, czy jest nowa wersja. Expo liczy też po nim, na ilu telefonach działa aplikacja. Nie jest to numer telefonu ani identyfikator reklamowy.</li>
     <li><strong>Raporty o awariach</strong> (od wersji 1.2.0, tylko jeśli się zgodzisz): opis błędu, godzina, model telefonu, wersja systemu i aplikacji, język, numer sesji i losowy numer instalacji. Dostawca zapisuje też adres IP i ustalony na jego podstawie kraj. Nie dołączamy Twojego imienia, telefonu ani rezerwacji.</li>
-    <li><strong>Adres IP:</strong> zapisujemy go przy zakładaniu konta e-mailem oraz przy prośbach i zapytaniach wysłanych bez konta, żeby zatrzymać masowe, fałszywe zgłoszenia. Gdy płacisz online, przekazujemy go operatorowi płatności, ale nie zapisujemy go w naszej bazie. Dostawcy serwerów, także tych, na których stoi ta strona, zapisują adresy IP w swoich dziennikach technicznych.</li>
+    <li><strong>Adres IP:</strong> zapisujemy go przy zakładaniu konta e-mailem oraz przy prośbach i zapytaniach wysłanych bez konta, żeby zatrzymać masowe, fałszywe zgłoszenia. System logowania zapisuje też adres IP, z którego łączy się zalogowany telefon. Gdy płacisz online, przekazujemy go operatorowi płatności, ale nie zapisujemy go w naszej bazie. Dostawcy serwerów, także tych, na których stoi ta strona, zapisują adresy IP w swoich dziennikach technicznych.</li>
   </ul>
   <p>Aplikacja nie pobiera lokalizacji GPS, listy kontaktów, wiadomości SMS, zdjęć klientów ani identyfikatora reklamowego. Zdjęcia wysyłają tylko właściciel i masażyści.</p>
 
@@ -164,11 +164,11 @@
     <li><strong>Wiadomości, kontakty z formularzy w reklamach i zgłoszenia wpisów:</strong> do 12 miesięcy od zakończenia sprawy.</li>
     <li><strong>Dane masażystów:</strong> przez czas współpracy, a potem do przedawnienia roszczeń.</li>
     <li><strong>Prośby i zapytania o wynajem, rezerwacje bez konta oraz karnety wystawione na samo imię i telefon:</strong> przez czas potrzebny do obsługi, a potem najdłużej do przedawnienia roszczeń, czyli do końca roku, w którym mija 6 lat od wizyty lub zakończenia sprawy. Na Twoją prośbę usuniemy je wcześniej, jeśli nie są potrzebne do rozliczeń.</li>
-    <li><strong>Adres IP z zakładania konta i zapytań:</strong> około 7 dni.</li>
+    <li><strong>Adres IP z zakładania konta i zapytań:</strong> około 7 dni. Adres IP zapisany przy logowaniu: do wylogowania lub usunięcia konta.</li>
     <li><strong>Dziennik kodów SMS:</strong> do 30 dni.</li>
     <li><strong>Raporty o awariach:</strong> około 90 dni.</li>
     <li><strong>Adres telefonu do powiadomień:</strong> do wylogowania lub usunięcia konta. Losowy numer instalacji Google kasuje w ciągu 180 dni od naszego zlecenia.</li>
-    <li><strong>Wpisy w kalendarzu Google:</strong> minione wizyty zostają w kalendarzu Zapiecka lub masażysty. Po usunięciu konta są w nim bez Twojego imienia i telefonu. Usuniemy je na Twoją prośbę.</li>
+    <li><strong>Wpisy w kalendarzu Google:</strong> minione wizyty zostają w kalendarzu Zapiecka lub masażysty. Po usunięciu konta są w nim bez Twojego imienia i telefonu. Jeśli ktoś wcześniej odłączył swój kalendarz od aplikacji, stary wpis mógł w nim zostać z imieniem i telefonem. Usuniemy go na Twoją prośbę.</li>
     <li><strong>Kopie zapasowe:</strong> robimy je codziennie i przechowujemy ograniczoną liczbę ostatnich kopii. Usunięte dane znikają z nich, gdy zastąpią je nowsze, zwykle w ciągu około 3 miesięcy.</li>
   </ul>
   <p>Dłużej trzymamy tylko to, co jest potrzebne w trwającym sporze lub postępowaniu.</p>

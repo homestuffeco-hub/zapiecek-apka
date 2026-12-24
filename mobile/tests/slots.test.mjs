@@ -37,7 +37,7 @@ assert.equal(times(run({ th: [gosc], shifts: [{ id: 'n', therapistId: 'go', star
 
 // --- 19.12.2026: przerwa między masażami (0065), przykłady Pawła
 import { breakFor, cancelText, missingBreak, nextAfter, OLD_RULES, readRules } from '../src/massage-rules.ts';
-import { parseHM, typedHM, worksOn } from '../src/slots.ts';
+import { parseHM, typedHM, weeklyText, worksOn } from '../src/slots.ts';
 const all = { id: 'st', name: 'Stały', external: false, hours: { 6: ['10:00', '20:00'] }, breakMin: 30 };
 const visit = (from, to, breakMin = 30, id = 'st') => ({ roomId: 'g1', therapistId: id, start: from, end: to, breakMin });
 const after = (list, from) => times(list).split(' ').filter((x) => x >= from)[0];
@@ -92,5 +92,19 @@ assert.deepEqual([['17:00', '9'], ['17:00', '1'], ['1', '12'], ['17:00', '22'], 
     process.env.TZ = 'Asia/Tokyo';
     assert.deepEqual([worksOn(staly, new Date(2026, 11, 5), []), worksOn({ ...staly, hours: { 6: ['18:00', '20:00'] } }, new Date(2026, 11, 5), []), worksOn({ ...staly, hours: { 6: ['18:00', '20:00'] } }, new Date(2026, 11, 6), [])],
       [true, false, true]); ok('34 kropka przy dniu: dzień telefonu, w którym jest ta praca');
+    const evening = { ...staly, hours: { 6: ['18:00', '20:00'] } }, late2 = { ...staly, hours: { 6: ['10:00', '18:00'] } };
+    assert.deepEqual([weeklyText(evening, new Date(2026, 11, 5)), weeklyText(evening, new Date(2026, 11, 6)), weeklyText(late2, new Date(2026, 11, 5))], [null, '02:00–04:00', '18:00–02:00']);
+    process.env.TZ = 'Europe/Warsaw';
+    assert.deepEqual([weeklyText(evening, new Date(2026, 11, 5)), weeklyText(evening, new Date(2026, 11, 6)), weeklyText({ ...staly, hours: { 6: ['22:00', '24:00'] } }, new Date(2026, 11, 5))], ['18:00–20:00', null, '22:00–24:00']);
+    ok('35 grafik: napis „Stałe godziny” zgodny z kropką przy dniu');
+    // dwie osoby i dwa dni pracy: za granicą te same chwile i te same osoby co w Polsce
+    const two = (zone) => {
+      process.env.TZ = zone;
+      return [4, 5, 6, 7].flatMap((d) => freeSlots({ day: new Date(2026, 11, d), serviceId: 'x', durationMin: 60, rooms, shifts: [], busy: [], now: new Date(Date.UTC(2026, 11, 1)),
+        therapists: [{ ...staly, hours: { 5: ['14:00', '20:00'], 6: ['10:00', '14:00'] } }, { ...gosc, hours: { 6: ['12:00', '18:00'] } }] })).map((x) => `${x.start.toISOString()} ${x.therapistId}`);
+    };
+    const pl2 = two('Europe/Warsaw'); assert.equal(pl2.length, 26);
+    for (const zone of ZONES) assert.deepEqual(two(zone), pl2, zone);
+    ok('36 dwie osoby i dwa dni pracy na telefonie w innej strefie');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 }
