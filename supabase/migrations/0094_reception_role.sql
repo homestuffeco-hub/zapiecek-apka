@@ -8,7 +8,8 @@
 -- * Three switches for every person, all off at first: phones (phones and e-mails of clients), undo (take back a settlement, a use of
 --   a voucher or a pass), reports (the owner's reports and sums).
 -- * Phones are hidden here, not on the screen: desk_view() empties phone and e-mail fields and covers numbers typed into names and notes.
--- * The reception does not change prices, cannot serve its own visits, vouchers and passes, and sees codes only of vouchers it sold.
+-- * The reception does not change prices: it settles exactly what is due and rents for what the price list says. It cannot serve its own
+--   visits, vouchers and passes, nor take over a voucher or a client, and sees codes only of vouchers it sold.
 -- * change_log: who changed a booking, a settlement, a voucher, a pass or a rental. Written by triggers, read only by the owner.
 --
 -- Opened (assert_desk instead of assert_owner): app_day_agenda, admin_session_guests, admin_add_guest, admin_edit_booking,
@@ -17,6 +18,7 @@
 --   admin_voucher_offers, admin_sell_voucher, admin_mark_voucher_paid, admin_redeem_voucher, admin_passes, admin_pass,
 --   admin_pass_overview, admin_pass_offers, admin_sell_pass, admin_mark_pass_paid, admin_use_pass, admin_inquiries, admin_update_inquiry,
 --   admin_accept_inquiry, admin_add_rental, admin_edit_rental, admin_cancel_rental, admin_rental_settings, admin_rental_messages.
+-- Narrowed for this role: claim_voucher (codes seen at the desk).
 -- With a switch: undo - admin_unsettle_booking, admin_undo_voucher_redemption, admin_undo_pass_use; reports - admin_report.
 -- New: desk_client, desk_events (reception and owner), admin_desk, admin_invite_desk, admin_save_desk, admin_revoke_desk,
 --   admin_cancel_desk_invite, admin_change_log (owner). app_me gets the key 'desk'.
@@ -122,6 +124,13 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function desk_over_booking(uuid) from public, anon, authenticated;
 
+-- true when the visit is over (also a visit without a therapist, which booking_end() does not know)
+create or replace function desk_ended(p_booking uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(coalesce(booking_end(p_booking), (select max(upper(r.during)) from resource_reservations r where r.booking_id = p_booking)) <= now(), false);
+$$;
+revoke all on function desk_ended(uuid) from public, anon, authenticated;
+
 -- What the app may show: null for everybody without the role. The owner has everything anyway.
 create or replace function desk_rights() returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -131,7 +140,8 @@ revoke all on function desk_rights() from public, anon, authenticated;
 
 -- =====================================================================
 -- 3. Hiding phones and e-mails
--- In a text: an e-mail address, and 7 or more digits written together or with spaces, dots, dashes and brackets. Dates are not counted.
+-- In a text: an e-mail address (also "jan [at] wp.pl", "jan małpa wp.pl"), and 7 or more digits with at most three other signs between them,
+-- whatever the signs are: spaces of any kind, dots, dashes, slashes, bullets. Letters end a number. Dates and hours are not counted.
 create or replace function desk_hide_text(p text) returns text
 language plpgsql immutable set search_path = public as $$
 declare
@@ -142,9 +152,9 @@ begin
      or p ~ '^\d{4}-(0\d|1[0-2])-[0-3]\d([T ]\d\d:\d\d(:\d\d(\.\d+)?)?([+-]\d\d(:?\d\d)?|Z)?)?$' then
     return p;
   end if;
-  v := regexp_replace(v, '[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[[:alnum:]]{2,}', '(e-mail ukryty)', 'g');
-  for m in select x[1] from regexp_matches(v, '(\+?\(?\d[\d\s().,/+_–—-]*\d)', 'g') x loop
-    if length(regexp_replace(regexp_replace(m, '(?<!\d)(0?[1-9]|[12]\d|3[01])[./-](0?[1-9]|1[0-2])[./-](19|20)\d\d(?!\d)|(?<!\d)(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?!\d)', ' ', 'g'),
+  v := regexp_replace(v, '[^\s@<>(),;:"\[\]]+(@|\s+@\s+|\s*[\[(]\s*(at|małpa|malpa|@)\s*[\])]\s*|\s+(małpa|malpa)\s+)[^\s@<>(),;:"\[\]]+\.[[:alnum:]]{2,}', '(e-mail ukryty)', 'gi');
+  for m in select x[1] from regexp_matches(v, '(\+?\(?\d(?:[^0-9A-Za-zÀ-ž]{0,3}\d)+)', 'g') x loop
+    if length(regexp_replace(regexp_replace(m, '(?<!\d)(0?[1-9]|[12]\d|3[01])[./-](0?[1-9]|1[0-2])[./-](19|20)\d\d(?!\d)|(?<!\d)(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?!\d)|(?<![\d:])([01]?\d|2[0-3]):[0-5]\d(?![\d:])', ' ', 'g'),
                              '\D', '', 'g')) >= 7 then
       v := replace(v, m, '(telefon ukryty)');
     end if;
@@ -153,6 +163,13 @@ begin
 end;
 $$;
 revoke all on function desk_hide_text(text) from public, anon, authenticated;
+
+-- For searching: a phone typed into a name must not be found by its digits
+create or replace function desk_name(p text, p_hide boolean) returns text
+language sql immutable set search_path = public as $$
+  select case when p_hide then desk_hide_text(p) else p end;
+$$;
+revoke all on function desk_name(text, boolean) from public, anon, authenticated;
 
 -- In a whole answer: fields with a phone or an e-mail are emptied, every other text goes through desk_hide_text.
 -- A new field added one day is covered without any change here. "code" is the code of a voucher, made by the database.
@@ -192,7 +209,8 @@ end;
 $$;
 revoke all on function desk_keep(text, text) from public, anon, authenticated;
 
--- One voucher or pass for the reception: without the owner's note, the split of a package, refunds and online payments (tylko właściciel).
+-- One voucher or pass for the reception: without the note, the split of a package, refunds and online payments (tylko właściciel).
+-- The note belongs to the owner also on a voucher this person sold: the owner writes there later. A note about one use: only one's own.
 -- The code only of a voucher this person sold, or when it was just typed in (p_code): whoever has the code can take the voucher.
 create or replace function desk_item(p jsonb, p_code boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -202,8 +220,15 @@ begin
   if p is null or not desk_only() then return p; end if;
   v_own := exists (select 1 from vouchers v where v.id = (p->>'id')::uuid and v.created_by = auth.uid())
         or exists (select 1 from passes x where x.id = (p->>'id')::uuid and x.created_by = auth.uid());
-  p := p - array['massagePart', 'saunaPart', 'refundAmount', 'futureVisits', 'paidOnline'];
-  if not v_own then p := p - 'note'; end if;
+  p := p - array['note', 'massagePart', 'saunaPart', 'refundAmount', 'futureVisits', 'paidOnline'];
+  if p ? 'redemptions' then
+    p := p || jsonb_build_object('redemptions', (select coalesce(jsonb_agg(case when exists (select 1 from voucher_redemptions r where r.id = (e.value->>'id')::bigint and r.created_by = auth.uid())
+      then e.value else e.value - 'note' end order by e.ordinality), '[]'::jsonb) from jsonb_array_elements(p->'redemptions') with ordinality e));
+  end if;
+  if p ? 'uses' then
+    p := p || jsonb_build_object('uses', (select coalesce(jsonb_agg(case when exists (select 1 from pass_uses u where u.id = (e.value->>'id')::bigint and u.created_by = auth.uid())
+      then e.value else e.value - 'note' end order by e.ordinality), '[]'::jsonb) from jsonb_array_elements(p->'uses') with ordinality e));
+  end if;
   if p ? 'code' and not v_own and not p_code then
     p := p || jsonb_build_object('code', '••••-' || right(p->>'code', 4), 'codeHidden', true);
   end if;
@@ -232,6 +257,8 @@ begin
                  when desk_can('desk') then 'desk' when my_provider_id() is not null then 'therapist' else 'client' end;
   -- a client's own corrections and the clean-up of personal data are not work of the staff
   if p_action = 'edited' and v_role in ('client', 'system') then return; end if;
+  -- the database completes a new row in a second step (a rental and its booking): that is still one entry
+  if p_action = 'edited' and exists (select 1 from change_log where kind = p_kind and item_id = p_item and action = 'created' and at = now()) then return; end if;
   insert into change_log (actor, role, kind, item_id, action, detail)
     values (case when v_role <> 'client' then v_uid end, v_role, p_kind, p_item, p_action, jsonb_strip_nulls(coalesce(p_detail, '{}'::jsonb)));
 end;
@@ -398,7 +425,8 @@ begin
   if new.status is distinct from old.status then
     perform change_write('rental', new.id, old.client_id, case when new.status in ('accepted', 'rejected', 'offer_sent', 'cancelled') then new.status else 'status' end);
   elsif new.wanted is distinct from old.wanted then
-    perform change_write('rental', new.id, old.client_id, 'moved', jsonb_build_object('from', lower(old.wanted), 'to', lower(new.wanted)));
+    perform change_write('rental', new.id, old.client_id, 'moved', jsonb_build_object(
+      'from', lower(old.wanted), 'fromEnd', upper(old.wanted), 'to', lower(new.wanted), 'toEnd', upper(new.wanted)));
   end if;
   if new.price is distinct from old.price then
     perform change_write('rental', new.id, old.client_id, 'price', jsonb_build_object('priceFrom', old.price, 'priceTo', new.price));
@@ -633,10 +661,38 @@ select pg_temp.patch('admin_session_guests(uuid, date)',
 select pg_temp.patch('admin_add_guest(uuid, date, integer, text, text)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$);
 
+-- What stays with the owner when the reception changes a booking: a rental (it has its own function with the price list), a visit that is
+-- over (moved into the future it could be cancelled and the voucher would come back), giving somebody else's visit to oneself (a therapist
+-- sees the phone and the notes of own clients), a visit left without a therapist, and more for the price of a voucher for a service.
+create or replace function desk_check_edit(p_booking uuid, p jsonb) returns void
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_kind text;
+  v_seats int;
+begin
+  if not desk_only() then return; end if;
+  if exists (select 1 from venue_inquiries where booking_id = p_booking) then raise exception 'To wynajem — zmienisz go w zapytaniach o wynajem.'; end if;
+  if not p ?| array['start', 'providerId', 'resourceId', 'seats', 'sessionId'] then return; end if;
+  if desk_ended(p_booking) then raise exception 'Ta wizyta już się odbyła. Zmienić ją może tylko właściciel.' using errcode = '42501'; end if;
+  if p ? 'providerId' and booking_provider(p_booking) is not null and try_uuid(p->>'providerId') is null then raise exception 'Wybierz masażystę.'; end if;
+  if try_uuid(p->>'providerId') = my_provider_id() and booking_provider(p_booking) is distinct from my_provider_id() then
+    raise exception 'Cudzą wizytę przepisze na Ciebie tylko właściciel.' using errcode = '42501';
+  end if;
+  if p ?| array['seats', 'sessionId'] and exists (select 1 from voucher_redemptions r where r.booking_id = p_booking and r.undone_at is null and r.amount is null) then
+    select s.kind::text, bi.seats into v_kind, v_seats from booking_items bi join sessions s on s.id = bi.session_id where bi.booking_id = p_booking limit 1;
+    if v_kind <> 'sauna_evening' and p ? 'sessionId' or coalesce(nullif(p->>'seats', ''), v_seats::text) <> v_seats::text then
+      raise exception 'Ta rezerwacja jest opłacona bonem na usługę. Zmienić ją może tylko właściciel.' using errcode = '42501';
+    end if;
+  end if;
+end;
+$$;
+revoke all on function desk_check_edit(uuid, jsonb) from public, anon, authenticated;
+
 select pg_temp.patch('admin_edit_booking(uuid, jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
   $x$  -- imię gościa i notatka (każda rezerwacja)
 $x$, $x$  perform desk_not_own(b.client_id);
+  perform desk_check_edit(b.id, p);
   -- imię gościa i notatka (każda rezerwacja)
 $x$,
   $x$set booked_for_name = nullif(btrim(coalesce(p->>'forName', '')), '') where$x$, $x$set booked_for_name = desk_keep(nullif(btrim(coalesce(p->>'forName', '')), ''), b.booked_for_name) where$x$,
@@ -646,6 +702,11 @@ select pg_temp.patch('admin_edit_massage(uuid, jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   if p ? 'price' and desk_only() then raise exception 'Cenę wizyty zmienia właściciel.' using errcode = '42501'; end if;$x$,
   $x$  if b.settled_at is not null then$x$, $x$  perform desk_not_own(b.client_id);
+  -- a package or a voucher for this massage covers the whole price: another massage would come for free
+  if desk_only() and p ?| array['serviceId', 'variantId'] and (b.promotion_id is not null or b.promotion_group is not null
+     or exists (select 1 from voucher_redemptions r where r.booking_id = b.id and r.undone_at is null and r.amount is null)) then
+    raise exception 'Ta wizyta jest z promocji albo z bonu na usługę. Masaż zmieni w niej tylko właściciel.' using errcode = '42501';
+  end if;
   if b.settled_at is not null then$x$);
 select pg_temp.patch('admin_move_evening_booking(uuid, date)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$);
@@ -658,7 +719,7 @@ select pg_temp.patch('cancel_booking(uuid, boolean)',
 $x$, $x$  v_other := booking_package_sibling(p_booking);
   if v_owner and desk_only() then
     if exists (select 1 from bookings where id in (p_booking, v_other) and settled_at is not null) then raise exception 'Ta wizyta jest rozliczona — najpierw trzeba cofnąć rozliczenie.'; end if;
-    if booking_end(p_booking) <= now() then raise exception 'Ta wizyta już się odbyła. Odwołać może ją tylko właściciel.'; end if;
+    if desk_ended(p_booking) then raise exception 'Ta wizyta już się odbyła. Odwołać może ją tylko właściciel.'; end if;
     if exists (select 1 from venue_inquiries where booking_id = p_booking) then raise exception 'To wynajem — odwołasz go w zapytaniach o wynajem.'; end if;
   end if;
 $x$);
@@ -685,28 +746,57 @@ revoke all on function desk_visit_provider(jsonb) from public, anon, authenticat
 select pg_temp.patch('therapist_add_visit(jsonb)',
   $x$  v_prov uuid := provider_can_manage(p);$x$, $x$  v_prov uuid := desk_visit_provider(p);$x$);
 
+-- The client gets points for every złoty, so the reception settles exactly what is due. Another amount (or no price at all): the owner.
+create or replace function desk_check_amount(p_booking uuid, p_amount numeric) returns void
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_due numeric := booking_due(p_booking);
+begin
+  if v_due is null or exists (select 1 from venue_inquiries where booking_id = p_booking and coalesce(price, quote) is null) then
+    raise exception 'Ta wizyta nie ma ceny, więc rozlicza ją właściciel.' using errcode = '42501';
+  end if;
+  if p_amount is distinct from round(v_due, 2) then
+    raise exception 'Do zapłaty na miejscu jest %. Inną kwotę wpisuje właściciel.', pl_money(v_due) using errcode = '42501';
+  end if;
+end;
+$$;
+revoke all on function desk_check_amount(uuid, numeric) from public, anon, authenticated;
+
+-- desk_not_own also gets the person who asked for the rental: a booking of a rental has no client_id
 select pg_temp.patch('admin_settle_booking(uuid, numeric, text)',
   $x$not can_settle(b.id) then raise exception 'Nie ma takiej rezerwacji.'; end if;
 $x$, $x$not (can_settle(b.id) or desk_can('desk')) then raise exception 'Nie ma takiej rezerwacji.'; end if;
-  perform desk_not_own(b.client_id);
-$x$);
+  perform desk_not_own(b.client_id, (select q.client_id from venue_inquiries q where q.booking_id = b.id));
+$x$,
+  $x$  if v_amount > 0 and coalesce(p_method, '') not in ($x$, $x$  if not can_settle(b.id) then perform desk_check_amount(b.id, v_amount); end if;
+  if v_amount > 0 and coalesce(p_method, '') not in ($x$,
+  $x$and undone_at is null) then
+      perform dukat_earn(b.client_id, 'referral_friend',$x$, $x$and undone_at is null) then
+      if v_referrer = auth.uid() and not can_settle(b.id) then
+        raise exception 'To osoba z Twojego polecenia. Jej pierwszą wizytę rozlicza właściciel.' using errcode = '42501';
+      end if;
+      perform dukat_earn(b.client_id, 'referral_friend',$x$);
 select pg_temp.patch('admin_unsettle_booking(uuid)',
   $x$  if not found or not can_settle(b.id) then raise exception 'Nie ma takiej rezerwacji.'; end if;
 $x$, $x$  if not found or not (can_settle(b.id) or desk_can('desk')) then raise exception 'Nie ma takiej rezerwacji.'; end if;
   if not can_settle(b.id) then perform assert_desk('undo'); end if;
-  perform desk_not_own(b.client_id);
+  perform desk_not_own(b.client_id, (select q.client_id from venue_inquiries q where q.booking_id = b.id));
 $x$);
 
 -- =====================================================================
 -- 7. Clients: find a person and their visits. Without the switch "phones" also the search does not answer to a phone or an e-mail.
 select pg_temp.patch('admin_find_clients(text)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$'[^0-9]', '', 'g');
+begin$x$, $x$'[^0-9]', '', 'g');
+  v_hide boolean := desk_only() and not desk_can('phones');
+begin$x$,
   $x$  return coalesce((
     select jsonb_agg(jsonb_build_object('id', p.id,$x$, $x$  if desk_only() then
     return desk_view(coalesce((
       select jsonb_agg(jsonb_build_object('id', p.id, 'name', coalesce(p.full_name, p.email), 'email', p.email, 'phone', p.phone) order by p.full_name nulls last, p.email)
       from (select * from profiles p
-            where p.role <> 'admin' and (p.full_name ilike '%' || v_q || '%'
+            where p.role <> 'admin' and (desk_name(p.full_name, v_hide) ilike '%' || v_q || '%'
                or desk_can('phones') and (p.email ilike '%' || v_q || '%'
                     or (length(v_digits) >= 3 and regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g') like '%' || v_digits || '%')))
             order by p.full_name nulls last, p.email limit 10) p), '[]'::jsonb));
@@ -762,22 +852,43 @@ grant execute on function desk_events() to authenticated;
 
 -- =====================================================================
 -- 8. Vouchers
--- a part of a code would let one guess the rest letter by letter: the reception finds a voucher by the whole code or its last 4 characters
+-- The list answers the reception only to the last 4 characters of a code, which it shows anyway: an answer to the whole code here would let
+-- one guess the missing 4. The whole code is checked by admin_find_voucher, and that one counts wrong codes.
 select pg_temp.patch('admin_vouchers(text, text)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$'[^0-9]', '', 'g'), '');
+begin$x$, $x$'[^0-9]', '', 'g'), '');
+  v_hide boolean := desk_only() and not desk_can('phones');
+begin$x$,
+  $x$x.recipient_name ilike$x$, $x$desk_name(x.recipient_name, v_hide) ilike$x$,
+  $x$x.buyer_name ilike$x$, $x$desk_name(x.buyer_name, v_hide) ilike$x$,
+  $x$x.from_name ilike$x$, $x$desk_name(x.from_name, v_hide) ilike$x$,
+  $x$pr.full_name ilike$x$, $x$desk_name(pr.full_name, v_hide) ilike$x$,
   $x$jsonb_agg(voucher_json(v, true) order by$x$, $x$jsonb_agg(desk_item(voucher_json(v, true)) order by$x$,
-  $x$(length(v_key) >= 4 and x.code_key like '%' || v_key || '%')$x$, $x$(length(v_key) >= 4 and case when desk_only() then x.code_key = v_key or right(x.code_key, 4) = v_key else x.code_key like '%' || v_key || '%' end)$x$,
-  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(x.buyer_phone$x$, $x$(length(v_digits) >= 3 and (is_owner() or desk_can('phones')) and regexp_replace(coalesce(x.buyer_phone$x$,
-  $x$pr.email ilike '%' || v_q || '%'$x$, $x$((is_owner() or desk_can('phones')) and pr.email ilike '%' || v_q || '%')$x$,
-  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(pr.phone$x$, $x$(length(v_digits) >= 3 and (is_owner() or desk_can('phones')) and regexp_replace(coalesce(pr.phone$x$);
+  $x$(length(v_key) >= 4 and x.code_key like '%' || v_key || '%')$x$, $x$(length(v_key) >= 4 and case when desk_only() then length(v_key) in (4, 8, 11) and right(x.code_key, 4) = right(v_key, 4) else x.code_key like '%' || v_key || '%' end)$x$,
+  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(x.buyer_phone$x$, $x$(length(v_digits) >= 3 and not v_hide and regexp_replace(coalesce(x.buyer_phone$x$,
+  $x$pr.email ilike '%' || v_q || '%'$x$, $x$(not v_hide and pr.email ilike '%' || v_q || '%')$x$,
+  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(pr.phone$x$, $x$(length(v_digits) >= 3 and not v_hide and regexp_replace(coalesce(pr.phone$x$);
 select pg_temp.patch('admin_voucher(uuid)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
   $x$return voucher_json(v, true);$x$, $x$return desk_item(voucher_json(v, true));$x$);
+-- Wrong codes are counted like in therapist_find_voucher (0045): 20 an hour. The function writes now, so it cannot stay "stable".
 select pg_temp.patch('admin_find_voucher(text)',
-  $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$ STABLE SECURITY DEFINER$x$, $x$ VOLATILE SECURITY DEFINER$x$,
+  $x$perform assert_owner();$x$, $x$perform assert_desk();
+  if desk_only() and (select count(*) from voucher_claim_attempts where user_id = auth.uid() and created_at > now() - interval '1 hour') >= 20 then
+    raise exception 'Za dużo błędnych kodów. Spróbuj ponownie za godzinę.';
+  end if;$x$,
+  $x$if not found then return null; end if;$x$, $x$if not found then
+    if desk_only() then insert into voucher_claim_attempts (user_id) values (auth.uid()); end if;
+    return null;
+  end if;$x$,
   $x$return voucher_json(v, true);$x$, $x$return desk_item(voucher_json(v, true), true);$x$);
+-- The reception sells what the client can buy in the app too: offers switched off or of a therapist stay with the owner.
 select pg_temp.patch('admin_voucher_offers()',
-  $x$perform assert_owner();$x$, $x$perform assert_desk();$x$);
+  $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$voucher_offer_json(o) || jsonb_build_object('massagePart', o.massage_part, 'saunaPart', o.sauna_part)$x$, $x$voucher_offer_json(o) || case when desk_only() then '{}'::jsonb else jsonb_build_object('massagePart', o.massage_part, 'saunaPart', o.sauna_part) end$x$,
+  $x$and o.archived_at is null)$x$, $x$and o.archived_at is null and (not desk_only() or o.visible and o.provider_id is null))$x$);
 select pg_temp.patch('admin_voucher_overview()',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
   $x$    select jsonb_build_object($x$, $x$    select desk_money(jsonb_build_object($x$,
@@ -793,7 +904,12 @@ begin
   if not desk_only() then return; end if;
   if nullif(p->>'providerId', '') is not null then raise exception 'Bon masażysty sprzedaje masażysta albo właściciel.' using errcode = '42501'; end if;
   if nullif(p->>'validMonths', '') is not null then raise exception 'Ważność bonu zmienia właściciel.' using errcode = '42501'; end if;
-  if try_uuid(p->>'offerId') is not null then return; end if;
+  if try_uuid(p->>'offerId') is not null then
+    if not exists (select 1 from voucher_offers o where o.id = try_uuid(p->>'offerId') and o.location_id = current_location() and o.archived_at is null and o.visible and o.provider_id is null) then
+      raise exception 'Tego bonu nie ma teraz w sprzedaży. Sprzedać go może właściciel.' using errcode = '42501';
+    end if;
+    return;
+  end if;
   if coalesce(p->>'kind', 'amount') <> 'amount' then raise exception 'Bon na usługę wybierz z oferty.' using errcode = '42501'; end if;
   if nullif(btrim(coalesce(p->>'title', '')), '') is not null or nullif(btrim(coalesce(p->>'description', '')), '') is not null then
     raise exception 'Własną nazwę i opis bonu wpisuje właściciel.' using errcode = '42501';
@@ -809,6 +925,15 @@ select pg_temp.patch('admin_sell_voucher(jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_check_sale(p);$x$,
   $x$return voucher_json(v, true);$x$, $x$return desk_item(voucher_json(v, true));$x$);
+
+-- Whoever serves vouchers sees their codes, so this person cannot add somebody else's voucher to the own account: not while having the role,
+-- and a voucher sold from this account at the desk also later, without the role. A voucher bought by this person is fine.
+select pg_temp.patch('claim_voucher(text)',
+  $x$  update vouchers set holder_id = v_uid,$x$, $x$  if not is_owner() and v.holder_id is null and v.buyer_id is distinct from v_uid
+     and (desk_can('desk') or v.created_by = v_uid and v.source = 'admin' and v.provider_id is null) then
+    return jsonb_build_object('ok', false, 'error', 'Pomagasz w recepcji, więc bon na to konto może przyjąć tylko właściciel.');
+  end if;
+  update vouchers set holder_id = v_uid,$x$);
 
 create or replace function desk_not_own_voucher(p_id uuid) returns void
 language sql stable security definer set search_path = public as $$
@@ -832,15 +957,22 @@ select pg_temp.patch('admin_undo_voucher_redemption(bigint)',
 -- 9. Passes
 select pg_temp.patch('admin_passes(text, text)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$'[^0-9]', '', 'g'), '');
+begin$x$, $x$'[^0-9]', '', 'g'), '');
+  v_hide boolean := desk_only() and not desk_can('phones');
+begin$x$,
+  $x$y.holder_name ilike$x$, $x$desk_name(y.holder_name, v_hide) ilike$x$,
+  $x$pr.full_name ilike$x$, $x$desk_name(pr.full_name, v_hide) ilike$x$,
   $x$jsonb_agg(pass_json(x, true) order by$x$, $x$jsonb_agg(desk_item(pass_json(x, true)) order by$x$,
-  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(y.holder_phone$x$, $x$(length(v_digits) >= 3 and (is_owner() or desk_can('phones')) and regexp_replace(coalesce(y.holder_phone$x$,
-  $x$pr.email ilike '%' || v_q || '%'$x$, $x$((is_owner() or desk_can('phones')) and pr.email ilike '%' || v_q || '%')$x$,
-  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(pr.phone$x$, $x$(length(v_digits) >= 3 and (is_owner() or desk_can('phones')) and regexp_replace(coalesce(pr.phone$x$);
+  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(y.holder_phone$x$, $x$(length(v_digits) >= 3 and not v_hide and regexp_replace(coalesce(y.holder_phone$x$,
+  $x$pr.email ilike '%' || v_q || '%'$x$, $x$(not v_hide and pr.email ilike '%' || v_q || '%')$x$,
+  $x$(length(v_digits) >= 3 and regexp_replace(coalesce(pr.phone$x$, $x$(length(v_digits) >= 3 and not v_hide and regexp_replace(coalesce(pr.phone$x$);
 select pg_temp.patch('admin_pass(uuid)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
   $x$return pass_json(x, true);$x$, $x$return desk_item(pass_json(x, true));$x$);
 select pg_temp.patch('admin_pass_offers()',
-  $x$perform assert_owner();$x$, $x$perform assert_desk();$x$);
+  $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
+  $x$and o.archived_at is null)$x$, $x$and o.archived_at is null and (not desk_only() or o.visible and o.provider_id is null))$x$);
 select pg_temp.patch('admin_pass_overview()',
   $x$perform assert_owner();$x$, $x$perform assert_desk();$x$,
   $x$    select jsonb_build_object($x$, $x$    select desk_money(jsonb_build_object($x$,
@@ -849,6 +981,8 @@ select pg_temp.patch('admin_sell_pass(jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_not_own(v_client);$x$,
   $x$if found then return pass_json(x, true); end if;$x$, $x$if found then return desk_item(pass_json(x, true)); end if;$x$,
+  $x$  if not found then raise exception 'Wybierz karnet z oferty.'; end if;$x$, $x$  if not found then raise exception 'Wybierz karnet z oferty.'; end if;
+  if desk_only() and (not o.visible or o.provider_id is not null) then raise exception 'Tego karnetu nie ma teraz w sprzedaży. Sprzedać go może właściciel.' using errcode = '42501'; end if;$x$,
   $x$  return pass_json(x, true);
 end;$x$, $x$  return desk_item(pass_json(x, true));
 end;$x$);
@@ -902,6 +1036,60 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function desk_not_own_rental(uuid) from public, anon, authenticated;
 
+-- The hours paid for: from the price list (items saved with the request)
+create or replace function desk_rental_hours(p_packages jsonb) returns interval
+language sql immutable set search_path = public as $$
+  select make_interval(hours => coalesce((select max((e->>'hours')::numeric)::int from jsonb_array_elements(case when jsonb_typeof(p_packages) = 'array' then p_packages else '[]'::jsonb end) e), 0));
+$$;
+revoke all on function desk_rental_hours(jsonb) from public, anon, authenticated;
+
+create or replace function desk_rental_too_long(p_start timestamptz, p_end timestamptz, p_most interval) returns void
+language plpgsql stable set search_path = public as $$
+begin
+  if p_end - p_start > p_most then
+    raise exception 'Za tę cenę wynajem trwa najwyżej % godz. Dłuższy ustala właściciel.', replace(round(extract(epoch from p_most) / 3600, 1)::text, '.0', '') using errcode = '42501';
+  end if;
+end;
+$$;
+revoke all on function desk_rental_too_long(timestamptz, timestamptz, interval) from public, anon, authenticated;
+
+-- Accepting: only with a price that already exists (the price list, or the owner's), and not longer than that price is for.
+-- The whole venue has no price list: the owner writes the price first, and the term is at most one day.
+create or replace function desk_check_accept(q venue_inquiries, p_start timestamptz, p_end timestamptz) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not desk_only() then return; end if;
+  if coalesce(q.price, case when q.kind = 'sauna' then q.quote end) is null then raise exception 'Ten wynajem nie ma jeszcze ceny. Najpierw wpisuje ją właściciel.' using errcode = '42501'; end if;
+  perform desk_rental_too_long(p_start, p_end, case when q.kind = 'sauna' then greatest(desk_rental_hours(q.packages), upper(q.wanted) - lower(q.wanted)) else interval '1 day' end);
+end;
+$$;
+revoke all on function desk_check_accept(venue_inquiries, timestamptz, timestamptz) from public, anon, authenticated;
+
+-- Changing: q before, n after. More people, other items or more besoms cost what the price list says; a price set by the owner is not
+-- recounted, so then only the owner changes what it was for.
+create or replace function desk_rental_after(q venue_inquiries, n venue_inquiries) returns venue_inquiries
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_quote jsonb;
+  v_most interval := greatest(desk_rental_hours(q.packages), upper(q.wanted) - lower(q.wanted));
+begin
+  if not desk_only() then return n; end if;
+  if (n.people, n.whisks, n.packages) is distinct from (q.people, q.whisks, q.packages) then
+    if q.kind <> 'sauna' or q.price is distinct from q.quote then
+      raise exception 'Cenę tego wynajmu ustalił właściciel, więc liczbę osób i zamówione rzeczy też zmienia właściciel.' using errcode = '42501';
+    end if;
+    v_quote := rental_quote((select array_agg(e->>'key') from jsonb_array_elements(n.packages) e), n.people, n.whisks);
+    n.packages := v_quote->'items';
+    n.quote := (v_quote->>'total')::numeric;
+    n.price := n.quote;
+    if desk_rental_hours(n.packages) < desk_rental_hours(q.packages) then v_most := desk_rental_hours(n.packages); else v_most := greatest(v_most, desk_rental_hours(n.packages)); end if;
+  end if;
+  perform desk_rental_too_long(lower(n.wanted), upper(n.wanted), v_most);
+  return n;
+end;
+$$;
+revoke all on function desk_rental_after(venue_inquiries, venue_inquiries) from public, anon, authenticated;
+
 select pg_temp.patch('admin_update_inquiry(uuid, jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_no_price(p ?| array['price', 'ownerNote']);
@@ -909,16 +1097,22 @@ select pg_temp.patch('admin_update_inquiry(uuid, jsonb)',
 select pg_temp.patch('admin_accept_inquiry(uuid, timestamp with time zone, timestamp with time zone, numeric, text, boolean)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_no_price(p_price is not null);
-  perform desk_not_own_rental(p_id);$x$);
+  perform desk_not_own_rental(p_id);$x$,
+  $x$  v_during := tstzrange(p_start, p_end, '[)');$x$, $x$  perform desk_check_accept(q, p_start, p_end);
+  v_during := tstzrange(p_start, p_end, '[)');$x$);
 select pg_temp.patch('admin_add_rental(jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
-  perform desk_no_price(nullif(btrim(coalesce(p->>'price', '')), '') is not null);$x$);
+  perform desk_no_price(nullif(btrim(coalesce(p->>'price', '')), '') is not null);$x$,
+  $x$  v_quote := rental_quote(v_keys, v_people, v_whisks);$x$, $x$  v_quote := rental_quote(v_keys, v_people, v_whisks);
+  if desk_only() then perform desk_rental_too_long(v_start, v_end, make_interval(hours => (v_quote->>'hours')::int)); end if;$x$);
 select pg_temp.patch('admin_edit_rental(uuid, jsonb)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_no_price(p ? 'price');
   perform desk_not_own_rental(p_id);
   if p ? 'phone' and desk_only() and not desk_can('phones') then raise exception 'Telefon klienta jest ukryty, więc zmienia go tylko właściciel.' using errcode = '42501'; end if;$x$,
-  $x$    n.contact_name := btrim(coalesce(p->>'name', ''));$x$, $x$    n.contact_name := coalesce(desk_keep(btrim(coalesce(p->>'name', '')), q.contact_name), '');$x$);
+  $x$    n.contact_name := btrim(coalesce(p->>'name', ''));$x$, $x$    n.contact_name := coalesce(desk_keep(btrim(coalesce(p->>'name', '')), q.contact_name), '');$x$,
+  $x$  n.wanted := tstzrange(v_start, v_end, '[)');$x$, $x$  n.wanted := tstzrange(v_start, v_end, '[)');
+  n := desk_rental_after(q, n);$x$);
 select pg_temp.patch('admin_cancel_rental(uuid, text, boolean)',
   $x$perform assert_owner();$x$, $x$perform assert_desk();
   perform desk_not_own_rental(p_id);

@@ -27,7 +27,7 @@ select (:'today'::date + 3)::text as d3, (:'today'::date + 4)::text as d4, (:'to
        md5('zapiecek:e-ceremonia')::uuid as cer, md5('zapiecek:s-sauna-wieczor')::uuid as sauna \gset
 select admin_link_therapist_account(:'tania', 'ania@example.com') as x \gset
 delete from availability_rules where provider_id = :'tania';
-insert into provider_shifts (provider_id, during) select :'tania', tstzrange(pg_temp.at(d, '08:00'), pg_temp.at(d, '21:00'), '[)') from unnest(array[:'d3'::date, :'d4'::date, :'d5'::date]) d;
+insert into provider_shifts (provider_id, during) select p, tstzrange(pg_temp.at(d, '08:00'), pg_temp.at(d, '21:00'), '[)') from unnest(array[:'d3'::date, :'d4'::date, :'d5'::date]) d, unnest(array[:'tania', md5('zapiecek:t-darek')]::uuid[]) p;
 -- odczyt tabel w testach (bez uprawnień aplikacji)
 create function public.t_b(p uuid) returns bookings language sql security definer set search_path = public as 'select * from bookings where id = p';
 create function public.t_log(p uuid) returns setof change_log language sql security definer set search_path = public as 'select * from change_log where item_id = p order by id';
@@ -39,6 +39,14 @@ create function public.t_first(p uuid) returns uuid language sql security define
 create function public.t_price(p uuid) returns numeric language sql security definer set search_path = public as 'select unit_price from booking_items where booking_id = p limit 1';
 create function public.t_inq(p uuid) returns venue_inquiries language sql security definer set search_path = public as 'select * from venue_inquiries where id = p';
 create function public.t_role(p uuid) returns text language sql security definer set search_path = public as 'select role::text from profiles where id = p';
+create function public.t_hide(p text) returns text language sql security definer set search_path = public as 'select desk_hide_text(p)';
+create function public.t_ref(p uuid, p_by uuid) returns void language sql security definer set search_path = public as 'update profiles set referred_by = p_by where id = p';
+create function public.t_tries(p uuid) returns void language sql security definer set search_path = public as 'delete from voucher_claim_attempts where user_id = p';
+create function public.t_over(p_session uuid) returns void language sql security definer set search_path = public as
+  $$ update sessions set starts_at = now() - interval '5 hours', ends_at = now() - interval '1 hour' where id = p_session $$;
+-- wizyta opłacona w całości bonem na usługę (bez kwoty), jak po pay_booking_with_voucher
+create function public.t_paid(p_booking uuid, p_voucher uuid) returns bigint language sql security definer set search_path = public as 'insert into voucher_redemptions (voucher_id, booking_id, amount) values (p_voucher, p_booking, null) returning id';
+create function public.t_unpaid(p_id bigint) returns void language sql security definer set search_path = public as 'delete from voucher_redemptions where id = p_id';
 create function public.t_signin(p uuid) returns void language sql security definer set search_path = public as 'update auth.users set last_sign_in_at = clock_timestamp() where id = p';
 
 \c - tester
@@ -123,7 +131,7 @@ select pg_temp.check((select string_agg(x, ' ' order by x) = 'admin_report admin
 set test.uid = :'OWNER';
 select admin_save_desk(jsonb_build_object('id', :'REC', 'phones', false, 'undo', false, 'reports', false)) as x \gset
 -- każda funkcja z „desk” w treści jest na liście (druga kontrola: po kodzie, nie po odpowiedzi)
-select pg_temp.check((select string_agg(p.proname, ' ' order by p.proname) = 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_report admin_sell_pass admin_sell_voucher admin_session_guests admin_settle_booking admin_undo_pass_use admin_undo_voucher_redemption admin_unsettle_booking admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda booking_package_info cancel_booking desk_client desk_events visit_cancel_until'
+select pg_temp.check((select string_agg(p.proname, ' ' order by p.proname) = 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_report admin_sell_pass admin_sell_voucher admin_session_guests admin_settle_booking admin_undo_pass_use admin_undo_voucher_redemption admin_unsettle_booking admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda booking_package_info cancel_booking claim_voucher desk_client desk_events visit_cancel_until'
   from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute') and p.prosrc ~ '(assert_desk|desk_can|desk_over_booking)\('), 'dostęp dla recepcji ma w kodzie tylko lista funkcji');
 select pg_temp.check((select bool_and(not has_function_privilege('anon', p.oid, 'execute')) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
   ('admin_desk', 'admin_invite_desk', 'admin_save_desk', 'admin_revoke_desk', 'admin_cancel_desk_invite', 'admin_change_log', 'desk_client', 'desk_events')), 'nowe funkcje niedostępne bez logowania');
@@ -288,7 +296,7 @@ select pg_temp.check((t_b(:'bme')).status = 'cancelled', 'własną wizytę odwo�
 -- ===== 11. Bony =====
 select admin_sell_voucher('{"kind": "amount", "value": 150, "paidWith": "cash", "buyerName": "Marek", "note": "moja notatka"}') as v \gset
 select :'v'::jsonb->>'id' as vrec \gset
-select pg_temp.check(:'v'::jsonb->>'code' = t_code(:'vrec') and :'v'::jsonb->>'note' = 'moja notatka', 'sprzedaje bon i widzi jego kod');
+select pg_temp.check(:'v'::jsonb->>'code' = t_code(:'vrec') and not :'v'::jsonb ? 'note', 'sprzedaje bon i widzi jego kod; notatka jest dla właściciela');
 select pg_temp.check(admin_voucher(:'vown')->>'code' = '••••-' || right(:'cown', 4) and (admin_voucher(:'vown')->>'codeHidden')::boolean and position(:'cown' in admin_vouchers()::text) = 0, 'kod cudzego bonu zasłonięty');
 select pg_temp.check(admin_find_voucher(:'cown')->>'id' = :'vown' and admin_find_voucher(:'cown')->>'code' = :'cown', 'po całym kodzie od klienta bon się znajduje');
 select pg_temp.check(admin_vouchers('all', substr(regexp_replace(:'cown', '[^A-Z0-9]', '', 'g'), 4, 5)) = '[]'::jsonb and jsonb_array_length(admin_vouchers('all', right(:'cown', 4))) = 1, 'zgadywanie kodu po kawałku nie działa, końcówka działa');
@@ -353,6 +361,8 @@ select pg_temp.check((select detail ? 'from' and detail ? 'to' from t_log(:'b3')
 select pg_temp.check((select string_agg(role || ':' || action, ' ' order by id) = 'owner:created desk:used desk:undone' from t_log(:'vown')), 'bon: sprzedał właściciel, przyjęła i cofnęła recepcja');
 select pg_temp.check((select string_agg(role || ':' || action, ' ' order by id) = 'client:created desk:paid' from t_log(:'vala')), 'bon zamówiony: opłacony przez recepcję');
 select pg_temp.check((select string_agg(action, ' ' order by id) = 'created used undone used' from t_log(:'prec')), 'karnet: sprzedaż, użycie, cofnięcie, użycie');
+select pg_temp.check((select (detail->>'toEnd')::timestamptz = pg_temp.at(:'d9'::date, '20:00') and detail ? 'fromEnd' from t_log(:'inq') where action = 'moved'), 'przeniesiony wynajem: w historii jest też koniec, więc widać dłuższy');
+select pg_temp.check((select string_agg(role || ':' || action, ' ' order by id) = 'owner:created' from t_log(:'rown')), 'nowy wynajem to jeden wpis, bez „poprawek” z tej samej chwili');
 select pg_temp.check((select string_agg(role || ':' || action, ' ' order by id) = 'client:created owner:edited desk:offer_sent desk:accepted desk:moved desk:cancelled' from t_log(:'inq') where action <> 'price'), 'wynajem: cała droga prośby');
 select pg_temp.check((select bool_and(not pg_temp.leaks(l::text) and l::text not like '%Nowak%') from (select t_log(x) l from unnest(array[:'b1', :'b2', :'b3', :'vown', :'prec', :'inq']::uuid[]) x) q), 'w historii nie ma nazwisk ani telefonów klientów');
 set test.uid = :'OWNER';
@@ -378,6 +388,128 @@ select admin_settle_booking(:'b1', 170, 'cash') as x \gset
 select admin_unsettle_booking(:'b1') as x \gset
 select pg_temp.check((t_b(:'b1')).settled_at is null, 'własne rozliczenie cofa jak dotąd, bez przełącznika');
 
+-- ===== 16a. Obejścia znalezione w niezależnym przeglądzie =====
+-- przejęcie cudzej klientki przez masażystkę z tą rolą: u siebie widziałaby telefon i notatki
+select md5('zapiecek:t-darek')::uuid as tdarek \gset
+set test.uid = :'ALA';
+select book_appointment(:'relaks', :'g1', :'tdarek', pg_temp.at(:'d5'::date, '12:00'), '{}', null, :'v60') as bd \gset
+set test.uid = :'ANIA';
+select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'bd', jsonb_build_object('providerId', :'tania')), 'przepisze na Ciebie', 'masażystka z rolą nie przepisze cudzej wizyty na siebie');
+select admin_edit_booking(:'bd', jsonb_build_object('start', pg_temp.at(:'d5'::date, '13:00'), 'providerId', :'tdarek')) as x \gset
+select pg_temp.check((select x->'phone' = 'null'::jsonb from jsonb_array_elements(app_day_agenda(:'d5')->'massages') x where x->>'bookingId' = :'bd'), 'przenosi ją jako recepcja, telefonu dalej nie widzi');
+select admin_edit_booking(:'b1', jsonb_build_object('start', pg_temp.at(:'d3'::date, '10:30'), 'providerId', :'tania')) as x \gset
+select pg_temp.check((select count(*) = 1 from jsonb_array_elements(app_day_agenda(:'d3')->'massages') x where x->>'bookingId' = :'b1' and (x->>'start')::timestamptz = pg_temp.at(:'d3'::date, '10:30')), 'własną wizytę przenosi jak dotąd');
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"providerId": ""}'')', :'bd'), 'Wybierz masażystę', 'wizyty nie zostawi bez masażysty');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"providerId": "x"}'')', :'bd'), 'Wybierz masażystę', 'zły numer osoby: ten sam komunikat');
+-- kwota rozliczenia = do zapłaty, bo od niej liczą się dukaty
+select pg_temp.expect_error(format('select admin_settle_booking(%L, 100000, ''cash'')', :'bd'), 'Do zapłaty na miejscu jest', 'zawyżonej kwoty nie wpisze');
+select pg_temp.expect_error(format('select admin_settle_booking(%L, 0)', :'bd'), 'Do zapłaty na miejscu jest', 'ani zera');
+select pg_temp.expect_error(format('select admin_settle_booking(%L, null, ''cash'')', :'bd'), 'Wpisz kwotę', 'ani pustej kwoty');
+-- nagroda za polecenie
+select t_ref(:'ALA', :'REC') as x \gset
+select t_price(:'bd') as pbd \gset
+select pg_temp.expect_error(format('select admin_settle_booking(%L, %s, ''cash'')', :'bd', :'pbd'), 'z Twojego polecenia', 'nagrody za własne polecenie sobie nie przyzna');
+set test.uid = :'OWNER';
+select admin_settle_booking(:'bd', :'pbd', 'cash') as x \gset
+select pg_temp.check((t_b(:'bd')).settled_at is not null, 'właściciel tę wizytę rozlicza jak dotąd');
+select admin_unsettle_booking(:'bd') as x \gset
+select t_ref(:'ALA', null) as x \gset
+-- wizyta z bonem na usługę: droższy masaż wyszedłby za darmo
+select t_paid(:'bd', :'vown') as free \gset
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_edit_massage(%L, %L)', :'bd', jsonb_build_object('serviceId', :'relaks', 'variantId', :'v60')), 'z bonu na usługę', 'masażu opłaconego bonem na usługę nie zamieni');
+select t_unpaid(:'free') as x \gset
+select admin_edit_massage(:'bd', jsonb_build_object('serviceId', :'relaks', 'variantId', :'v60')) as x \gset
+select t_paid(:'g2b', :'vown') as free \gset
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"seats": 5}'')', :'g2b'), 'bonem na usługę', 'ani nie dołoży do niego osób');
+select t_unpaid(:'free') as x \gset
+select admin_edit_booking(:'g2b', '{"seats": 2}') as x \gset
+select admin_edit_booking(:'g2b', '{"seats": 1}') as x \gset
+select pg_temp.check((select string_agg(action, ' ' order by id) = 'created seats seats' from t_log(:'g2b') where action <> 'used'), 'zwykłej rezerwacji zmienia liczbę osób, zostaje ślad');
+-- wizyta, która się skończyła: przeniesiona w przyszłość dałaby się odwołać i bon by wrócił
+select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b3', jsonb_build_object('start', pg_temp.at(:'d5'::date, '16:00'))), 'już się odbyła', 'zakończonej wizyty nie przeniesie');
+select admin_edit_booking(:'b3', '{"note": "zapomniany szalik"}') as x \gset
+select pg_temp.check((t_b(:'b3')).notes = 'zapomniany szalik', 'notatkę do niej dopisze');
+select t_over(:'ev') as x \gset
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"seats": 1}'')', :'g1b'), 'już się odbyła', 'po wydarzeniu nie zmieni liczby osób');
+select admin_settle_booking(:'g1b', 160, 'card') as x \gset
+select pg_temp.check((t_b(:'g1b')).paid_amount = 160, 'ale je rozliczy: 2 osoby po 80 zł');
+-- numer w nietypowym zapisie i adres bez małpy
+select pg_temp.check(bool_and(t_hide(x) not like '%600%'), 'numer z dowolnymi znakami w środku jest zasłonięty') from unnest(array['600700811', '+48 600-700-811', '600 700 811', E'600\u00a0700\u00a0811', E'600\u2009700\u2009811',
+  E'600\u200b700\u200b811', E'600\u2011700\u2011811', E'600\u2212700\u2212811', '600•700•811', '600*700*811', '600;700;811', '600|700|811', '600=700=811', '600''700''811', '600:700:811', '6 0 0 7 0 0 8 1 1', '600 - 700 - 811', '(600) 700.811',
+  E'600\n700\n811', 'tel600700811', '0048 600 700 811', '60 07 00 81 1']) x;
+select pg_temp.check(bool_and(t_hide(x) not like '%wp.pl%'), 'e-mail zapisany słowem też') from unnest(array['jan@wp.pl', 'JAN@WP.PL jan@wp.pl', 'jan @ wp.pl', 'jan[at]wp.pl', 'jan [at] wp.pl', 'jan (AT) wp.pl', 'jan małpa wp.pl', 'jan malpa wp.pl', 'jan(małpa)wp.pl']) x;
+select pg_temp.check(bool_and(t_hide(x) = x), 'daty, godziny, ceny i zwykły tekst zostają') from unnest(array['24.12.2026', '24.12.2026, 10:00-11:30', '10:00–11:00 i 12:00–13:00', '2026-12-24 18:00', '60 min za 170 zł, 90 min za 230 zł', '1 200,00 zł', 'Sala 12, stolik 4',
+  'od 24.12.2026 do 31.12.2026', 'mam 2 osoby (3 lata i 5 lat)', '16-010 Studzianki']) x;
+-- numer wpisany w imię: szukanie po nim też nie odpowiada
+select pg_temp.check(admin_vouchers('all', '600700888') = '[]'::jsonb and admin_vouchers('all', '6007') = '[]'::jsonb and jsonb_array_length(admin_vouchers('all', 'Dla')) = 1, 'numeru wpisanego w imię nie da się odgadnąć szukaniem');
+-- kody bonów
+select pg_temp.check(admin_vouchers('all', 'ZAP-AAAA-' || right(:'cown', 4)) = admin_vouchers('all', right(:'cown', 4)), 'lista bonów nie mówi, czy początek kodu się zgadza');
+select t_tries(:'REC') as x \gset
+select count(admin_find_voucher('ZAP-AAAA-' || lpad(n::text, 4, '0'))) as x from generate_series(1, 20) n \gset
+select pg_temp.expect_error(format('select admin_find_voucher(%L)', :'cown'), 'Za dużo błędnych kodów', 'po 20 błędnych kodach przerwa');
+select t_tries(:'REC') as x \gset
+select pg_temp.check(admin_find_voucher(:'cown')->>'id' = :'vown', 'po przerwie znowu działa');
+-- bon z recepcji nie trafi na konto osoby z recepcji
+select pg_temp.check(claim_voucher(t_code(:'vrec'))->>'error' like 'Pomagasz w recepcji%' and claim_voucher(:'cown')->>'error' like 'Pomagasz w recepcji%', 'sprzedanego ani okazanego bonu nie przypisze sobie');
+set test.uid = :'OWNER';
+select admin_mark_voucher_paid(:'vme', 'cash') as x \gset
+select pg_temp.expect_error(format('select admin_redeem_voucher(%L, 0)', :'vrec'), 'wot', 'kontrola testu: bon czeka na użycie');
+select admin_update_voucher(:'vrec', '{"note": "Sekret właściciela 4"}') as x \gset
+select admin_redeem_voucher(:'vrec', 50, 'Sekret właściciela 5') as x \gset
+select admin_use_pass(:'prec', 1, 'Sekret właściciela 6') as x \gset
+set test.uid = :'REC';
+select pg_temp.check(admin_voucher(:'vrec')::text not like '%Sekret%' and admin_pass(:'prec')::text not like '%Sekret%' and admin_vouchers()::text not like '%Sekret%' and admin_passes('all')::text not like '%Sekret%', 'notatek właściciela przy sprzedanym przez siebie bonie i karnecie nie widzi');
+select admin_redeem_voucher(:'vrec', 10, 'moja uwaga') as x \gset
+select pg_temp.check((select count(*) = 1 from jsonb_array_elements(admin_voucher(:'vrec')->'redemptions') x where x->>'note' = 'moja uwaga'), 'własną uwagę przy przyjęciu bonu widzi');
+-- oferta wyłączona albo masażysty
+set test.uid = :'OWNER';
+select admin_save_pass_offer(jsonb_build_object('title', 'Ukryty karnet', 'serviceId', :'relaks', 'variantId', :'v60', 'entries', 5, 'price', 1, 'validMonths', 6, 'visible', false)) as phid \gset
+select admin_save_voucher_offer('{"kind": "amount", "title": "Ukryty bon", "price": 500, "visible": false}') as x \gset
+select (select x->>'id' from jsonb_array_elements(admin_voucher_offers()->'offers') x where x->>'title' = 'Ukryty bon') as vhid \gset
+select pg_temp.check(admin_pass_offers()::text like '%Ukryty karnet%' and :'vhid' <> '', 'kontrola testu: właściciel widzi oferty wyłączone');
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_sell_pass(%L)', jsonb_build_object('offerId', :'phid', 'holderName', 'Ktoś', 'paidWith', 'cash')), 'nie ma teraz w sprzedaży', 'wyłączonego karnetu nie sprzeda');
+select pg_temp.expect_error(format('select admin_sell_voucher(%L)', jsonb_build_object('offerId', :'vhid', 'paidWith', 'cash')), 'nie ma teraz w sprzedaży', 'ani wyłączonego bonu');
+select pg_temp.check(admin_pass_offers()::text not like '%Ukryty karnet%' and admin_voucher_offers()::text not like '%Ukryty bon%' and admin_pass_offers()::text like '%Relaks 5%', 'na liście ma tylko to, co jest w sprzedaży');
+-- wynajem: cena zawsze z cennika, także po zmianie; dłużej niż w cenniku tylko właściciel
+select jsonb_build_object('name', 'Wynajem Testowy', 'phone', '600700801', 'people', 4, 'packages', jsonb_build_array('dry')) as rent \gset
+select pg_temp.expect_error(format('select admin_add_rental(%L)', :'rent'::jsonb || jsonb_build_object('start', pg_temp.at(:'d9'::date, '10:00'), 'end', pg_temp.at(:'d9'::date, '23:00'))), 'najwyżej 3 godz', '13 godzin za cenę 3 godzin nie wpisze');
+select admin_add_rental(:'rent'::jsonb || jsonb_build_object('start', pg_temp.at(:'d9'::date, '10:00'), 'end', pg_temp.at(:'d9'::date, '13:00'))) as r1 \gset
+select admin_edit_rental(:'r1', '{"people": 6}') as x \gset
+select pg_temp.check((t_inq(:'r1')).price = 360 and (t_inq(:'r1')).quote = 360 and t_price((t_inq(:'r1')).booking_id) = 360, 'dwie osoby więcej: cena przeliczona z cennika (240 + 2 × 60)');
+select pg_temp.expect_error(format('select admin_edit_rental(%L, %L)', :'r1', jsonb_build_object('end', pg_temp.at(:'d9'::date, '20:00'))), 'najwyżej 3 godz', 'nie wydłuży wynajmu bez dopłaty');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', (t_inq(:'r1')).booking_id, jsonb_build_object('resourceId', :'g1')), 'To wynajem', 'rezerwacji wynajmu nie ruszy bokiem');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"forName": "Inna"}'')', (t_inq(:'r1')).booking_id), 'To wynajem', 'ani jej nazwy');
+set test.uid = :'OWNER';
+select admin_edit_rental(:'r1', '{"price": "500"}') as x \gset
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_edit_rental(%L, ''{"people": 4}'')', :'r1'), 'ustalił właściciel', 'ceny ustalonej przez właściciela nie przeliczy');
+select admin_edit_rental(:'r1', jsonb_build_object('start', pg_temp.at(:'d9'::date, '11:00'), 'end', pg_temp.at(:'d9'::date, '14:00'))) as x \gset
+select pg_temp.check((t_inq(:'r1')).price = 500 and lower((t_inq(:'r1')).wanted) = pg_temp.at(:'d9'::date, '11:00'), 'sam termin zmieni, cena właściciela zostaje');
+-- cały obiekt: cenę wpisuje właściciel
+set test.uid = :'ZWYKLA';
+select submit_venue_inquiry('{"name": "Firma Testowa", "phone": "600700802", "people": 30, "when": "w styczniu"}') as r2 \gset
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_accept_inquiry(%L, %L, %L)', :'r2', pg_temp.at(:'d9'::date + 5, '12:00'), pg_temp.at(:'d9'::date + 5, '20:00')), 'nie ma jeszcze ceny', 'całego obiektu bez ceny nie potwierdzi');
+set test.uid = :'OWNER';
+select admin_update_inquiry(:'r2', '{"price": "3000"}') as x \gset
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_accept_inquiry(%L, %L, %L)', :'r2', pg_temp.at(:'d9'::date + 5, '12:00'), pg_temp.at(:'d9'::date + 7, '20:00')), 'najwyżej 24 godz', 'ani na kilka dni za cenę jednego');
+select admin_accept_inquiry(:'r2', pg_temp.at(:'d9'::date + 5, '12:00'), pg_temp.at(:'d9'::date + 5, '20:00')) as x \gset
+select pg_temp.check((t_inq(:'r2')).status = 'accepted' and (t_inq(:'r2')).price = 3000, 'z ceną od właściciela potwierdzi');
+select pg_temp.expect_error(format('select admin_edit_rental(%L, ''{"people": 90}'')', :'r2'), 'ustalił właściciel', 'liczby osób całego obiektu nie zmieni');
+-- własny wynajem osoby z recepcji
+select submit_private_sauna(jsonb_build_object('packages', jsonb_build_array('jacuzzi'), 'people', 2, 'date', :'d10', 'time', '10:00', 'name', 'Renata Recepcja', 'phone', '600700803')) as rme \gset
+select :'rme'::jsonb->>'id' as rme \gset
+select pg_temp.expect_error(format('select admin_accept_inquiry(%L, %L, %L)', :'rme', pg_temp.at(:'d10'::date, '10:00'), pg_temp.at(:'d10'::date, '13:00')), 'własne konto', 'własnej prośby o wynajem nie przyjmie');
+set test.uid = :'OWNER';
+select admin_accept_inquiry(:'rme', pg_temp.at(:'d10'::date, '10:00'), pg_temp.at(:'d10'::date, '13:00')) as rmeb \gset
+set test.uid = :'REC';
+select pg_temp.expect_error(format('select admin_settle_booking(%L, 300, ''cash'')', :'rmeb'), 'własne konto', 'własnego wynajmu nie rozliczy');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"note": "x"}'')', :'rmeb'), 'To wynajem', 'ani nie zmieni jego rezerwacji');
+
 -- ===== 17. Odebranie roli działa od razu i na dobre =====
 set test.uid = :'OWNER';
 select pg_temp.check(jsonb_array_length(admin_revoke_desk(:'REC')->'people') = 1, 'właściciel odbiera rolę');
@@ -386,6 +518,7 @@ set test.uid = :'REC';
 select pg_temp.expect_error('select admin_vouchers()', 'Tylko właściciel', 'po odebraniu następne wywołanie odmawia');
 select pg_temp.expect_error('select app_day_agenda(current_date)', 'Plan dnia widzą', 'plan dnia też');
 select pg_temp.check(app_me()->'desk' = 'null'::jsonb, 'app_me: roli już nie ma');
+select pg_temp.check((claim_voucher(t_code(:'vrec'))->>'ok')::boolean = false and (claim_voucher(t_code(:'vme'))->>'ok')::boolean, 'bonu sprzedanego w recepcji nie zabierze też po odebraniu roli; własny kupiony tak');
 select pg_temp.check(coalesce(pg_temp.opened_desk(:'REC', :'ZWYKLA'), '') !~ '(admin_|desk_|therapist_|agenda)', 'każda funkcja Panelu znowu zamknięta');
 select t_signin(:'REC');
 select pg_temp.check((t_desk(:'REC')).user_id is null, 'ponowne zalogowanie nie przywraca roli');
@@ -402,4 +535,4 @@ select pg_temp.check(admin_invite_desk('recepcja@example.com') = 'added', 'rola 
 set test.uid = :'REC';
 select delete_my_account() as x \gset
 set test.uid = :'OWNER';
-select pg_temp.check((t_desk(:'REC')).user_id is null and (select bool_and(not x ? 'who' and x->>'role' = 'desk') from jsonb_array_elements(admin_change_log(jsonb_build_object('kind', 'voucher', 'id', :'vrec'))) x), 'usunięte konto: roli brak, w historii zostaje „recepcja” bez nazwiska');
+select pg_temp.check((t_desk(:'REC')).user_id is null and (select count(*) = 2 and bool_and(not x ? 'who') from jsonb_array_elements(admin_change_log(jsonb_build_object('kind', 'voucher', 'id', :'vrec'))) x where x->>'role' = 'desk'), 'usunięte konto: roli brak, w historii zostaje „recepcja” bez nazwiska');
