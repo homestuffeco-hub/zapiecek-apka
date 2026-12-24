@@ -1,15 +1,15 @@
--- Cofa 0097 (baza bez danych o zdrowiu). Wszystko albo nic. Puszczać przez apply_migration pod nazwą 0097_cofnij.
+-- Cofa 0098 (baza bez danych o zdrowiu). Wszystko albo nic. Puszczać przez apply_migration pod nazwą 0098_cofnij.
 -- Po cofnięciu klient znowu może sam zarezerwować zabieg z prądem albo ultradźwiękami, jeśli taki zabieg jest widoczny w cenniku.
--- Wraca pusta tabela client_health_notes z tą samą ochroną co przed 0097. Danych w niej nie było, więc nic nie ginie.
+-- Wraca pusta tabela client_health_notes z tą samą ochroną co przed 0098. Danych w niej nie było, więc nic nie ginie.
 do $do$
 declare
   v_fn regprocedure := 'public.book_appointment(uuid, uuid, uuid, timestamptz, uuid[], text, uuid, uuid)'::regprocedure;
   d text := replace(pg_get_functiondef(v_fn), E'\r', '');
-  v_new text := replace($x$  -- a treatment with current, impulses or ultrasound is booked by the staff only (0097)
+  v_new text := replace($x$  -- a treatment with current, impulses or ultrasound is booked by the staff only (0098)
   if not v_owner and service_by_phone(p_service) then raise exception 'Ten zabieg umówisz przez telefon. Zadzwoń do nas, znajdziemy termin.'; end if;
 $x$, E'\r', '');
 begin
-  if (length(d) - length(replace(d, v_new, ''))) / length(v_new) <> 1 then raise exception 'Funkcja book_appointment wygląda inaczej niż po 0097. Nic nie zmieniono.'; end if;
+  if (length(d) - length(replace(d, v_new, ''))) / length(v_new) <> 1 then raise exception 'Funkcja book_appointment wygląda inaczej niż po 0098. Nic nie zmieniono.'; end if;
   execute replace(d, v_new, '');
 end $do$;
 drop function service_by_phone(uuid);

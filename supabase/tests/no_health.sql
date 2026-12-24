@@ -1,5 +1,5 @@
--- Testy migracji 0097: nie ma tabeli z danymi o zdrowiu, a zabieg z prądem, impulsami albo ultradźwiękami klient umawia tylko przez telefon.
--- Bez 0097 większość pada. Uruchamiać z folderu supabase (tak robi run_local.sh), bo \copy czyta stamtąd pliki migracji i cofania.
+-- Testy migracji 0098: nie ma tabeli z danymi o zdrowiu, a zabieg z prądem, impulsami albo ultradźwiękami klient umawia tylko przez telefon.
+-- Bez 0098 większość pada. Uruchamiać z folderu supabase (tak robi run_local.sh), bo \copy czyta stamtąd pliki migracji i cofania.
 \ir _helpers.sql
 
 -- ---------- 1. Rozpoznawanie po słowach ----------
@@ -130,9 +130,9 @@ select pg_temp.check(not exists (select 1 from auth.users where id = '00000000-0
 -- ---------- 4. Wgranie jeszcze raz, cofnięcie i dane w tabeli ----------
 -- cała migracja i całe cofanie jako jeden tekst: jeden błąd = nic się nie zmienia, jak przy apply_migration
 create temp table f (n serial, src text, line text);
-\copy f (line) from 'migrations/0097_no_health_data.sql' with (format csv, delimiter E'\x01', quote E'\x02')
+\copy f (line) from 'migrations/0098_no_health_data.sql' with (format csv, delimiter E'\x01', quote E'\x02')
 update f set src = 'up' where src is null;
-\copy f (line) from 'rollback/0097_cofnij.sql' with (format csv, delimiter E'\x01', quote E'\x02')
+\copy f (line) from 'rollback/0098_cofnij.sql' with (format csv, delimiter E'\x01', quote E'\x02')
 update f set src = 'down' where src is null;
 select (select string_agg(coalesce(line, ''), E'\n' order by n) from f where src = 'up') as up, (select string_agg(coalesce(line, ''), E'\n' order by n) from f where src = 'down') as down \gset
 create function pg_temp.run(q text, name text) returns text language plpgsql as $$

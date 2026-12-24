@@ -11,7 +11,7 @@ select pg_temp.check((select count(*) from pg_policies
 select pg_temp.check((select count(*) from pg_policies where schemaname = 'public' and policyname in
   ('own_items', 'own_bookings', 'own_consents', 'own_consents_ins', 'own_feedback', 'own_loyalty',
    'own_prefs', 'own_notifications', 'own_profile', 'own_inbox', 'own_push', 'own_waitlist')) = 12,
-  '12 polityk własnych danych jest na miejscu (own_health zniknęła z tabelą w 0097)');
+  '12 polityk własnych danych jest na miejscu (own_health zniknęła z tabelą w 0098)');
 select pg_temp.check((select cmd from pg_policies where schemaname = 'public' and policyname = 'own_consents_ins') = 'INSERT'
   and (select cmd from pg_policies where schemaname = 'public' and policyname = 'own_bookings') = 'SELECT'
   and (select cmd from pg_policies where schemaname = 'public' and policyname = 'own_push') = 'ALL',

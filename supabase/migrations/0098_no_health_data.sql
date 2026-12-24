@@ -6,7 +6,7 @@
 --    A client cannot book it alone, also from an older app and inside a promotion: the message says to call. The staff books it by hand as before
 --    (therapist_add_visit, therapist_edit_visit; the owner also with book_appointment). Visits that are already booked stay as they are.
 -- Stays on purpose, because older apps read it: services.requires_health_statement, the key "health" of event types and the health fields of the booking form.
--- Undo: supabase/rollback/0097_cofnij.sql. Test: supabase/tests/no_health.sql.
+-- Undo: supabase/rollback/0098_cofnij.sql. Test: supabase/tests/no_health.sql.
 
 -- =====================================================================
 -- 1. The empty table. No "cascade": an unknown thing that depends on it stops the migration.
@@ -56,7 +56,7 @@ declare
   d text := replace(pg_get_functiondef(v_fn), E'\r', '');
   v_old text := replace($x$  if p_provider is null and not v_owner then raise exception 'Wybierz masażystę albo „Dowolna osoba”.'; end if;
 $x$, E'\r', '');
-  v_new text := replace($x$  -- a treatment with current, impulses or ultrasound is booked by the staff only (0097)
+  v_new text := replace($x$  -- a treatment with current, impulses or ultrasound is booked by the staff only (0098)
   if not v_owner and service_by_phone(p_service) then raise exception 'Ten zabieg umówisz przez telefon. Zadzwoń do nas, znajdziemy termin.'; end if;
 $x$, E'\r', '');
 begin
