@@ -7,6 +7,7 @@ import { KeyboardAvoidingView } from 'react-native';
 import 'react-native-reanimated';
 import { startAutoUpdates } from '@/src/app-updates';
 import { initBackend } from '@/src/backend';
+import { setNavBarStyle } from '@/src/nav-bar';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
 import { barStyle } from '@/src/status-bar';
@@ -64,7 +65,9 @@ const navTheme = {
 
 // Osobno, żeby zmiana ekranu odświeżała tylko ikonki, a nie cały układ.
 function AppStatusBar() {
-  return <StatusBar style={barStyle(useSegments(), C.dark)} />;
+  const style = barStyle(useSegments(), C.dark);
+  useEffect(() => { setNavBarStyle(style); }, [style]);
+  return <StatusBar style={style} />;
 }
 
 function RootLayoutNav() {

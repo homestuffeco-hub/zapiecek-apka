@@ -41,6 +41,46 @@ test('dolny pasek z przyciskiem w Panelu ma pełne tło, więc lista pod nim nie
 
 test('układ aplikacji korzysta z tej reguły', () => {
   const layout = readFileSync(new URL('_layout.tsx', APP), 'utf8');
-  assert.match(layout, /<StatusBar style=\{barStyle\(useSegments\(\), C\.dark\)\} \/>/);
+  assert.match(layout, /const style = barStyle\(useSegments\(\), C\.dark\);/);
+  assert.match(layout, /<StatusBar style=\{style\} \/>/);
+  assert.match(layout, /useEffect\(\(\) => \{ setNavBarStyle\(style\); \}, \[style\]\);/, 'dolny pasek telefonu idzie za ikonkami na górze');
   assert.match(layout, /<AppStatusBar \/>/);
+});
+
+// ── Pasek z przyciskami na dole telefonu (Android, moduł jest w pliku od 1.2.0) ──
+// Uwaga z 24.12.2026: przy ciemnych kolorach pasek świecił na jasno.
+const styles = [];
+let loads = 0, n = 0;
+globalThis.require = (name) => {
+  assert.equal(name, 'expo-navigation-bar'); loads++;
+  if (globalThis.__BROKEN__) throw new Error('moduł uszkodzony');
+  return { NavigationBar: { setStyle: (s) => { if (globalThis.__FAILS__) throw new Error('nie działa'); styles.push(s); } } };
+};
+const loadBar = (os, native) => { process.env.EXPO_OS = os; globalThis.__NATIVE__ = native; return import(`../src/nav-bar.ts?${n++}`); };
+const BAR = { ExpoNavigationBar: {} };
+
+test('stary plik aplikacji, iPhone i strona: modułu dolnego paska nikt nie wczytuje', async () => {
+  const before = loads;
+  for (const [os, native] of [['android', {}], ['ios', BAR], ['web', BAR]]) (await loadBar(os, native)).setNavBarStyle('light');
+  assert.equal(loads, before);
+});
+
+test('nowy plik aplikacji: dolny pasek dostaje ten sam kolor, co ikonki', async () => {
+  const { setNavBarStyle } = await loadBar('android', BAR);
+  setNavBarStyle('light'); setNavBarStyle('dark');
+  assert.deepEqual(styles, ['light', 'dark']);
+});
+
+test('kłopot z dolnym paskiem nie wywraca aplikacji', async () => {
+  const works = await loadBar('android', BAR);
+  globalThis.__FAILS__ = true; works.setNavBarStyle('light'); globalThis.__FAILS__ = false;
+  globalThis.__BROKEN__ = true; (await loadBar('android', BAR)).setNavBarStyle('light'); globalThis.__BROKEN__ = false;
+});
+
+test('moduł dolnego paska nigdzie nie jest wczytywany bez sprawdzenia', () => {
+  const src = readFileSync(new URL('../src/nav-bar.ts', import.meta.url), 'utf8');
+  const check = src.indexOf("requireOptionalNativeModule('ExpoNavigationBar')");
+  assert.ok(check > 0 && check < src.indexOf("require('expo-navigation-bar')"));
+  assert.doesNotMatch(src, /^import .*'expo-navigation-bar'/m);
+  for (const file of files()) assert.doesNotMatch(readFileSync(new URL(file, APP), 'utf8'), /expo-navigation-bar/, file);
 });
