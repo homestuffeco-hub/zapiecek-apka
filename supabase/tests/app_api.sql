@@ -27,8 +27,8 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000c001
 
 -- ===== Katalog widziany przez klienta =====
 set role anon;
-select pg_temp.check(jsonb_array_length(app_catalog(false)->'services') = 15, 'klient widzi 15 masaży');
-select pg_temp.check(jsonb_array_length(app_catalog(true)->'services') = 15, 'klient nie widzi ukrytych nawet gdy o nie prosi');
+select pg_temp.check(jsonb_array_length(app_catalog(false)->'services') = 13, 'klient widzi 13 masaży');
+select pg_temp.check(jsonb_array_length(app_catalog(true)->'services') = 13, 'klient nie widzi ukrytych nawet gdy o nie prosi');
 select pg_temp.check(jsonb_array_length(app_catalog(false)->'therapists') = 3, 'klient widzi 3 aktywnych masażystów');
 select pg_temp.check(jsonb_array_length(app_catalog(false)->'rooms') = 2, 'dwa gabinety');
 select pg_temp.check(jsonb_array_length(app_catalog(false)->'categories') = 4, 'cztery kategorie');
@@ -37,7 +37,7 @@ select pg_temp.check((select count(*) from service_variants where service_id = m
 reset role;
 
 -- ===== Panel: masaże (właściciel bazy) =====
-select pg_temp.check(jsonb_array_length(app_catalog(true)->'services') = 16, 'właściciel widzi 16 masaży (z ukrytym)');
+select pg_temp.check(jsonb_array_length(app_catalog(true)->'services') = 14, 'właściciel widzi 14 masaży (z ukrytym)');
 select pg_temp.check(jsonb_array_length(app_catalog(true)->'therapists') = 8, 'właściciel widzi 8 masażystów');
 select pg_temp.check(admin_save_service(jsonb_build_object('name', '  Masaż czekoladą ', 'short', 'Słodki relaks',
   'categoryId', md5('zapiecek:c-relaks')::uuid, 'badge', 'new',
