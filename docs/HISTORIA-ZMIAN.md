@@ -3,6 +3,19 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: recepcja razem z poprawkami do regulaminu (0096, w kodzie, jeszcze nie na żywo)
+
+Gałąź `recepcja-menedzer` ma teraz jedno i drugie: rolę „Recepcja / Menedżer” (0094) i zmiany z `braki-przed-oddaniem` (0095). Nowa migracja 0096 mówi, co z tych drugich wolno recepcji.
+
+- **Recepcja może:** przeczytać osobno uwagi klienta i notatkę obsługi, napisać notatkę i odwołać jedną część pakietu, gdy to my odwołujemy. Klient zawsze dostaje wtedy wiadomość, a właściciel zadanie, żeby go zapytać i ustalić cenę.
+- **Ukryte telefony:** gdy przełącznik „Widzi telefony klientów” jest wyłączony, numery i e-maile są zakryte także w uwagach i w notatce. Notatki z ukrytym numerem recepcja nie poprawi, więc nie da się go skasować przez pomyłkę. Dotyczy to też numeru wpisanego w imię.
+- **Recepcja nie może:** usunąć uwag klienta (nie da się tego cofnąć, więc nie widzi tego przycisku), decydować o wpisach na forum, ostrzec ani zablokować klienta, wpisać najniższej ceny promocji, dodać własnego dopisku do odwołania ani odwołać części własnego pakietu.
+- **Zmiana wobec 0094:** wizyty, która się skończyła, recepcja już w ogóle nie zmieni. Wcześniej mogła poprawić w niej imię, notatkę i rodzaj masażu, a inny masaż to inna kwota do zapłaty. Rozliczyć ją może jak dotąd. Przyciski zmiany znikają po końcu wizyty i wydarzenia.
+- **Historia zmian** zapisuje, że ktoś zmienił notatkę albo usunął uwagi klienta, ale nigdy ich treść. Kasowanie uwag po 30 dniach robi baza sama i nie zostawia wpisu. Gdy recepcja odwoła część pakietu, w historii jest też nowa cena drugiej części: wylicza ją baza, nie ta osoba.
+- **Testy:** 78 plików SQL, 4101 sprawdzeń, jeden znany wyjątek tego komputera („duplikat nazwy”). Nowy `supabase/tests/reception_remarks.sql` ma 72 sprawdzenia, bez 0096 nie przechodzi 37 z nich. `reception_role.sql`: 184. Pełna bramka przeszła, a plan dnia i karta rezerwacji są przeklikane na lokalnej bazie jako recepcja (z telefonami i bez) i jako właściciel.
+- **Kolejność wgrania:** 0092, 0093, 0094, 0095, 0096, potem telefony, na końcu strona. Rolę nadawać dopiero po 0096.
+- **Cofnięcie:** `supabase/rollback/0096_cofnij.sql`, wypróbowane lokalnie, baza wraca do stanu sprzed 0096 co do znaku. Zawsze przed cofnięciem 0095 albo 0094.
+
 ## 24.12.2026: rola „Recepcja / Menedżer” (0094, w kodzie, jeszcze nie na żywo)
 
 Partia 13 z `docs/21-edycja-na-maxa.md`: ktoś pomaga w recepcji i nie potrzebuje do tego konta właściciela.
@@ -16,7 +29,7 @@ Partia 13 z `docs/21-edycja-na-maxa.md`: ktoś pomaga w recepcji i nie potrzebuj
 - **Strona:** w polityce prywatności i w „Usuwaniu danych” jest gotowy tekst o tej roli. Nieopublikowany, data na stronie bez zmian.
 - Niezależny przegląd na przekór znalazł 15 sposobów obejścia uprawnień. Wszystkie są zamknięte i mają test.
 - Testy: 70 plików SQL, 3846 sprawdzeń, jeden znany wyjątek tego komputera („duplikat nazwy”), nowy `supabase/tests/reception_role.sql` (183 sprawdzenia, bez 0094 pada). Cofnięcie: `supabase/rollback/0094_cofnij.sql`, sprawdzone, że baza wraca dokładnie do stanu sprzed 0094.
-- Do wgrania po zgodzie, po kolei: 0092, 0093, 0094, potem aktualizacja telefonów.
+- Do wgrania po zgodzie, po kolei: 0092–0096, potem aktualizacja telefonów (wpis wyżej).
 
 ## 24.12.2026: to, co obiecują regulamin i polityka, a czego aplikacja nie robiła (baza 0095, gotowa w kodzie, nie na żywo)
 
@@ -33,8 +46,8 @@ Gałąź `braki-przed-oddaniem`. Nic nie jest wgrane, wysłane ani opublikowane.
 - **Z audytu Google Play, stałe godziny masażysty:** liczone są w czasie polskim także wtedy, gdy telefon jest ustawiony na inny kraj. Wcześniej taki telefon pokazywał godziny, których baza nie przyjmowała. „Mój grafik” pokazuje je tak samo. Dziś nikt nie ma stałych godzin, więc nikomu to nie przeszkadzało.
 - **Z audytu Google Play, kalendarz Google:** po usunięciu konta miniona wizyta zostaje w kalendarzu bez imienia i telefonu. Dotyczy tylko wizyt, które już tam są: stare wizyty nie pojawią się w nim na nowo. Do kalendarza, który ktoś wcześniej odłączył, aplikacja nie ma dostępu, więc strona mówi o tym wprost. Kalendarz nie jest dziś podłączony.
 - **Strona:** poprawione teksty w `site/` (regulamin, polityka prywatności, zasady forum, usuwanie danych). Adres IP z zakładania konta ma teraz podany czas: około 7 dni (tak działa baza od 0089), a polityka mówi też o adresie IP, który system logowania trzyma do wylogowania. Bez nowej daty, datę poda budujący. Publikować dopiero razem z bazą i aplikacją.
-- **Rola „Recepcja / Menedżer” (0094):** nowe funkcje tej zmiany działają dla właściciela, klienta i masażysty. Która migracja idzie druga, ta musi dodać do nich dostęp dla recepcji.
-- **Kolejność wgrania:** 0092, 0093, potem 0095 (0094 może być przed nią albo po niej), dopiero potem aplikacja i strona. Stara aplikacja działa z nową bazą.
+- **Rola „Recepcja / Menedżer” (0094):** nowe funkcje tej zmiany działają dla właściciela, klienta i masażysty. Dostęp dla recepcji dodaje 0096 (wpis wyżej).
+- **Kolejność wgrania:** 0092, 0093, 0094, 0095, 0096, dopiero potem aplikacja i strona. Stara aplikacja działa z nową bazą.
 - **Zaraz przed wgraniem** zajrzyj, ile jest uwag wpisanych przez klientów: `select count(*) from bookings where notes is not null and source = 'app' and client_id is not null`. Trafią do notatek obsługi.
 - **Cofnięcie:** `supabase/rollback/0095_cofnij.sql`, wypróbowane lokalnie, odtwarza funkcje i wyzwalacze co do znaku. Najpierw cofnij aplikację, bo nowe ekrany wołają nowe funkcje.
 
