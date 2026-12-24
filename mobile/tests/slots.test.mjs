@@ -1,6 +1,9 @@
 // Testy liczenia wolnych godzin masażu. Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/slots.test.mjs
 import { freeSlots } from '../src/slots.ts';
 import assert from 'node:assert/strict';
+
+process.env.TZ = 'Europe/Warsaw'; // stałe godziny masażysty są w czasie polskim, a serwer GitHuba liczy w UTC
+
 const day = new Date(2026, 11, 5); // sobota 5 gru
 const now = new Date(2026, 11, 1, 9, 0);
 const t = (h, m = 0) => new Date(2026, 11, 5, h, m);
