@@ -131,19 +131,19 @@ function Thread() {
             () => act(() => deleteMine(it.kind, it.id), 'Usunięto').then(() => { if (first) router.back(); }))}>
             <Text style={[st.muted, { fontSize: 13 }]}>Usuń mój wpis</Text>
           </Pressable>
-        ) : it.badge !== 'zapiecek' ? (
+        ) : (
           <>
             <Pressable accessibilityRole="button" accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
             </Pressable>
-            {it.authorId ? (
+            {it.authorId && it.badge !== 'zapiecek' ? (
               <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
                 () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
                 <Text style={[st.muted, { fontSize: 13 }]}>Zablokuj u mnie tę osobę</Text>
               </Pressable>
             ) : null}
           </>
-        ) : null}
+        )}
       </View>
       {reporting === it.id ? (
         <View style={st.wrap}>{REASONS.map((r) => <Chip key={r} label={r} onPress={() => sendReport(it, r)} />)}</View>

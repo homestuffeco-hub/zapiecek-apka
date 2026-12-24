@@ -69,6 +69,30 @@ await check('forum: temat z powiadomienia, otwarty już przez drugą osobę, te�
   close(); await signOut(); await signAs(user('u2', 'Basia Lis'));
   assert.deepEqual(has(await open('lawka-temat', { id: 'q1' }), ...OWNER_TOOLS, 'Podpis: Basia L.'), [false, false, false, false, true]);
 });
+await check('forum: „Zgłoś” jest też pod tematem i odpowiedzią Zapiecka, blokady osoby tam nie ma (Google Play)', async () => {
+  const usual = db.answers.app_forum_topic;
+  const staff = { author: 'Sauna Zapiecek', authorId: null, badge: 'zapiecek', mine: false, createdAt: day(-1, 10), hidden: false };
+  Object.assign(db.answers, { forum_report: 'reported', app_forum_topic: () => ({ ...usual(), ...staff, body: 'Witamy', posts: [{ ...staff, id: 'p1', body: 'Zapraszamy' }] }) });
+  try {
+    const view = await open('lawka-temat', { id: 'q1' });
+    const reports = all(view(), 'Pressable').filter((p) => p.props.accessibilityLabel === 'Zgłoś wpis: Sauna Zapiecek');
+    assert.deepEqual([reports.length, ...has(view, 'Zablokuj u mnie tę osobę', 'Usuń mój wpis')], [2, false, false]);
+    reports[1].props.onPress(); await idle(); view();
+    await press(view, 'Inne');
+    assert.deepEqual([sent('forum_report'), alerts.at(-1).message], [{ p_kind: 'post', p_id: 'p1', p_reason: 'Inne' }, 'Zapiecek sprawdzi ten wpis.']);
+  } finally { db.answers.app_forum_topic = usual; }
+});
+await check('forum: przy kratce „Znam i akceptuję” i pod „Zasady forum” jest link do pełnych zasad na stronie', async () => {
+  const { loadForum } = await import('../src/forum.ts'), RULES = 'https://sauna-zapiecek.expo.app/zasady-forum/';
+  const opened = async (view) => { await press(view, 'Pełne zasady forum'); return globalThis.__ROUTES__.at(-1); };
+  FORUM.u2 = { ...forum(false, 'Basia L.'), me: { ...forum(false, 'Basia L.').me, acceptedRules: false } }; await loadForum();
+  try {
+    const gate = await open('lawka-temat', { id: 'q1' });
+    assert.deepEqual([...has(gate, 'Znam i akceptuję zasady forum'), await opened(gate)], [true, RULES]);
+    const list = await open('lawka'); await press(list, 'Zasady forum ▾');
+    assert.equal(await opened(list), RULES);
+  } finally { FORUM.u2 = forum(false, 'Basia L.'); await loadForum(); }
+});
 await check('forum: spóźniona odpowiedź dla poprzedniej osoby nie przywraca jej uprawnień', async () => {
   close(); await signAs(user('u1', 'Ala Nowak'));
   const { getForumState, loadForum } = await import('../src/forum.ts');

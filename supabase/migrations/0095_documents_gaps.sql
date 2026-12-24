@@ -5,10 +5,9 @@
 -- 4. Blocked online bookings: a warning first, and the reason sent to the client.
 -- 5. Health: the name of a massage stays in the app, messages and Google Calendar say just "Masaż".
 -- 6. Promotions: the lowest price of the last 30 days next to the reduced one.
---
--- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
---
--- Existing functions are changed in place, like in 0089 and 0093: each text must occur exactly once, otherwise the migration stops.
+-- 7. Google Calendar: when an account is deleted, past visits stay there without the name and the phone number.
+--- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
+--- Existing functions are changed in place, like in 0089 and 0093: each text must occur exactly once, otherwise the migration stops.
 -- So changes made to the same functions by 0094 stay. When the file is sent in parts, each part starts with this helper.
 create or replace function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $f$
 declare
@@ -101,19 +100,21 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_topic uuid := new.topic_id;
   v_hidden boolean;
+  v_person boolean; -- posts of Zapiecek and of deleted accounts have no "Zablokuj u mnie tę osobę"
 begin
   if new.reporter_id is null or new.reporter_id is not distinct from auth.uid() then return null; end if;
   if v_topic is not null then
-    select hidden_at is not null into v_hidden from forum_topics where id = v_topic;
+    select hidden_at is not null, author_id is not null and not as_staff into v_hidden, v_person from forum_topics where id = v_topic;
   else
-    select p.hidden_at is not null, p.topic_id into v_hidden, v_topic from forum_posts p where p.id = new.post_id;
+    select p.hidden_at is not null, p.topic_id, p.author_id is not null and not p.as_staff into v_hidden, v_topic, v_person from forum_posts p where p.id = new.post_id;
   end if;
   if v_hidden is null then return null; end if;
   -- the post is not quoted: it may be rude, and the reporter knows which one it was
   perform push_personal(new.reporter_id, 'info', 'Twoje zgłoszenie z forum',
     'Sprawdziliśmy wpis zgłoszony ' || to_char(new.created_at at time zone 'Europe/Warsaw', 'DD.MM.YYYY') || '. '
       || case when v_hidden then 'Nie ma go już na forum. Dziękujemy za pomoc.'
-              else 'Nie łamie zasad, więc zostaje na forum. Możesz go ukryć u siebie: dotknij przy nim „Zablokuj u mnie tę osobę”.' end
+              else 'Nie łamie zasad, więc zostaje na forum.'
+                || case when v_person then ' Możesz go ukryć u siebie: dotknij przy nim „Zablokuj u mnie tę osobę”.' else '' end end
       || ' ' || forum_appeal_text(),
     case when v_hidden then '/lawka' else '/lawka-temat?id=' || v_topic end, 'frep-ans:' || new.id);
   return null;

@@ -69,6 +69,19 @@ select admin_forum_moderate('topic', :'t2', 'keep') as ok \gset
 select pg_temp.check(t_last(:'E') like 'Twoje zgłoszenie%zostaje na forum%/lawka-temat?id=' || :'t2', 'zgłaszająca wie, że wpis zostaje: ' || coalesce(t_last(:'E'), '—'));
 select pg_temp.check(t_msgs(:'A', '%Drugi temat Ali%') = 0, 'autor nie dostaje nic, gdy wpis zostaje');
 
+-- ---------- wpis Zapiecka: zgłosić może każdy, a w odpowiedzi nie ma przycisku, którego przy takim wpisie brakuje ----------
+select (forum_new_topic('{"section": "luzne", "title": "Temat Zapiecka", "body": "Witamy", "asStaff": true}')::text) as tz \gset
+select (forum_reply(:'tz', 'Odpowiedź Zapiecka', true)::text) as pz \gset
+set test.uid = :'E';
+select pg_temp.check((select t->>'badge' = 'zapiecek' and t->>'authorId' is null and not (t->>'mine')::boolean from app_forum_topic(:'tz') t), 'temat Zapiecka: bez autora do zablokowania');
+select pg_temp.check(forum_report('topic', :'tz', 'Inne') = 'reported' and forum_report('post', :'pz', 'Szkodliwe porady') = 'reported', 'baza przyjmuje zgłoszenie tematu i odpowiedzi Zapiecka');
+set test.uid = :'OWNER';
+select pg_temp.check((select count(*) from jsonb_array_elements(admin_forum_reports()) r where r->>'id' in (:'tz', :'pz')) = 2, 'właściciel widzi oba zgłoszenia');
+select admin_forum_moderate('topic', :'tz', 'keep') as ok \gset
+select pg_temp.check(t_last(:'E') like 'Twoje zgłoszenie%zostaje na forum. Nie zgadzasz się?%/lawka-temat?id=' || :'tz', 'odpowiedź o wpisie Zapiecka nie każe szukać „Zablokuj u mnie tę osobę”: ' || coalesce(t_last(:'E'), '—'));
+select admin_forum_moderate('post', :'pz', 'keep') as ok \gset
+select pg_temp.check(t_msgs(:'E', '%Zablokuj u mnie%') = 1, 'przy wpisie gościa ta rada zostaje');
+
 -- ---------- trzy zgłoszenia ukrywają automatycznie ----------
 set test.uid = :'B';
 select forum_report('topic', :'t1', 'Reklama / spam') as ok \gset
@@ -80,7 +93,7 @@ select pg_temp.check(t_last(:'A') like '%aplikacja%Pierwszy temat Ali%sprawdzi%'
 set test.uid = :'OWNER';
 select admin_forum_decide('topic', :'t1', 'hide', 'Reklama') as ok \gset
 select pg_temp.check(t_last(:'A') like '%Pierwszy temat Ali%Powód: Reklama.%', 'po automacie przychodzi jeszcze decyzja człowieka');
-select pg_temp.check(t_msgs(:'B', 'Twoje zgłoszenie%') = 2 and t_msgs(:'E', 'Twoje zgłoszenie%') = 2 and t_msgs(:'J', 'Twoje zgłoszenie%') = 1, 'każda osoba dostaje jedną odpowiedź na każde zgłoszenie');
+select pg_temp.check(t_msgs(:'B', 'Twoje zgłoszenie%') = 2 and t_msgs(:'E', 'Twoje zgłoszenie%') = 4 and t_msgs(:'J', 'Twoje zgłoszenie%') = 1, 'każda osoba dostaje jedną odpowiedź na każde zgłoszenie');
 
 -- ---------- blokada ----------
 set test.uid = :'J';
