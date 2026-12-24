@@ -9,13 +9,14 @@ import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from
 import { isoDate } from './slots';
 import { shiftStore } from './store';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import { loadSplit, type Split } from './remarks';
 import type { Quote } from './rental'; // tylko typ: rental.ts sam importuje owner.ts
 
 export type Task = { id: string; title: string; dueDate: string | null; important: boolean; done: boolean; doneAt: string | null };
 export type AgendaMassage = {
   bookingId: string; start: Date; end: Date; service: string | null; minutes: number | null; price: number | null;
   therapistId: string; therapist: string; color: string; room: string; status: string;
-  client: string; phone: string | null; email: string | null; note: string | null;
+  client: string; phone: string | null; email: string | null; note: string | null; split: Split | null; // 0095: uwagi klienta osobno od notatki obsługi
   walkIn: boolean; locked: 'package' | 'price' | null; // 0061: klient bez konta; pakiet z sauną albo cena z promocji Zapiecka
   pass: boolean; settle: Settlement | null; // rozliczenie (tylko właściciel, 0021)
 };
@@ -159,13 +160,14 @@ export async function loadAgenda(day: string): Promise<Agenda> {
   if (isDemo()) return demoAgenda(day);
   const r = await call<Raw>('app_day_agenda', { p_date: day });
   const arr = (k: string) => ((r?.[k] as Raw[]) ?? []);
+  const splits = await loadSplit(arr('massages').filter((m) => m.note).map((m) => String(m.bookingId)));
   return {
     date: day, owner: !!r?.owner,
     massages: arr('massages').map((m) => ({
       bookingId: String(m.bookingId), start: new Date(String(m.start)), end: new Date(String(m.end)), service: str(m.service),
       minutes: m.minutes == null ? null : Number(m.minutes), price: m.price == null ? null : Number(m.price),
       therapistId: String(m.therapistId), therapist: String(m.therapist ?? ''), color: String(m.color ?? '#8A7B6E'), room: String(m.room ?? ''),
-      status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note),
+      status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note), split: splits.get(String(m.bookingId)) ?? null,
       walkIn: m.walkIn === true, locked: m.package ? 'package' : m.promoLocked ? 'price' : null,
       // 0026: masażysta też rozlicza swoje masaże (baza zwraca „due” przy jego wizytach)
       pass: !!m.pass, settle: 'due' in m ? { ...parseSettlement(m), clientHidden: !r?.owner } : null,
@@ -381,7 +383,8 @@ function demoAgenda(day: string): Agenda {
     massages: demoBusy.filter((b) => b.therapistId && b.roomId && sameDay(b.start)).map((b, i) => ({
       bookingId: `demo-${i}`, start: b.start, end: b.end, service: 'Masaż (przykład)', minutes: Math.round((+b.end - +b.start) / 60_000), price: null,
       therapistId: b.therapistId!, therapist: name(b.therapistId), color: color(b.therapistId), room: room(b.roomId), status: 'confirmed',
-      client: 'Przykładowy klient', phone: null, email: null, note: null, walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
+      client: 'Przykładowy klient', phone: null, email: null,
+      ...(i ? { note: null, split: null } : { note: 'Uraz lewego barku · Woli popołudnia', split: { clientNote: 'Uraz lewego barku', staffNote: 'Woli popołudnia' } }), walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
     })),
     shifts: shiftStore.get().filter((x) => sameDay(x.start)).map((x) => ({ therapistId: x.therapistId, therapist: name(x.therapistId), start: x.start, end: x.end })),
     sauna: s.sauna?.evenings.find((e) => e.date === day) ?? null,

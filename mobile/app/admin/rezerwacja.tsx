@@ -15,6 +15,7 @@ import { markNoShow } from '@/src/client-flags-api';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { moneyFromText } from '@/src/number-text';
 import { editBooking, editMassage, moveEveningBooking } from '@/src/owner';
+import { ClientRemarks } from '@/src/remarks-ui';
 import { saunaAdmin } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -25,7 +26,7 @@ export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
 }
 
-type P = { bookingId?: string; kind?: string; name?: string; note?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string; walkIn?: string }; // walkIn '1' = klient bez konta (z planu dnia)
+type P = { bookingId?: string; kind?: string; name?: string; note?: string; clientRemarks?: string; seats?: string; start?: string; therapistId?: string; what?: string; service?: string; price?: string; walkIn?: string }; // walkIn '1' = klient bez konta (z planu dnia)
 
 function EditBooking() {
   const p = useLocalSearchParams<P>();
@@ -192,6 +193,7 @@ function EditBooking() {
 
         <Card>
           <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
+          {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} /> : null}
           <Field label="Notatka (np. telefon)" value={note} onChangeText={setNote} max={500} multiline />
         </Card>
         <Btn label={busy ? 'Zapisuję…' : 'Zapisz zmiany'} onPress={busy ? undefined : save} disabled={busy} />

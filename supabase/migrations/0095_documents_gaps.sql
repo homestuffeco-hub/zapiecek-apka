@@ -1,5 +1,6 @@
 -- What the terms, the privacy policy and the forum rules promise, and the app did not do yet (0_SPIS.md, points 7a, 7b, 7e, 24.12.2026).
 -- 1. Forum: the author of a hidden post or a blocked person gets the reason and the way to appeal, the person who reported gets an answer.
+-- 2. Remarks for the visit: the client can remove them, they are erased 30 days after the visit, the staff's notes are kept apart.
 --
 -- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
 --
@@ -148,3 +149,98 @@ select pg_temp.patch('forum_topic_json(forum_topics)', $x$case when is_owner() t
   $x$case when is_owner() or t.author_id = auth.uid() then t.hidden_reason end$x$);
 select pg_temp.patch('app_forum_topic(uuid)', $x$case when v_owner then p.hidden_reason end$x$,
   $x$case when v_owner or p.author_id = auth.uid() then p.hidden_reason end$x$);
+
+-- =====================================================================
+-- 2. Remarks for the visit: the client's own ones apart from the staff's notes
+-- Until now bookings.notes held both, and the label of a promotion and of a returned voucher as well. Now there are two columns, and notes stays as the
+-- joined text for everything that reads it (the day plan, the guest list, old apps). It is filled by the trigger, never by hand:
+-- * who writes only notes (old functions and old apps) changes the staff's note; the client's part at the beginning is recognised and stays as it was,
+-- * the client's remarks are written by set_my_booking_note and removed by delete_booking_remarks,
+-- * 30 days after the visit the nightly job removes the client's remarks; the staff's notes stay.
+-- Everything saved so far becomes the staff's note: who wrote it cannot be told, so it must not be shown to a client or erased by itself. Before sending
+-- this to the live database check whether a client has written something in the meantime, and move it by hand:
+--   select id from bookings where notes is not null and source = 'app' and client_id is not null;
+alter table bookings add column if not exists client_note text check (length(client_note) <= 500);
+alter table bookings add column if not exists staff_note text;
+revoke select (client_note, staff_note), insert (client_note, staff_note), update (client_note, staff_note) on bookings from anon, authenticated;
+update bookings set staff_note = notes where notes is not null and staff_note is null and client_note is null;
+
+create or replace function bookings_join_notes() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_text text := nullif(btrim(new.notes), '');
+begin
+  if tg_op = 'INSERT' then
+    if new.client_note is null and new.staff_note is null then new.staff_note := v_text; end if;
+  elsif old.client_id is not null and new.client_id is null then
+    new.client_note := null; -- the account is deleted: nothing about the person stays
+    new.staff_note := null;
+  elsif new.notes is distinct from old.notes and new.client_note is not distinct from old.client_note and new.staff_note is not distinct from old.staff_note then
+    new.staff_note := case when v_text = new.client_note then null
+                           when starts_with(v_text, new.client_note || ' · ') then nullif(btrim(substr(v_text, length(new.client_note) + 4)), '')
+                           else v_text end;
+  end if;
+  new.notes := nullif(concat_ws(' · ', new.client_note, new.staff_note), '');
+  return new;
+end;
+$$;
+revoke all on function bookings_join_notes() from public, anon, authenticated;
+drop trigger if exists bookings_join_notes on bookings;
+create trigger bookings_join_notes before insert or update of notes, client_note, staff_note, client_id on bookings for each row execute function bookings_join_notes();
+
+create or replace function set_my_booking_note(p_booking uuid, p_note text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_old text;
+begin
+  if auth.uid() is null then raise exception 'Zaloguj się'; end if;
+  if length(v_note) > 500 then raise exception 'Uwagi mogą mieć najwyżej 500 znaków.'; end if;
+  select client_note into v_old from bookings where id = p_booking and client_id = auth.uid() and status in ('pending', 'confirmed') for update;
+  if not found then raise exception 'Nie ma takiej rezerwacji.'; end if;
+  -- written once (0064); a client who changed their mind removes the remarks in the account
+  if v_old is not null and v_old is distinct from v_note then raise exception 'Uwagi do tej wizyty są już zapisane. Zmianę zgłoś nam telefonicznie.'; end if;
+  update bookings set client_note = v_note where id = p_booking;
+end;
+$$;
+
+-- the client's own remarks, also for visits that are over or cancelled, until they are erased
+create or replace function my_booking_remarks() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('bookingId', b.id, 'start', booking_start(b.id), 'note', b.client_note) order by booking_start(b.id) desc nulls last), '[]'::jsonb)
+  from bookings b where auth.uid() is not null and b.client_id = auth.uid() and b.client_note is not null;
+$$;
+
+-- the two texts apart, for the owner and for the therapist of the visit
+create or replace function booking_remarks(p_bookings uuid[]) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('bookingId', b.id, 'clientNote', b.client_note, 'staffNote', b.staff_note)), '[]'::jsonb)
+  from bookings b
+  where b.id = any (p_bookings) and b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id());
+$$;
+
+-- "Usuń uwagi": the client, or the staff of this visit when the client asks for it
+create or replace function delete_booking_remarks(p_booking uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update bookings b set client_note = null
+    where b.id = p_booking and (b.client_id = auth.uid() or (b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id())));
+  if not found then raise exception 'Nie ma takiej rezerwacji.'; end if;
+end;
+$$;
+revoke all on function my_booking_remarks(), booking_remarks(uuid[]), delete_booking_remarks(uuid) from public, anon;
+grant execute on function my_booking_remarks(), booking_remarks(uuid[]), delete_booking_remarks(uuid) to authenticated;
+
+create or replace function erase_old_remarks() returns void
+language sql security definer set search_path = public as $$
+  update bookings b set client_note = null
+  where b.client_note is not null
+    and coalesce((select max(upper(rr.during)) from resource_reservations rr where rr.booking_id = b.id),
+                 (select max(se.ends_at) from booking_items bi join sessions se on se.id = bi.session_id where bi.booking_id = b.id),
+                 b.cancelled_at, b.created_at) < now() - interval '30 days';
+$$;
+revoke all on function erase_old_remarks() from public, anon, authenticated;
+select pg_temp.patch('erase_due_inquiries()', $x$  perform erase_old_reports();
+$x$, $x$  perform erase_old_reports();
+  perform erase_old_remarks();
+$x$);
