@@ -2,6 +2,7 @@
 -- 1. Forum: the author of a hidden post or a blocked person gets the reason and the way to appeal, the person who reported gets an answer.
 -- 2. Remarks for the visit: the client can remove them, they are erased 30 days after the visit, the staff's notes are kept apart.
 -- 3. Package: when we cancel one part, the other one stays; the client chooses, the staff gets a task to ask.
+-- 4. Blocked online bookings: a warning first, and the reason sent to the client.
 --
 -- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
 --
@@ -368,3 +369,135 @@ select pg_temp.patch('app_my_bookings()', $x$      'cancelUntil', booking_cancel
 $x$, $x$      'cancelUntil', booking_cancel_until(b.id),
       'partLeft', b.part_left
 $x$);
+
+-- =====================================================================
+-- 4. A warning before the block, and the reason of the block sent to the client
+-- The terms promise both. block_reason was described to the owner as "only for you", so it never goes out; the reason for the client is a separate text.
+-- The automatic block (0078) works only after a warning: one no-show before the limit the client is warned, and only a no-show from a visit after the
+-- warning can block. Late cancellations never block by themselves, the owner may send a warning about them.
+alter table client_flags add column if not exists warned_at timestamptz;
+alter table client_flags add column if not exists client_reason text not null default '' check (length(client_reason) <= 200); -- the last reason sent to the client
+
+create or replace function client_contact_text() returns text
+language sql immutable set search_path = public as $$
+  select 'Zadzwoń lub napisz: saunazapiecek@gmail.com.'::text;
+$$;
+create or replace function client_no_show_text(p_count int) returns text
+language sql immutable set search_path = public as $$
+  select p_count || ' ' || pl_plural(p_count, 'nieobecność', 'nieobecności', 'nieobecności') || ' na umówionych wizytach';
+$$;
+
+create or replace function client_send_warning(p_client uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into client_flags as f (client_id, location_id, warned_at, client_reason) values (p_client, current_location(), now(), p_reason)
+    on conflict (client_id) do update set warned_at = now(), client_reason = p_reason, updated_at = now();
+  perform push_personal(p_client, 'info', 'Uwaga: możliwa blokada rezerwacji',
+    'Powód: ' || p_reason || '. Jeśli to się powtórzy, możemy zablokować Ci rezerwacje online. To pomyłka albo był ważny powód? ' || client_contact_text(),
+    '/konto', 'warn:' || p_client || ':' || (extract(epoch from clock_timestamp()) * 1000)::bigint);
+end;
+$$;
+
+-- one no-show before the limit (or at the limit, if nobody warned the client yet); once until the counter starts again
+create or replace function bookings_warn_no_show() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_limit int := (client_settings()->>'noShowLimit')::int;
+  v_count int := client_no_show_count(new.client_id);
+begin
+  if v_limit is null or v_count < greatest(v_limit - 1, 1)
+     or exists (select 1 from client_flags f where f.client_id = new.client_id and (f.blocked or f.warned_at > coalesce(f.no_show_reset_at, '-infinity')))
+     or exists (select 1 from profiles p where p.id = new.client_id and p.role = 'admin')
+     or exists (select 1 from providers t where t.profile_id = new.client_id) then
+    return null;
+  end if;
+  perform client_send_warning(new.client_id, client_no_show_text(v_count));
+  return null;
+end;
+$$;
+drop trigger if exists bookings_warn_no_show on bookings;
+create trigger bookings_warn_no_show after update of status on bookings for each row
+  when (new.status = 'no_show' and old.status is distinct from 'no_show' and new.client_id is not null) execute function bookings_warn_no_show();
+
+create or replace function client_flags_block() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not new.blocked or (tg_op = 'UPDATE' and old.blocked) then return new; end if;
+  if not new.blocked_auto then
+    new.client_reason := coalesce(current_setting('zapiecek.block_reason', true), ''); -- empty = an old app, which asks only for the private reason
+  elsif new.warned_at > coalesce(new.no_show_reset_at, '-infinity')
+        and exists (select 1 from bookings b where b.client_id = new.client_id and b.status = 'no_show' and booking_start(b.id) > new.warned_at) then
+    new.client_reason := client_no_show_text(client_no_show_count(new.client_id));
+  else -- nobody warned the client before this no-show: no block yet
+    new.blocked := false;
+    new.blocked_auto := false;
+    new.blocked_at := null;
+    if tg_op = 'UPDATE' then new.block_reason := old.block_reason; end if;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists client_flags_block on client_flags;
+create trigger client_flags_block before insert or update of blocked on client_flags for each row execute function client_flags_block();
+
+create or replace function client_flags_tell() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.blocked and not (tg_op = 'UPDATE' and old.blocked) then
+    perform push_personal(new.client_id, 'info', 'Rezerwacje online zablokowane',
+      case when new.client_reason = '' then 'O powód zapytaj nas' else 'Powód: ' || new.client_reason end
+        || '. Nadal umówisz się telefonicznie, a opłacone bony i karnety pozostają ważne. Uważasz, że to pomyłka? ' || client_contact_text()
+        || ' Sprawdzi to człowiek i odpowie w ciągu 14 dni.',
+      '/konto', 'block:' || new.client_id || ':' || (extract(epoch from clock_timestamp()) * 1000)::bigint);
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists client_flags_tell on client_flags;
+create trigger client_flags_tell after insert or update of blocked on client_flags for each row execute function client_flags_tell();
+
+-- the trimmed reason for the client, without the full stop at the end (the message adds its own)
+create or replace function client_reason_checked(p_client uuid, p_reason text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v text := btrim(rtrim(btrim(coalesce(p_reason, '')), '.'));
+begin
+  if not exists (select 1 from profiles where id = p_client and role <> 'admin') then raise exception 'Nie ma takiego klienta.'; end if;
+  if length(v) not between 3 and 200 then raise exception 'Powód dla klienta: od 3 do 200 znaków.'; end if;
+  return v;
+end;
+$$;
+
+create or replace function admin_client_notice(p_client uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform assert_owner();
+  return coalesce((select jsonb_build_object('warnedAt', case when f.warned_at > coalesce(f.no_show_reset_at, '-infinity') then f.warned_at end, 'reason', f.client_reason)
+                     from client_flags f where f.client_id = p_client), '{"warnedAt": null, "reason": ""}'::jsonb);
+end;
+$$;
+
+create or replace function admin_warn_client(p_client uuid, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform assert_owner();
+  if client_is_blocked(p_client) then raise exception 'Ten klient ma już zablokowane rezerwacje.'; end if;
+  perform client_send_warning(p_client, client_reason_checked(p_client, p_reason));
+  return admin_client_notice(p_client);
+end;
+$$;
+
+create or replace function admin_block_client(p_client uuid, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v jsonb;
+begin
+  perform assert_owner();
+  perform set_config('zapiecek.block_reason', client_reason_checked(p_client, p_reason), true);
+  v := admin_save_client_flags(jsonb_build_object('clientId', p_client, 'blocked', true));
+  perform set_config('zapiecek.block_reason', '', true);
+  return v;
+end;
+$$;
+revoke all on function admin_client_notice(uuid), admin_warn_client(uuid, text), admin_block_client(uuid, text) from public, anon;
+grant execute on function admin_client_notice(uuid), admin_warn_client(uuid, text), admin_block_client(uuid, text) to authenticated;
+revoke all on function client_contact_text(), client_no_show_text(int), client_send_warning(uuid, text), bookings_warn_no_show(), client_flags_block(), client_flags_tell(),
+  client_reason_checked(uuid, text) from public, anon, authenticated;
