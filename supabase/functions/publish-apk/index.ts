@@ -1,9 +1,9 @@
 // Copies one finished APK from Expo to the public bucket "apk" (Expo links expire after about 14 days).
 // For the next APK: change the constants below, deploy again and call it once.
 // Safe without a login: source, name and SHA-256 are fixed in the code and an existing file is never overwritten.
-const SOURCE = 'https://expo.dev/artifacts/eas/5fbUtgnInqtW4L2ADRrjeKyPApGcxMdN-u5MSBS_ylo.apk';
-const NAME = 'zapiecek-1.1.0-3.apk';
-const SHA256 = '5754e562ccd6f711ff00a2ec488f1b1d89d57ee14c3ff3c5862fcab181eaf493';
+const SOURCE = 'https://expo.dev/artifacts/eas/5puNZtDZywhbjftEM-uSMGSGtvm747iuG0JvDf2J1EU.apk';
+const NAME = 'zapiecek-1.2.0-8.apk';
+const SHA256 = 'c318a36305cfbd109b5da21b9e141aefc5774bd53e41c96f3d75523889d1aee7';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
