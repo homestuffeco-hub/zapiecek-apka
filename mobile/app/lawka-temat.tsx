@@ -1,10 +1,10 @@
 // Ławka (0029): jeden temat — treść, odpowiedzi, odpowiedź, „Zgłoś”, „Nie pokazuj mi tej osoby”, usunięcie swojego wpisu;
 // właściciel: ukryj / przywróć, przypnij, zamknij, zablokuj autora.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ApiError } from '@/src/backend';
-import { ago, BADGE_LABEL, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import { ago, BADGE_LABEL, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumDecision, type ForumThread } from '@/src/forum';
 import { RulesGate } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
 import { NotHere, useLoad } from '@/src/no-connection';
@@ -34,6 +34,8 @@ function Thread() {
   const [reporting, setReporting] = useState<string | null>(null);
   // edycja przez właściciela: który wpis, tytuł, treść, dział
   const [editing, setEditing] = useState<{ id: string; kind: 'topic' | 'post'; title: string; body: string; section: string } | null>(null);
+  const [version, setVersion] = useState(0);
+  const seen = useRef(false);
   // person: gość zalogował się na tym ekranie, więc temat jeszcze raz, już z jego uprawnieniami
   const { error, again: load } = useLoad(async () => {
     try {
@@ -43,7 +45,9 @@ function Thread() {
       if ((e as ApiError).code !== 'P0001') throw e; // P0001 = nasz komunikat z bazy
       setRefused((e as Error).message);
     }
-  }, [id, person], !!id);
+  }, [id, person, version], !!id);
+  // powrót z decyzji o wpisie: temat jeszcze raz, już z ukrytym wpisem
+  useFocusEffect(useCallback(() => { if (seen.current) setVersion((v) => v + 1); seen.current = true; }, []));
   useEffect(() => { if (!home) loadForum().catch(() => {}); }, [home]);
 
   const needLogin = () => needAccount('Czytać może każdy, pisać i zgłaszać — po zalogowaniu.');
@@ -65,6 +69,7 @@ function Thread() {
     });
   };
 
+  const decide = (it: Item, action: ForumDecision) => router.push({ pathname: '/admin/lawka-decyzja', params: { kind: it.kind, id: it.id, action, author: it.author, text: it.body.slice(0, 300) } });
   const saveEdit = async () => {
     if (!editing) return;
     setBusy(true);
@@ -146,12 +151,11 @@ function Thread() {
       {owner ? (
         <View style={st.wrap}>
           <Chip label="Edytuj" onPress={() => setEditing({ id: it.id, kind: it.kind, title: t.title, body: it.body, section: t.section })} />
-          <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => act(() => forumAdmin.moderate(it.kind, it.id, it.hidden ? 'unhide' : 'hide'))} />
+          <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : decide(it, 'hide'))} />
           {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (
-            <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na forum, a ten wpis zostanie ukryty.', 'Zablokuj',
-              () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad forum'), 'Zablokowano na 7 dni'))} />
+            <Chip label="Zablokuj autora" onPress={() => decide(it, 'ban')} />
           ) : null}
         </View>
       ) : null}
