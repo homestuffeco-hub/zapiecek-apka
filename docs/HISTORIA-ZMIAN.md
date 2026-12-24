@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 04:05 — Wyłączone promocje są naprawdę wyłączone (baza 0093, gotowa na gałęzi, nie na żywo)
+
+- **Kto wyłączy „Wiadomości od Zapiecka”**, nie dostanie już promocji nawet do skrzynki w aplikacji, ani prośby o opinię, ani życzeń urodzinowych (sam prezent dostanie). Tak obiecuje polityka prywatności. Przypomnienia o wizytach, lista oczekujących, kończące się bony i karnety oraz „ważna informacja” przychodzą dalej.
+- **Zgłoszenia wpisów z forum** kasują się same 12 miesięcy po załatwieniu, też zgodnie z polityką.
+- Sprawdzone odczytem na żywo 24.12: nikt z 7 osób nie ma dziś wyłączonych promocji, więc nikt nie dostał czegoś, czego nie chciał. Aktualizacja telefonów nie jest potrzebna, stara aplikacja działa z tą bazą.
+- Cofnięcie: `supabase/rollback/0093_cofnij.sql`, wypróbowane lokalnie, odtwarza funkcje co do znaku. Domyślne ustawienie zgód bez zmian, to osobna decyzja.
+
 ## 24.12.2026, 04:00 — Aplikacja mówi to samo co regulamin (gotowe na gałęzi, czeka na wysyłkę)
 
 - **Zabiegi z prądem, impulsami i ultradźwiękami** (BEM, REM, TIM, nasadka ultradźwiękowa): przed rezerwacją klient osobno potwierdza, że nie ma rozrusznika ani innego wszczepionego urządzenia, nie jest w ciąży, nie ma padaczki, zakrzepicy ani nowotworu. Bez tego nie zarezerwuje. Tak samo w promocjach z takim zabiegiem. Aplikacja poznaje je po nazwie z cennika, więc nowy taki zabieg też dostanie pytanie.
