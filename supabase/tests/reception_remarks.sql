@@ -31,6 +31,7 @@ create function public.t_back(p uuid, p_days int) returns void language sql secu
 create function public.t_nightly() returns int language sql security definer set search_path = public as 'select erase_due_inquiries()';
 create function public.t_settle(p uuid) returns void language sql security definer set search_path = public as 'update bookings set settled_at = now() where id = p';
 create function public.t_inq(p uuid) returns uuid language sql security definer set search_path = public as 'select booking_id from venue_inquiries where id = p';
+create function public.t_rent(p uuid) returns venue_inquiries language sql security definer set search_path = public as 'select * from venue_inquiries where id = p';
 create function public.t_msgs(p_user uuid, p_like text) returns int language sql security definer set search_path = public as $$
   select count(*)::int from push_messages where user_id = p_user and (title || ' ' || body) like p_like $$;
 create function public.t_tasks(p_like text) returns int language sql security definer set search_path = public as 'select count(*)::int from tasks where title like p_like and not done';
@@ -94,6 +95,17 @@ select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b1', '
 select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b1', '{"note": ""}'), 'ukryty telefon', 'stara droga, puste pole: też nie');
 select pg_temp.check((t_b(:'b1')).staff_note = 'Dzwonić do męża: 600 700 822' and (t_b(:'b1')).client_note like '%600 700 811%' and t_edits(:'b1') = 'owner:["note"]', 'po tych próbach nic nie zginęło i nic nie doszło do historii');
 select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b2', repeat('x', 501)), 'najwyżej 500', 'limit długości');
+-- skopiowane słowa „(telefon ukryty)” tam, gdzie pod spodem nie ma numeru: komunikat, co poprawić, a nie ciche „Zapisano”
+select pg_temp.check((t_b(:'b2')).staff_note is null and (t_b(:'b2')).booked_for_name is null, 'kontrola testu: pusta notatka i puste imię');
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b2', 'Dzwonić (telefon ukryty)'), 'Usuń te słowa', 'pusta notatka i skopiowany „telefon ukryty”: komunikat');
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b2', 'Pisać na (e-mail ukryty)'), 'Usuń te słowa', 'tak samo „e-mail ukryty”');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b2', '{"note": "Dzwonić (telefon ukryty)"}'), 'Usuń te słowa', 'stara droga zapisu: tak samo');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b2', '{"forName": "Ala (telefon ukryty)"}'), 'Usuń te słowa', 'puste imię: tak samo');
+select set_staff_note(:'b2', 'Woli ciszę');
+select pg_temp.expect_error(format('select set_staff_note(%L, %L)', :'b2', 'Woli ciszę, dzwonić (telefon ukryty)'), 'Usuń te słowa', 'notatka bez numeru: nie każe zostawić jej bez zmian');
+select pg_temp.check((t_b(:'b2')).staff_note = 'Woli ciszę' and (t_b(:'b2')).client_note = 'Zimne stopy' and (t_b(:'b2')).booked_for_name is null, 'po tych próbach wszystko zostaje, jak było');
+select set_staff_note(:'b2', 'Woli ciszę, dzwonić po 17');
+select pg_temp.check((t_b(:'b2')).staff_note = 'Woli ciszę, dzwonić po 17', 'po usunięciu tych słów zapis przechodzi');
 -- telefon wpisany w imię: tak samo
 set test.uid = :'OWNER';
 select admin_edit_booking(:'b2', '{"forName": "Ala 600 700 833"}');
@@ -125,6 +137,9 @@ select pg_temp.check(booking_remarks(jsonb_build_array(:'bme')) = '[]'::jsonb, '
 select admin_add_rental(jsonb_build_object('name', 'Wynajem Testowy', 'phone', '600700801', 'people', 4, 'packages', jsonb_build_array('dry'), 'start', pg_temp.at(:'d9'::date, '10:00'), 'end', pg_temp.at(:'d9'::date, '13:00'))) as rent \gset
 select pg_temp.expect_error(format('select set_staff_note(%L, ''x'')', t_inq(:'rent')), 'To wynajem', 'notatki przy wynajmie');
 select pg_temp.check(booking_remarks(jsonb_build_array(t_inq(:'rent'))) = '[]'::jsonb, 'notatek wynajmu tą drogą nie czyta');
+select pg_temp.expect_error(format('select admin_edit_rental(%L, %L)', :'rent', '{"name": "Wynajem (e-mail ukryty)"}'), 'Usuń te słowa', 'nazwa wynajmu ze skopiowanym „e-mail ukryty”: ten sam komunikat');
+select admin_edit_rental(:'rent', '{"name": "Wynajem Poprawiony"}');
+select pg_temp.check((select contact_name from t_rent(:'rent')) = 'Wynajem Poprawiony', 'a zwykła zmiana nazwy przechodzi');
 -- wizyta, która się skończyła
 select t_late(:'b3', interval '3 hours') as x \gset
 select pg_temp.expect_error(format('select set_staff_note(%L, ''x'')', :'b3'), 'już się odbyła', 'notatki po wizycie');

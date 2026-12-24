@@ -28,13 +28,17 @@ end $f$;
 
 -- =====================================================================
 -- 1. Limits
--- A covered text sent back unchanged = the old text stays (0094). New: somebody who does not see the number cannot erase it with another text either.
+-- A covered text sent back unchanged = the old text stays (0094). New: somebody who does not see the number cannot erase it with another text either,
+-- and the words "(telefon ukryty)" copied to a place where nothing is covered give a message. 0094 kept the empty text there and the app said "saved".
 create or replace function desk_keep(p_new text, p_old text) returns text
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not desk_only() or p_new is not distinct from p_old then return p_new; end if;
   if position('(telefon ukryty)' in coalesce(p_new, '')) > 0 or position('(e-mail ukryty)' in coalesce(p_new, '')) > 0 then
-    if p_old is null or p_new = desk_hide_text(p_old) then return p_old; end if;
+    if p_new = desk_hide_text(p_old) then return p_old; end if;
+    if p_old is null or desk_hide_text(p_old) = p_old then
+      raise exception 'Słowa „(telefon ukryty)” i „(e-mail ukryty)” zasłaniają dane klienta i nie da się ich skopiować w inne miejsce. Usuń te słowa i zapisz jeszcze raz.';
+    end if;
   elsif p_old is null or desk_can('phones') or desk_hide_text(p_old) = p_old then
     return p_new;
   end if;
