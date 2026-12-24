@@ -125,7 +125,7 @@ select t_ticket(:'OLA', t_session('sauna_evening', null, pg_temp.at(:'d17', '17:
 select t_paid(:'m7', :'w7') as v7 \gset
 select t_pair(:'m7', :'w7');
 select admin_cancel_package_part(:'w7');
-select pg_temp.check(t_msgs(:'OLA', 'Rezerwacja odwołana%Za odwołaną część nie płacisz, a opłaconą, na przykład bonem, rozliczymy%') = 1, 'bon: klientka wie, że odwołaną część rozliczymy');
+select pg_temp.check(t_msgs(:'OLA', 'Rezerwacja odwołana%Za odwołaną część nie płacisz, a opłaconą rozliczymy%') = 1, 'bon: klientka wie, że odwołaną część rozliczymy');
 select pg_temp.check(t_msgs(:'OLA', '%zapłacić mniej%') = 0, 'nikt nie każe płacić za pakiet z bonu');
 select pg_temp.check(t_voucher(:v7) = 'used' and t_tasks('%' || to_char(:'d17'::date, 'DD.MM') || '%Opłacone bonem nr ' || :v7 || ', w nim za saunę 60 zł') = 1, 'odwołany wieczór: masaż dalej na bon, zadanie mówi, ile w bonie było za saunę');
 select t_massage(:'OLA', pg_temp.at(:'d18', '14:00'), 250) as m8 \gset

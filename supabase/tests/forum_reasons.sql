@@ -105,7 +105,7 @@ select t_count(:'J') as n \gset
 select pg_temp.expect_error($q$select admin_forum_decide('topic', '$q$ || :'tj' || $q$', 'ban', '', 7)$q$, 'powód', 'blokada bez powodu odrzucona');
 select admin_forum_decide('topic', :'tj', 'ban', 'Nękanie innej osoby', 7) as ok \gset
 select pg_temp.check(t_count(:'J') = :n + 1, 'blokada z ukryciem wpisu to jedna wiadomość');
-select pg_temp.check(t_last(:'J') like '%nie możesz pisać%do ' || to_char(now() at time zone 'Europe/Warsaw' + interval '7 days', 'DD.MM.YYYY') || '%Nękanie innej osoby.%Temat Jana%bony i karnety%6 miesięcy%',
+select pg_temp.check(t_last(:'J') like '%nie możesz pisać%do ' || to_char(now() at time zone 'Europe/Warsaw' + interval '7 days', 'DD.MM.YYYY') || '%Nękanie innej osoby.%Temat Jana%rezerwacje i karnety%6 miesięcy%',
   'blokada: na jak długo, za co, jaki wpis, odwołanie: ' || coalesce(t_last(:'J'), '—'));
 select pg_temp.check(admin_forum_bans()->0->>'reason' = 'Nękanie innej osoby', 'powód widać też na liście zablokowanych');
 select admin_forum_decide('topic', :'tj2', 'ban', 'Nękanie innej osoby') as ok \gset
