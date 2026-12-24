@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { all, asked, button, check, chosen, close, db, done, hold, idle, open, press, sent, show, signInOwner, sleep, text, type, yes } from './panel.mjs';
+import { all, asked, button, check, chosen, close, db, done, hold, idle, open, press, routes, sent, show, signInOwner, sleep, text, type, yes } from './panel.mjs';
 
 // kilka ekranów bierze z telefonu i z src/ rzeczy, których wspólne atrapy nie mają
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(name, context, next) {
@@ -62,6 +62,24 @@ await check('raporty: udział masażystów w bonach i karnetach oraz droga do ni
   const s = await open('admin/raporty'), all = words(s).replaceAll('\u00A0', ' ');
   delete db.answers.admin_report; await asRole(person(NONE));
   assert.deepEqual(['W tym sprzedaż masażystów: bony 120 zł', 'W tym za saunę z bonów masażystów: 50 zł', 'Nierozliczone wizyty: 2. Otwórz Plan dnia'].map((x) => all.includes(x)), [true, true, true], all.slice(0, 1500));
+});
+await check('raporty: przycisk do Planu dnia tylko w raporcie za dziś, przy innym zakresie zwykły tekst, gdzie szukać wizyt', async () => {
+  db.answers.admin_report = { revenue: { total: 0, count: 0, byMethod: {}, byKind: {}, unsettled: 2 } };
+  const see = async (me, ...say) => {
+    await asRole(me);
+    const view = await open('admin/raporty'), link = () => all(view(), 'Pressable').filter((x) => text(x).includes('Nierozliczone wizyty'));
+    link()[0]?.props.onPress();
+    const out = [link().length, [...routes]];
+    await press(view, 'Poprzedni miesiąc'); await idle();
+    out.push(link().length, ['Nierozliczone wizyty: 2.', 'dotknij „Rozlicz”', ...say].map((x) => words(view).includes(x)));
+    await press(view, 'Dziś'); await idle(); await press(view, 'Własny'); await press(view, 'Pokaż'); await idle(); // własny zakres z dzisiejszą datą to też dziś
+    return [...out, link().length];
+  };
+  const OWNER = 'Klienci → karta klienta → Rezerwacje', DESK = 'Znajdź klienta. Dotknij wizyty';
+  const desk = await see(person({ ...NONE, reports: true }), DESK, OWNER), owner = await see(person(undefined, { role: 'admin' }), OWNER, DESK);
+  delete db.answers.admin_report; await asRole(person(NONE));
+  const good = [1, ['/plan'], 0, [true, false, true, false], 1];
+  assert.deepEqual([desk, owner], [good, good]);
 });
 await check('raporty: utarg za dziś, który przyszedł za późno, nie staje pod „Ten miesiąc”, a bez sieci nie zostaje stara kwota', async () => {
   await asRole(person({ ...NONE, reports: true }));

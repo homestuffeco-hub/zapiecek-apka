@@ -61,6 +61,13 @@ t('o zdrowie inaczej: potoczne pytania, literówki i pisownia bez polskich znak�
     'Która świeca: lawenda czy zapalona wanilia?', 'Lekko czy mocno?', 'Czy przyjdziesz z dzieckiem?', 'Masz karnet?', 'Wolisz kobietę czy mężczyznę?', 'Czy zjesz z nami kolację?'];
   assert.deepEqual([yes.filter((x) => !asksHealth(x)), no.filter(asksHealth)], [[], []]);
 });
+t('zapalenie świec i chór to nie zdrowie, a zapalenie stawów i choroba dalej tak', () => {
+  const yes = ['Czy masz zapalenie stawów?', 'Zapalenie ucha', 'Zapalenia zatok', 'zapalenie stawow', 'Czy masz stan zapalny?', 'Zapalenie świec, a może zapalenie stawów?', 'Świecowanie uszu przy zapaleniu ucha', 'Zapalenie ucha świecowanie',
+    'Czy chorujesz?', 'Czy jesteś chora?', 'Czy jesteś chory?', 'CZY JESTEŚ CHORY', 'Jakie masz choroby?', 'Chorowałeś ostatnio?', 'Czy jesteście chorzy?', 'Masz chorą nogę?', 'Opieka nad chorym', 'Dla chorych', 'Kto jest chory: chór czy publiczność?'];
+  const no = ['Zapalenie świec', 'zapalenie świecy', 'Czy chcesz zapalenia kadzidła?', 'Zapalenie kadzidełka przed masażem', 'Zapalenie pachnącej świecy', 'ZAPALENIE ŚWIEC', 'zapalenie swiec', 'Czy przeszkadza Ci zapalenie dwóch świeczek?',
+    'Chóralna muzyka', 'choralna muzyka', 'Chór', 'Śpiew chóru', 'Chóralny śpiew w tle', 'Chórek w tle', 'chorek', 'Muzyka z chórkami', 'Lubisz chóry?', 'Nagrania chórów', 'Wolisz chórzystów czy solistę?', 'Chorał gregoriański'];
+  assert.deepEqual([yes.filter((x) => !asksHealth(x)), no.filter(asksHealth)], [[], []]);
+});
 t('pytanie o zdrowie zapisane dawniej nie pokazuje się klientowi, a własne oświadczenie wraca do domyślnego', () => {
   const f = parseBookingForm({ massageHealthText: 'Nie mam przeciwwskazań', eventHealthText: 'Znam regulamin sauny', questions: [{ id: 'ciaza', label: 'Ciąża?' }, { id: 'olejek', label: 'Olejek?' }] });
   assert.deepEqual([f.massageHealthText, f.eventHealthText, f.questions.map((q) => q.id)], [BOOKING_FORM_DEFAULTS.massageHealthText, 'Znam regulamin sauny', ['olejek']]);

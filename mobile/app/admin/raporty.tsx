@@ -10,6 +10,7 @@ import {
   type DateRange, type OccupancyRow, type RangeKind, type Report,
 } from '@/src/reports';
 import { loadReport } from '@/src/reports-api';
+import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 
 export default function AdminReportsScreen() {
@@ -90,12 +91,30 @@ function RevenueSection({ r }: { r: Report }) {
           {rev.therapists.map((t) => <Line key={t.id} label={t.name} value={money(t.total)} percent={barWidth(t.total, max)} color={t.color} />)}
         </View>
       ) : null}
-      {rev.unsettled > 0 ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={{ minHeight: 48, justifyContent: 'center' }}>
-          <Text style={{ color: A.danger, fontWeight: '700' }}>Nierozliczone wizyty: {rev.unsettled}. Otwórz Plan dnia i dotknij „Rozlicz” ›</Text>
-        </Pressable>
-      ) : null}
+      {rev.unsettled > 0 ? <Unsettled n={rev.unsettled} range={r} /> : null}
     </Section>
+  );
+}
+
+/** Plan dnia starts today and has no way back, so only the report for today leads there. The owner sees older visits on the client's card,
+ *  the reception opens the day of a visit from „Znajdź klienta”. */
+function Unsettled({ n, range }: { n: number; range: DateRange }) {
+  const { isOwner } = useSession(), today = todayWarsaw(new Date());
+  const style = { color: A.danger, fontWeight: '700' } as const;
+  if (range.from === today && range.to === today) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Text style={style}>Nierozliczone wizyty: {n}. Otwórz Plan dnia i dotknij „Rozlicz” ›</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={style}>Nierozliczone wizyty: {n}.</Text>
+      <Text style={as.body}>
+        Plan dnia zaczyna się od dziś. Wcześniejsze wizyty klientów z kontem zobaczysz w Panelu: {isOwner ? 'Klienci → karta klienta → Rezerwacje.' : 'Znajdź klienta. Dotknij wizyty, żeby otworzyć jej dzień.'}
+      </Text>
+    </View>
   );
 }
 

@@ -32,20 +32,20 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 export const ID_RE = /^[a-z0-9-]{1,30}$/;
 
-// Początki słów bez polskich znaków. „Lekki nacisk”, „obciążenie”, „zdrowa herbata” i „Para z Serca” to nie zdrowie.
+// Początki słów bez polskich znaków. „Lekki nacisk”, „obciążenie”, „zdrowa herbata”, „Para z Serca”, „zapalenie świec” i „chóralna muzyka” to nie zdrowie.
 const HEALTH_WORD = new RegExp('(?:^|[^a-z])(?:' + [
-  'zdrowi[aeou]', 'zdrowotn', 'chor(?:ob|uj|ow|zy|y|a|e|ego|ej|ych)(?![a-z]*graf)', 'schorz', 'dolegliw', 'przeciww?skaz', 'niepelnospraw',
+  'zdrowi[aeou]', 'zdrowotn', 'chor(?:ob|uj|ow[ai]|(?:zy|y|ym|ymi|ych|a|e|ego|ej|emu)(?![a-z]))', 'schorz', 'dolegliw', 'przeciww?skaz', 'niepelnospraw',
   'ciaz[aeyo]', 'ciezarn', 'porod', 'cesark', 'cesarsk', 'karmi[a-z]* piersi', 'miesiaczk',
   'uraz', 'kontuzj', 'zlaman', 'skrecen', 'operacj', 'implant', 'endoprotez', 'rozruszni', 'stymulator', 'rehabilit',
   'alergi', 'uczulen', 'uczulon', 'astm', 'epilep', 'padacz', 'nowotw', 'cukrzyc', 'zakrzep', 'zylak', 'zawal', 'udar(?:u|ze)?(?![a-z])', 'dyskopat', 'skolioz',
-  'osteopor', 'miazdzyc', 'tarczyc', 'depresj', 'omdle', 'infekcj', 'goraczk', 'zapaleni', 'stan[a-z]* zapaln',
+  'osteopor', 'miazdzyc', 'tarczyc', 'depresj', 'omdle', 'infekcj', 'goraczk', 'zapaleni(?![a-z]* (?:[0-9a-z]+ )?(?:swiec(?!ow)|kadzid))', 'stan[a-z]* zapaln',
   'nadcisn', 'niedocisn', '(?:wysoki|niski)[a-z]* cisnieni', 'cisnieni[a-z]* (?:krwi|tetnicz)',
   'problem[a-z]* ze? (?:serc|kregosl|krazeni|cisnieni|plec|stawa|skor|kolan|oddych)', '(?:wad|slab)[a-z]* serc',
   'lek(?:i|u|ow|ami|iem|arz[a-z]*|arsk[a-z]*)?(?![a-z])', 'lecz(?:en|ys|yl|on|e(?![a-z]))', 'przeciwbol', 'diagnoz',
   '(?<!bez )bol(?:i|a|e|u|ow|em|ami|al[a-z]*|esn[a-z]*)?(?![a-z])',
 ].join('|') + ')');
-/** Czy tekst dotyka zdrowia (choroby, ciąża, urazy, leki). O to aplikacja nie pyta. */
-export const asksHealth = (text: string): boolean => HEALTH_WORD.test(norm(text));
+/** Czy tekst dotyka zdrowia (choroby, ciąża, urazy, leki). O to aplikacja nie pyta. „Chóry” wyjmujemy wcześniej, bo bez „ó” to „chory”. */
+export const asksHealth = (text: string): boolean => HEALTH_WORD.test(norm(text.replace(/chóry/gi, 'chór')));
 export const NO_HEALTH = 'Aplikacja nie może pytać o zdrowie: choroby, ciążę, urazy ani leki. Google liczy to jako dane medyczne. Zapytaj klienta na miejscu.';
 
 /** Jedno pytanie z zapisu; null, gdy nie da się go użyć (bez etykiety, zły rodzaj) albo pyta o zdrowie. */

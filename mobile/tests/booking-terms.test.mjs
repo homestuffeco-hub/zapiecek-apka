@@ -11,8 +11,10 @@ await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient napraw
     ['Rezerwuję z obowiązkiem zapłaty · 160 zł', 'Rezerwuję z obowiązkiem zapłaty', 'Rezerwuję', 'Rezerwuję', 'Rezerwuję · karnet']);
 });
 await check('zabiegi z prądem, impulsami i ultradźwiękami po nazwie z cennika; zwykły masaż nie', () => {
-  const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja'];
-  const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', 'Pradawny rytuał', 'Stół elektrycznie podnoszony', 'System relaksu', ''];
+  const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja',
+    'Elektroterapia', 'Elektrody na kark', 'Elektroakupunktura', 'Elektropuls', 'ELEKTROSTYMULACJA MIĘŚNI', 'elektrostymulacja miesni', 'Elektronika zostaje w szatni, na plecy elektrody'];
+  const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', 'Pradawny rytuał', 'Stół elektrycznie podnoszony', 'System relaksu', '',
+    'Zostaw elektronikę w szatni', 'ELEKTRONIKĘ ZOSTAW W SZATNI', 'Zostaw elektronike w szafce', 'Szafka z elektronicznym zamkiem'];
   assert.deepEqual([yes.filter((n) => !usesDevice(n)), no.filter((n) => usesDevice(n))], [[], []]);
 });
 

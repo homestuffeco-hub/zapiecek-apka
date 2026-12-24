@@ -17,7 +17,8 @@ export const NO_PRICE_YET = 'Cenę dopiero podamy. Rezerwacja zacznie Cię wiąz
 // Zabiegi z prądem, impulsami lub ultradźwiękami rozpoznajemy po nazwie i opisie (w cenniku bywa samo „Kark i barki”, a o prądzie mówi
 // dopiero opis). Nie są dla każdego, a aplikacja nie pyta o zdrowie, więc takiego zabiegu nie da się zarezerwować samemu:
 // umawia go obsługa przez telefon. Porównujemy bez polskich znaków, bo „ultradzwieki” to też ultradźwięki.
-const DEVICES = ['bem', 'rem', 'tim', 'tens', 'ems'], DEVICE = /ultradzwi|elektro|masaz elektryczn|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])/;
+// „Elektronika w szatni” to nie zabieg. Ten sam wzór jest w bazie (uses_device, 0098): zmieniaj oba naraz.
+const DEVICES = ['bem', 'rem', 'tim', 'tens', 'ems'], DEVICE = /ultradzwi|elektro(?!nik|nicz)|masaz elektryczn|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])/;
 export function usesDevice(words: string): boolean {
   const n = norm(words);
   return DEVICE.test(n) || n.split(/[^0-9a-z]+/).some((w) => DEVICES.includes(w));

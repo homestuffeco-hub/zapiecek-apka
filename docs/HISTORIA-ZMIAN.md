@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Trzy drobne poprawki: raporty, elektronika w szatni, zapalenie świec (w kodzie, nie na telefonach ani na żywej bazie)
+
+- **Raporty, nierozliczone wizyty:** przycisk do Planu dnia jest teraz tylko w raporcie za dziś, bo Plan zaczyna się od dziś. Przy innym zakresie jest zwykły tekst: ile wizyt czeka i gdzie je zobaczyć (właściciel na karcie klienta, recepcja przez „Znajdź klienta”).
+- **„Zostaw elektronikę w szatni”** w opisie masażu nie wyłącza już rezerwacji. Elektrostymulacja, elektroterapia, elektrody i podobne dalej są tylko przez telefon. Ta sama reguła jest w aplikacji i w bazie: migracja 0098 poprawiona w miejscu, bo nie jest jeszcze na żywo.
+- **Pytania w formularzu rezerwacji:** „zapalenie świec”, „zapalenie kadzidła”, „chór” i „chóralna muzyka” przechodzą. Pytania o zapalenie stawów, stan zapalny czy choroby dalej są zatrzymywane.
+- **Sprawdzone lokalnie:** nowe przypadki padały na starym kodzie, teraz przechodzą. `no_health.sql` 86 z 86.
+
 ## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
 
 - **Po co:** klient ma zawsze widzieć, że nie jesteśmy lekarzami i nie udzielamy porad lekarskich.

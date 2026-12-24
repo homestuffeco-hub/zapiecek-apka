@@ -9,9 +9,11 @@ declare r boolean;
 begin execute 'select uses_device($1)' into r using w; return r; exception when undefined_function then return null; end $$;
 create temp table words (yes boolean, w text);
 insert into words select true, unnest(array['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami',
-  'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja']);
+  'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja',
+  'Elektroterapia', 'Elektrody na kark', 'Elektroakupunktura', 'Elektropuls', 'ELEKTROSTYMULACJA MIĘŚNI', 'elektrostymulacja miesni', 'Elektronika zostaje w szatni, na plecy elektrody']);
 insert into words select false, unnest(array['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', 'Pradawny rytuał',
-  'Stół elektrycznie podnoszony', 'System relaksu', '']);
+  'Stół elektrycznie podnoszony', 'System relaksu', '',
+  'Zostaw elektronikę w szatni', 'ELEKTRONIKĘ ZOSTAW W SZATNI', 'Zostaw elektronike w szafce', 'Szafka z elektronicznym zamkiem']);
 -- tylko w bazie: wielkie polskie litery (lower() zależy od ustawień serwera), nowe wiersze, twarda spacja, znaki przy słowie, odmiana, brak opisu
 insert into words values (true, 'PLECY ULTRADŹWIĘKAMI'), (true, 'SŁABY PRĄD'), (true, E'Masaż\nelektryczny'), (true, U&'Masa\017C\00A0elektryczny'), (true, '(REM)'), (true, 'Zabieg/BEM/60'), (true, 'praca prądem.'),
   (true, 'Kark i barki. Masaż dłońmi w rękawicach, przez które płynie bardzo słaby prąd.'), (true, 'Rewitalizacja stóp. Platforma wysyła delikatne impulsy.'),
