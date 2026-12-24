@@ -10,7 +10,7 @@ import { failTitle, newSaver } from '@/src/request-id';
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
-import { addMonths, deskEveningHint, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
+import { addMonths, deskEveningHint, earlyLine, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
@@ -145,6 +145,7 @@ function AdminVoucher() {
           {v.buyerEmail ? <Text style={as.hint}>{v.buyerEmail}</Text> : null}
           {v.holderName ? <Text style={as.hint}>Dodany do konta: {v.holderName}</Text> : null}
           <Text style={as.hint}>{v.paidAt ? `Opłacony ${plDate(v.paidAt.slice(0, 10))}${v.paidWith ? ` · ${PAID_WITH[v.paidWith].toLowerCase()}` : ''}` : 'Nieopłacony'}</Text>
+          {earlyLine(v) ? <Text style={as.hint}>{earlyLine(v)}</Text> : null}
           {v.note ? <Text style={as.body}>Notatka: {v.note}</Text> : null}
           {edit ? (
             <>

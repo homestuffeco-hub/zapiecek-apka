@@ -3,6 +3,19 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026 — Wizyta przed końcem 14 dni na zwrot: pytanie i zapis (0092, w kodzie, jeszcze nie na żywo)
+
+Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez niego klient mógłby wykorzystać bon albo karnet i jeszcze zażądać zwrotu całości.
+
+- **Klient:** gdy płaci bonem albo karnetem zamówionym w aplikacji, a wizyta wypada przed końcem 14 dni od zapłaty, potwierdza, że chce skorzystać wcześniej i wie, że po pełnym wykonaniu usługi nie może już odstąpić od umowy. Aplikacja pyta raz na każdy bon i karnet. „Nie” niczego nie rezerwuje i niczego nie pobiera. Przy pakiecie z promocji liczy się jego wcześniejsza część, na przykład sauna, nawet gdy masaż jest później.
+- **Przycisk nie zawiesza się po zamkniętym pytaniu:** Android pokazuje jedno okienko naraz, więc nowe (na przykład „Nowa wersja aplikacji”) zamyka poprzednie bez odpowiedzi. Aplikacja liczy to teraz jak „Nie”. Wcześniej przycisk czekał bez końca, także w Koncie.
+- **Nie pyta** przy bonie i karnecie sprzedanym na miejscu, przy nagrodzie z karty wizyt i przy wizycie po tych 14 dniach.
+- **Gdy ostatni dzień wypada w sobotę, niedzielę albo święto,** czas na zwrot trwa do najbliższego dnia roboczego. Tak liczy kodeks cywilny i tak liczy baza.
+- **Właściciel:** Panel → bon lub karnet pokazuje, kiedy klient potwierdził.
+- **Czego nie obejmuje:** wizyty, którą właściciel sam dopisze albo rozliczy w recepcji, oraz bonu i karnetu sprzedanego przez telefon i wpisanego w Panelu (kupujący też ma wtedy 14 dni, ale baza nie odróżnia go od kupującego na miejscu). Tam trzeba zapytać klienta osobiście.
+- **Baza `0092_early_use_consent.sql`:** data `early_consent_at` przy bonie i karnecie, funkcja `confirm_early_use`, w danych dla klienta `earlyUntil` (do kiedy pytać), dla właściciela `earlyAt`. Święta, także Wielkanoc i Boże Ciało, liczy sama (`is_day_off`). 0088–0090 są już na żywo, więc można wgrywać. Stara aplikacja działa dalej, tylko nie pyta.
+- **Polityka prywatności** wymienia tę datę wśród zapisywanych danych. Strona jeszcze nieopublikowana.
+
 ## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (w kodzie, nic jeszcze nie jest na żywo)
 
 Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10, bo czekają na decyzje, i wersja 1.2.0 do sklepu.

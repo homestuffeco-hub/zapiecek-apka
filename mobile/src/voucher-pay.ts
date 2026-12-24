@@ -2,6 +2,7 @@
 import { getAvailability } from './availability';
 import { ApiError, call, getMode, refreshed, sureWrite } from './backend';
 import { lateVisit, offerDukatyAfterBooking, payFailed } from './dukaty-pay';
+import { confirmEarlyUse, EARLY_TEXT, needsEarly } from './early-use';
 import { lateText, otherPart, returnText } from './massage-rules';
 import { getSessionState, refreshBookings, type MyBooking } from './session';
 import { freshVisit } from './sure-booking';
@@ -35,10 +36,14 @@ export async function unpayVoucher(bookingId: string) {
 // Pytanie „Zapłacić bonem?” z wynikiem w komunikacie.
 export function askPayWithVoucher(bookingId: string, v: Voucher, onDone?: () => void) {
   const { rules } = getAvailability();
-  const late = lateVisit(getSessionState().bookings.find((b) => b.id === bookingId), rules);
-  confirmAsk('Zapłacić bonem?', `${v.title} (nr ${v.number}) — ${worth(v)}, ważny do ${plDate(v.validUntil)}.${v.evening ? ' Wejście na saunę tego samego dnia jest w cenie.' : ''} ${late ? lateText(rules, 'bon przepada') : returnText(rules, 'bon wróci', 'przepada')}`,
-    'Zapłać bonem', async () => {
+  const { bookings } = getSessionState(), visit = bookings.find((b) => b.id === bookingId);
+  // bon płaci za cały pakiet, więc o 14 dniach decyduje jego wcześniejsza część (w promocji masaż bywa innego dnia niż sauna)
+  const firstDay = [visit?.start, visit && otherPart(visit, bookings)?.start].flatMap((x) => (x ? [x.slice(0, 10)] : [])).sort()[0];
+  const late = lateVisit(visit, rules), early = needsEarly(v, firstDay);
+  confirmAsk('Zapłacić bonem?', `${v.title} (nr ${v.number}) — ${worth(v)}, ważny do ${plDate(v.validUntil)}.${v.evening ? ' Wejście na saunę tego samego dnia jest w cenie.' : ''} ${late ? lateText(rules, 'bon przepada') : returnText(rules, 'bon wróci', 'przepada')}${early ? `\n\n${EARLY_TEXT}` : ''}`,
+    early ? 'Potwierdzam i płacę bonem' : 'Zapłać bonem', async () => {
       try {
+        if (early) await confirmEarlyUse(v.id);
         const r = await payWithVoucher(bookingId, v.id);
         notify('Opłacone bonem 🎁', r.toPay > 0 ? `Z bonu: ${money(r.paid)}. Resztę (${money(r.toPay)}) zapłacisz na miejscu.`
           : `Na miejscu nic nie płacisz.${r.evening ? ' Wieczór w saunie tego dnia też jest zapisany.' : ''}`);

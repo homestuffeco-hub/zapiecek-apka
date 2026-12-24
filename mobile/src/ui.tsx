@@ -83,11 +83,12 @@ export function notify(title: string, message?: string) {
 }
 
 // Pytanie „Na pewno?” — działa w telefonie i w przeglądarce.
+// Android pokazuje jedno okienko naraz: nowe zamyka poprzednie bez odpowiedzi. Liczymy to jak „Nie”, inaczej przycisk czekałby bez końca.
 export function confirmAsk(title: string, message: string, yesLabel: string, onYes: () => void, onNo?: () => void) {
   if (Platform.OS === 'web') {
     if (window.confirm(`${title}\n\n${message}`)) onYes(); else onNo?.();
   } else {
-    Alert.alert(title, message, [{ text: 'Nie', style: 'cancel', onPress: onNo }, { text: yesLabel, style: 'destructive', onPress: onYes }]);
+    Alert.alert(title, message, [{ text: 'Nie', style: 'cancel', onPress: onNo }, { text: yesLabel, style: 'destructive', onPress: onYes }], { onDismiss: onNo });
   }
 }
 
