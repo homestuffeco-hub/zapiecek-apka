@@ -215,12 +215,12 @@ language sql stable security definer set search_path = public as $$
   from bookings b where auth.uid() is not null and b.client_id = auth.uid() and b.client_note is not null;
 $$;
 
--- the two texts apart, for the owner and for the therapist of the visit
-create or replace function booking_remarks(p_bookings uuid[]) returns jsonb
+-- the two texts apart, for the owner and for the therapist of the visit (jsonb and not uuid[], so that the preview of the app can call it too)
+create or replace function booking_remarks(p_bookings jsonb) returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('bookingId', b.id, 'clientNote', b.client_note, 'staffNote', b.staff_note)), '[]'::jsonb)
   from bookings b
-  where b.id = any (p_bookings) and b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id());
+  where b.id in (select x::uuid from jsonb_array_elements_text(p_bookings) x) and b.location_id = current_location() and (is_owner() or booking_provider(b.id) = my_provider_id());
 $$;
 
 -- "Usuń uwagi": the client, or the staff of this visit when the client asks for it
@@ -232,8 +232,8 @@ begin
   if not found then raise exception 'Nie ma takiej rezerwacji.'; end if;
 end;
 $$;
-revoke all on function my_booking_remarks(), booking_remarks(uuid[]), delete_booking_remarks(uuid) from public, anon;
-grant execute on function my_booking_remarks(), booking_remarks(uuid[]), delete_booking_remarks(uuid) to authenticated;
+revoke all on function my_booking_remarks(), booking_remarks(jsonb), delete_booking_remarks(uuid) from public, anon;
+grant execute on function my_booking_remarks(), booking_remarks(jsonb), delete_booking_remarks(uuid) to authenticated;
 
 create or replace function erase_old_remarks() returns void
 language sql security definer set search_path = public as $$

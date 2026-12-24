@@ -3,6 +3,22 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: to, co obiecują regulamin i polityka, a czego aplikacja nie robiła (baza 0095, gotowa w kodzie, nie na żywo)
+
+Gałąź `braki-przed-oddaniem`. Nic nie jest wgrane, wysłane ani opublikowane.
+
+- **Forum:** autor ukrytego wpisu i osoba z blokadą dostają wiadomość z powodem i z tym, jak się odwołać. Kto zgłosił wpis, dostaje odpowiedź, także wtedy, gdy wpis zostaje. Właściciel wybiera powód na nowym ekranie „Decyzja”.
+- **Uwagi do wizyty:** uwagi klienta są osobno od notatek obsługi i dopisku o bonie. Klient ma w Koncie „Usuń uwagi”, a 30 dni po wizycie baza kasuje je sama. Wszystko, co było zapisane do tej pory, trafia do notatek obsługi, bo nie da się odróżnić, kto to pisał. Tych starszych uwag klient nie zobaczy w Koncie i nie skasują się same.
+- **Pakiet:** gdy to my odwołujemy jedną część, druga zostaje. Klient dostaje wiadomość, że może z niej skorzystać albo odwołać ją bez kosztów, a w „Do zrobienia” pojawia się zadanie, żeby go zapytać. Dotyczy też odwołanego wydarzenia. Gdy rezygnuje klient, znikają obie części, jak dotąd.
+- **Blokada rezerwacji:** przed blokadą jest ostrzeżenie, a blokada wysyła klientowi powód, który właściciel wpisuje w osobnym polu. Prywatna uwaga właściciela nie wychodzi do klienta. Automat ostrzega o jedną nieobecność przed progiem i nie zablokuje nikogo, kto nie dostał ostrzeżenia. Późne odwołania same nie blokują, właściciel może za nie wysłać ostrzeżenie.
+- **Zdrowie:** w powiadomieniach i w kalendarzu Google jest samo „Masaż”, bez nazwy zabiegu. W aplikacji pełna nazwa zostaje. Przy notatkach obsługi jest zdanie „Nie wpisuj informacji o zdrowiu bez zgody klienta”.
+- **Promocje:** przy cenie jest pole „Najniższa cena z 30 dni”, a klient widzi ją obok obniżonej. Baza nie ma historii cen, więc wpisuje ją ten, kto ustawia promocję. Przy obniżce samego masażu aplikacja przypomina o pustym polu.
+- **Bon:** nic nie trzeba było dodawać. Zasady bonu, 14 dni na rezygnację i odnośniki są nad przyciskiem od 23.12.
+- **Strona:** poprawione teksty w `site/` (regulamin, polityka prywatności, zasady forum, usuwanie danych). Bez nowej daty, datę poda budujący. Publikować dopiero razem z bazą i aplikacją.
+- **Kolejność wgrania:** 0092, 0093, potem 0095 (0094 może być przed nią albo po niej), dopiero potem aplikacja i strona. Stara aplikacja działa z nową bazą.
+- **Zaraz przed wgraniem** zajrzyj, ile jest uwag wpisanych przez klientów: `select count(*) from bookings where notes is not null and source = 'app' and client_id is not null`. Trafią do notatek obsługi.
+- **Cofnięcie:** `supabase/rollback/0095_cofnij.sql`, wypróbowane lokalnie, odtwarza funkcje i wyzwalacze co do znaku. Najpierw cofnij aplikację, bo nowe ekrany wołają nowe funkcje.
+
 ## 24.12.2026, 11:02: aktualizacja dla wersji 1.2.0 (tylko telefon budującego)
 
 - Trzy rzeczy: oczko przy haśle, odstęp w przyciskach z długim napisem i ponowne ustawianie koloru dolnych przycisków telefonu.

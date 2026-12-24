@@ -249,7 +249,7 @@ function ClientFlagsCards({ id }: { id: string }) {
       const problem = reasonProblem(told);
       if (problem) return notify('Wpisz powód', problem);
       confirmAsk('Zablokować rezerwacje?', `${notice?.warnedAt ? '' : 'Klient nie dostał jeszcze ostrzeżenia w aplikacji, a regulamin je obiecuje. Możesz najpierw wysłać ostrzeżenie albo zadzwonić.\n\n'}Klient od razu dostanie wiadomość z powodem: ${told.trim()}\n\nOdblokujesz tu w każdej chwili.`, 'Zablokuj', () => {
-        void tell('block', async () => { const r = await blockClient(id, told); req.current++; setF(r); setError(null); });
+        void tell('block', async () => { const r = await blockClient(id, told); req.current++; setF(r); setNotice((cur) => ({ warnedAt: cur?.warnedAt ?? null, reason: told.trim() })); setError(null); });
       });
     } else confirmAsk('Odblokować?', 'Licznik nieobecności zacznie się od nowa.', 'Odblokuj', () => { void save('block', { blocked: false }); });
   };

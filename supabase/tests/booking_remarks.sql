@@ -62,17 +62,17 @@ select pg_temp.check(t_b(:'b2')->>'client_note' = 'Alergia na olejki' and t_b(:'
 
 -- ---------- co kto widzi ----------
 select pg_temp.check(jsonb_array_length(my_booking_remarks()) = 2 and my_booking_remarks()::text like '%Uraz lewego barku%' and my_booking_remarks()::text not like '%Stała klientka%', 'klientka widzi swoje uwagi, a nie notatki obsługi');
-select pg_temp.check(booking_remarks(array[:'b1', :'b2']::uuid[]) = '[]', 'klientka nie odczyta podziału na notatki');
+select pg_temp.check(booking_remarks(jsonb_build_array(:'b1', :'b2')) = '[]', 'klientka nie odczyta podziału na notatki');
 set test.uid = :'OLA';
 select pg_temp.check(my_booking_remarks() = '[]', 'inna klientka nie widzi nic');
 select pg_temp.expect_error(format('select delete_booking_remarks(%L)', :'b1'), 'Nie ma takiej rezerwacji', 'inna klientka nie usunie cudzych uwag');
 set test.uid = :'DAREK';
-select pg_temp.check(booking_remarks(array[:'b1', :'b2']::uuid[]) = '[]', 'inny masażysta nie widzi uwag');
+select pg_temp.check(booking_remarks(jsonb_build_array(:'b1', :'b2')) = '[]', 'inny masażysta nie widzi uwag');
 select pg_temp.expect_error(format('select delete_booking_remarks(%L)', :'b1'), 'Nie ma takiej rezerwacji', 'inny masażysta nie usunie uwag');
 set test.uid = :'ANIA';
-select pg_temp.check(jsonb_array_length(booking_remarks(array[:'b1', :'b2']::uuid[])) = 2 and booking_remarks(array[:'b1']::uuid[])->0->>'staffNote' = 'Stała klientka' and booking_remarks(array[:'b1']::uuid[])->0->>'clientNote' = 'Uraz lewego barku', 'masażystka widzi osobno uwagi i notatkę');
+select pg_temp.check(jsonb_array_length(booking_remarks(jsonb_build_array(:'b1', :'b2'))) = 2 and booking_remarks(jsonb_build_array(:'b1'))->0->>'staffNote' = 'Stała klientka' and booking_remarks(jsonb_build_array(:'b1'))->0->>'clientNote' = 'Uraz lewego barku', 'masażystka widzi osobno uwagi i notatkę');
 set test.uid = :'OWNER';
-select pg_temp.check(jsonb_array_length(booking_remarks(array[:'b1', :'b2']::uuid[])) = 2, 'właściciel widzi oba');
+select pg_temp.check(jsonb_array_length(booking_remarks(jsonb_build_array(:'b1', :'b2'))) = 2, 'właściciel widzi oba');
 
 -- ---------- „Usuń uwagi” ----------
 set test.uid = :'ALA';

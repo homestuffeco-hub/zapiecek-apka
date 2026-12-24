@@ -17,6 +17,14 @@ await check('bez powodu ani ostrzeżenie, ani blokada nie idą do bazy', async (
   assert.match(alerts.at(-1).message, /od 3 do 200 znaków/);
   assert.deepEqual([count('admin_warn_client'), count('admin_block_client'), count('admin_save_client_flags')], [0, 0, 0]);
 });
+await check('po blokadzie karta od razu pokazuje powód, który dostał klient', async () => {
+  const view = await screen();
+  type(view, REASON, 'Dwie nieobecności ');
+  db.answers.admin_client_flags = { ...FLAGS, blocked: true, blockedAt: '2026-12-24T10:00:00Z' };
+  await press(view, 'Zablokuj rezerwacje online'); await yes(view);
+  db.answers.admin_client_flags = FLAGS;
+  assert.match(text(view()), /Powód wysłany klientowi: Dwie nieobecności/);
+});
 await check('ostrzeżenie: pytanie z treścią, potem baza i data na karcie', async () => {
   const view = await screen();
   type(view, REASON, ' Dwa odwołania ');
