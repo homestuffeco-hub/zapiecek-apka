@@ -75,7 +75,7 @@ Te skille mają pierwszeństwo przed ogólnymi skillami Expo, React Native i Sup
 - Zasady wynajmu: `0085_rental_rules.sql` i uwagi 44–47 w `feedback_Pawel.md`. Nowszą uwagę Pawła stosuj przed starszą.
 - Masaż i wydarzenie klient odwołuje najpóźniej 3 godziny przed (decyzja z 23.12.2026). Czego aplikacja jeszcze tu nie robi, mówi `0_SPIS.md`, punkty 7a i 7b.
 - **Masażysta to „mały kraj”:** własny profil, cennik, karnety, bony i promocje. Właściciel może wejść wszędzie.
-- **Dukatów nie ma, aplikacja nie pyta o zdrowie** (decyzja budującego, 24.12.2026, po dwóch odrzuceniach w Google Play). Nie dodawaj ekranów z punktami ani pytań o choroby, ciążę czy przeciwwskazania. O zdrowiu masażysta rozmawia z klientem na miejscu. Teksty bez obietnic leczenia. Pilnują tego `mobile/tests/store-rules.test.mjs` i migracja `0097`.
+- **Dukatów nie ma, aplikacja nie pyta o zdrowie** (decyzja budującego, 24.12.2026, po dwóch odrzuceniach w Google Play). Nie dodawaj ekranów z punktami ani pytań o choroby, ciążę czy przeciwwskazania. O zdrowiu masażysta rozmawia z klientem na miejscu. Teksty bez obietnic leczenia. Pilnują tego `mobile/tests/store-rules.test.mjs` oraz migracje `0097` (Dukaty) i `0098` (zdrowie, zabiegi z prądem tylko przez telefon).
 - Logowanie: jeden ekran dla wszystkich. Klient widzi Facebook, Google i e-mail; telefon jest ukryty (`settings.login.hidden`). Dostęp właściciela tylko z zaproszenia (`owner_invites`) i tylko przez Google lub Facebook.
 - Powiadomienia push są głównym kanałem, bez nocnych wysyłek. SMS tylko transakcyjny. Kody SMS do logowania wysyła wyłącznie telefon Pawła, bez płatnej usługi.
 - Zgody na promocje są domyślnie włączone. To otwarta sprawa prawna w `0_SPIS.md`: nie zmieniaj bez decyzji budującego.

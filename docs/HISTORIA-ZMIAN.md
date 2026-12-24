@@ -33,6 +33,15 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Uwaga przy wysyłce:** aktualizacje na kanały `production` i `store` muszą iść z tego kodu. Aktualizacja ze starszego przywróci Dukaty i pytanie o zdrowie, także w wersji ze sklepu.
 - **Dokumenty na stronie** czekają na gałęzi `sklep-dokumenty` na wybór daty.
 
+## 24.12.2026: Baza bez danych o zdrowiu, zabieg z prądem tylko przez telefon (migracja 0098, nie na żywo)
+
+- **Po co:** aplikacja nie pyta o zdrowie, masażysta rozmawia o tym z klientem na miejscu. Baza ma do tego pasować.
+- **Tabela na alergie i przeciwwskazania znika.** Była pusta i nic z niej nie korzystało. Gdyby ktoś coś w niej zapisał, migracja sama się zatrzyma i niczego nie zmieni.
+- **Zabiegu z prądem, impulsami albo ultradźwiękami klient nie zarezerwuje sam**, także ze starszej aplikacji i w promocji. Zobaczy: „Ten zabieg umówisz przez telefon. Zadzwoń do nas, znajdziemy termin.” Baza poznaje taki zabieg po tych samych słowach co aplikacja: w nazwie, krótkim opisie, pełnym opisie i własnym opisie masażysty.
+- **Obsługa wpisuje taki zabieg ręcznie jak dawniej:** właściciel, recepcja i masażysta w swoim grafiku. Wizyty już umówione zostają.
+- **Teraz nikt nie zauważy różnicy:** wszystkie takie zabiegi są w cenniku ukryte. Zasada zadziała, gdy któryś zostanie pokazany.
+- **Sprawdzone lokalnie:** nowy test `supabase/tests/no_health.sql` 75 z 75 (bez migracji 54 punkty padają), wgranie, cofnięcie i ponowne wgranie dają bazę identyczną co do linii. Cofnięcie: `supabase/rollback/0098_cofnij.sql`.
+
 ## 24.12.2026, 16:18: Baza 0092–0096 wgrana na żywo
 
 - **Co działa od teraz, bez aktualizacji telefonów:** kto wyłączył „Wiadomości od Zapiecka”, nie dostanie promocji. W powiadomieniach o wizycie jest samo „Masaż”, bez nazwy zabiegu. Uwagi klienta są osobno od notatek obsługi i kasują się same 30 dni po wizycie. Gdy odwołamy wydarzenie z pakietu, masaż zostaje, a klient dostaje wiadomość. Zanim aplikacja sama zablokuje komuś rezerwacje, wyśle ostrzeżenie.
