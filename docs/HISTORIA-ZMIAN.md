@@ -6,7 +6,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 ## 24.12.2026: odstęp w przyciskach z długim napisem (w kodzie, jeszcze nie na telefonach)
 
 - Zrzut budującego z 1.2.0, ekran Konto: w przyciskach promocji napis w dwóch i trzech liniach dotykał ramki. Teraz nad i pod napisem jest odstęp, u klienta i w Panelu. Krótkie przyciski wyglądają jak dotąd.
-- Do wyjaśnienia na telefonie: na tym samym zrzucie przyciski telefonu na samym dole są białe na białym tle.
+- Na tym samym zrzucie przyciski telefonu na samym dole były białe na białym tle, tylko zaraz po pierwszym logowaniu przez Google. Po ponownym otwarciu aplikacji były już czytelne. Dotyczy tylko 1.2.0, poprawka jest na gałęzi `wersja-1.2.0`.
 
 ## 24.12.2026, 10:14: plik 1.2.0 na telefon budującego
 
