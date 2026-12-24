@@ -16,6 +16,29 @@ const rangeDates = (r: Range): [string, string] => {
   return [`${t.slice(0, 8)}01`, t];
 };
 
+/** Plan dnia zaczyna się od dziś i nie ma drogi wstecz, więc prowadzi do niego tylko utarg za dziś. Dzień starszej wizyty
+ *  otwiera wyłącznie „Znajdź klienta”, a ten ekran ma tylko recepcja (desk). */
+function Unsettled({ n, today, desk }: { n: number; today: boolean; desk: boolean }) {
+  const style = { color: A.danger, fontWeight: '700' } as const;
+  const what = `⚠️ ${n} ${plural(n, 'wizyta po terminie nierozliczona', 'wizyty po terminie nierozliczone', 'wizyt po terminie nierozliczonych')}`;
+  if (today) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => router.push('/plan')} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Text style={style}>{what} — otwórz Plan dnia i dotknij „Rozlicz”</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={style}>{what}.</Text>
+      <Text style={as.body}>
+        Dzisiejsze rozliczysz w Planie dnia. {desk ? 'Wcześniejsze wizyty klientów z kontem zobaczysz w Panelu: Znajdź klienta. Dotknij wizyty, żeby otworzyć jej dzień.'
+          : 'Wcześniejszych tam nie otworzysz, bo Plan zaczyna się od dziś.'}
+      </Text>
+    </View>
+  );
+}
+
 export default function MyRevenueScreen() {
   const s = useSession();
   const [range, setRange] = useState<Range>('today');
@@ -49,11 +72,7 @@ export default function MyRevenueScreen() {
                 <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
                 <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
                 <Text style={as.hint}>Sprzedane bony: Twoja część (bez części za saunę)</Text>
-                {rev.unsettled ? (
-                  <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>
-                    <Text style={{ color: A.danger, fontWeight: '700' }}>⚠️ {rev.unsettled} {plural(rev.unsettled, 'wizyta po terminie nierozliczona', 'wizyty po terminie nierozliczone', 'wizyt po terminie nierozliczonych')} — otwórz Plan dnia i dotknij „Rozlicz”</Text>
-                  </Pressable>
-                ) : null}
+                {rev.unsettled ? <Unsettled n={rev.unsettled} today={rev.from === isoToday() && rev.to === isoToday()} desk={!!s.desk} /> : null}
               </>
             ) : !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
           </Card>

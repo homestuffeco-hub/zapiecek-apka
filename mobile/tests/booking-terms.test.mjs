@@ -12,9 +12,11 @@ await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient napraw
 });
 await check('zabiegi z prądem, impulsami i ultradźwiękami po nazwie z cennika; zwykły masaż nie', () => {
   const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy', 'Elektromasaż', 'Masaż elektryczny', 'Masaż TENS', 'Stymulacja EMS', 'Plecy ultradzwieki', 'Prady na kark', 'Galwanizacja',
-    'Elektroterapia', 'Elektrody na kark', 'Elektroakupunktura', 'Elektropuls', 'ELEKTROSTYMULACJA MIĘŚNI', 'elektrostymulacja miesni', 'Elektronika zostaje w szatni, na plecy elektrody'];
+    'Elektroterapia', 'Elektrody na kark', 'Elektroakupunktura', 'Elektropuls', 'ELEKTROSTYMULACJA MIĘŚNI', 'elektrostymulacja miesni', 'Elektronika zostaje w szatni, na plecy elektrody',
+    'Masaż elektroniczny', 'Elektroniczna stymulacja mięśni', 'Stymulacja elektroniczna', 'Elektroniczny masażer karku', 'elektroniczna akupunktura', 'Masażer elektryczny', 'Zestaw do masażu elektrycznego', 'Mikroprądy na twarz', 'mikroprąd', 'Kąpiel elektrolityczna stóp'];
   const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', 'Pradawny rytuał', 'Stół elektrycznie podnoszony', 'System relaksu', '',
-    'Zostaw elektronikę w szatni', 'ELEKTRONIKĘ ZOSTAW W SZATNI', 'Zostaw elektronike w szafce', 'Szafka z elektronicznym zamkiem'];
+    'Zostaw elektronikę w szatni', 'ELEKTRONIKĘ ZOSTAW W SZATNI', 'Zostaw elektronike w szafce', 'Szafka z elektronicznym zamkiem',
+    'elektroniczny bilet', 'elektroniczny zamek w szafce', 'Po masażu elektroniczny zamek otworzysz kartą', 'Kup elektronicznie masaż', 'Masażysta elektronicznie potwierdza termin', 'Stół do masażu elektrycznie podnoszony', 'Woda z elektrolitami po masażu', 'Napój elektrolitowy'];
   assert.deepEqual([yes.filter((n) => !usesDevice(n)), no.filter((n) => usesDevice(n))], [[], []]);
 });
 

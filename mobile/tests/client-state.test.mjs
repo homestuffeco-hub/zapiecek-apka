@@ -235,4 +235,28 @@ await check('mój utarg: kwota za dziś, która przyszła za późno, nie staje 
   button(view(), '7 dni').props.onPress(); view(); await idle(); db.fail = new Set();
   assert.deepEqual([chosen(view())[0], ...has(view, 'Brak połączenia', '4200 zł')], ['7 dni', true, false]);
 });
+await check('mój utarg: przycisk do Planu dnia tylko przy dzisiejszym dniu, przy innym zakresie zwykły tekst bez obietnic', async () => {
+  const NONE = { phones: false, undo: false, reports: false }, RealDate = Date;
+  const see = async (desk, month) => {
+    await signAs({ ...user('t1', 'Darek', 'therapist'), therapistId: 'darek', desk });
+    const view = await open('utarg'), link = () => all(view(), 'Pressable').filter((x) => text(x).includes('po terminie')), out = [link().length];
+    link()[0].props.onPress(); out.push(globalThis.__ROUTES__.at(-1));
+    for (const label of ['7 dni', 'Ten miesiąc']) {
+      await press(view, label); await idle();
+      out.push(link().length, has(view, '2 wizyty po terminie nierozliczone', 'dotknij „Rozlicz”', 'Dzisiejsze rozliczysz w Planie dnia', 'nie otworzysz', 'Znajdź klienta'));
+    }
+    return out;
+  };
+  db.answers.therapist_revenue = { total: 0, count: 0, byMethod: {}, unsettled: 2 };
+  // stały dzień w środku miesiąca, a potem pierwszy dzień miesiąca: wtedy „Ten miesiąc” to też tylko dziś
+  const at = (iso) => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [iso])); } static now() { return +new RealDate(iso); } }; };
+  try {
+    at('2026-12-16T12:00:00');
+    const text1 = [true, false, true, true, false], text2 = [true, false, true, false, true];
+    assert.deepEqual(await see(null), [1, '/plan', 0, text1, 0, text1], 'masażysta');
+    assert.deepEqual(await see(NONE), [1, '/plan', 0, text2, 0, text2], 'masażysta z rolą recepcji');
+    at('2026-12-01T12:00:00');
+    assert.deepEqual((await see(null)).slice(-2), [1, [true, true, false, false, false]], 'pierwszy dzień miesiąca');
+  } finally { globalThis.Date = RealDate; }
+});
 done();

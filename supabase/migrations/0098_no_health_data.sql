@@ -27,11 +27,13 @@ end $do$;
 -- =====================================================================
 -- 2. The same rule as usesDevice in mobile/src/booking-terms.ts, with the same test cases on both sides (supabase/tests/no_health.sql,
 --    mobile/tests/booking-terms.test.mjs). Change both together. Polish letters are replaced by hand, because lower() depends on the locale of the server;
---    the spaces are the ones that JavaScript knows (a no-break space comes with a text pasted from a website). "Leave your electronics in the locker"
---    is not a treatment, hence elektro(?!nik|nicz).
+--    the spaces are the ones that JavaScript knows (a no-break space comes with a text pasted from a website). "Leave your electronics in the locker",
+--    "an electronic ticket" and "electrolytes" are not a treatment, "an electronic massager" is.
 create or replace function uses_device(p_words text) returns boolean
 language sql immutable set search_path = public as $$
-  select n ~ 'ultradzwi|elektro(?!nik|nicz)|masaz elektryczn|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])'
+  select n ~ ('ultradzwi|elektro(?!nik|nicz|lit(?!ycz))|mikroprad|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])'
+           || '|elektroniczn(?:[a-z]* (?:stymul|akupunkt)|(?!ie)[a-z]* masaz)|(?:stymul|akupunkt)[a-z]* elektroniczn'
+           || '|masaz(?:e|er[a-z]*)? elektr(?:yczn|oniczn)|masaz[a-z]* elektr(?:yczn|oniczn)(?:ego|ym|ych)')
       or regexp_split_to_array(n, '[^0-9a-z]+') && array['bem', 'rem', 'tim', 'tens', 'ems']
   from (select regexp_replace(translate(lower(coalesce(p_words, '')), 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻ', 'acelnoszzacelnoszz'),
                               '[\s\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+', ' ', 'g') as n) x;

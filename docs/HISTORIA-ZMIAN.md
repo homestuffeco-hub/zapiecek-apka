@@ -9,6 +9,8 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **„Zostaw elektronikę w szatni”** w opisie masażu nie wyłącza już rezerwacji. Elektrostymulacja, elektroterapia, elektrody i podobne dalej są tylko przez telefon. Ta sama reguła jest w aplikacji i w bazie: migracja 0098 poprawiona w miejscu, bo nie jest jeszcze na żywo.
 - **Pytania w formularzu rezerwacji:** „zapalenie świec”, „zapalenie kadzidła”, „chór” i „chóralna muzyka” przechodzą. Pytania o zapalenie stawów, stan zapalny czy choroby dalej są zatrzymywane.
 - **Sprawdzone lokalnie:** nowe przypadki padały na starym kodzie, teraz przechodzą. `no_health.sql` 86 z 86.
+- **Poprawka po kontroli, zabiegi z prądem:** „Masaż elektroniczny”, „Elektroniczna stymulacja mięśni”, „Elektroniczny masażer karku” i „elektroniczna akupunktura” znowu są tylko przez telefon. Doszły „Masażer elektryczny” i „mikroprądy”. „Elektroniczny bilet”, „elektroniczny zamek” i „elektrolity” nie wyłączają rezerwacji. Reguła jest taka sama w aplikacji i w bazie (0098 dalej nie na żywo): 1515 tekstów, 0 różnic. `no_health.sql` 104 z 104.
+- **Poprawka po kontroli, „Mój utarg” masażysty:** przycisk do Planu dnia jest tylko wtedy, gdy zakres to dzisiejszy dzień. Przy „7 dni” i „Ten miesiąc” jest zwykły tekst: dzisiejsze wizyty rozlicza się w Planie dnia, a wcześniejszych masażysta tam nie otworzy. Masażysta z rolą recepcji dostaje drogę przez „Znajdź klienta”.
 
 ## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
 

@@ -17,8 +17,10 @@ export const NO_PRICE_YET = 'Cenę dopiero podamy. Rezerwacja zacznie Cię wiąz
 // Zabiegi z prądem, impulsami lub ultradźwiękami rozpoznajemy po nazwie i opisie (w cenniku bywa samo „Kark i barki”, a o prądzie mówi
 // dopiero opis). Nie są dla każdego, a aplikacja nie pyta o zdrowie, więc takiego zabiegu nie da się zarezerwować samemu:
 // umawia go obsługa przez telefon. Porównujemy bez polskich znaków, bo „ultradzwieki” to też ultradźwięki.
-// „Elektronika w szatni” to nie zabieg. Ten sam wzór jest w bazie (uses_device, 0098): zmieniaj oba naraz.
-const DEVICES = ['bem', 'rem', 'tim', 'tens', 'ems'], DEVICE = /ultradzwi|elektro(?!nik|nicz)|masaz elektryczn|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])/;
+// „Elektronika w szatni”, „elektroniczny bilet” i „elektrolity” to nie zabieg, a „elektroniczny masażer” tak. Ten sam wzór jest w bazie (uses_device, 0098): zmieniaj oba naraz.
+const DEVICES = ['bem', 'rem', 'tim', 'tens', 'ems'], DEVICE = new RegExp('ultradzwi|elektro(?!nik|nicz|lit(?!ycz))|mikroprad|impuls|galwan|(?:^|[^a-z])prad(?:y|u|em|ow|ami|zie)?(?![a-z])'
+  + '|elektroniczn(?:[a-z]* (?:stymul|akupunkt)|(?!ie)[a-z]* masaz)|(?:stymul|akupunkt)[a-z]* elektroniczn'
+  + '|masaz(?:e|er[a-z]*)? elektr(?:yczn|oniczn)|masaz[a-z]* elektr(?:yczn|oniczn)(?:ego|ym|ych)');
 export function usesDevice(words: string): boolean {
   const n = norm(words);
   return DEVICE.test(n) || n.split(/[^0-9a-z]+/).some((w) => DEVICES.includes(w));
