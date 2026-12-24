@@ -1,3 +1,4 @@
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, act, AdminSwitch, as, BottomBar, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
@@ -51,6 +52,7 @@ function AdminPanels() {
 
   return (
     <View style={as.screen}>
+      <Stack.Screen options={{ title: 'Ekran główny', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Text style={as.hint}>Strzałki zmieniają kolejność, przełącznik ukrywa panel. Logo i powitanie zawsze są na górze.</Text>

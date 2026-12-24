@@ -1,6 +1,7 @@
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
-import { as, BottomBar, Btn, Card, Field, ModeBadge, OwnerGate } from '@/src/admin-ui';
+import { A, as, BottomBar, Btn, Card, Field, ModeBadge, OwnerGate } from '@/src/admin-ui';
 import { mediaUrl, pickAndUploadSiteImage } from '@/src/media';
 import { loadSaunaPage, saveSaunaPage, type SaunaPage } from '@/src/sauna-page';
 import { notify } from '@/src/ui';
@@ -14,7 +15,8 @@ function AdminAboutSauna() {
   const [page, setPage] = useState<SaunaPage | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { loadSaunaPage().then(setPage).catch((e) => notify('Nie udało się wczytać', (e as Error).message)); }, []);
-  if (!page) return <View style={as.screen} />;
+  const header = <Stack.Screen options={{ title: 'Opis sauny', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
+  if (!page) return <View style={as.screen}>{header}</View>;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -31,6 +33,7 @@ function AdminAboutSauna() {
 
   return (
     <View style={as.screen}>
+      {header}
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
         <Card>

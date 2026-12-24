@@ -22,7 +22,7 @@ const service = (id, name) => ({ id, categoryId: 'c1', name, short: '', descript
 const event = (id, price) => ({ id, serviceId: 'noc', typeId: 'noc', type: 'Noc', title: `Wydarzenie ${id}`, description: '', start: tomorrow(18), end: tomorrow(22), capacity: 10, taken: 0, left: 10, price, status: 'open', photos: [], mine: 0 });
 Object.assign(db.answers, {
   app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [], app_my_wallet: {},
-  app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Pierwszy raz z REM')],
+  app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Pierwszy raz z REM'), { ...service('m3', 'Nowość'), variants: [{ id: 'v-m3', minutes: 60, price: null }] }],
     therapists: [{ id: 'ania', name: 'Ania', bio: '', external: false, active: true, allServices: true, serviceIds: [], color: '#111111' }], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_availability: { busy: [], shifts: [{ id: 'z1', therapistId: 'ania', start: tomorrow(8), end: tomorrow(20) }] },
   app_events: { types: [{ id: 'noc', name: 'Noc' }], events: [event('platne', 80), event('bezceny', null)] }, book_appointment: 'b1',
@@ -45,7 +45,7 @@ await check('zwykły masaż: przycisk z obowiązkiem zapłaty i zdanie o 14 dnia
 await check('zabieg z REM: bez potwierdzenia nie ma rezerwacji, po zaznaczeniu jest', async () => {
   await open('m2'); alerts.length = 0; db.calls = [];
   await button(show(Masaz), PAY).props.onPress(); await idle();
-  assert.deepEqual([count('book_appointment'), alerts[0]?.title], [0, 'Ten zabieg nie jest dla każdego']);
+  assert.deepEqual([count('book_appointment'), alerts[0]?.title, alerts[0]?.message.includes('Zapytaj lekarza, czy możesz przyjść na zwykły masaż')], [0, 'Ten zabieg nie jest dla każdego', true]);
   checkbox(show(Masaz), DEVICE_HEALTH).props.onPress();
   await button(show(Masaz), PAY).props.onPress(); await idle();
   assert.equal(count('book_appointment'), 1);
@@ -67,10 +67,16 @@ await check('wydarzenie bez ceny: „cena do ustalenia”, zwykły przycisk i zd
   assert.deepEqual([opens.length, ...has(cards, '80 zł', 'cena do ustalenia')], [2, true, true]);
   opens[0].props.onPress();
   let s = show(Wydarzenia);
-  assert.deepEqual([!!button(s, 'Rezerwuję z obowiązkiem zapłaty · 80 zł'), ...has(s, FIXED_DATE, NO_PRICE_YET)], [true, true, false]);
+  assert.deepEqual([!!button(s, 'Rezerwuję z obowiązkiem zapłaty · 80 zł'), ...has(s, FIXED_DATE, NO_PRICE_YET, 'przepada')], [true, true, false, true]);
   button(s, 'Anuluj').props.onPress();
   all(show(Wydarzenia), 'Pressable').filter((p) => text(p) === 'Zarezerwuj bilet')[1].props.onPress();
   s = show(Wydarzenia);
-  assert.deepEqual([!!button(s, 'Rezerwuję'), ...has(s, NO_PRICE_YET)], [true, true]);
+  assert.deepEqual([!!button(s, 'Rezerwuję'), ...has(s, NO_PRICE_YET, 'przepada')], [true, true, false]);
+});
+await check('masaż bez ceny: rezerwacja nie wiąże, więc nie ma słów o przepadającej wpłacie', async () => {
+  let s = await open('m1');
+  assert.deepEqual(has(s, NO_PRICE_YET, 'przepada'), [false, true]);
+  s = await open('m3');
+  assert.deepEqual([!!button(s, 'Rezerwuję'), ...has(s, NO_PRICE_YET, 'przepada')], [true, true, false]);
 });
 done();

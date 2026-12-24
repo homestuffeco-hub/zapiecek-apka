@@ -142,6 +142,7 @@ function EventsBody() {
           const d = dayOf(isoDate(e.start));
           const open = openId === e.id;
           const max = maxTickets(e, eventMaxSeats);
+          const noPrice = !(evPass && payPass) && e.price == null;
           return (
             <View key={e.id} onLayout={(ev) => { tops.current[e.id] = ev.nativeEvent.layout.y; }}>
             <Card>
@@ -171,8 +172,8 @@ function EventsBody() {
                   <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
                   {cfg.bookingForm.eventHealthOn ? <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
                   <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} start={e.start} />
-                  {cancelRule ? <Text style={st.muted}>{cancelRule}</Text> : null}
-                  <BookingTerms noPrice={!(evPass && payPass) && e.price == null} />
+                  {cancelRule && !noPrice ? <Text style={st.muted}>{cancelRule}</Text> : null}
+                  <BookingTerms noPrice={noPrice} />
                   <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: e.price == null ? null : e.price * Math.min(seats, max), pass: !!(evPass && payPass) })}
                     style={(cfg.bookingForm.eventHealthOn && !healthOk) || saving ? { opacity: 0.5 } : undefined} onPress={saving ? undefined : () => book(e)} />
                   <Button label="Anuluj" variant="ghost" onPress={() => { setOpenId(null); setSeats(1); }} />

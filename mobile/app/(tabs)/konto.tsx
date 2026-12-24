@@ -192,7 +192,7 @@ function RentalRow({ r }: { r: MyRental }) {
 export default function AccountScreen() {
   const s = useSession();
   const loggedIn = !!s.me;
-  const myRentals = useRental().mine;
+  const { mine: myRentals, mineLoaded: rentalsLoaded } = useRental();
   const rentals = upcomingRentals(myRentals, new Date());
   const promotions = usePromotions().list;
   const [rentalsError, setRentalsError] = useState(false);
@@ -215,17 +215,19 @@ export default function AccountScreen() {
   const wallet = useWallet();
   // wizyta przed nami, której zapłata (bon, karnet) już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
   const { rules } = useAvailability();
-  const lostPay = () => {
+  const prepaid = (late: boolean) => {
     const now = new Date();
-    return rules.cancelEnforce && s.bookings.some((b) => {
+    return s.bookings.filter((b) => {
       const until = cancelUntil(b, rules, otherPart(b, s.bookings));
-      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && !!until && until <= now;
+      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && (rules.cancelEnforce && !!until && until <= now) === late;
     });
   };
+  const lostPay = () => prepaid(true).length > 0;
 
   // wyłączony program dukatów: klient ich nigdy nie widział, więc nie straszymy
   const points = wallet ? [wallet, ...wallet.therapists].reduce((n, w) => n + (w.rules.enabled ? w.balance : 0), 0) : 0;
-  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, dukaty: points, rentals: myRentals, loaded: vouchersLoaded && passesLoaded && !!wallet && !rentalsError, now: new Date() })
+  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, returning: prepaid(false), dukaty: points, rentals: myRentals,
+    loaded: vouchersLoaded && passesLoaded && !!wallet && rentalsLoaded && !rentalsError, now: new Date() })
     .map((w) => `• ${w}\n`).join('');
 
   return (

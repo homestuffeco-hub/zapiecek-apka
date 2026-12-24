@@ -13,6 +13,8 @@ Object.assign(db.answers, {
   app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] }, app_my_wallet: {},
 });
 const ses = await import('../src/session.ts');
+const { loadMyRentals } = await import('../src/rental.ts');
+const { loadMyVouchers } = await import('../src/vouchers.ts');
 const { default: Konto } = await import('../app/(tabs)/konto.tsx');
 const screen = () => { buttons.clear(); return renderToStaticMarkup(createElement(Konto)); };
 const has = (html, ...texts) => texts.map((t) => html.includes(t));
@@ -61,11 +63,18 @@ await check('pytanie przed „Usuń konto” uprzedza, że bon albo karnet nie w
     buttons.get('Usuń konto')();
     return asks[0].message;
   };
+  // wynajmy jeszcze się wczytują: okno mówi, że nie sprawdziło, zamiast milczeć
+  assert.match(await ask([]), /Nie udało się teraz sprawdzić/);
+  await loadMyRentals(true);
   assert.deepEqual([await ask({ voucher }), await ask({ pass }), await ask([{ start: at(50), end: at(51), pass }, { voucher }])], [LOST, LOST, LOST]);
   // bez wizyt; bez takiej zapłaty; dukaty wracają zawsze; przed terminem; dłuższy termin z bazy; rozliczona; już się zaczęła; właściciel nie pilnuje terminu
   assert.deepEqual([await ask([]), await ask({}), await ask({ dukaty: { points: 100, value: 10 } }), await ask({ voucher, start: at(5), end: at(6) }), await ask({ voucher, cancelUntil: at(0.5) }),
     await ask({ voucher, settled: true }), await ask({ voucher, start: at(-1), end: at(1) }), await ask({ voucher }, { cancelHours: 3, cancelEnforce: false })], Array(8).fill(PLAIN));
-  db.answers.app_my_bookings = []; await ses.retry(); await idle();
+  // bon wydany na wizytę, którą usunięcie konta odwoła przed terminem, wróci: klient ma zapisać kod; po terminie nie wróci
+  db.answers.app_my_vouchers = [{ id: 'v1', number: 1003, state: 'used', kind: 'service', title: 'Bon', value: 0 }];
+  await loadMyVouchers(true);
+  assert.deepEqual([(await ask({ voucher, start: at(50), end: at(51) })).includes('Bon nr 1003'), (await ask({ voucher })).includes('Bon nr 1003')], [true, false]);
+  delete db.answers.app_my_vouchers; db.answers.app_my_bookings = []; await ses.retry(); await idle();
 });
 await check('„Usuń konto”: telefon zapomina logowanie i pokazuje ekran logowania', async () => {
   assert.match(globalThis.__STORE__.get('zapiecek.login.v1'), /Ala/);
@@ -73,5 +82,13 @@ await check('„Usuń konto”: telefon zapomina logowanie i pokazuje ekran logo
   buttons.get('Usuń konto')(); await asks[0].onYes(); await idle();
   assert.deepEqual([alerts.map((a) => a.title), globalThis.__STORE__.has('zapiecek.login.v1')], [['Konto usunięte'], false]);
   assert.deepEqual(has(screen(), 'EKRAN LOGOWANIA', 'Brak połączenia', 'Ala'), [true, false, false]);
+});
+await check('po zalogowaniu gościa pusta lista bonów nie udaje sprawdzonej, gdy bony się nie wczytały', async () => {
+  await loadMyRentals(false); signIn('u3'); db.answers.app_me = { ...db.answers.app_me, id: 'u3' }; db.fail = new Set(['app_my_vouchers']);
+  auth.listener('SIGNED_IN'); await idle(); db.fail = new Set(); await loadMyRentals(true);
+  const ask = () => { screen(); asks.length = 0; buttons.get('Usuń konto')(); return asks[0].message; };
+  assert.match(ask(), /Nie udało się teraz sprawdzić/);
+  await ses.retry(); await idle();
+  assert.doesNotMatch(ask(), /Nie udało się teraz sprawdzić/);
 });
 done();

@@ -51,7 +51,7 @@ function AdminPromotion() {
   }, [id]);
 
   const services = cat.services.filter(isBookable);
-  if (!d) return <View style={[as.screen, as.content]}>{<Stack.Screen options={{ title: 'Promocja' }} />}<Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
+  if (!d) return <View style={[as.screen, as.content]}><Stack.Screen options={{ title: 'Promocja', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} /><Text style={as.hint}>{error ?? 'Wczytuję…'}</Text></View>;
   const upd = (patch: Partial<PromoDraft>) => setD((cur) => (cur ? { ...cur, ...patch } : cur));
   const service = services.find((s) => s.id === d.serviceId) ?? null;
   const part = d.eventMode !== 'none' ? 'event' : d.eveningMode !== 'none' ? 'evening' : 'none'; // co z sauny jest w pakiecie

@@ -77,7 +77,7 @@ export const st = StyleSheet.create({
   btn: { minHeight: 48, minWidth: 48, borderRadius: 12, paddingHorizontal: S.lg, alignItems: 'center', justifyContent: 'center' },
   btnPrimary: { backgroundColor: C.accent },
   btnGhost: { borderWidth: 1, borderColor: C.line },
-  btnText: { fontSize: 15, fontWeight: '700' },
+  btnText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: C.line, justifyContent: 'center' },
   chipText: { color: C.text, fontSize: 14, fontWeight: '600' },
   row: { flexDirection: 'row', gap: S.sm },

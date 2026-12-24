@@ -187,6 +187,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
   const deviceAsk = usesDevice(service.name) && deviceOk !== service.id;
   const usePass = payPass && pass ? pass : null;
   const slotPrice = slot ? priceForAt(therapist, service, variant, slot.start, cat.priceRules) : undefined;
+  const noPrice = !usePass && slotPrice === null;
 
   // masażysta może mieć własny opis wspólnego masażu (0058)
   const about = serviceText(service, person);
@@ -358,8 +359,8 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
         ) : null}
 
         {unsent.map((x) => <UnsentNote key={x.bookingId} x={x} onSent={() => setUnsent((cur) => cur.filter((y) => y.bookingId !== x.bookingId))} />)}
-        <Text style={st.muted}>{usePass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules, slot?.start)}</Text>
-        <BookingTerms noPrice={!usePass && slotPrice === null} />
+        <Text style={st.muted}>{usePass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {noPrice ? '' : cancelText(rules, slot?.start)}</Text>
+        <BookingTerms noPrice={noPrice} />
         <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: slotPrice, pass: !!usePass })} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || deviceAsk || tooLong || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>

@@ -357,7 +357,7 @@ export async function loadMyRentals(loggedIn: boolean) {
   const mine = getMode() === 'live' && loggedIn ? ((await call<Raw[]>('app_my_rentals')) ?? []).map(parseMine) : [];
   if (n < shown) return;
   shown = n;
-  set({ mine, mineLoaded: true });
+  set({ mine, mineLoaded: loggedIn }); // pusta lista gościa to nie sprawdzona lista osoby, która się zaraz zaloguje
 }
 
 export async function submitRental(f: RentalRequest): Promise<{ total: number }> {
