@@ -74,7 +74,7 @@ export const st = StyleSheet.create({
   label: { color: C.accent, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
   section: { color: C.muted, fontSize: 13, fontWeight: '700', marginTop: S.xs },
   // 48 = najmniejszy cel dotyku według Google (Accessibility Scanner / raport przedpremierowy)
-  btn: { minHeight: 48, minWidth: 48, borderRadius: 12, paddingHorizontal: S.lg, alignItems: 'center', justifyContent: 'center' },
+  btn: { minHeight: 48, minWidth: 48, borderRadius: 12, paddingHorizontal: S.lg, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   btnPrimary: { backgroundColor: C.accent },
   btnGhost: { borderWidth: 1, borderColor: C.line },
   btnText: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
