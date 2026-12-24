@@ -54,7 +54,7 @@ function AdminCalendarView() {
         <Text style={as.h1}>Kalendarz Google</Text>
         <Text style={as.hint}>
           Wizyty z aplikacji same trafiają do Kalendarza Google — Twojego i masażystów — w ciągu 1–2 minut. Odwołanie albo
-          zmiana w aplikacji poprawia kalendarz. A zajęte godziny w kalendarzu masażysty (lekarz, urlop) blokują jego
+          zmiana w aplikacji poprawia kalendarz. A zajęte godziny w kalendarzu masażysty (np. urlop) blokują jego
           rezerwacje w aplikacji. Do Google trafia samo słowo „Masaż”: nazwa zabiegu i uwagi klientów zostają w aplikacji.
         </Text>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}

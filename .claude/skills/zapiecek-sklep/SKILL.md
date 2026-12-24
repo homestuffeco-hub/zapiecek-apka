@@ -41,9 +41,9 @@ Status przedsiębiorcy: nowe konto deklaruje od razu. Dane kontaktowe będą pub
 ## 3. Formularze w Play Console
 
 Przygotuj odpowiedzi do wklejenia, wyprowadzone z kodu i polityki, nie z pamięci:
-- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi o zdrowiu, wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach. Dla raportów o awariach zaznacz Crash logs, Device or other IDs i Approximate location (Expo zapisuje adres IP i kraj): zebrane, nieudostępniane, **opcjonalne** (klient włącza je sam w Koncie), cel Analytics. [źródło](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/) Odpowiedzi muszą zgadzać się z polityką.
+- **Bezpieczeństwo danych:** imię, e-mail, telefon, data urodzenia, uwagi do wizyty (bez pytań o zdrowie), wpisy, zdjęcia, historia wizyt, token powiadomień, dane o awariach. Dla raportów o awariach zaznacz Crash logs, Device or other IDs i Approximate location (Expo zapisuje adres IP i kraj): zebrane, nieudostępniane, **opcjonalne** (klient włącza je sam w Koncie), cel Analytics. [źródło](https://docs.expo.dev/eas/observe/reference/store-privacy-declarations/) Odpowiedzi muszą zgadzać się z polityką.
 - **Usuwanie konta:** w aplikacji Konto → Usuń konto, w sieci `https://sauna-zapiecek.expo.app/usuwanie-danych/`. [zasada](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)
-- **Deklaracja zdrowotna:** aplikacja zbiera uwagi o zdrowiu do masażu. Strona Google nie rozstrzyga wprost takich aplikacji, więc opisz to zgodnie z prawdą. Teksty o saunie i masażu bez obietnic leczenia. [zasada](https://support.google.com/googleplay/android-developer/answer/16679511?hl=en)
+- **Deklaracja zdrowotna:** od 24.12.2026 aplikacja nie pyta o zdrowie i nie ma funkcji zdrowotnych. Aktualne odpowiedzi: `GOOGLE-PLAY.md` w folderze nadrzędnym. Teksty o saunie i masażu bez obietnic leczenia. [zasada](https://support.google.com/googleplay/android-developer/answer/16679511?hl=en)
 - **Dostęp dla sprawdzających:** stałe konto klienta z e-mailem i hasłem, bez kodów SMS, instrukcja po angielsku. Konto testowe nie może mieć roli właściciela z prawdziwymi danymi klientów. [zasada](https://support.google.com/googleplay/android-developer/answer/15748846?hl=en)
 - Reklamy: brak. Ocena treści: zaznacz forum użytkowników. Wiek docelowy zgodny z polityką (od 16 lat).
 
