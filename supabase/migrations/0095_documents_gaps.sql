@@ -1,6 +1,7 @@
 -- What the terms, the privacy policy and the forum rules promise, and the app did not do yet (0_SPIS.md, points 7a, 7b, 7e, 24.12.2026).
 -- 1. Forum: the author of a hidden post or a blocked person gets the reason and the way to appeal, the person who reported gets an answer.
 -- 2. Remarks for the visit: the client can remove them, they are erased 30 days after the visit, the staff's notes are kept apart.
+-- 3. Package: when we cancel one part, the other one stays; the client chooses, the staff gets a task to ask.
 --
 -- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
 --
@@ -243,4 +244,127 @@ revoke all on function erase_old_remarks() from public, anon, authenticated;
 select pg_temp.patch('erase_due_inquiries()', $x$  perform erase_old_reports();
 $x$, $x$  perform erase_old_reports();
   perform erase_old_remarks();
+$x$);
+
+-- =====================================================================
+-- 3. A package when we cancel one part of it
+-- The terms promise: the client chooses, keeps the other part for a part of the price or gives up both for free, also at the last moment. Until now the
+-- other part disappeared by itself. Now, when the owner says "we cancel" in the new app (admin_cancel_package_part) or cancels a whole event, the other
+-- part stays, the client gets a clear message and the staff gets a task to ask and to agree the price. A client who cancels, and the old app of the
+-- owner (its question says that both parts go), work as before.
+alter table bookings add column if not exists part_left boolean not null default false; -- we cancelled the other part of this package
+alter table tasks add column if not exists booking_id uuid references bookings (id) on delete cascade;
+create index if not exists tasks_booking_idx on tasks (booking_id) where booking_id is not null;
+revoke select (part_left), insert (part_left), update (part_left) on bookings from anon, authenticated;
+
+create or replace function package_part_stays() returns boolean
+language sql stable set search_path = public as $$ select coalesce(current_setting('zapiecek.package_part_stays', true), '') = '1' $$;
+
+-- the name of a booking for messages: a massage without the name of the treatment, because it can tell something about health
+create or replace function booking_short_title(p_booking uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select case when booking_kind(p_booking) = 'masaz' then 'Masaż' else booking_title(p_booking) end;
+$$;
+
+create or replace function package_part_choice() returns text
+language sql immutable set search_path = public as $$
+  select 'Możesz ją zostawić i zapłacić mniej niż za cały pakiet albo odwołać w Koncie bez kosztów, także w ostatniej chwili. Odezwiemy się w tej sprawie'::text;
+$$;
+
+-- the sentence about the other part of a package in the message about cancelling this one
+create or replace function package_other_text(p_booking uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select case when package_part_stays() then 'Druga część pakietu zostaje: ' || x.what || '. ' || package_part_choice()
+              else 'Odwołana jest też druga część pakietu: ' || x.what end
+  from (select coalesce(booking_short_title(s.id) || ', ', '') || to_char(booking_start(s.id) at time zone push_tz(), 'DD.MM, HH24:MI') as what
+          from bookings s
+         where s.id = booking_package_sibling(p_booking) and s.status in ('pending', 'confirmed') and s.settled_at is null and booking_start(s.id) > now()) x;
+$$;
+
+create or replace function bookings_cancel_package() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  s bookings;
+  v_all numeric := booking_price(new.id);
+begin
+  for s in select * from bookings where promotion_group = new.promotion_group and id <> new.id
+             and status in ('pending', 'confirmed') and settled_at is null loop
+    if package_part_stays() and booking_start(s.id) > now() then
+      update bookings set part_left = true where id = s.id;
+      update vouchers set evening_booking_id = null where evening_booking_id in (s.id, new.id); -- the voucher has nothing to do with this part any more
+      if not s.promotion_main then
+        perform booking_return_vouchers(new.id); -- before the price: it counts what is lost
+        perform package_evening_alone(s.id);
+        update booking_items set unit_price = least(unit_price, trunc(v_all / seats, 2)) where booking_id = s.id and v_all is not null;
+      end if;
+      insert into tasks (location_id, title, due_date, important, booking_id)
+        select s.location_id, left('Zapytaj klienta, czy zostawia drugą część pakietu, i ustal cenę: '
+            || left(coalesce(nullif(btrim(s.booked_for_name), ''), nullif(btrim((select full_name from profiles where id = s.client_id)), ''), 'Gość'), 60)
+            || ', ' || coalesce(booking_short_title(s.id) || ', ', '') || to_char(booking_start(s.id) at time zone push_tz(), 'DD.MM, HH24:MI'), 200),
+          (now() at time zone push_tz())::date, true, s.id;
+      perform notify_owners('Odwołana część pakietu', 'Druga część została. Zapytaj klienta, czy ją zostawia, i ustal cenę. Kogo zapytać, mówią zadania w planie dnia.',
+        '/plan', 'packleft:' || txid_current());
+    elsif coalesce(booking_start(s.id) > now(), true) then
+      update bookings set status = 'cancelled', cancelled_at = now(), late_cancel = new.late_cancel where id = s.id and status in ('pending', 'confirmed');
+      update resource_reservations set active = false where booking_id = s.id;
+    elsif not s.promotion_main then
+      if not booking_keeps_payment(new) then perform booking_return_vouchers(new.id); end if; -- before the price: it counts what is lost
+      perform package_evening_alone(s.id);
+    end if;
+  end loop;
+  update tasks set done = true, done_at = now() where booking_id = new.id and not done; -- the client gave up this part too: nothing to ask about
+  return null;
+end;
+$$;
+
+-- a deleted account: the task has the person's name
+create or replace function bookings_forget_tasks() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  delete from tasks where booking_id = new.id;
+  return null;
+end;
+$$;
+drop trigger if exists bookings_forget_tasks on bookings;
+create trigger bookings_forget_tasks after update of client_id on bookings for each row
+  when (old.client_id is not null and new.client_id is null) execute function bookings_forget_tasks();
+
+-- "We cancel" in the Panel for one part of a package
+create or replace function admin_cancel_package_part(p_booking uuid, p_client_note text default null, p_notify boolean default true) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform assert_owner();
+  perform 1 from bookings where id in (p_booking, booking_package_sibling(p_booking)) order by promotion_main desc, id for update; -- the order of cancel_booking
+  if booking_package_sibling(p_booking) is null then raise exception 'To nie jest część pakietu. Odwołaj ją jak zwykłą rezerwację.'; end if;
+  perform set_config('zapiecek.package_part_stays', '1', true);
+  if booking_kind(p_booking) = 'masaz' then
+    perform therapist_cancel_visit(p_booking, p_client_note, p_notify, false);
+  else
+    perform cancel_booking(p_booking, false);
+  end if;
+  perform set_config('zapiecek.package_part_stays', '', true);
+end;
+$$;
+revoke all on function admin_cancel_package_part(uuid, text, boolean) from public, anon;
+grant execute on function admin_cancel_package_part(uuid, text, boolean) to authenticated;
+revoke all on function package_part_stays(), booking_short_title(uuid), package_part_choice(), package_other_text(uuid), bookings_forget_tasks() from public, anon, authenticated;
+
+select pg_temp.patch('cancel_booking(uuid, boolean)', $x$    select 'Odwołana jest też druga część pakietu: ' || coalesce(booking_title(s.id) || ', ', '') || to_char(booking_start(s.id) at time zone push_tz(), 'DD.MM, HH24:MI')
+      into v_also from bookings s
+      where s.id = v_other and s.status in ('pending', 'confirmed') and s.settled_at is null and booking_start(s.id) > now();
+$x$, $x$    v_also := package_other_text(p_booking);
+$x$);
+select pg_temp.patch('therapist_cancel_visit(uuid, text, boolean, boolean)', $x$case when v_late then booking_kept_text(b.id) end, v_note$x$,
+  $x$nullif(concat_ws('. ', package_other_text(b.id), case when v_late then booking_kept_text(b.id) end), ''), v_note$x$);
+select pg_temp.patch('booking_cancel_until(uuid)', $x$  where h.before is not null;$x$,
+  $x$  where h.before is not null and not coalesce((select b.part_left from bookings b where b.id = p_booking), false); -- we cancelled the other part: free until it starts$x$);
+-- a cancelled event: the massages from packages stay; the flag is set here, because the bookings are cancelled right after this message
+select pg_temp.patch('event_tell(uuid, text)', $x$  select * into s from sessions where id = p_session;
+$x$, $x$  if p_change = 'cancel' then perform set_config('zapiecek.package_part_stays', '1', true); end if;
+  select * into s from sessions where id = p_session;
+$x$);
+select pg_temp.patch('event_tell(uuid, text)', $x$|| ') też jest odwołany.', ''),$x$, $x$|| ') zostaje. ' || replace(package_part_choice(), 'Możesz ją', 'Możesz go') || '.', ''),$x$);
+select pg_temp.patch('app_my_bookings()', $x$      'cancelUntil', booking_cancel_until(b.id)
+$x$, $x$      'cancelUntil', booking_cancel_until(b.id),
+      'partLeft', b.part_left
 $x$);

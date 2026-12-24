@@ -173,6 +173,7 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
       {canCancel && b.voucher && !b.settled ? (
         <Button label="Nie płać bonem — bon wraca" variant="ghost" disabled={busy} onPress={unpay} />
       ) : null}
+      {b.partLeft && !over && !b.settled ? <Text style={st.muted}>Drugą część pakietu odwołaliśmy. Tę możesz zostawić i zapłacić mniej niż za cały pakiet albo odwołać bez kosztów, także w ostatniej chwili.</Text> : null}
       {busy ? <Text style={st.muted}>Chwileczkę…</Text> : null}
       {remark ? <Remarks r={remark} onGone={onRemarkGone} /> : null}
       {over ? <Button label="⭐ Oceń wizytę" variant="ghost" onPress={() => router.push({ pathname: '/opinia', params: { b: b.id } })} /> : null}

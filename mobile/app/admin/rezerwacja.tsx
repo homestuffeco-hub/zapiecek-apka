@@ -20,7 +20,7 @@ import { saunaAdmin } from '@/src/sauna';
 import { dayLabel, dayOf, formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { cancelVisit } from '@/src/visits';
-import { packageCancelText } from '@/src/vouchers';
+import { packageDone } from '@/src/vouchers';
 
 export default function EditBookingScreen() {
   return <OwnerGate title="Zmień rezerwację"><EditBooking /></OwnerGate>;
@@ -133,14 +133,13 @@ function EditBooking() {
 
   const cancel = async () => {
     if (!p.bookingId) return;
-    // pakiet z promocji albo z bonu: baza odwoła też drugą część (wieczór w saunie), więc mówimy o tym wprost
+    // pakiet z promocji albo z bonu: gdy odwołujemy my, druga część zostaje do decyzji klienta (0095), więc zawsze pytamy, kto odwołuje
     const pack = await saunaAdmin.packageInfo(p.bookingId).catch(() => null);
-    const extra = pack ? `\n\n${packageCancelText(pack)}` : '';
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
-    askCancel({ bookingId: p.bookingId, title: 'Odwołać wizytę?', message: `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}${extra}`, yes: 'Odwołaj wizytę',
-      rules, hasAccount }, async (byClient) => {
+    askCancel({ bookingId: p.bookingId, title: 'Odwołać wizytę?', message: `${p.what ? `${p.what}\n\n` : ''}Termin będzie znowu wolny. ${info}`, yes: 'Odwołaj wizytę',
+      rules, hasAccount, pack }, async (byClient) => {
       setBusy(true); setCancelling(true);
-      try { await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }, byClient); notify('Wizyta odwołana'); router.back(); }
+      try { await cancelVisit(p.bookingId!, { clientNote: tell ? reason : '', notify: tell }, byClient, !!pack && !byClient); notify('Wizyta odwołana', pack ? packageDone(byClient) : undefined); router.back(); }
       catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
       finally { setBusy(false); setCancelling(false); }
     });

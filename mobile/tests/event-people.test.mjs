@@ -82,7 +82,7 @@ await check('odwołanie: pytanie mówi o wiadomości i masażu, a po nim lista d
   db.answers.admin_remove_event = { deleted: false, cancelledBookings: 4, notified: 3, toCall: PEOPLE.toCall };
   await press(view, 'Odwołaj');
   assert.match(asked().message, /są już zapisani goście \(5\)\. Ich rezerwacje zostaną anulowane\. Wyślemy im wiadomość\./);
-  assert.match(asked().message, /odwoła się masaż z pakietu \(1 osoba\)/);
+  assert.match(asked().message, /Masaż z pakietu zostaje \(1 osoba\)\. Klient zdecyduje/);
   await yes(view);
   const seen = text(view());
   for (const part of ['Wydarzenie odwołane', 'Anulowano 4 rezerwacje.', 'Powiadomienie w telefonie dostaną 3 osoby.', 'Do obdzwonienia', 'Zadzwoń: 600 100 200']) assert.ok(seen.includes(part), part);

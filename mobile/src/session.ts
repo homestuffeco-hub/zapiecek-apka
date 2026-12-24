@@ -33,6 +33,7 @@ export type MyBooking = {
   due?: number | null; // do zapłaty na miejscu (cena − bon − dukaty; karnet = 0; null = cena nieustalona)
   promotion?: string | null; // zarezerwowane w promocji (0049)
   package?: boolean; packageMain?: boolean; // pakiet masaż + wieczór: druga część aktualna; cała cena jest przy części głównej
+  partLeft?: boolean; // 0095: drugą część tego pakietu odwołaliśmy my; tę klient zostawia albo odwołuje bez kosztów i bez terminu
   packageMassageStart?: string | null; // 0083: początek masażu z drugiej części pakietu (stara baza nie podaje)
   cancelUntil?: string | null; // 0088: do kiedy bezpłatne odwołanie; null = bez terminu (stara baza nie podaje)
   settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)

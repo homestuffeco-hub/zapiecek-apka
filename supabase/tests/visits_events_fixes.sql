@@ -260,7 +260,8 @@ set test.uid = :'EWA';
 select pg_temp.check(visit_cancel_until(:'j6') is null, 'cudzej wizyty nikt tak nie sprawdzi');
 set test.uid = :'OWNER';
 select admin_client_flags(:'JAN') as fl \gset
-select pg_temp.check((select bool_and(t_status(b) = 'cancelled') from unnest(array[:'j1', :'j2', :'j3', :'j4m', :'j4w', :'j5m', :'j5e']::uuid[]) b), 'siedem wizyt Jana odwołanych');
+select pg_temp.check((select bool_and(t_status(b) = 'cancelled') from unnest(array[:'j1', :'j2', :'j3', :'j4m', :'j4w', :'j5e']::uuid[]) b), 'sześć wizyt Jana odwołanych');
+select pg_temp.check(t_status(:'j5m') = 'confirmed', 'masaż z pakietu z odwołanym wydarzeniem zostaje (0095)');
 select pg_temp.check(pg_temp.hist(:'JAN', :'j1') @> '{"status": "cancelled", "lateCancel": false}' and pg_temp.hist(:'JAN', :'j1')->>'cancelledAt' is not null, 'odwołanie 4 h przed: na czas, z datą odwołania');
 select pg_temp.check(pg_temp.hist(:'JAN', :'j2') @> '{"lateCancel": true}', 'odwołanie 2 h przed na prośbę klienta: późne');
 select pg_temp.check(pg_temp.hist(:'JAN', :'j7') @> '{"status": "cancelled", "lateCancel": false}', 'odwołanie 2 h przed z naszej strony: klient nie ma tego w historii jako późne');
@@ -268,7 +269,7 @@ select pg_temp.check(pg_temp.hist(:'JAN', :'j8') @> '{"lateCancel": false}', 'kl
 select pg_temp.check(pg_temp.hist(:'JAN', :'j9') @> '{"lateCancel": false}', 'sam wieczór w saunie nie ma terminu, więc nie ma późnego odwołania');
 select pg_temp.check(t_late(:'j4w'), 'druga część pakietu odwołana tak samo');
 select pg_temp.check(pg_temp.hist(:'JAN', :'j3') @> '{"lateCancel": false}', 'odwołane całe wydarzenie to nie wina klienta');
-select pg_temp.check(pg_temp.hist(:'JAN', :'j5m') @> '{"lateCancel": false}' and pg_temp.hist(:'JAN', :'j5e') @> '{"lateCancel": false}', 'masaż odwołany razem z wydarzeniem też nie');
+select pg_temp.check(pg_temp.hist(:'JAN', :'j5m') @> '{"lateCancel": false}' and pg_temp.hist(:'JAN', :'j5e') @> '{"lateCancel": false}', 'pakiet z odwołanym wydarzeniem też nie');
 select pg_temp.check(pg_temp.hist(:'JAN', :'j6') @> '{"status": "confirmed", "lateCancel": false, "cancelledAt": null}', 'zaplanowana wizyta: bez daty odwołania');
 select pg_temp.check(:'fl'::jsonb->'lateCancels' = '2', 'karta: 2 późne odwołania (pakiet liczy się raz)');
 select pg_temp.check(:'fl'::jsonb ?& array['clientId', 'note', 'labels', 'blocked', 'blockReason', 'blockedAt', 'blockedAuto', 'noShows', 'noShowResetAt', 'bookings', 'settings']
@@ -396,7 +397,7 @@ select pg_temp.check(:'rm'::jsonb = '{"deleted": false, "cancelledBookings": 5, 
   [{"name": "Adam Telefon", "phone": "600 100 200", "seats": 3}, {"name": "Ola Kot", "phone": "500 500 500", "seats": 1}, {"name": "Zofia Bez Numeru", "phone": null, "seats": 1}]}', 'odwołanie wydarzenia: ile osób wie i do kogo zadzwonić');
 select pg_temp.check(t_count(:'ALA', 'Wydarzenie odwołane') = 1 and t_count(:'OLA', 'Wydarzenie odwołane') = 1, 'odwołane wydarzenie: jedna wiadomość na osobę');
 select pg_temp.check(t_last(:'ALA', 'Wydarzenie odwołane') like '%Noc ognia i pary%' || t_when(pg_temp.at(:'d12', '18:00')) || '%' and t_last(:'ALA', 'Wydarzenie odwołane') !~ 'asaż', 'wiadomość z nazwą i terminem, bez masażu');
-select pg_temp.check(t_last(:'OLA', 'Wydarzenie odwołane') like '%Masaż z tego pakietu (' || t_when(pg_temp.at(:'d11', '12:00')) || ') też jest odwołany%' and t_status(:'om') = 'cancelled', 'bilet z pakietu: wiadomość mówi też o masażu');
+select pg_temp.check(t_last(:'OLA', 'Wydarzenie odwołane') like '%Masaż z tego pakietu (' || t_when(pg_temp.at(:'d11', '12:00')) || ') zostaje%' and t_status(:'om') = 'confirmed', 'bilet z pakietu: wiadomość mówi też o masażu, który zostaje (0095)');
 select pg_temp.check(t_count(:'OLA', 'Wizyta odwołana') + t_count(:'OLA', 'Rezerwacja odwołana') = 0, 'drugiej wiadomości o masażu nie ma');
 select pg_temp.check((select count(*) from t_msgs() where user_id = :'ALA' and title = 'Wydarzenie odwołane' and status = 'queued') = 1
   and (select count(*) from t_msgs() where user_id = :'ALA' and title = 'Zmiana terminu' and status = 'queued') = 0, 'wiadomość o odwołaniu czeka na wysyłkę, a zmiana terminu już nie');

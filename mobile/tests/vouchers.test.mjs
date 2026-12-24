@@ -181,9 +181,9 @@ assert.ok(v.shareText(pe).includes('W cenie: masaż + wejście na saunę tego sa
 assert.ok(v.deskEveningHint(pe, true).endsWith('nie zapisze się sam: dopisz klienta do listy gości.') && v.deskEveningHint(pe, false).includes('poproś właściciela'));
 assert.equal(v.deskEveningHint(parsed, true), null);
 const half = { other: 'Wieczór w saunie', start: '2026-12-23T17:00:00' };
-assert.ok(v.packageCancelText({ ...half, promotion: 'Zima' }).startsWith('To część promocji „Zima” — razem z nią odwoła się: Wieczór w saunie, '));
+assert.match(v.packageCancelText({ ...half, promotion: 'Zima' }), /^To część promocji „Zima”\. Druga część: Wieczór w saunie, [^]*My odwołujemy: druga część zostaje[^]*Klient zrezygnował: odwołają się obie części/);
 const byVoucher = v.packageCancelText({ ...half, promotion: null });
-assert.ok(byVoucher.startsWith('To pakiet z bonu: masaż + wejście na saunę. Razem z tą rezerwacją odwoła się: Wieczór w saunie, ') && !byVoucher.includes('null'));
+assert.ok(byVoucher.startsWith('To pakiet z bonu: masaż + wejście na saunę. Druga część: Wieczór w saunie, ') && !byVoucher.includes('null'));
 const oe = v.parseOffer({ id: 'o', evening: true, massagePart: '170', saunaPart: '60', people: 2 });
 assert.deepEqual([oe.evening, oe.massagePart, oe.saunaPart, v.packageLine(oe), v.parseOffer({ id: 'o' }).evening], [true, 170, 60, 'masaż + wejście na saunę tego samego dnia (dla 2 osób)', false]);
 ok('59 odczyt bonu z sauną; stara baza = bez sauny');

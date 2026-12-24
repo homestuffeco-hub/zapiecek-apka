@@ -74,6 +74,22 @@ for (const [name, title] of [['admin/rezerwacja', 'Zmień rezerwację'], ['wizyt
     assert.equal(asked().title, 'Odwołać wizytę?');
   });
 }
+await check('część pakietu: zawsze pytamy, kto odwołuje; gdy my, druga część zostaje (0095)', async () => {
+  db.answers.booking_package_info = { promotion: 'Zima', other: 'Wieczór w saunie', start: inHours(50) };
+  db.answers.admin_cancel_package_part = null;
+  until = inHours(40);
+  let view = await open('admin/rezerwacja', massage(48));
+  await press(view, 'Odwołaj tę wizytę');
+  assert.equal(asked().title, 'Kto odwołuje?');
+  assert.match(asked().message, /część promocji „Zima”[^]*My odwołujemy: druga część zostaje[^]*Klient zrezygnował: odwołają się obie części/);
+  assert.doesNotMatch(asked().message, /Termin bezpłatnego odwołania/);
+  await choose(view, 'My odwołujemy');
+  assert.deepEqual([sent('admin_cancel_package_part'), count('therapist_cancel_visit')], [{ p_booking: 'b1', p_client_note: null, p_notify: true }, 0]);
+  view = await open('admin/rezerwacja', massage(48));
+  await press(view, 'Odwołaj tę wizytę'); await choose(view, 'Klient zrezygnował');
+  assert.deepEqual([sent('therapist_cancel_visit').p_by_client, count('admin_cancel_package_part')], [true, 0]);
+  db.answers.booking_package_info = null;
+});
 await check('dwa szybkie dotknięcia „Odwołaj”: jedno pytanie', async () => {
   until = inHours(2);
   const view = await open('wizyta', massage(5)), tap = button(view(), 'Odwołaj wizytę').props.onPress;

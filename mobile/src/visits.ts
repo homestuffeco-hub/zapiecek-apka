@@ -29,8 +29,9 @@ export async function addVisit(v: NewVisit, allowOutside = false): Promise<strin
   return id;
 }
 /** `byClient`: to klient zrezygnował, więc po terminie bon albo wejście z karnetu nie wraca (0088). Bez tego odwołujemy my. */
-export async function cancelVisit(id: string, tell: VisitTell = {}, byClient = false) {
+/** `keepOther`: odwołujemy jedną część pakietu, druga zostaje do decyzji klienta (0095; tylko właściciel). */
+export async function cancelVisit(id: string, tell: VisitTell = {}, byClient = false, keepOther = false) {
   noDemo();
-  await call('therapist_cancel_visit', { p_booking: id, p_client_note: tell.clientNote?.trim() || null, p_notify: tell.notify ?? true, ...(byClient ? { p_by_client: true } : {}) });
+  await call(keepOther ? 'admin_cancel_package_part' : 'therapist_cancel_visit', { p_booking: id, p_client_note: tell.clientNote?.trim() || null, p_notify: tell.notify ?? true, ...(byClient ? { p_by_client: true } : {}) });
   await refresh();
 }
