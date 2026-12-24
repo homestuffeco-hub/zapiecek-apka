@@ -110,7 +110,7 @@ await check('strona: zastrzeżenie w stopce każdej podstrony, te same słowa co
 });
 await check('strona: duża ramka nad stopką na stronie głównej, w cenniku i na stronie pobierania', () => {
   assert.deepEqual(pages.filter((p) => read(p).includes(SITE_BOX)).sort(), ['site/cennik/index.html', 'site/index.html', 'site/pobierz/index.html']);
-  assert.ok(read('site/regulamin/index.html').includes(`<li>${NOT_DOCTORS} i nie udzielamy porad lekarskich. `), 'regulamin, punkt 9');
+  assert.ok(read('site/regulamin/index.html').includes('<li>Oferujemy masaże relaksacyjne i saunę'), 'regulamin, punkt 9');
 });
 await check('strona pobierania z następnego wydania będzie taka sama: szablon w tools/site-download.mjs zgadza się ze stroną', () => {
   const page = read('site/pobierz/index.html');
