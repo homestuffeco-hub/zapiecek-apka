@@ -15,6 +15,10 @@ await t('tylko połączenia szyfrowane', () => {
   const props = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-build-properties');
   assert.equal(props?.[1]?.android?.usesCleartextTraffic, false);
 });
+await t('plik dla klientów mieści się w koszu (50 MB): biblioteki w APK są skompresowane', () => {
+  const props = app.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-build-properties');
+  assert.equal(props?.[1]?.android?.useLegacyPackaging, true);
+});
 await t('aktualizacja trafia tylko do tej samej wersji pliku', () => assert.deepEqual(app.runtimeVersion, { policy: 'appVersion' }));
 
 // ── eas.json ──

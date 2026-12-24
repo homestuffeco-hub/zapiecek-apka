@@ -16,6 +16,13 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 
 - **Regulamin** jest znowu słowo w słowo taki jak na żywej stronie. Jedno zdanie o usuwaniu uwag czeka na jego następną wersję, zapisane w `docs/22-platnosci-online.md`.
 - **Polityka prywatności** mówi na górze, co jest nowe: rola Recepcja / Menedżer, „Dodaj do kalendarza”, usuwanie uwag oraz ostrzeżenia i powody blokad. Datą będzie dzień publikacji strony. Dziś jest wpisany 24 grudnia 2026, do zmiany w jednym miejscu, w wierszu pod tytułem strony. Zasady forum też mają nową treść, więc dostały tę samą datę.
+## 24.12.2026: Mniejszy plik na Androida (w kodzie, działa od następnego zbudowanego pliku)
+
+- **Po co:** plik 1.2.0 numer 6 ma 56,4 mln bajtów, a miejsce, z którego klienci go pobierają, przyjmuje najwyżej 52,4 mln. Najwięcej urosły grafiki ekranu startowego.
+- **Co teraz:** biblioteki w środku pliku są spakowane (oficjalne ustawienie Expo `useLegacyPackaging` w `mobile/app.json`). Z wyliczenia plik będzie miał około 32–33 mln bajtów, czyli pobierze się też szybciej.
+- **Bez zmian:** ekran startowy (te same grafiki co do bajta), ikona, starsze telefony 32-bitowe, numer wersji i iPhone.
+- **Dlaczego nie samo zmniejszenie grafik:** mandala ma tyle szczegółów, że w dobrej jakości plik miałby ok. 52,2 mln bajtów, czyli prawie bez zapasu.
+- **Do sprawdzenia na telefonie:** instalacja w miejsce starej wersji i czas startu. Telefon rozpakowuje biblioteki przy instalacji, a według dokumentacji Androida niespakowane wczytują się szybciej.
 
 ## 24.12.2026: Bramka na GitHubie znowu przechodzi (same testy, aplikacja bez zmian)
 
