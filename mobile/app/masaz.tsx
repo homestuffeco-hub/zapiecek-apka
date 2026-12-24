@@ -329,6 +329,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
         <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
+        <Text style={st.muted}>Uwagi widzi masażysta i obsługa. Usuniesz je w Koncie, a 30 dni po wizycie znikną same.</Text>
         {/* własne pytania właściciela: tekstowe albo do zaznaczenia; wymagane oznaczone gwiazdką */}
         {questions.map((q) => q.kind === 'yesno' ? (
           <CheckRow key={q.id} label={`${q.label}${q.required ? ' *' : ''}`} checked={answers[q.id] === true} onToggle={() => setAnswers((cur) => ({ ...cur, [q.id]: cur[q.id] !== true }))} />

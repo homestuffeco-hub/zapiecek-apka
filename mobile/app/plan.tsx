@@ -2,8 +2,9 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, NoConnection } from '@/src/admin-ui';
-import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
+import { loadAgenda, setTaskDone, type Agenda, type AgendaMassage } from '@/src/owner';
 import { plural } from '@/src/plural';
+import { remarkLines } from '@/src/remarks';
 import { eveningStatusLabel, hoursText } from '@/src/sauna';
 import { useCatalog } from '@/src/catalog';
 import { accountMissing, refreshRole, useSession } from '@/src/session';
@@ -14,6 +15,8 @@ import { settleParams, settleSummary, zl } from '@/src/loyalty';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
 // masażysta — swoje masaże (z uwagami klientów) i swoje dyżury; recepcja (0094) — cały dzień bez zadań, utarg z przełącznikiem.
+// do formularza: notatka obsługi do zmiany, uwagi klienta tylko do czytania; apart '1' = znamy podział
+const noteParams = (m: AgendaMassage) => ({ note: (m.split ? m.split.staffNote : m.note) ?? '', clientRemarks: m.split?.clientNote ?? '', apart: m.split ? '1' : '0' });
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
 
@@ -114,11 +117,11 @@ function DayPlan() {
               <Card key={m.bookingId} style={{ gap: 6, borderLeftWidth: 5, borderLeftColor: m.color }}>
                 <Text style={[as.body, { fontWeight: '800' }]}>{timeRange(m.start, m.end)} · {m.client}</Text>
                 <Text style={as.hint}>{m.service ?? 'Masaż'}{m.minutes ? ` · ${m.minutes} min` : ''} · {m.therapist} · {m.room}{m.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
-                {m.note ? (
-                  <View style={{ backgroundColor: A.accentSoft, borderRadius: 10, padding: 8 }}>
-                    <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>{m.walkIn ? 'Notatka: ' : 'Uwagi klienta: '}</Text>{m.note}</Text>
+                {remarkLines(m.note, m.split, m.walkIn).map((x) => (
+                  <View key={x.label} style={{ backgroundColor: A.accentSoft, borderRadius: 10, padding: 8 }}>
+                    <Text style={{ fontSize: 13, color: A.text }}><Text style={{ fontWeight: '800' }}>{x.label}: </Text>{x.text}</Text>
                   </View>
-                ) : null}
+                ))}
                 {m.settle ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: A.line, paddingTop: 6 }}>
                     <Text style={[as.body, { flex: 1, fontWeight: '700' }, m.settle.settled && { color: A.ok }]}>{settleSummary(m.settle, m.pass)}</Text>
@@ -131,12 +134,12 @@ function DayPlan() {
                 {a.owner && !own(m) && !m.settle?.settled ? (
                   <Btn kind="link" label="Zmień termin / dane" style={{ alignSelf: 'flex-start' }}
                     onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
-                      note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0',
+                      ...noteParams(m), start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0',
                       what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist} · ${m.room}` } })} />
                 ) : null}
                 {(own(m) ? selfVisits : !a.owner && canVisits) && !m.settle?.settled ? (
                   <Btn kind="link" label={m.locked === 'package' ? 'Popraw dane' : 'Zmień / odwołaj wizytę'} style={{ alignSelf: 'flex-start' }}
-                    onPress={() => router.push({ pathname: '/wizyta', params: { bookingId: m.bookingId, name: m.client, phone: m.phone ?? '', note: m.note ?? '', start: m.start.toISOString(),
+                    onPress={() => router.push({ pathname: '/wizyta', params: { bookingId: m.bookingId, name: m.client, phone: m.phone ?? '', ...noteParams(m), start: m.start.toISOString(),
                       therapistId: m.therapistId, service: m.service ?? '', minutes: m.minutes == null ? '' : String(m.minutes), price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0', locked: m.locked ?? '',
                       what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${dayLabel(dayOf(day))}, ${timeRange(m.start, m.end)} · ${m.room}` } })} />
                 ) : null}

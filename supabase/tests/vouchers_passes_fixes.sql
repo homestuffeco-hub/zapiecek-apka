@@ -357,7 +357,7 @@ select admin_undo_voucher_redemption(:r1) as und \gset
 select pg_temp.check(:'und'::jsonb->>'status' = 'active' and :'und'::jsonb->'cancelledVisit'->>'id' = :'e1' and :'und'::jsonb->'cancelledVisit'->>'title' <> ''
   and ((:'und'::jsonb->'cancelledVisit'->>'start')::timestamptz at time zone 'Europe/Warsaw')::date = :'d3'::date, 'po cofnięciu rozliczenia: odpowiedź mówi, które wejście na saunę zostało odwołane');
 select pg_temp.check((select status = 'cancelled' from t_bookings() where id = :'e1') and (select status in ('pending', 'confirmed') from t_bookings() where id = :'mp'), 'wieczór odwołany, masaż zostaje');
-select pg_temp.check((select count(*) = 1 and min(body) like '%płatność bonem została cofnięta. Masaż relaksacyjny, ' || to_char(:'d3'::date, 'DD.MM') || ', 10:00, zostaje bez zmian, zapłacisz na miejscu.'
+select pg_temp.check((select count(*) = 1 and min(body) like '%płatność bonem została cofnięta. Masaż, ' || to_char(:'d3'::date, 'DD.MM') || ', 10:00, zostaje bez zmian, zapłacisz na miejscu.'
   from t_msgs() where user_id = :'A' and title = 'Rezerwacja odwołana'), 'klientka dostaje jedną wiadomość: sauna odwołana, masaż zostaje');
 select pg_temp.check((select count(*) from t_msgs() where user_id = :'A' and body like '%Ta wizyta jest już%') = 0, 'odmowa niczego nie wysłała');
 -- klientka rezygnuje sama: nie piszemy do niej o tym, co właśnie zrobiła

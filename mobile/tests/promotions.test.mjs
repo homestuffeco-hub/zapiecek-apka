@@ -26,6 +26,16 @@ eq([monthWeeks('2026-12')[0], monthWeeks('2026-12').length], [[null, '2026-12-01
 eq(monthWeeks('2027-02').flat().filter(Boolean).length, 28, 'kalendarz: luty ma 28 dni');
 const p = P.parsePromotion({ id: 'x', title: 'T', price: '199.00', photos: null, eveningDates: null, state: 'unavailable' });
 eq([p.price, p.photos], [199, []], 'odczyt promocji bez zdjęć');
+// 0095: najniższa cena z 30 dni przed obniżką
+eq([p.lowest, P.lowestText(p)], [{}, null], 'starsza odpowiedź bazy: bez najniższej ceny');
+const low = (x) => P.parsePromotion({ id: 'x', title: 'T', price: 129, serviceId: 's', eveningMode: 'none', ...x });
+eq(P.lowestText(low({ lowest: { '': 169.5 } })), 'Najniższa cena z 30 dni przed obniżką: 169,5 zł', 'jedna cena');
+const two = { options: [{ label: '1 osoba', people: 1, price: 129 }, { label: 'Para', people: 2, price: 240 }] };
+eq(P.lowestText(low({ ...two, lowest: { '1 osoba': 170, Para: 320 } })), 'Najniższa cena z 30 dni przed obniżką: 1 osoba 170 zł, Para 320 zł', 'kilka cen: każda osobno');
+eq(P.lowestText(low({ ...two, lowest: { '': 170 } })), null, 'cena po zmianie na warianty nie pokazuje się przy złej cenie');
+eq([low({}), low({ lowest: { '': 170 } }), low({ eveningMode: 'any' }), low({ ...two, lowest: { Para: 320 } })].map(P.lowestMissing), [true, false, false, true], 'przypomnienie tylko przy obniżce samego masażu');
+eq([P.readLowest([{ label: '', text: ' 169,5 ' }]), P.readLowest([{ label: 'Para ', text: '320' }, { label: '1 osoba', text: '' }]), P.readLowest([{ label: '', text: '0' }]), P.readLowest([{ label: '', text: '20000' }])],
+  [{ '': 169.5 }, { Para: 320 }, null, null], 'pole formularza: przecinek, puste, zła kwota');
 // 0057: wydarzenia w promocji, pora masażu, kilka cen
 eq([p.eventMode, p.massageTiming, p.options], ['none', 'any', []], 'starsza odpowiedź bazy: bez nowych ustawień');
 const at = (d, h, m = 0) => new Date(2027, 0, d, h, m);

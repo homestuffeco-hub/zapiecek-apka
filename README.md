@@ -11,6 +11,6 @@ Testy:
 ```
 cd mobile
 npx tsc --noEmit
-node --experimental-strip-types tests/slots.test.mjs
+node --experimental-strip-types --import ./tests/register.mjs tests/slots.test.mjs
 node --experimental-strip-types --import ./tests/register.mjs tests/catalog.test.mjs
 ```

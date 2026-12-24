@@ -4,12 +4,12 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow } from '@/src/admin-ui';
-import { isBookable, serviceLabel, useCatalog } from '@/src/catalog';
+import { formatPrice, isBookable, serviceLabel, useCatalog } from '@/src/catalog';
 import { useDays } from '@/src/clock';
 import { MonthCalendar } from '@/src/month-calendar';
 import { moneyFromText, numberFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
-import { draftOf, EVENT_MODE_LABEL, MODE_LABEL, promoAdmin, TIMING_LABEL, validDate, type EveningMode, type EventMode, type MassageTiming, type PromoDraft } from '@/src/promotions';
+import { draftOf, EVENT_MODE_LABEL, LowestNotSaved, lowestMissing, MODE_LABEL, promoAdmin, readLowest, TIMING_LABEL, validDate, type EveningMode, type EventMode, type LowestPrices, type MassageTiming, type PromoDraft } from '@/src/promotions';
 import { reloadEvents, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
@@ -18,8 +18,10 @@ export default function AdminPromotionScreen() {
   return <OwnerGate title="Promocja"><AdminPromotion /></OwnerGate>;
 }
 
-type OptionRow = { label: string; people: number; price: string };
-const START_OPTIONS: OptionRow[] = [{ label: '1 osoba', people: 1, price: '' }, { label: 'Para', people: 2, price: '' }];
+type OptionRow = { label: string; people: number; price: string; lowest: string };
+const START_OPTIONS: OptionRow[] = [{ label: '1 osoba', people: 1, price: '', lowest: '' }, { label: 'Para', people: 2, price: '', lowest: '' }];
+const LOWEST_HINT = 'Przy obniżce wpisz najniższą cenę, jaka obowiązywała w ciągu 30 dni przed nią. Klient zobaczy ją obok nowej ceny.';
+const asText = (x: number | undefined) => (x === undefined ? '' : String(x).replace('.', ','));
 
 const addDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
 
@@ -29,6 +31,8 @@ function AdminPromotion() {
   const DAYS = useDays(62);
   const [d, setD] = useState<PromoDraft | null>(id ? null : draftOf(null));
   const [price, setPrice] = useState('');
+  const [lowest, setLowest] = useState(''); // najniższa cena z 30 dni przy jednej cenie; przy kilku siedzi w wariantach
+  const [savedLowest, setSavedLowest] = useState<LowestPrices>({});
   const [limit, setLimit] = useState('');
   const [busy, setBusy] = useState(false);
   const [options, setOptions] = useState<OptionRow[] | null>(null); // null = jedna cena
@@ -46,7 +50,8 @@ function AdminPromotion() {
       const now = isoDate(new Date());
       setD({ ...draftOf(p), eveningDates: p.eveningDates.filter((x) => x >= now), massageDates: p.massageDates.filter((x) => x >= now) });
       setPickDays(p.massageDates.length > 0); setPrice(String(p.price));
-      setOptions(p.options.length ? p.options.map((o) => ({ ...o, price: String(o.price) })) : null); setLimit(p.maxUses == null ? '' : String(p.maxUses));
+      setLowest(asText(p.lowest[''])); setSavedLowest(p.lowest);
+      setOptions(p.options.length ? p.options.map((o) => ({ ...o, price: String(o.price), lowest: asText(p.lowest[o.label]) })) : null); setLimit(p.maxUses == null ? '' : String(p.maxUses));
     }).catch((e) => setError((e as Error).message));
   }, [id]);
 
@@ -63,7 +68,9 @@ function AdminPromotion() {
   const cal = { first: isoDate(DAYS[0].date), last: isoDate(DAYS[DAYS.length - 1].date), enabled: () => true,
     colors: { text: A.text, muted: A.muted, accent: A.accent, onAccent: '#fff', soft: A.accentSoft } };
 
-  const save = async (sure = false) => {
+  const usual = part === 'none' ? service?.variants.find((v) => v.id === d.variantId)?.price : undefined;
+
+  const save = async (sure = false, noLowest = false) => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     const num = (t: string) => moneyFromText(t) ?? NaN;
     const okPrice = (n: number) => Number.isFinite(n) && n >= 0 && n <= 10000;
@@ -73,6 +80,8 @@ function AdminPromotion() {
     const p = opts.length ? Math.min(...opts.map((o) => o.price)) : num(price);
     if (!okPrice(p)) return notify('Cena', 'Wpisz cenę pakietu: od 0 do 10 000 zł.');
     if (!d.serviceId && part === 'none') return notify('Co jest w promocji', 'Wybierz masaż, wieczór w saunie albo wydarzenie.');
+    const low = readLowest(options ? options.map((o) => ({ label: o.label, text: o.lowest })) : [{ label: '', text: lowest }]);
+    if (!low) return notify('Najniższa cena z 30 dni', 'Wpisz kwotę od 0,01 do 10 000 zł albo zostaw puste.');
     if (d.eventMode === 'types' && !d.eventTypes.length) return notify('Wydarzenia', 'Zaznacz co najmniej jeden rodzaj wydarzenia.');
     if (d.eventMode === 'events' && !d.eventIds.length) return notify('Wydarzenia', 'Zaznacz co najmniej jedno wydarzenie.');
     const max = numberFromText(limit);
@@ -83,9 +92,14 @@ function AdminPromotion() {
     if (!sure && !d.serviceId && /masa[żz]/i.test(`${d.title} ${d.body}`)) {
       return confirmAsk('Promocja bez masażu?', 'W tytule albo opisie jest masaż, ale nie jest wybrany w polu „Masaż”. Klient zarezerwuje samą saunę, bez godziny u masażysty. Zapisać mimo to?', 'Zapisz', () => save(true));
     }
+    if (!noLowest && d.visible && lowestMissing({ ...d, options: opts, lowest: low })) {
+      return confirmAsk('Brakuje najniższej ceny', 'Gdy obniżasz cenę masażu, obok nowej ceny trzeba pokazać najniższą z 30 dni przed obniżką. Zapisać bez niej?', 'Zapisz bez niej', () => save(true, true));
+    }
     setBusy(true);
-    try { await promoAdmin.save({ ...d, massageDates: d.serviceId && pickDays ? d.massageDates : [], price: p, options: opts, maxUses: max }); notify('Zapisano'); router.back(); }
-    catch (e) { notify('Nie udało się zapisać', (e as Error).message); }
+    try { await promoAdmin.save({ ...d, massageDates: d.serviceId && pickDays ? d.massageDates : [], price: p, options: opts, maxUses: max, lowest: low }, savedLowest); notify('Zapisano'); router.back(); }
+    catch (e) {
+      if (e instanceof LowestNotSaved) { upd({ id: e.promoId }); notify('Zapisane bez najniższej ceny', `${e.message} Dotknij „Zapisz promocję” jeszcze raz.`); } else notify('Nie udało się zapisać', (e as Error).message);
+    }
     finally { setBusy(false); }
   };
 
@@ -103,7 +117,7 @@ function AdminPromotion() {
           <Label hint="Cena całego pakietu, nie za osobę">Cena</Label>
           <View style={as.wrap}>
             <Pill label="Jedna cena" selected={!options} onPress={() => setOptions(null)} />
-            <Pill label="Kilka cen (np. 1 osoba, para)" selected={!!options} onPress={() => setOptions((cur) => cur ?? START_OPTIONS.map((o, i) => ({ ...o, price: i === 0 ? price : '' })))} />
+            <Pill label="Kilka cen (np. 1 osoba, para)" selected={!!options} onPress={() => setOptions((cur) => cur ?? START_OPTIONS.map((o, i) => ({ ...o, price: i === 0 ? price : '', lowest: i === 0 ? lowest : '' })))} />
           </View>
           {options ? (
             <>
@@ -111,15 +125,22 @@ function AdminPromotion() {
                 <View key={i} style={{ gap: 8, borderTopWidth: i ? 1 : 0, borderColor: A.line, paddingTop: i ? 10 : 0 }}>
                   <Field label={`Wariant ${i + 1}: nazwa`} value={o.label} onChangeText={(v) => setOption(i, { label: v })} max={40} placeholder="np. Para" />
                   <Field label={`Wariant ${i + 1}: cena razem (zł)`} value={o.price} onChangeText={(v) => setOption(i, { price: v })} keyboardType="decimal-pad" max={8} placeholder="np. 450" />
+                  <Field label={`Wariant ${i + 1}: najniższa cena z 30 dni (zł)`} hint={i === 0 ? LOWEST_HINT : undefined} value={o.lowest} onChangeText={(v) => setOption(i, { lowest: v })} keyboardType="decimal-pad" max={8} placeholder="puste = to nie jest obniżka" />
                   <Row right={<Stepper label={`Wariant ${i + 1}: osoby`} value={o.people} step={1} min={1} max={20} format={(v) => String(v)} onChange={(v) => setOption(i, { people: v })} />}>
                     <Label hint="Tyle miejsc zajmie na saunie">Liczba osób</Label>
                   </Row>
                   {options.length > 1 ? <Btn kind="link" label={`Usuń wariant ${i + 1}`} onPress={() => setOptions(options.filter((_, k) => k !== i))} style={{ alignSelf: 'flex-start' }} /> : null}
                 </View>
               ))}
-              {options.length < 10 ? <Btn kind="secondary" label="+ Dodaj wariant" onPress={() => setOptions([...options, { label: '', people: 1, price: '' }])} /> : null}
+              {options.length < 10 ? <Btn kind="secondary" label="+ Dodaj wariant" onPress={() => setOptions([...options, { label: '', people: 1, price: '', lowest: '' }])} /> : null}
             </>
-          ) : <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />}
+          ) : (
+            <>
+              <Field label="Cena całego pakietu (zł)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" max={8} placeholder="np. 199" />
+              <Field label="Najniższa cena z 30 dni (zł)" hint={`${LOWEST_HINT}${usual ? ` Zwykła cena dziś: ${formatPrice(usual)}.` : ''}`} value={lowest} onChangeText={setLowest} keyboardType="decimal-pad" max={8}
+                placeholder="puste = to nie jest obniżka" />
+            </>
+          )}
         </Card>
 
         <PhotoEditor photos={d.photos} onChange={(p) => upd({ photos: p })} folder="promocje" label="Zdjęcia promocji" onBusy={setUploading} />

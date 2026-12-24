@@ -11,12 +11,14 @@ import { useDays } from '@/src/clock';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { moneyFromText } from '@/src/number-text';
 import { pickRule } from '@/src/price-rules';
+import { HEALTH_HINT } from '@/src/remarks';
+import { ClientRemarks } from '@/src/remarks-ui';
 import { accountMissing, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { addVisit, cancelVisit, editVisit, isOutsideSchedule, type VisitEdit } from '@/src/visits';
 
-type P = { bookingId?: string; day?: string; start?: string; name?: string; phone?: string; note?: string; price?: string; minutes?: string; service?: string; what?: string;
+type P = { bookingId?: string; day?: string; start?: string; name?: string; phone?: string; note?: string; clientRemarks?: string; apart?: string; price?: string; minutes?: string; service?: string; what?: string;
   therapistId?: string; walkIn?: string; locked?: string }; // locked: 'package' = pakiet z sauną, 'price' = cena z promocji Zapiecka
 const DAYS_AHEAD = 60;
 const parseTime = (t: string) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(t.trim()); return m && +m[1] < 24 && +m[2] < 60 ? { h: +m[1], m: +m[2] } : null; };
@@ -124,7 +126,7 @@ function VisitForm({ p, owner, desk, myId }: { p: P; owner: boolean; desk: boole
       // a typed price goes with a new massage even when it equals the old one; without it the database takes the price list
       ...(!priceLocked && cost != null && (cost !== oldPrice || (ownPrice && !!service && !!variant)) ? { price: cost } : {}),
       ...(name.trim() !== (p.name ?? '').trim() ? { forName: name.trim() } : {}), ...(!hasAccount && phone.trim() !== (p.phone ?? '').trim() ? { phone: phone.trim() } : {}),
-      ...(note.trim() !== (p.note ?? '').trim() ? { note: note.trim() } : {}),
+      ...(note.trim() !== (p.note ?? '').trim() ? { note: note.trim(), apart: p.apart === '1' } : {}),
     };
     if (!Object.keys(e).length) return notify('Nic nie zmieniono');
     const visible = e.start || e.resourceId || e.serviceId || e.price !== undefined;
@@ -155,7 +157,8 @@ function VisitForm({ p, owner, desk, myId }: { p: P; owner: boolean; desk: boole
       <Card>
         <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
         {hasAccount ? (p.phone ? <Text style={as.hint}>Telefon z konta klienta: {p.phone}</Text> : null) : <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="np. 600 100 200" />}
-        <Field label="Notatka" value={note} onChangeText={setNote} max={500} multiline />
+        {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} /> : null}
+        <Field label="Notatka" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} multiline />
       </Card>
 
       {locked ? null : (

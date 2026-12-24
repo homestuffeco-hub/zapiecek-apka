@@ -10,6 +10,7 @@ import { filterClients, isRegular, loadTherapistClients, NOTE_MAX, notePreview, 
   type ClientsFilter, type ClientsPage, type TherapistClient } from '@/src/clients';
 import { plural } from '@/src/plural';
 import { accountMissing, retry, useSession } from '@/src/session';
+import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function MyClientsScreen() {
@@ -180,7 +181,7 @@ function ClientCard({ c, canSeeNotes, noteHint, editText, busy, onEdit, onChange
         <Text style={as.hint}>Notatki masażysty są prywatne.</Text>
       ) : editText !== null ? (
         <View style={{ gap: 8 }}>
-          <Field label="Notatka" hint={noteHint} value={editText} max={NOTE_MAX} multiline autoFocus placeholder="np. woli mocniejszy masaż pleców" placeholderTextColor={A.muted} onChangeText={onChangeText} />
+          <Field label="Notatka" hint={`${noteHint}. ${HEALTH_HINT}`} value={editText} max={NOTE_MAX} multiline autoFocus placeholder="np. woli mocniejszy masaż pleców" placeholderTextColor={A.muted} onChangeText={onChangeText} />
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Btn label="Anuluj" kind="secondary" disabled={busy} onPress={busy ? undefined : onCancel} style={{ flex: 1 }} />
             <Btn label={busy ? 'Zapisuję…' : 'Zapisz notatkę'} disabled={busy || editText.length > NOTE_MAX} onPress={busy ? undefined : onSave} style={{ flex: 2 }} />

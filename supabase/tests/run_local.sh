@@ -331,7 +331,35 @@ out=$(psql -d zapiecek_t73 -f tests/marketing_consent.sql 2>&1)
 echo "marketing_consent.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t74 1
-out=$(psql -d zapiecek_t74 -f tests/reception_role.sql 2>&1)
+out=$(psql -d zapiecek_t74 -f tests/forum_reasons.sql 2>&1)
+echo "forum_reasons.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t75 1
+out=$(psql -d zapiecek_t75 -f tests/booking_remarks.sql 2>&1)
+echo "booking_remarks.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t76 1
+out=$(psql -d zapiecek_t76 -f tests/package_by_us.sql 2>&1)
+echo "package_by_us.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t77 1
+out=$(psql -d zapiecek_t77 -f tests/client_warnings.sql 2>&1)
+echo "client_warnings.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t78 1
+out=$(psql -d zapiecek_t78 -f tests/massage_names.sql 2>&1)
+echo "massage_names.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t79 1
+out=$(psql -d zapiecek_t79 -f tests/promo_lowest.sql 2>&1)
+echo "promo_lowest.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t80 1
+out=$(psql -d zapiecek_t80 -f tests/calendar_person.sql 2>&1)
+echo "calendar_person.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t81 1
+out=$(psql -d zapiecek_t81 -f tests/reception_role.sql 2>&1)
 echo "reception_role.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
 # 10 wizyt naraz płaconych po 100 dukatów z portfela 500 dukatów → przechodzi dokładnie 5, zostaje 0

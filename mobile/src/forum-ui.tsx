@@ -2,10 +2,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { FORUM_RULES_URL } from './config';
 import { acceptRules, ago, BADGE_LABEL, type ForumTopic } from './forum';
 import { plural } from './plural';
 import { C } from './theme';
-import { Button, Card, CheckRow, notify, st } from './ui';
+import { Button, Card, CheckRow, DocLink, notify, st } from './ui';
+
+// Pełne zasady ze strony: w aplikacji jest skrót, który właściciel zmienia w Panelu.
+export const ForumRulesLink = () => <DocLink label="Pełne zasady forum" url={FORUM_RULES_URL} />;
 
 // Wymóg Google Play: kto chce pisać, najpierw akceptuje zasady. Pokazywane zamiast formularza, raz na konto.
 export function RulesGate({ rules }: { rules: string }) {
@@ -21,6 +25,7 @@ export function RulesGate({ rules }: { rules: string }) {
       <Text accessibilityRole="header" style={st.h2}>Zanim napiszesz pierwszy raz</Text>
       <Text style={st.body}>{rules}</Text>
       <Text style={st.muted}>Wpisy, które łamią zasady, usuwamy, a ich autorów możemy zablokować.</Text>
+      <ForumRulesLink />
       <CheckRow label="Znam i akceptuję zasady forum" checked={checked} onToggle={() => setChecked(!checked)} />
       <Button label={busy ? 'Zapisuję…' : 'Akceptuję i chcę pisać'} onPress={busy ? undefined : accept} style={checked ? undefined : { opacity: 0.5 }} />
     </Card>

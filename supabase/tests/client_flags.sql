@@ -45,6 +45,10 @@ begin
     values (b, (select id from resources where kind = 'massage_room' order by name limit 1), md5('zapiecek:t-ania')::uuid, tstzrange(p_start, p_start + interval '60 minutes', '[)'));
   return b;
 end $$;
+-- od 0095 automat blokuje dopiero po ostrzeżeniu: tu klient dostał je dawno temu
+create function public.t_warned(p_client uuid) returns void language sql security definer set search_path = public as $$
+  insert into client_flags (client_id, location_id, warned_at) values (p_client, current_location(), now() - interval '1 year')
+    on conflict (client_id) do update set warned_at = excluded.warned_at, no_show_reset_at = case when client_flags.no_show_reset_at is not null then now() - interval '2 years' end $$;
 create function public.t_try(p_sql text) returns text language plpgsql as $f$ begin execute p_sql; return 'ok'; exception when others then return sqlerrm; end $f$;
 grant execute on function public.t_try(text) to public;
 select public.t_visit(:'ALA', pg_temp.at(:'today'::date - 3, '12:00')) as a1 \gset
@@ -159,6 +163,7 @@ select pg_temp.check((pg_temp.cl(:'ALA')->>'lastVisit')::timestamptz = pg_temp.a
 select pg_temp.check(pg_temp.names('{"filter": "noshow"}') = 'Ala', 'filtr nieobecności');
 select pg_temp.expect_error(format('select admin_mark_no_show(%L)', :'a1'), 'tylko, gdy jest aktywna', 'drugi raz tej samej nie da się oznaczyć');
 select pg_temp.check(admin_save_client_settings('{"noShowLimit": 2}') = jsonb_build_object('noShowLimit', 2, 'blockedMessage', :'MSG'), 'właściciel: blokada po 2 nieobecnościach');
+select t_warned(:'ALA');
 select admin_mark_no_show(:'a2') as m2 \gset
 select pg_temp.check(:'m2'::jsonb = '{"status": "no_show", "blocked": true, "noShows": 2}'::jsonb, 'druga nieobecność blokuje');
 select pg_temp.check((pg_temp.fl(:'ALA')->>'blocked')::boolean and (pg_temp.fl(:'ALA')->>'blockedAuto')::boolean and pg_temp.fl(:'ALA')->>'blockedAt' is not null
@@ -219,9 +224,10 @@ select admin_mark_no_show(:'anow', false) as m4 \gset
 select pg_temp.check(:'m4'::jsonb = '{"status": "confirmed", "blocked": false, "noShows": 0}'::jsonb, 'cofnięcie: znów potwierdzona, licznik w dół');
 select pg_temp.expect_error(format('select admin_mark_no_show(%L, false)', :'anow'), 'nie jest oznaczona', 'cofnąć można tylko oznaczoną');
 select admin_save_client_settings('{"noShowLimit": 1}') as x \gset
+select t_warned(:'ALA');
 select admin_mark_no_show(:'anow') as x \gset
 select admin_mark_no_show(:'anow', false) as m5 \gset
-select pg_temp.check((:'m5'::jsonb->>'blocked')::boolean and (:'m5'::jsonb->>'noShows')::int = 0, 'cofnięcie nie zdejmuje blokady, o tym decyduje właściciel');
+select pg_temp.check((:'m5'::jsonb->>'blocked')::boolean and (:'m5'::jsonb->>'noShows')::int = 2, 'cofnięcie nie zdejmuje blokady, o tym decyduje właściciel');
 select admin_save_client_flags(jsonb_build_object('clientId', :'ALA', 'blocked', false)) as x \gset
 
 -- blokada właściciela zostaje jego; konta obsługi i goście bez konta
@@ -356,7 +362,7 @@ select pg_temp.check(session_taken(:'evnow') = 4 and (select status from booking
 -- ===== (15) automatyczna blokada nie pokazuje powodu starej ręcznej
 select admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'blocked', true, 'blockReason', 'Stary powód')) as x \gset
 select admin_save_client_flags(jsonb_build_object('clientId', :'IZA', 'blocked', false)) as x \gset
-update client_flags set no_show_reset_at = null where client_id = :'IZA';
+update client_flags set no_show_reset_at = null, warned_at = now() - interval '1 year' where client_id = :'IZA';
 select admin_save_client_settings('{"noShowLimit": 1}') as x \gset
 select public.t_visit(:'IZA', pg_temp.at(:'today'::date - 45, '12:00')) as i1 \gset
 select admin_mark_no_show(:'i1') as x \gset

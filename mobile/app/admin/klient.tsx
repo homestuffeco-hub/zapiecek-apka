@@ -7,11 +7,13 @@ import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow } from '@/src/admin-ui';
 import { addLabel, BLOCK_REASON_MAX, CLIENT_NOTE_MAX, isVip, LABEL_MAX_LENGTH, lateCancelLine, MAX_LABELS, noShowLine, plDate as plDay, type ClientBooking, type ClientFlags, type ClientFlagsPatch } from '@/src/client-flags';
 import { loadClientFlags, markNoShow, saveClientFlags } from '@/src/client-flags-api';
+import { blockClient, CLIENT_REASON_MAX, loadNotice, reasonProblem, warnClient, type ClientNotice } from '@/src/client-notices';
 import { adjustDukaty, adjustStamps, dukaty, ENTRY_LABEL, loadClientWallet, mult, plDate, zl, type ClientWallet } from '@/src/loyalty';
 import { StampDots } from '@/src/loyalty-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { moneyFromText } from '@/src/number-text';
 import { updateClient } from '@/src/owner';
+import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ClientWalletScreen() {
@@ -183,14 +185,17 @@ function ClientFlagsCards({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null); // unsaved text; null = as saved
   const [reason, setReason] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ClientNotice | null>(null); // 0095: ostatnie ostrzeżenie i powód wysłany klientowi
+  const [told, setTold] = useState(''); // powód, który klient dostanie w wiadomości
   const [label, setLabel] = useState('');
-  const [busy, setBusy] = useState<'note' | 'labels' | 'block' | 'reason' | 'visit' | null>(null);
+  const [busy, setBusy] = useState<'note' | 'labels' | 'block' | 'reason' | 'visit' | 'warn' | null>(null);
   const req = useRef(0);
 
   const load = useCallback(async () => {
     const n = ++req.current;
-    try { const d = await loadClientFlags(id); if (req.current === n) { setF(d); setError(null); } }
-    catch (e) { if (req.current === n) setError((e as Error).message); }
+    // bez danych o ostrzeżeniu karta działa dalej, znika tylko jedna linijka
+    try { const [d, w] = await Promise.all([loadClientFlags(id), loadNotice(id).catch(() => null)]); if (req.current === n) { setF(d); setNotice(w); setError(null); } return w; }
+    catch (e) { if (req.current === n) setError((e as Error).message); return null; }
   }, [id]);
   useEffect(() => { void load(); return () => { req.current++; }; }, [load]);
 
@@ -225,10 +230,28 @@ function ClientFlagsCards({ id }: { id: string }) {
   };
   const toggleVip = () => { if (vip) void save('labels', { labels: f.labels.filter((l) => !isVip([l])) }); else add('VIP'); };
 
+  // Ostrzeżenie i blokada wysyłają klientowi wiadomość z powodem (0095). Prywatna notatka o blokadzie zostaje tylko tutaj.
+  const tell = async (what: 'warn' | 'block', go: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(what);
+    try { await go(); setTold(''); } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(null); }
+  };
+  const warn = () => {
+    const problem = reasonProblem(told);
+    if (problem) return notify('Wpisz powód', problem);
+    confirmAsk('Wysłać ostrzeżenie?', `Klient dostanie w aplikacji wiadomość: jeśli to się powtórzy, rezerwacje online mogą zostać zablokowane.\n\nPowód: ${told.trim()}`, 'Wyślij', () => {
+      void tell('warn', async () => { setNotice(await warnClient(id, told)); notify('Wysłane', 'Klient dostał ostrzeżenie w aplikacji.'); });
+    });
+  };
   const toggleBlock = (on: boolean) => {
     if (busy) return;
-    if (on) confirmAsk('Zablokować rezerwacje?', 'Klient zobaczy Twój komunikat przy próbie rezerwacji. Odblokujesz tu w każdej chwili.', 'Zablokuj', () => { void save('block', { blocked: true }); });
-    else confirmAsk('Odblokować?', 'Licznik nieobecności zacznie się od nowa.', 'Odblokuj', () => { void save('block', { blocked: false }); });
+    if (on) {
+      const problem = reasonProblem(told);
+      if (problem) return notify('Wpisz powód', problem);
+      confirmAsk('Zablokować rezerwacje?', `${notice?.warnedAt ? '' : 'Klient nie dostał jeszcze ostrzeżenia w aplikacji, a regulamin je obiecuje. Możesz najpierw wysłać ostrzeżenie albo zadzwonić.\n\n'}Klient od razu dostanie wiadomość z powodem: ${told.trim()}\n\nOdblokujesz tu w każdej chwili.`, 'Zablokuj', () => {
+        void tell('block', async () => { const r = await blockClient(id, told); req.current++; setF(r); setNotice((cur) => ({ warnedAt: cur?.warnedAt ?? null, reason: told.trim() })); setError(null); });
+      });
+    } else confirmAsk('Odblokować?', 'Licznik nieobecności zacznie się od nowa.', 'Odblokuj', () => { void save('block', { blocked: false }); });
   };
   const mark = (b: ClientBooking, on: boolean) => {
     if (busy) return;
@@ -236,8 +259,9 @@ function ClientFlagsCards({ id }: { id: string }) {
       setBusy('visit');
       try {
         const r = await markNoShow(b.id, on);
-        await load();
-        if (on && r.blocked && !f.blocked) notify('Klient zablokowany', `To już ${noShowLine(r.noShows)}, więc rezerwacje online tego klienta są zablokowane.`);
+        const w = await load();
+        if (on && r.blocked && !f.blocked) notify('Klient zablokowany', `To już ${noShowLine(r.noShows)}, więc rezerwacje online tego klienta są zablokowane. Klient dostał wiadomość z powodem.`);
+        else if (on && w?.warnedAt && w.warnedAt !== notice?.warnedAt) notify('Klient dostał ostrzeżenie', 'Kolejna nieobecność zablokuje mu rezerwacje online.');
       } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(null); }
     };
     if (on) confirmAsk('Zaznaczyć nieobecność?', `${b.title}. Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność i odwołaj rezerwację.`, 'Zaznacz nieobecność', () => { void go(); });
@@ -253,7 +277,7 @@ function ClientFlagsCards({ id }: { id: string }) {
       {error ? <Card><Text style={[as.body, { color: A.danger }]}>{error}</Text><Btn label="Spróbuj ponownie" kind="secondary" onPress={load} /></Card> : null}
       <Card>
         <Text style={as.h2}>Notatka i etykiety</Text>
-        <Field label="Notatka właściciela" hint="Klient jej nie zobaczy." value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
+        <Field label="Notatka właściciela" hint={`Klient jej nie zobaczy w aplikacji. ${HEALTH_HINT}`} value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
         <Btn label={busy === 'note' ? 'Zapisuję…' : 'Zapisz notatkę'} kind="secondary" disabled={!!busy || noteText === f.note || noteText.length > CLIENT_NOTE_MAX} onPress={saveNote} />
         <Label hint="Dotknij etykiety, żeby ją usunąć.">Etykiety{f.labels.length ? ` (${f.labels.length}/${MAX_LABELS})` : ''}</Label>
         <View style={[as.wrap, busy && BUSY]}>
@@ -273,15 +297,24 @@ function ClientFlagsCards({ id }: { id: string }) {
         <Text style={as.h2}>Nieobecności i blokada</Text>
         <Text style={as.body}>{noShowLine(f.noShows)}{since ? ` (licznik od ${since})` : ''}</Text>
         {f.lateCancels ? <Text style={as.body}>{lateCancelLine(f.lateCancels)}</Text> : null}
-        <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}.`} Zmienisz to w Panelu: Klienci → Blokada po nieobecnościach i eksport.</Text>
+        <Text style={as.hint}>{limit === null ? 'Automatyczna blokada jest wyłączona.' : `Automatyczna blokada: ${noShowLine(limit)}, zawsze po ostrzeżeniu.`} Zmienisz to w Panelu: Klienci → Blokada po nieobecnościach i eksport.</Text>
+        {notice?.warnedAt ? <Text style={as.body}>Ostrzeżenie wysłane {plDay(notice.warnedAt)}</Text> : null}
+        {!f.blocked ? (
+          <>
+            <Field label="Powód dla klienta" hint="Klient dostanie go w wiadomości o ostrzeżeniu albo blokadzie. Bez informacji o zdrowiu." value={told} max={CLIENT_REASON_MAX} multiline onChangeText={setTold}
+              placeholder="np. dwa odwołania w ostatniej chwili" />
+            <Btn label={busy === 'warn' ? 'Wysyłam…' : 'Wyślij ostrzeżenie'} kind="secondary" disabled={!!busy} onPress={warn} />
+          </>
+        ) : null}
         <View style={busy ? BUSY : null}><ToggleRow label="Zablokuj rezerwacje online" value={f.blocked} onChange={toggleBlock} /></View>
         {f.blocked && blockedOn ? (
           <Text style={[as.body, { color: A.danger }]}>
             {f.blockedAuto ? `Zablokowano automatycznie ${blockedOn}${f.noShows ? ` po ${f.noShows} ${f.noShows === 1 ? 'nieobecności' : 'nieobecnościach'}` : ''}` : `Zablokowano ${blockedOn}`}
           </Text>
         ) : null}
-        <Field label="Powód (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
-        {reasonText !== f.blockReason ? <Btn label={busy === 'reason' ? 'Zapisuję…' : 'Zapisz powód'} kind="secondary" disabled={!!busy || reasonText.length > BLOCK_REASON_MAX} onPress={saveReason} /> : null}
+        {f.blocked && notice?.reason ? <Text style={as.hint}>Powód wysłany klientowi: {notice.reason}</Text> : null}
+        <Field label="Uwaga o blokadzie (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
+        {reasonText !== f.blockReason ? <Btn label={busy === 'reason' ? 'Zapisuję…' : 'Zapisz uwagę'} kind="secondary" disabled={!!busy || reasonText.length > BLOCK_REASON_MAX} onPress={saveReason} /> : null}
       </Card>
 
       <Card>

@@ -137,7 +137,7 @@ select pg_temp.check(jsonb_array_length(app_my_vouchers()) = 0, 'Bartek nie widz
 set test.uid = :'OWNER';
 select pg_temp.check((select count(*) = 5 and bool_and(title = 'Nowe zamówienie bonu 🎁') from t_msgs() where user_id = :'OWNER' and dedupe_key like 'vord:%'),
   'właściciel dostaje wiadomość o każdym zamówieniu (5; odrzucone się nie liczą)');
-select pg_temp.check((select body like 'Masaż relaksacyjny 60 min · Ala Nowak · przelew (nr %)' from t_msgs() where dedupe_key = 'vord:' || :'o1' || ':' || :'OWNER'),
+select pg_temp.check((select body like 'Masaż 60 min · Ala Nowak · przelew (nr %)' from t_msgs() where dedupe_key = 'vord:' || :'o1' || ':' || :'OWNER'),
   'wiadomość: co, kto, jak płaci, numer');
 select pg_temp.check((select x->>'buyerName' = 'Ala Nowak' and x->>'buyerEmail' = 'ala@example.com' and (x->>'buyerAccount')::boolean
   from admin_voucher(:'o1') x), 'właściciel widzi kupującego z aplikacji');
@@ -193,7 +193,7 @@ select pg_temp.expect_error(format('select admin_redeem_voucher(%L)', (select id
 reset role;
 select pg_temp.clock((:'today'::date + interval '12 months')::date - 30, '10:00');
 select pg_temp.check(voucher_run_reminders() = 2, 'miesiąc przed końcem: 2 przypomnienia (bony z kontem)');
-select pg_temp.check((select title = 'Twój bon czeka 🎁' and status = 'queued' and body like 'Masaż relaksacyjny 60 min jest ważny do %'
+select pg_temp.check((select title = 'Twój bon czeka 🎁' and status = 'queued' and body like 'Masaż 60 min jest ważny do %'
   from t_msgs() where dedupe_key = 'vx30:' || :'o1'), 'Ala: „Twój bon czeka” na telefon');
 select pg_temp.check((select body like 'Bon 200 zł (zostało 80 zł) jest ważny do %' and status = 'inbox' from t_msgs() where dedupe_key = 'vx30:' || :'v1'),
   'Bartek (bez telefonu z aplikacją): przypomnienie z kwotą w skrzynce');

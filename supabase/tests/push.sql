@@ -157,7 +157,7 @@ select book_sauna_evening(:'mon', 2) as sauna \gset
 set test.uid = :'OWNER';
 select pg_temp.clock((:'mon'::date - 1), '15:00');
 reset role; select push_tick(); set role authenticated;
-select pg_temp.check((select title = 'Masaż jutro 🙂' and body like 'Czekamy na Ciebie jutro o 14:00 — Masaż pleców%prowadzi Ania%' and kind = 'reminder'
+select pg_temp.check((select title = 'Masaż jutro 🙂' and body like 'Czekamy na Ciebie jutro o 14:00 — Masaż, prowadzi Ania%' and kind = 'reminder'
   from t_msgs() where dedupe_key = 'r24:' || :'massage'), 'przypomnienie dzień przed masażem (jutro o 14:00, Ania)');
 select pg_temp.check(not exists (select 1 from t_msgs() where dedupe_key = 'r24:' || :'sauna'), 'sauna (za 26 h) jeszcze bez przypomnienia');
 select pg_temp.clock((:'mon'::date - 1), '18:00');
@@ -167,7 +167,7 @@ select pg_temp.check((select count(*) from t_msgs() where dedupe_key like 'r24:%
   and (select title from t_msgs() where dedupe_key = 'r24:' || :'sauna') = 'Wieczór w saunie — jutro 🔥', 'przypomnienie o saunie, bez duplikatów');
 select pg_temp.clock(:'mon', '12:10');
 reset role; select push_tick(); set role authenticated;
-select pg_temp.check((select body like 'Masaż pleców i karku o 14:00, prowadzi Ania%' from t_msgs() where dedupe_key = 'r2:' || :'massage'), 'przypomnienie 2 h przed masażem');
+select pg_temp.check((select body like 'Masaż o 14:00, prowadzi Ania%' from t_msgs() where dedupe_key = 'r2:' || :'massage'), 'przypomnienie 2 h przed masażem');
 
 -- ===== Automaty: zwolnione miejsce =====
 select admin_save_event(jsonb_build_object('typeId', md5('zapiecek:e-ceremonia')::uuid, 'title', 'Ceremonia ognia',

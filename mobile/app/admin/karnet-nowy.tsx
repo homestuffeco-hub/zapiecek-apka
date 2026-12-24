@@ -5,6 +5,7 @@ import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, ToggleRow, B
 import { deskMay } from '@/src/desk';
 import { entriesText, PAID_WITH, passAdmin, usePasses, type ClientHit } from '@/src/passes';
 import { failTitle, newSaver } from '@/src/request-id';
+import { HEALTH_HINT } from '@/src/remarks';
 import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 import { money, type PaidWith } from '@/src/vouchers';
@@ -101,7 +102,7 @@ function SellPass() {
         <Card>
           <ToggleRow label="Klient już zapłacił" hint={paid ? 'Karnet od razu aktywny' : 'Karnet czeka na płatność'} value={paid} onChange={setPaid} />
           {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
-          <Field label={s.isOwner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} value={note} onChangeText={setNote} max={500} />
+          <Field label={s.isOwner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>

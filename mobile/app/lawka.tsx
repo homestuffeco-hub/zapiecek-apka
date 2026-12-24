@@ -4,7 +4,7 @@ import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getForumState, loadForum, loadTopics, mute, pickSection, useForum } from '@/src/forum';
-import { TopicRow } from '@/src/forum-ui';
+import { ForumRulesLink, TopicRow } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
 import { LoadFailed, useAttempt } from '@/src/no-connection';
 import { plural } from '@/src/plural';
@@ -46,6 +46,7 @@ function ForumBody() {
         {rules && home ? (
           <Card>
             <Text style={st.body}>{home.rules}</Text>
+            <ForumRulesLink />
             {home.me.muted.length ? (
               <>
                 <Text style={st.muted}>Nie pokazujesz wpisów tych osób:</Text>

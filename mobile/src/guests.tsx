@@ -13,7 +13,7 @@ import { useSession } from './session';
 import { failTitle } from './sure-booking';
 import { notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
-import { packageCancelText } from './vouchers';
+import { packageDone } from './vouchers';
 
 /** `start`, `end` = when the event starts and ends (the booking screen offers "Nieobecność" after the start; nobody is told about
  *  a cancelled booking after the end); a sauna evening finds its own hours by `day`. */
@@ -60,11 +60,12 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
     }
   };
   const cancel = async (g: Guest) => {
-    const pack = await saunaAdmin.packageInfo(g.bookingId).catch(() => null);
+    let pack: Awaited<ReturnType<typeof saunaAdmin.packageInfo>>;
+    try { pack = await saunaAdmin.packageInfo(g.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const note = guestCancelNote({ client: g.settle && g.settle.clientId, phone: g.phone }, !!endsAt && +endsAt <= Date.now());
-    askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note, pack && packageCancelText(pack)].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
-      rules, hasAccount: !!g.settle?.clientId }, async (byClient) => {
-      try { await saunaAdmin.cancelGuest(g.bookingId, byClient); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+    askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
+      rules, hasAccount: !!g.settle?.clientId, pack }, async (byClient) => {
+      try { await saunaAdmin.cancelGuest(g.bookingId, byClient, !!pack && !byClient); if (pack) notify('Rezerwacja odwołana', packageDone(byClient)); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });
   };
 

@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { moneyFromText } from '@/src/number-text';
 import { failTitle, newSaver } from '@/src/request-id';
+import { HEALTH_HINT } from '@/src/remarks';
 import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 import { money, PAID_WITH, useVouchers, voucherAdmin, voucherAt, type PaidWith, type VoucherKind } from '@/src/vouchers';
@@ -110,7 +111,7 @@ function SellVoucher() {
           <Label hint="Gdyby bon zginął — znajdziesz go po imieniu albo telefonie.">Kupujący (opcjonalnie)</Label>
           <Field label="Imię i nazwisko" value={buyerName} onChangeText={setBuyer} max={80} />
           <Field label="Telefon" value={buyerPhone} onChangeText={setPhone} max={30} keyboardType="phone-pad" />
-          <Field label={owner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} value={note} onChangeText={setNote} max={500} />
+          <Field label={owner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>
