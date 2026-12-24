@@ -44,7 +44,7 @@ t('stary adres zasad prowadzi do karnetów', () => {
   for (const a of ['karnety', 'odwolanie', 'zwroty', ...anchors]) assert.ok(rules.includes(`id="${a}"`), a);
 });
 t('każdy wyjątek strażnika jest jeszcze potrzebny', () => { for (const [f, name] of ALLOWED) assert.ok(code.find(([x]) => x === f)[1].includes(name), `${f}: ${name}`); });
-t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i, ['src/booking-form.ts']), []));
+t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i, ['src/booking-form.ts', 'src/disclaimer.ts']), []));
 // Porady zdrowotne usunięte 24.12.2026 (decyzja użytkownika). Piszemy o odpoczynku: bez obietnic, bez listy chorób i objawów, bez słów z gabinetu.
 // Wolno tylko to, co niżej, słowo w słowo: zastrzeżenie, odesłanie do lekarza, prośby, żeby o zdrowiu nie pisać, i zasady forum.
 // Nowe zdanie dopisz tu dopiero wtedy, gdy niczego nie obiecuje, o nic nie pyta i nie radzi, co robić z chorobą.
@@ -54,10 +54,8 @@ const HEALTH = new RegExp([
   'przeciwwskaz|(?<!ob)ciąż|\\burazu?\\b|urazie|urazy|kontuzj|stłucz|zawrot|kołatani|nudnoś|osłabieni|\\btętn|ciśnieni|na serce|stronę serca',
 ].join('|'), 'iu');
 const HEALTH_OK = [
-  ['src/disclaimer.ts', 'Nie jesteśmy lekarzami i nie udzielamy porad lekarskich.'],
-  ['src/disclaimer.ts', 'Masaże i sauna służą odpoczynkowi. Nie są świadczeniami zdrowotnymi i nie zastępują leczenia ani wizyty u lekarza.'],
-  ['src/disclaimer.ts', 'Jeśli jesteś w ciąży, chorujesz, bierzesz leki lub masz wątpliwości, najpierw zapytaj lekarza.'],
-  ['src/disclaimer.ts', 'Masaże i sauna służą odpoczynkowi, nie leczeniu.'],
+  ['src/disclaimer.ts', 'Masaże relaksacyjne i sauna służą odpoczynkowi. Nie są świadczeniami zdrowotnymi i nie zastępują diagnozy, leczenia ani rehabilitacji. Nie jesteśmy lekarzami i nie udzielamy porad lekarskich. Jeśli jesteś w ciąży, chorujesz, przyjmujesz leki lub masz wątpliwości co do swojego zdrowia, przed wizytą zapytaj lekarza. Ta informacja nie ogranicza Twoich praw ani naszej odpowiedzialności według prawa.'],
+  ['src/disclaimer.ts', 'Masaże relaksacyjne i sauna służą odpoczynkowi, nie leczeniu. Nie jesteśmy lekarzami. W razie wątpliwości zapytaj lekarza.'],
   ['src/content-seed.ts', 'Nie wchodź z gorączką ani po alkoholu.'],
   ['src/content-seed.ts', 'Przy chorobie, ciąży, lekach albo wątpliwościach najpierw zapytaj lekarza.'],
   ['src/content-seed.ts', 'W aplikacji nie wpisuj informacji o zdrowiu.'],
@@ -71,6 +69,7 @@ const HEALTH_OK = [
   ['app/masaz.tsx', 'Nie wpisuj tu informacji o zdrowiu.'],
   ['app/admin/formularz.tsx', 'O zdrowie nie pytaj tutaj, tylko na miejscu.'],
   ['app/admin/klient.tsx', 'Bez informacji o zdrowiu.'],
+  ['app/admin/wiedza.tsx', 'Bez porad zdrowotnych.'],
   ['app/admin/lawka-decyzja.tsx', 'która zasada została złamana'],
   // podpis pola w Panelu, ten sam w bazie (0095): zmieniać oba naraz
   ['src/automation-texts.ts', 'Masaż (bez nazwy zabiegu)'],

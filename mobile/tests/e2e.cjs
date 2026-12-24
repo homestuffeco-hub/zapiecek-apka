@@ -220,7 +220,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     t = await body();
     check(t.includes('5 zasad dobrego saunowania') && t.includes('kiedy nie korzystać z sauny'), 'wiedza: artykuły z bazy');
     await pg.getByLabel('Kiedy nie korzystać z sauny').click(); await pg.waitForTimeout(800);
-    check((await body()).includes('porozmawiaj z lekarzem') && (await body()).includes('nie udzielamy porad lekarskich'), 'artykuł otwiera się z pełną treścią i zastrzeżeniem');
+    check((await body()).includes('porozmawiaj z lekarzem') && (await body()).includes('nie jesteśmy lekarzami'), 'artykuł otwiera się z pełną treścią i zastrzeżeniem');
     await pg.screenshot({ path: out + '/p-artykul.png' });
     await go('/admin/wiedza');
     await pg.getByText('+ Nowy artykuł', { exact: true }).click(); await pg.waitForTimeout(1000);

@@ -253,7 +253,7 @@ function ClientFlagsCards({ id }: { id: string }) {
           </Text>
         ) : null}
         {f.blocked && notice?.reason ? <Text style={as.hint}>Powód wysłany klientowi: {notice.reason}</Text> : null}
-        <Field label="Uwaga o blokadzie (tylko dla Ciebie)" value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
+        <Field label="Uwaga o blokadzie (tylko dla Ciebie)" hint={HEALTH_HINT} value={reasonText} max={BLOCK_REASON_MAX} multiline onChangeText={setReason} placeholder="np. trzy nieobecności z rzędu" />
         {reasonText !== f.blockReason ? <Btn label={busy === 'reason' ? 'Zapisuję…' : 'Zapisz uwagę'} kind="secondary" disabled={!!busy || reasonText.length > BLOCK_REASON_MAX} onPress={saveReason} /> : null}
       </Card>
 

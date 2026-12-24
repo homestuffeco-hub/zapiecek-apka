@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { all, auth, button, check, db, done, idle, open, press, signIn, text } from './panel.mjs';
 
-const { NOT_DOCTORS, NOT_DOCTORS_LINE, WARNING, warningText } = await import('../src/disclaimer.ts');
+const { NOT_DOCTORS_LINE, WARNING, WARNING_TEXT } = await import('../src/disclaimer.ts');
 const { bootstrap, retry } = await import('../src/session.ts'), { syncConfig } = await import('../src/app-config.ts');
 const day = (days, h) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d.toISOString(); };
 const service = (id, name) => ({ id, categoryId: 'c1', name, short: '', description: `Opis: ${name}`, visible: true, variants: [{ id: `v-${id}`, minutes: 60, price: 150 }] });
@@ -23,13 +23,14 @@ Object.assign(db.answers, {
   app_forum_topic: { id: 'q1', title: 'Pierwszy raz', body: 'Jak długo?', author: 'Jan', authorId: 'j1', section: 'sauna', createdAt: day(-1, 10), canReply: true, posts: [{ id: 'o1', body: 'Dziesięć minut.', author: 'Ola', authorId: 'o9', createdAt: day(-1, 11) }] },
   app_config: { bookingForm: {} },
 });
+const NOT_DOCTORS = 'Nie jesteśmy lekarzami'; // w ramce i w krótkiej linii dokładnie raz
 const times = (where, what) => where.split(what).length - 1;
 /** [krótka linia, samo „nie jesteśmy lekarzami”]: na każdym ekranie dokładnie raz. */
 const line = (view) => { const t = text(view()); return [times(t, NOT_DOCTORS_LINE), times(t, NOT_DOCTORS)]; };
 const box = async () => {
   const s = (await open('(tabs)/konto'))(), t = text(s);
   const heading = all(s, 'Text').find((x) => text(x) === WARNING)?.props;
-  return [times(t, WARNING), times(t, NOT_DOCTORS), times(t, warningText()), heading?.accessibilityRole, heading?.style.fontSize >= 28, t.trimEnd().endsWith(warningText())];
+  return [times(t, WARNING), times(t, NOT_DOCTORS), times(t, WARNING_TEXT), heading?.accessibilityRole, heading?.style.fontSize >= 28, t.trimEnd().endsWith(WARNING_TEXT)];
 };
 const BOX = [1, 1, 1, 'header', true, true];
 
@@ -95,10 +96,13 @@ await check('ramka jest czytelna w każdej palecie, także ciemnej', async () =>
 // ---------- strona www ----------
 const SITE_BOX = `  <section class="warning" aria-labelledby="uwaga">
     <h2 id="uwaga">${WARNING}</h2>
-    <p><strong>${NOT_DOCTORS}</strong></p>
-    <p>${warningText('na tej stronie i w aplikacji')}</p>
+    <p>${WARNING_TEXT}</p>
   </section>
 </main>`;
+const template = read('tools/site-download.mjs').match(/const html = `([^`]+)`;/)[1];
+await check('szablon strony pobierania ma tę samą ramkę i krótką linię co aplikacja', () => {
+  assert.deepEqual([times(template, SITE_BOX), times(template, NOT_DOCTORS_LINE), times(template, NOT_DOCTORS)], [1, 1, 2]);
+});
 const pages = list('site', '.html');
 await check('strona: zastrzeżenie w stopce każdej podstrony, te same słowa co w aplikacji', () => {
   assert.ok(pages.length >= 12, String(pages.length));
@@ -106,11 +110,10 @@ await check('strona: zastrzeżenie w stopce każdej podstrony, te same słowa co
 });
 await check('strona: duża ramka nad stopką na stronie głównej, w cenniku i na stronie pobierania', () => {
   assert.deepEqual(pages.filter((p) => read(p).includes(SITE_BOX)).sort(), ['site/cennik/index.html', 'site/index.html', 'site/pobierz/index.html']);
-  assert.ok(read('site/regulamin/index.html').includes(`<li>${NOT_DOCTORS} `), 'regulamin, punkt 9');
+  assert.ok(read('site/regulamin/index.html').includes(`<li>${NOT_DOCTORS} i nie udzielamy porad lekarskich. `), 'regulamin, punkt 9');
 });
 await check('strona pobierania z następnego wydania będzie taka sama: szablon w tools/site-download.mjs zgadza się ze stroną', () => {
-  const template = read('tools/site-download.mjs').match(/const html = `([^`]+)`;/)[1], page = read('site/pobierz/index.html');
-  assert.ok(template.includes(SITE_BOX) && template.includes(NOT_DOCTORS_LINE));
+  const page = read('site/pobierz/index.html');
   let at = 0;
   for (const part of template.split(/\$\{[^}]+\}/)) { const i = page.indexOf(part, at); assert.ok(i >= 0, `na stronie nie ma: ${part.slice(0, 200)}`); at = i + part.length; }
 });

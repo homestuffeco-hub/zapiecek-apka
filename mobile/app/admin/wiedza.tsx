@@ -21,7 +21,7 @@ function AdminArticles() {
       <ScrollView contentContainerStyle={as.content}>
         <ModeBadge />
         <Text style={as.h1}>Wiedza</Text>
-        <Text style={as.hint}>Artykuły dla klientów: jak bezpiecznie saunować, ceremonie, masaże. Strzałkami ustawiasz kolejność.</Text>
+        <Text style={as.hint}>Artykuły dla klientów: zwyczaje w saunie, ceremonie, masaże. Bez porad zdrowotnych. Strzałkami ustawiasz kolejność.</Text>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {adminArticles.map((a) => (
           <Card key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
