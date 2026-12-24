@@ -6,7 +6,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 ## 24.12.2026: Strona dopasowana do wersji bez Dukatów i bez pytań o zdrowie (gałąź `sklep-dokumenty`, nieopublikowana)
 
 - **Po co:** Google porównuje stronę, formularze i aplikację. Strona ma mówić to samo co wersja do sklepu.
-- **Dukaty:** program jest zawieszony. Zebrane punkty zostają zapisane, a zakończenie na stałe ogłosimy 30 dni wcześniej (regulamin, punkt 11). Polityka mówi, jakie dane z programu nadal trzymamy.
+- **Dukaty:** nie ma ich już na żadnej stronie (decyzja budującego z 24.12.2026). Z regulaminu zniknął punkt 11, a dalsze mają numer o jeden mniejszy. Polityka mówi tylko o historii punktów z wcześniejszych wersji, bo te wpisy są jeszcze w bazie.
 - **Zdrowie:** aplikacja o nie nie pyta. O przeciwwskazaniach rozmawiamy na miejscu albo przez telefon. Polityka uczciwie opisuje starsze uwagi i starszą wersję aplikacji.
 - **Zmienione strony:** polityka prywatności, regulamin, bony i karnety, pobierz, reklamacje, usuwanie danych, zasady forum.
 - **Data do wpisania:** na sześciu stronach jest `[[DATA]]`. Dzień wybiera budujący. Tę samą datę trzeba wpisać w `DOCS_VERSION` w `mobile/src/config.ts`, zanim powstanie plik do sklepu. Do tego czasu test `payments.test.mjs` celowo pada.
