@@ -28,6 +28,17 @@ t('strażnik zna odmianę słowa i nie myli go z innymi', () => {
   for (const x of ['abonament', 'bonus', 'Karnet', 'Prezent, który cieszy', 'ustalona', 'carbon']) assert.ok(!VOUCHER.test(x), x);
 });
 t('bez bonów w aplikacji', () => assert.deepEqual(voucherHits(code), []));
+// Stary adres zasad jest w telefonach i e-mailach: folder zostaje, ale w środku ma być samo przekierowanie.
+const repo = join(root, '..');
+const web = [...readdirSync(join(repo, 'site'), { recursive: true }).map((f) => `site/${f.replaceAll('\\', '/')}`).filter((f) => /\.(html|css|js|json|xml|txt|webmanifest|svg)$/.test(f)), 'tools/site-download.mjs']
+  .map((f) => [f, readFileSync(join(repo, f), 'utf8')]);
+t('bez bonów na stronie www', () => { assert.ok(web.length > 13 && web.some(([f]) => f === 'site/karnety/index.html'), String(web.length)); assert.deepEqual(voucherHits(web), []); });
+t('stary adres zasad prowadzi do karnetów', () => {
+  const [, old] = web.find(([f]) => f === 'site/bony-i-karnety/index.html');
+  assert.match(old, /http-equiv="refresh" content="0; url=\/karnety\/"/); assert.match(old, /location\.replace\('\/karnety\/'/); assert.ok(old.length < 5000, String(old.length));
+  const anchors = web.flatMap(([, text]) => [...text.matchAll(/href="\/karnety\/#([^"]+)"/g)].map((m) => m[1])), [, rules] = web.find(([f]) => f === 'site/karnety/index.html');
+  for (const a of ['karnety', 'odwolanie', 'zwroty', ...anchors]) assert.ok(rules.includes(`id="${a}"`), a);
+});
 t('każdy wyjątek strażnika jest jeszcze potrzebny', () => { for (const [f, name] of ALLOWED) assert.ok(code.find(([x]) => x === f)[1].includes(name), `${f}: ${name}`); });
 t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i, ['src/booking-form.ts']), []));
 // booking-form.ts rozpoznaje takie słowa, content-seed.ts to artykuł, kiedy nie iść do sauny,

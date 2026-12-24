@@ -2,7 +2,7 @@
 // (we could change the page), so the letter carries the whole text of the terms, taken from the published pages.
 // Pure logic: no network here, tests run it on the real files of `site/`.
 export const SITE = 'https://sauna-zapiecek.expo.app';
-export const PAGES = ['/regulamin/', '/bony-i-karnety/', '/reklamacje/'] as const;
+export const PAGES = ['/regulamin/', '/karnety/', '/reklamacje/'] as const;
 export const CONTACT = { email: 'saunazapiecek@gmail.com', phone: '793 463 105', tel: '+48793463105' };
 const SELLER = 'PG HORYZONT Spółka z ograniczoną odpowiedzialnością, ul. Podgórna 11, 16-010 Studzianki, NIP 5273097538, REGON 527697639, KRS 0001086238';
 
@@ -81,7 +81,7 @@ export function letter(p: Purchase, docs: string[]): Letter {
     `<p>Masz na to 14 dni od zapłaty, co najmniej do ${long(until, 'Europe/Warsaw')} Nie musisz podawać powodu. Napisz na <a href="mailto:${CONTACT.email}">${CONTACT.email}</a> albo odpowiedz na tę wiadomość. Wzór formularza i zasady zwrotu, także gdy część już wykorzystasz, są niżej.</p>`,
     '<h3>Coś jest nie tak?</h3>',
     `<p>Reklamację wyślij na ten sam adres albo zadzwoń: <a href="tel:${CONTACT.tel}">${CONTACT.phone}</a>. Odpowiemy w ciągu 14 dni.</p>`,
-    '<p>Poniżej jest pełna treść regulaminu, zasad bonów i karnetów oraz zasad reklamacji i zwrotów.</p>',
+    '<p>Poniżej jest pełna treść regulaminu, zasad karnetów oraz zasad reklamacji i zwrotów.</p>',
   ].join('\n');
   const all = `${body}\n${docs.map((d) => `<hr>\n${d}`).join('\n')}`;
   const css = 'body{font:16px/1.5 Arial,sans-serif;color:#222;max-width:640px;margin:0 auto;padding:16px}h1{font-size:22px}h2{font-size:19px}h3{font-size:17px}th{text-align:left;vertical-align:top;padding:4px 12px 4px 0;white-space:nowrap}td{padding:4px 0}hr{margin:32px 0;border:0;border-top:1px solid #ccc}a{color:#8a4b12}';
