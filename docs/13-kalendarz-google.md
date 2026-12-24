@@ -57,6 +57,8 @@ W aplikacji: **Panel → Mój kalendarz Google** → swój Gmail → **Zapisz**.
 | „Robot Google jeszcze nie jest podłączony” | Krok 1 niezrobiony albo klucz źle wklejony (cała zawartość pliku, z klamrami `{ }`). |
 | „Brak dostępu do kalendarza — udostępnij go adresowi robota” | Kalendarz nie jest udostępniony robotowi (krok 2, punkty 1–2) albo adres kalendarza jest inny niż wpisany. |
 | „Robot nie ma prawa zapisu” | Przy udostępnianiu wybrano samo „Wyświetlanie…” — w **Udostępnione dla** zmień na **„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”**. |
+| „Google wstrzymał na jakiś czas zmiany w kalendarzu” | Nic. To limit po stronie Google, aplikacja ponowi sama. |
+| „Działa”, ale „W kolejce” jest kilka zmian | Nic. Google chwilowo przyhamował albo zmian jest dużo, reszta idzie w następnych minutach. |
 | „Brak klucza Google w funkcji serwerowej” | Krok 1, punkt 4. |
 | Wpisy nie znikają po odłączeniu | Robot stracił dostęp wcześniej niż wpisy zostały usunięte — usuń je ręcznie (mają dopisek „Wpis z aplikacji Sauna Zapiecek”). |
 
@@ -69,3 +71,9 @@ Migracja `0032_google_calendar.sql`, funkcja `supabase/functions/calendar-sync` 
 sekret funkcji `GOOGLE_SA_KEY`, sekret bazy w Vault `calendar_sync_secret` (sprawdzany przez `calendar_check_secret`),
 pg_cron `zapiecek-calendar` co minutę → `calendar_tick()`. Testy: `supabase/tests/google_calendar.sql`,
 `supabase/tests/calendar-sync.test.mjs`.
+
+**Limity Google:** 403 `rateLimitExceeded` i `userRateLimitExceeded` oraz 429 to chwilowe przyhamowanie. Funkcja ponawia po 1, 2 i 4 s,
+a potem zwraca wynik bez `calendarId` (przy odczycie bez `targetId`): baza zostawia zadanie w kolejce i nie zmienia stanu kalendarza.
+403 `quotaExceeded` to dłuższy limit użycia i wraca z kodem 429 (stan `error`, spokojny opis). Każde inne 403 to brak uprawnień.
+Każde zadanie z paczki musi mieć wynik, bo zadanie bez wyniku baza uznaje za wykonane. Stan ustawia ostatni wynik w paczce,
+więc udane zapisy funkcja daje na koniec.

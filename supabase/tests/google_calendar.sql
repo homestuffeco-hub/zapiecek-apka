@@ -234,6 +234,33 @@ select pg_temp.check((select status = 'error' and last_error like 'Brak klucza G
   'brak klucza Google → czytelny błąd w ustawieniach');
 select pg_temp.check((select attempts = 1 and run_after > now() from calendar_jobs where ref = :'b1'), 'zadanie wróci później (ponowienie z odstępem)');
 
+-- ===== Chwilowy limit Google: funkcja zwraca wynik bez calendarId i targetId =====
+-- (umowa z supabase/functions/calendar-sync/sync.ts: zadanie zostaje w kolejce, stan kalendarza się nie zmienia)
+delete from calendar_jobs;
+update calendar_targets set status = 'ok', last_error = null, last_pull_at = null;
+insert into availability_exceptions (provider_id, during, reason, source)
+  values (:'tania', tstzrange(:'mon15'::timestamptz, :'mon15'::timestamptz + interval '1 hour'), 'Kalendarz Google', 'google');
+select calendar_enqueue('booking', :'b1'::uuid) is null as x \gset
+select calendar_tick() as r19 \gset
+select t_last_call() as call19 \gset
+select pg_temp.check(jsonb_array_length((:'call19'::jsonb)->'ops') = 1 and jsonb_array_length((:'call19'::jsonb)->'pulls') = 1, 'paczka z jednym wpisem i jednym odczytem');
+insert into net._http_response (id, status_code, content)
+select max(id), 200, jsonb_build_object(
+  'results', (select jsonb_agg((o - 'calendarId' - 'event') || '{"ok": false, "code": 429, "error": "Google chwilowo hamuje"}') from jsonb_array_elements((:'call19'::jsonb)->'ops') o),
+  'pulls', (select jsonb_agg((p - 'targetId') || '{"ok": false, "code": 429, "error": "Google chwilowo hamuje", "busy": []}') from jsonb_array_elements((:'call19'::jsonb)->'pulls') p))::text
+from net.calls;
+select calendar_tick() as r20 \gset
+select pg_temp.check((select count(*) = 2 and bool_and(status = 'ok' and last_error is null) from calendar_targets), 'chwilowy limit: oba kalendarze dalej „działa”');
+select pg_temp.check((select attempts = 1 and run_after > now() and last_error = 'Google chwilowo hamuje' from calendar_jobs where ref = :'b1'),
+  'chwilowy limit: zadanie zostaje w kolejce i wróci samo');
+select pg_temp.check((select count(*) = 1 from t_events() where ref = :'b1'::uuid), 'chwilowy limit: niczego nie uznajemy za zrobione');
+select pg_temp.check(t_busy(:'tania') = 1, 'chwilowy limit przy odczycie: zajęte godziny masażystki zostają');
+-- o stanie decyduje ostatni wynik w paczce, dlatego funkcja daje udane zapisy na koniec
+select calendar_apply_response(null::calendar_requests, 200, jsonb_build_object('results', jsonb_build_array(
+  jsonb_build_object('op', 'delete', 'calendarId', 'pawel.saunowy@gmail.com', 'eventId', 'kbx1', 'kind', 'booking', 'ref', gen_random_uuid(), 'ok', false, 'code', 400, 'error', 'Bad Request'),
+  jsonb_build_object('op', 'delete', 'calendarId', 'pawel.saunowy@gmail.com', 'eventId', 'kbx2', 'kind', 'booking', 'ref', gen_random_uuid(), 'ok', true, 'code', 204)))) is null as x \gset
+select pg_temp.check((select status = 'ok' and last_error is null from calendar_targets where kind = 'owner'), 'jeden zły wpis i udany po nim: kalendarz „działa”');
+
 -- ===== Uprawnienia =====
 \c - tester
 \ir _helpers.sql

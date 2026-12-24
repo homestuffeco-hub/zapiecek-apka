@@ -3,6 +3,19 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Kalendarz Google, chwilowy limit to nie „brak dostępu” (w kodzie, funkcja jeszcze niewdrożona)
+
+Przy pierwszym podłączeniu kalendarza właściciela Google przyjęło siedem wpisów, a przy ósmym chwilowo przyhamowało. Aplikacja pokazała wtedy „Robot nie ma prawa zapisu”, choć wszystko działało i kolejne próby same to naprawiały.
+
+- **Chwilowy limit:** funkcja `calendar-sync` rozpoznaje go po powodzie podanym przez Google, czeka 1, 2 i 4 sekundy i próbuje jeszcze raz. Gdy to nie pomoże, reszta zmian zostaje w kolejce i idzie z następną paczką. Właściciel dalej widzi „Działa”.
+- **Prawdziwy brak uprawnień** pokazuje się tak jak dotąd.
+- **Dłuższy limit użycia:** zamiast „brak dostępu” jest spokojne „Google wstrzymał na jakiś czas zmiany w kalendarzu. Ponowimy sami”.
+- **Mniej okazji do limitu:** do jednego kalendarza funkcja zapisuje po kolei, z krótką przerwą, a nie cztery wpisy naraz. Całość trwa najwyżej ok. 40 sekund, bo baza czeka na odpowiedź minutę.
+- **Jeden zły wpis** nie zmienia już stanu całego kalendarza, jeśli inne z tej samej paczki weszły.
+- **Przy okazji:** z paczki większej niż 60 zmian nadwyżka przepadała po cichu. Teraz zostaje w kolejce.
+- **Testy:** `calendar-sync.test.mjs` 26 (12 nowych, na starym kodzie 9 z nich nie przechodziło), `google_calendar.sql` 49. Dzisiejsze zdarzenie odtworzone na lokalnej bazie z udawanym Google: stara funkcja „brak dostępu”, nowa „Działa”, na końcu komplet 25 wpisów.
+- **Do wdrożenia za zgodą:** sama funkcja `calendar-sync`. Baza, sekrety i telefony bez zmian. Cofnięcie: wdrożyć poprzednią wersję funkcji.
+
 ## 24.12.2026: Kalendarz Google, nowe kroki udostępniania (w kodzie, jeszcze nie na żywo)
 
 Google zmieniło nazwy na ekranie udostępniania, więc nasza instrukcja prowadziła do przycisków, których już nie ma.
