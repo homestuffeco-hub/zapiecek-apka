@@ -3,7 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
-## 24.12.2026, 03:15 — Wersja 1.2.0: pasek z przyciskami telefonu w kolorach aplikacji (plik do sklepu w budowie)
+## 24.12.2026, 03:35 — Wersja 1.2.0: plik do Google Play gotowy i sprawdzony
+
+- Plik AAB, wersja 1.2.0, numer 4, zbudowany w Expo profilem `production` z commita `dfed038` (build `88ccdfbc-c1b0-43ad-8b54-b07aa72fb75d`). Kopia: `apk\zapiecek-1.2.0-4-2026-12-24-google-play.aab` w folderze nadrzędnym.
+- **Sprawdzone w samym pliku:** cel Android 16 (API 36), bez identyfikatora reklamowego, bez rysowania po innych aplikacjach, bez aparatu, mikrofonu, lokalizacji i kontaktów, biblioteki gotowe na pamięć 16 KB, bez kluczy tajnych, własny kanał aktualizacji `store`, raporty o awariach wyłączone do czasu zgody klienta.
+- **Dla kogo:** na razie nikt go nie ma. Wgrywa go budujący w Play Console. Telefony z wersją 1.1.0 ze strony działają dalej bez zmian.
+- **Aktualizacje:** kanał `store` jest pusty, więc aplikacja ze sklepu działa na kodzie z pliku. Każda następna aktualizacja dla sklepu wymaga osobnej wysyłki na ten kanał.
+
+## 24.12.2026, 03:15 — Wersja 1.2.0: pasek z przyciskami telefonu w kolorach aplikacji
 
 - **Po co:** przy ciemnych kolorach pasek z przyciskami na dole telefonu świecił na jasno (zrzut budującego z 02:48). Teraz jest ciemny przy ciemnych paletach, a jasny przy jasnych i w Panelu.
 - Nowy moduł `expo-navigation-bar`, wczytywany tylko przez `mobile/src/nav-bar.ts` po sprawdzeniu, że jest w pliku aplikacji. Wersja 1.1.0 działa bez niego jak dotąd.
