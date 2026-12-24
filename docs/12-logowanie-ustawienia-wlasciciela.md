@@ -70,7 +70,7 @@ i od razu jest w środku — bez maila i bez przełącznika „Confirm email” 
 
 ---
 
-## 3. Facebook — ZROBIONE, działa dla wszystkich od 23.12.2026, 18:15
+## 3. Facebook — ustawiony 23.12.2026, ale od 18:15 NIE DZIAŁA (24.12 Facebook pokazuje „Facebook Login is currently unavailable for this app”; do sprawdzenia w panelu Meta: Use cases, `public_profile`, przycisk „Increase access”)
 Tego kroku nie trzeba powtarzać. Opis zostaje na wypadek zakładania aplikacji Meta od nowa.
 
 Aplikacja jest gotowa: przycisk „Kontynuuj z Facebookiem” pojawi się sam, gdy Facebook zostanie włączony w Supabase

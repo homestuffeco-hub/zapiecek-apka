@@ -3,10 +3,34 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (gotowe, czeka na wysyłkę)
+
+- **Uwaga ze zrzutów budującego (02:50 i 02:51):** w Panelu białe ikonki telefonu (godzina, zasięg, bateria) ginęły na jasnym tle. Teraz na jasnych ekranach właściciela i masażysty są ciemne, a u klienta dalej zależą od wybranych kolorów.
+- **Dolny pasek z przyciskiem** („+ Sprzedaj karnet”, „Zapisz”) ma pełne tło. Wcześniej prześwitywał przez nie tekst z listy.
+- Nowy test pilnuje listy jasnych ekranów, więc następny ekran Panelu nie powtórzy tego błędu. Same ikonki da się obejrzeć tylko na telefonie.
+- **Zostaje do wersji 1.2.0:** jasny pasek z przyciskami telefonu na dole ciemnych ekranów. Rysuje go system, a zmiana wymaga nowego pliku aplikacji.
+
+## 24.12.2026, 02:37 — Strona bez daty 7 stycznia
+
+- Z regulaminu i z zasad bonów i karnetów zniknęło zdanie, że osoby ze starszym kontem nowe zasady obowiązują od 7 stycznia 2027 r. Strona mówi teraz to samo, co robi aplikacja. Reszta strony bez zmian. Za zgodą budującego.
+- Opublikowane z tego komputera komendą z `site.yml`. Wszystkie 13 plików (12 podstron i `app-version.json`) porównane na żywo z repo, zgodne; linki do strony z aplikacji otwierają właściwe podstrony.
+- Dobrze wiedzieć: zaraz po publikacji główny adres jeszcze chwilę pokazywał stary tekst. Adres bez ukośnika na końcu (`/regulamin`) otwiera stronę główną, dlatego linki podajemy z ukośnikiem (`/regulamin/`).
+- **Wpis w Aktualnościach poprawiony** za zgodą budującego, bez powiadomienia dla klientów: tytuł „Nowy regulamin Sauny Zapiecek”, zamiast akapitu z datą „Regulamin już obowiązuje. Jeśli się z nim nie zgadzasz, możesz usunąć konto w aplikacji.”, a adres regulaminu ma ukośnik na końcu. W żadnym tekście w bazie nie ma już tej daty. E-mail z 23.12 do 6 osób z kontem ją zawierał i tego nie da się zmienić.
+
+## 24.12.2026, 02:35 — Poprawki po audycie na telefonach
+
+- **Co widać po aktualizacji:** gdy odwołujemy wizytę po terminie, Panel pyta, kto rezygnuje, bo od tego zależy, czy bon albo wejście wraca. Przy odwołanym wydarzeniu jest lista „Do obdzwonienia”. W karcie klienta widać odwołania w ostatniej chwili. Przy słabej sieci powtórzone kliknięcie nie sprzeda drugiego bonu ani karnetu. Pełna lista: wpis z 23.12, wieczór.
+- **Aktualizacja na telefony (OTA)**, za zgodą budującego, na kanał `preview`, wersja 1.1.0, commit `cefc8a9`, po pełnej bramce PASS i próbach ekranów w przeglądarce. Grupa: f06caf49-69f4-457f-b4eb-2c41cc0b7b69; poprzednia (do wycofania): e88b2099-5da6-4f90-8541-6bbd6bdf6ef0.
+- **Paczka** zbudowana od czystego stanu i sprawdzona przed wysłaniem (Android 5,55 MB, żywa baza, nowe napisy, bez „7 stycznia”). Po wysłaniu pobrana tak, jak robi to telefon: zgodna co do bajta, razem z obrazkami.
+- **Awaria** = aplikacja się nie otwiera, klient nie może zarezerwować masażu albo Panel nie odwołuje wizyty → `npx eas-cli@latest update:rollback f06caf49-69f4-457f-b4eb-2c41cc0b7b69`. Baza działa też ze starszą aplikacją.
+- **Próba na telefonie budującego, 02:40–02:45, konto klienta:** aktualizacja doszła, logowanie Google działa, bony, karnety i zmiana kolorów też. Wszystkie zapytania do bazy bez błędów. O 02:50 na koncie właściciela otworzyły się Panel, Bony i Karnety, też bez błędów. Karta klienta na telefonie jeszcze niesprawdzona.
+- **Facebook do wyjaśnienia:** dwie próby o 02:41 otworzyły stronę Facebooka, ale Facebook nie odesłał z powrotem do aplikacji. Od publikacji aplikacji w Meta (23.12, 18:15) nie było żadnego udanego logowania Facebookiem, wszystkie wcześniejsze były przed nią. Zrzut z 02:46 pokazuje stronę Facebooka z napisem „Feature Unavailable: Facebook Login is currently unavailable for this app”. To blokada po stronie Meta, nie błąd aplikacji: przycisk otwiera właściwą, zatwierdzoną aplikację Meta. Najbardziej prawdopodobna przyczyna (niepotwierdzona, Meta jej nie podaje): `public_profile` zostało na niskim poziomie dostępu, a w panelu Meta trzeba je podnieść przyciskiem „Increase access”. 24.12 po 03:00 budujący zobaczył na Facebooku kontrolę bezpieczeństwa, która się nie skończyła. Decyzja budującego: odkładamy, przycisk zostaje; da znać, jeśli logowanie zacznie działać.
+- **Wersja 1.2.0 do sklepu** (nowsze biblioteki i ikony) przeszła pełną bramkę i czeka na gałęzi `wersja-1.2.0`. Do `main` wejdzie dopiero przy budowaniu nowego pliku.
+
 ## 24.12.2026, 02:11 — Poprawki bazy z audytu (0088–0090) wgrane na żywo
 
 - **Co działa od teraz, bez aktualizacji telefonów:** masaż i wydarzenie klient odwoła w aplikacji najpóźniej 3 godziny przed, później bon albo wejście z karnetu przepada (Paweł może je oddać przyciskiem „Cofnij”). Gdy odwołamy albo przeniesiemy wydarzenie, klienci dostaną wiadomość. Czasu masażu, za który ktoś zapłacił, nie da się skasować. Reszta listy: wpis niżej.
-- **Czeka na aktualizację telefonów (osobna zgoda):** nowe ekrany, na przykład pytanie w Panelu, kto rezygnuje, i lista gości do obdzwonienia.
+- **Ekrany weszły osobno, o 02:35 (wpis wyżej):** na przykład pytanie w Panelu, kto rezygnuje, i lista gości do obdzwonienia.
 - **Przebieg:** za zgodą budującego, po świeżej kopii z 23:17 (suma kontrolna zgodna) i zapasie starych funkcji. 0088 weszła 23.12 między 23:18 a 23:21, 0089 i 0090 24.12 między 02:09 a 02:11. W przerwie nikt niczego innego nie wgrał.
 - **Kontrola po wgraniu:** żywa baza jest taka sama jak baza z testów: treść 80 zmienionych i nowych funkcji, dostępy wszystkich 610 funkcji, wyzwalacze, ograniczenia, indeksy, kolumny i reguły dostępu. Liczby rezerwacji bez zmian, automaty bez błędów, doradca Supabase nie zgłasza żadnej nowej funkcji pomocniczej.
 - **Próba na żywo** (wycofana, bez śladu): listy bonów i karnetów, goście wydarzenia i automaty działają, a ostatni moment na odwołanie biletu wypada 3 godziny przed. Samego odwołania przez klienta na żywo nie sprawdzono, bo nie było żadnej przyszłej wizyty klienta z kontem; na bazie z testów działa.
@@ -14,7 +38,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Czerwona bramka na GitHubie po pushu z 23.12:** padł jeden test (`refund-text`), bo czekał na godzinę w polskiej strefie, a serwer GitHuba liczy w UTC. Aplikacja była w porządku. Test sam ustawia teraz polską strefę i przechodzi także w UTC.
 - **Płatności online:** Paweł przysłał zrzuty ze swojego telefonu. Ekran się otwiera, PayU i Przelewy24 są wyłączone, a przy poczcie jest „Poczta działa”.
 
-## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (baza na żywo od 24.12, ekrany czekają na aktualizację)
+## 23.12.2026, wieczór — Poprawki po audycie bezpieczeństwa: baza (0088–0090) i ekrany (baza i ekrany na żywo od 24.12)
 
 Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10, bo czekają na decyzje, i wersja 1.2.0 do sklepu.
 
@@ -57,7 +81,7 @@ Plan A i B1–B5 z `docs/AUDYT-BEZPIECZENSTWA-2026-12-23.md`. Zostają B6–B10,
 
 **Bez daty 7 stycznia (decyzja budującego 23.12)**
 
-- Zasada 3 godzin działa od razu po wgraniu 0088, także dla osób z kontem. Z regulaminu i zasad bonów w `site/` zniknęło zdanie „obowiązuje Cię od 7 stycznia 2027 r.”. Na stronę wejdzie to dopiero przy następnej publikacji, za zgodą.
+- Zasada 3 godzin działa od razu po wgraniu 0088, także dla osób z kontem. Z regulaminu i zasad bonów w `site/` zniknęło zdanie „obowiązuje Cię od 7 stycznia 2027 r.”. Na stronie od 24.12, 02:37.
 - Datę dopisała sesja od płatności, bo punkt 15 regulaminu obiecuje osobom z kontem 14 dni wyprzedzenia. E-mail z tą datą już wyszedł i nie da się go cofnąć. Wpis w Aktualnościach dalej ją podaje, do poprawienia w Panelu albo za zgodą.
 
 **Kody SMS (gotowe w kodzie, jeszcze nie działają)**

@@ -112,7 +112,7 @@ Gmail przyjmuje ok. 500 wiadomości dziennie, a z Supabase działa tylko port 46
 Do PayU trafia: adres e-mail i adres IP kupującego, kwota, nazwa i numer zamówienia. Adresu IP nie zapisujemy w bazie, a IPv6 zamieniamy na 127.0.0.1, bo PayU go nie przyjmuje.
 
 ### Publikacja dokumentów: ZROBIONE 23.12.2026, 21:30 (strona, Aktualności i e-mail do 6 osób)
-Data wersji w dokumentach i `DOCS_VERSION` zostają 24.12.2026. Datę 7.01.2027 dla osób z kontem budujący kazał usunąć 23.12 wieczorem; niżej zostaje treść, która wyszła tego dnia, więc nie wysyłać jej drugi raz bez poprawki. Kroki na następny raz:
+Data wersji w dokumentach i `DOCS_VERSION` zostają 24.12.2026. Datę 7.01.2027 dla osób z kontem budujący kazał usunąć 23.12 wieczorem; niżej zostaje treść, która wyszła tego dnia, więc nie wysyłać jej drugi raz bez poprawki. Strona i wpis w Aktualnościach są poprawione na żywo od 24.12. Kroki na następny raz:
 1. Strona: workflow `site.yml` z `main`. Potem sprawdzić na żywo datę w regulaminie, cennik i odnośniki.
 2. Aktualności w aplikacji: ten sam tytuł, krótsza treść (baza przyjmuje najwyżej 1000 znaków), „Krótka wersja” poniżej.
 3. E-mail z saunazapiecek@gmail.com do osób z kontem (23.12.2026 było ich 6), adresy tylko w polu UDW, pełna treść poniżej. Adresy brać z bazy w dniu wysyłki i nie zapisywać ich w repo.

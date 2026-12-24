@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useState } from 'react';
@@ -9,6 +9,7 @@ import { startAutoUpdates } from '@/src/app-updates';
 import { initBackend } from '@/src/backend';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
+import { barStyle } from '@/src/status-bar';
 import { C } from '@/src/theme';
 
 
@@ -61,10 +62,15 @@ const navTheme = {
   colors: { ...(C.dark ? DarkTheme : DefaultTheme).colors, primary: C.accent, background: C.bg, card: C.bar, text: C.text, border: C.line, notification: C.danger },
 };
 
+// Osobno, żeby zmiana ekranu odświeżała tylko ikonki, a nie cały układ.
+function AppStatusBar() {
+  return <StatusBar style={barStyle(useSegments(), C.dark)} />;
+}
+
 function RootLayoutNav() {
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style={C.dark ? 'light' : 'dark'} />
+      <AppStatusBar />
       {/* Android: ekran jest od krawędzi do krawędzi i sam się nie zmniejsza — bez tego klawiatura zasłaniała pola na dole */}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <Stack>
