@@ -3,6 +3,11 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Strona, regulamin bez zmian i nowa polityka (w kodzie, jeszcze nieopublikowane)
+
+- **Regulamin** jest znowu słowo w słowo taki jak na żywej stronie. Jedno zdanie o usuwaniu uwag czeka na jego następną wersję, zapisane w `docs/22-platnosci-online.md`.
+- **Polityka prywatności** mówi na górze, co jest nowe: rola Recepcja / Menedżer, „Dodaj do kalendarza”, usuwanie uwag oraz ostrzeżenia i powody blokad. Datą będzie dzień publikacji strony. Dziś jest wpisany 24 grudnia 2026, do zmiany w jednym miejscu, w wierszu pod tytułem strony.
+
 ## 24.12.2026: Bramka na GitHubie znowu przechodzi (same testy, aplikacja bez zmian)
 
 - **Co było:** po pushu Bramka na GitHubie padała na dwóch testach wolnych godzin masażu. Testy liczyły godziny w strefie komputera, a serwer GitHuba nie jest ustawiony na czas polski. Aplikacja liczy dobrze.
