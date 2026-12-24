@@ -19,6 +19,7 @@ import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { pickRule, plZl } from '@/src/price-rules';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
+import { earlyPassOk } from '@/src/early-use';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, retry, useSession } from '@/src/session';
@@ -210,6 +211,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
     if (needAccount('Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     try {
+      if (usePass && !await earlyPassOk(usePass, isoDate(day.date))) return;
       const bookingId = await sureBooking(() => bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null }),
         (b) => b.kind === 'masaz' && startsAt(b, slot.start) && (!b.therapistId || b.therapistId === slot.therapistId), (b) => b.id);

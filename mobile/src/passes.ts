@@ -33,6 +33,8 @@ export type Pass = {
   therapistId: string | null; therapist: string | null;
   // 0090, tylko dla właściciela: ile najwyżej oddać (null = starsza baza nie wie), przyszłe wizyty opłacone tym karnetem, wpłata online
   refundAmount?: number | null; futureVisits?: number; paidOnline?: boolean;
+  // 0092, 14 dni na zwrot (src/early-use.ts): do kiedy pytać klienta o potwierdzenie; dla właściciela, kiedy klient potwierdził
+  earlyUntil?: string | null; earlyAt?: string | null;
 };
 export type PassOverview = { pending: number; active: number; entriesLeft: number; expiringSoon: number; soldMonth: number; soldMonthValue: number; usedMonth: number };
 export type PassOfferDraft = {
@@ -134,6 +136,7 @@ export const parsePass = (r: Raw): Pass => {
     payment: parsePayment(r.payment as Raw | undefined),
     therapistId: str(r.therapistId), therapist: str(r.therapist),
     refundAmount: num(r.refundAmount), futureVisits: Number(r.futureVisits ?? 0), paidOnline: r.paidOnline === true,
+    earlyUntil: str(r.earlyUntil), earlyAt: str(r.earlyAt),
   };
 };
 
@@ -154,6 +157,9 @@ export async function loadMyPasses(loggedIn: boolean) {
   shown = n;
   set({ mine, mineLoaded: true });
 }
+
+/** Klient potwierdził wizytę przed końcem 14 dni: gdy rezerwacja się nie uda, drugi raz już nie pytamy. */
+export const passConfirmed = (id: string) => set({ mine: state.mine.map((p) => (p.id === id ? { ...p, earlyUntil: null } : p)) });
 
 // requestId (też niżej, przy sprzedaży i odbiciu wejścia): numer zapisu z telefonu, src/request-id.ts
 export async function orderPass(offerId: string, payChoice: PayChoice, requestId?: string): Promise<Pass> {

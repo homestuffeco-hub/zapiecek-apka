@@ -46,6 +46,7 @@ export type Voucher = {
   evening: boolean; eveningBookingId: string | null; massagePart?: number | null; saunaPart?: number | null; // 0084, see VoucherOffer
   // 0090, tylko dla właściciela i masażysty: ile najwyżej oddać (null = starsza baza nie wie), przyszłe wizyty opłacone tym bonem, wpłata online
   refundAmount?: number | null; futureVisits?: number; paidOnline?: boolean;
+  earlyUntil?: string | null; earlyAt?: string | null; // 0092, tak samo jak w karnecie (passes.ts)
   cancelledVisit?: { id: string; title: string; start: string | null } | null; // tylko w odpowiedzi na cofnięcie: odwołane razem z nim wejście na saunę
 };
 export type VoucherOverview = {
@@ -131,6 +132,9 @@ export const voucherWorthLeft = (v: { paidAt: string | null; source: string; kin
 // Co zostało na bonie — krótko, do list.
 export const voucherWorth = (v: Voucher) =>
   v.kind === 'amount' ? (v.state === 'active' || v.state === 'expired' ? `zostało ${money(v.balance)}` : money(v.value)) : money(v.value);
+/** Linijka dla właściciela przy bonie i karnecie (0092); null = klient nie musiał potwierdzać albo jeszcze tego nie zrobił. */
+export const earlyLine = (v: { earlyAt?: string | null }) =>
+  (v.earlyAt ? `Klient potwierdził ${plDate(isoDate(new Date(v.earlyAt)))}, że chce skorzystać przed końcem 14 dni na zwrot.` : null);
 // Tekst do wysłania obdarowanemu (WhatsApp, SMS, Messenger).
 export function shareText(v: Voucher) {
   return [
@@ -192,6 +196,7 @@ export const parseVoucher = (r: Raw): Voucher => {
     therapistId: str(r.therapistId), therapist: str(r.therapist),
     evening: r.evening === true, eveningBookingId: str(r.eveningBookingId), massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
     refundAmount: num(r.refundAmount), futureVisits: Number(r.futureVisits ?? 0), paidOnline: r.paidOnline === true,
+    earlyUntil: str(r.earlyUntil), earlyAt: str(r.earlyAt),
     cancelledVisit: gone ? { id: String(gone.id), title: String(gone.title ?? ''), start: str(gone.start) } : null,
   };
 };

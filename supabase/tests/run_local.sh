@@ -322,6 +322,10 @@ fresh zapiecek_t71 1
 out=$(psql -d zapiecek_t71 -f tests/vouchers_passes_fixes.sql 2>&1)
 echo "vouchers_passes_fixes.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
 grep -E '^FAIL|ERROR' <<<"$out" || true
+fresh zapiecek_t72 1
+out=$(psql -d zapiecek_t72 -f tests/early_use_consent.sql 2>&1)
+echo "early_use_consent.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"
+grep -E '^FAIL|ERROR' <<<"$out" || true
 fresh zapiecek_t73 1
 out=$(psql -d zapiecek_t73 -f tests/marketing_consent.sql 2>&1)
 echo "marketing_consent.sql: $(grep -c '^ok ' <<<"$out") ok, $(grep -c '^FAIL' <<<"$out") FAIL"

@@ -11,7 +11,7 @@ import type { ApiError } from '@/src/backend';
 import { failTitle, newSaver } from '@/src/request-id';
 import { formatDateTime, isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
-import { addMonths, money, plDate, type PaidWith } from '@/src/vouchers';
+import { addMonths, earlyLine, money, plDate, type PaidWith } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
@@ -90,6 +90,7 @@ function AdminPass() {
           <Text style={as.body}>{plural(p.left, 'Zostało', 'Zostały', 'Zostało')} <Text style={{ fontWeight: '800' }}>{entriesText(p.left)}</Text> z {p.entries}{p.validUntil ? ` · ważny do ${plDate(p.validUntil)}` : ''}</Text>
           {p.holderPhone ? <Btn kind="link" label={`Zadzwoń: ${p.holderPhone}`} onPress={() => Linking.openURL(`tel:${p.holderPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
           {p.holderEmail ? <Text style={as.hint}>{p.holderEmail}{p.account ? ' · konto w aplikacji' : ''}</Text> : null}
+          {earlyLine(p) ? <Text style={as.hint}>{earlyLine(p)}</Text> : null}
           {p.note ? <Text style={as.body}>Notatka: {p.note}</Text> : null}
         </Card>
 
