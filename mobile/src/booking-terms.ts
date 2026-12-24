@@ -37,5 +37,5 @@ export const BY_PHONE_PROMO = 'To zabieg z prądem albo ultradźwiękami. Klient
 export const BY_PHONE_NO_NUMBER = 'Zapytaj o ten zabieg na miejscu.';
 
 /** Klient nie zaznaczył, że zna zasady: tytuł i treść komunikatu. */
-export const RULES_MISSING: [string, string] = ['Potwierdź, że znasz zasady', 'Zaznacz zdanie nad przyciskiem rezerwacji. Masz wątpliwości, czy to dla Ciebie? Zadzwoń do nas.'];
+export const RULES_MISSING: [string, string] = ['Potwierdź, że znasz zasady', 'Zaznacz zdanie nad przyciskiem rezerwacji. Masz wątpliwości, czy to dla Ciebie? Najpierw zapytaj lekarza.'];
 export const RULES_LINK = 'Przeczytaj zasady bezpieczeństwa';
