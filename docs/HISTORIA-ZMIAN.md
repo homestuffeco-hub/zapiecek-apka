@@ -3,7 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
-## 24.12.2026: oczko przy haśle (w kodzie, jeszcze nie na telefonach)
+## 24.12.2026, 11:02: aktualizacja dla wersji 1.2.0 (tylko telefon budującego)
+
+- Trzy rzeczy: oczko przy haśle, odstęp w przyciskach z długim napisem i ponowne ustawianie koloru dolnych przycisków telefonu.
+- Grupa `5a82362b-fe7c-4480-a120-6026723fe39b`, kanał `preview`, wersja 1.2.0, gałąź `wersja-1.2.0` (`394f12f`). Klienci z 1.1.0 mają bez zmian grupę z 09:12 i dostaną oczko oraz odstęp dopiero z następną aktualizacją dla 1.1.0.
+- To pierwsza aktualizacja dla 1.2.0, więc cofnięcie (`update:rollback` tej grupy) wraca do kodu z pliku numer 6.
+- Plik do Google Play (numer 5) ma kanał `store`, który nie jest jeszcze podpięty: tych poprawek nie dostanie bez osobnej zgody.
+
+## 24.12.2026: oczko przy haśle (na telefonie budującego)
 
 - Uwaga budującego: przy wpisywaniu hasła było widać tylko kropki. Teraz po prawej stronie pola jest oczko: pokazuje wpisane hasło i zakrywa je z powrotem. Jest przy logowaniu, zakładaniu konta, ustawianiu nowego hasła i w Koncie. Na początku hasło jest zawsze zakryte.
 
