@@ -114,10 +114,13 @@ export const st = StyleSheet.create({
 });
 
 // Komunikat działający i w telefonie (natywny Alert), i w wersji próbnej w przeglądarce
-// (na web Alert z react-native nic nie wyświetla).
-export function notify(title: string, message?: string) {
+// (na web Alert z react-native nic nie wyświetla). `extra` = drugi przycisk obok „OK” z dopiskiem do treści;
+// okno w przeglądarce ma tylko „OK”, więc tam go nie ma.
+export function notify(title: string, message?: string, extra?: { label: string; note: string; onPress: () => void }) {
   if (Platform.OS === 'web') {
     window.alert(message ? `${title}\n\n${message}` : title);
+  } else if (extra) {
+    Alert.alert(title, [message, extra.note].filter(Boolean).join('\n\n'), [{ text: extra.label, onPress: extra.onPress }, { text: 'OK' }]);
   } else {
     Alert.alert(title, message);
   }

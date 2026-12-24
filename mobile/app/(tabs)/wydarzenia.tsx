@@ -8,6 +8,7 @@ import { useAvailability } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { bookLabel } from '@/src/booking-terms';
 import { BookingTerms } from '@/src/booking-terms-ui';
+import { notifyBooked } from '@/src/calendar-link';
 import { formatPrice } from '@/src/catalog';
 import { cancelText } from '@/src/massage-rules';
 import { needAccount } from '@/src/need-account';
@@ -94,8 +95,8 @@ function EventsBody() {
       await refreshBookings();
       if (usePass) await refreshed(loadMyPasses(true));
       setOpenId(null); setSeats(1);
-      notify('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
-        ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`);
+      notifyBooked('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
+        ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`, [bookingId]);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: e.typeId, seats: n, day: isoDate(e.start) });
     } catch (err) {
       // baza odpowiada „Wolnych miejsc: 3.” — przy ukrytej liczbie klient jej nie zobaczy
