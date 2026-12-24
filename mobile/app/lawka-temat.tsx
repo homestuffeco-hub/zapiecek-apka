@@ -1,10 +1,10 @@
 // Ławka (0029): jeden temat — treść, odpowiedzi, odpowiedź, „Zgłoś”, „Nie pokazuj mi tej osoby”, usunięcie swojego wpisu;
 // właściciel: ukryj / przywróć, przypnij, zamknij, zablokuj autora.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ApiError } from '@/src/backend';
-import { ago, BADGE_LABEL, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumThread } from '@/src/forum';
+import { ago, BADGE_LABEL, DELETED_BY_AUTHOR, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumDecision, type ForumThread } from '@/src/forum';
 import { RulesGate } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
 import { NotHere, useLoad } from '@/src/no-connection';
@@ -13,6 +13,8 @@ import { C } from '@/src/theme';
 import { AppSwitch, Button, Card, Chip, confirmAsk, notify, st } from '@/src/ui';
 
 const REASONS = ['Obraża kogoś', 'Wulgarne', 'Reklama / spam', 'Szkodliwe porady', 'Zgłaszam tę osobę', 'Inne'];
+
+const TOUCH = { top: 15, bottom: 15, left: 7, right: 7 }; // małe napisy pod wpisem: pole dotyku ok. 48 pt wysokości, bez zmiany wyglądu
 
 type Item = { kind: 'topic' | 'post'; id: string; body: string; author: string; authorId: string | null; badge: ForumBadge; mine: boolean;
   createdAt: string; hidden: boolean; hiddenReason: string | null; editedAt: string | null };
@@ -34,6 +36,8 @@ function Thread() {
   const [reporting, setReporting] = useState<string | null>(null);
   // edycja przez właściciela: który wpis, tytuł, treść, dział
   const [editing, setEditing] = useState<{ id: string; kind: 'topic' | 'post'; title: string; body: string; section: string } | null>(null);
+  const [version, setVersion] = useState(0);
+  const seen = useRef(false);
   // person: gość zalogował się na tym ekranie, więc temat jeszcze raz, już z jego uprawnieniami
   const { error, again: load } = useLoad(async () => {
     try {
@@ -43,7 +47,9 @@ function Thread() {
       if ((e as ApiError).code !== 'P0001') throw e; // P0001 = nasz komunikat z bazy
       setRefused((e as Error).message);
     }
-  }, [id, person], !!id);
+  }, [id, person, version], !!id);
+  // powrót z decyzji o wpisie: temat jeszcze raz, już z ukrytym wpisem
+  useFocusEffect(useCallback(() => { if (seen.current) setVersion((v) => v + 1); seen.current = true; }, []));
   useEffect(() => { if (!home) loadForum().catch(() => {}); }, [home]);
 
   const needLogin = () => needAccount('Czytać może każdy, pisać i zgłaszać — po zalogowaniu.');
@@ -65,6 +71,7 @@ function Thread() {
     });
   };
 
+  const decide = (it: Item, action: ForumDecision) => router.push({ pathname: '/admin/lawka-decyzja', params: { kind: it.kind, id: it.id, action, author: it.author, text: it.body.slice(0, 300) } });
   const saveEdit = async () => {
     if (!editing) return;
     setBusy(true);
@@ -122,23 +129,23 @@ function Thread() {
       )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
         {it.mine ? (
-          <Pressable accessibilityRole="button" onPress={() => confirmAsk(first ? 'Usunąć temat?' : 'Usunąć wpis?', 'Inni nie będą go już widzieć.', 'Usuń',
+          <Pressable accessibilityRole="button" hitSlop={TOUCH} onPress={() => confirmAsk(first ? 'Usunąć temat?' : 'Usunąć wpis?', 'Inni nie będą go już widzieć.', 'Usuń',
             () => act(() => deleteMine(it.kind, it.id), 'Usunięto').then(() => { if (first) router.back(); }))}>
             <Text style={[st.muted, { fontSize: 13 }]}>Usuń mój wpis</Text>
           </Pressable>
-        ) : it.badge !== 'zapiecek' ? (
+        ) : owner && it.badge === 'zapiecek' ? null : ( // właściciel nie zgłasza sam siebie: ma „Ukryj” i „Edytuj”
           <>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
+            <Pressable accessibilityRole="button" hitSlop={TOUCH} accessibilityLabel={`Zgłoś wpis: ${it.author}`} onPress={() => { if (!needLogin()) setReporting(reporting === it.id ? null : it.id); }}>
               <Text style={[st.muted, { fontSize: 13 }]}>Zgłoś</Text>
             </Pressable>
-            {it.authorId ? (
-              <Pressable accessibilityRole="button" onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
+            {it.authorId && it.badge !== 'zapiecek' ? (
+              <Pressable accessibilityRole="button" hitSlop={TOUCH} onPress={() => { if (!needLogin()) confirmAsk(`Zablokować u Ciebie: ${it.author}?`, 'Nie zobaczysz tematów ani odpowiedzi tej osoby i nie dostaniesz od niej powiadomień. Cofniesz to w Forum → Zasady.', 'Zablokuj',
                 () => act(() => mute(it.authorId!, true), 'Gotowe').then(() => { if (first) router.back(); })); }}>
                 <Text style={[st.muted, { fontSize: 13 }]}>Zablokuj u mnie tę osobę</Text>
               </Pressable>
             ) : null}
           </>
-        ) : null}
+        )}
       </View>
       {reporting === it.id ? (
         <View style={st.wrap}>{REASONS.map((r) => <Chip key={r} label={r} onPress={() => sendReport(it, r)} />)}</View>
@@ -146,12 +153,11 @@ function Thread() {
       {owner ? (
         <View style={st.wrap}>
           <Chip label="Edytuj" onPress={() => setEditing({ id: it.id, kind: it.kind, title: t.title, body: it.body, section: t.section })} />
-          <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => act(() => forumAdmin.moderate(it.kind, it.id, it.hidden ? 'unhide' : 'hide'))} />
+          {it.hiddenReason === DELETED_BY_AUTHOR ? null : <Chip label={it.hidden ? 'Przywróć' : 'Ukryj'} onPress={() => (it.hidden ? act(() => forumAdmin.moderate(it.kind, it.id, 'unhide')) : it.badge === 'zapiecek' ? act(() => forumAdmin.moderate(it.kind, it.id, 'hide')) : decide(it, 'hide'))} />}
           {first ? <Chip label={t.pinned ? 'Odepnij' : 'Przypnij'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.pinned ? 'unpin' : 'pin'))} /> : null}
           {first ? <Chip label={t.locked ? 'Otwórz temat' : 'Zamknij temat'} onPress={() => act(() => forumAdmin.moderate('topic', t.id, t.locked ? 'unlock' : 'lock'))} /> : null}
           {it.authorId && !it.mine ? (
-            <Chip label="Zablokuj autora (7 dni)" onPress={() => confirmAsk(`Zablokować: ${it.author}?`, 'Przez 7 dni nie napisze nic na forum, a ten wpis zostanie ukryty.', 'Zablokuj',
-              () => act(() => forumAdmin.ban(it.kind, it.id, 7, 'Naruszenie zasad forum'), 'Zablokowano na 7 dni'))} />
+            <Chip label="Zablokuj autora" onPress={() => decide(it, 'ban')} />
           ) : null}
         </View>
       ) : null}

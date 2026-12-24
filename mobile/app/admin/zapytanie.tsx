@@ -1,12 +1,14 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, Row } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
+import { HistoryLink } from '@/src/history-ui';
 import { moneyFromText } from '@/src/number-text';
 import { acceptInquiry, canHideInquiry, cancelRental, editRental, hideInquiry, INQUIRY_STATUS, reloadInquiries, updateInquiry, useOwner, type Inquiry, type InquiryStatus, type RentalEdit } from '@/src/owner';
 import { RentalEditForm, TermPicker, termDates, termOf, type Term } from '@/src/rental-edit';
 import { loadRentalMessages, type RentalMessageKey, type RentalMessages } from '@/src/rental-messages';
+import { useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, isoDate, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -14,11 +16,12 @@ const statusColor = (q: Inquiry) =>
   q.status === 'new' ? A.danger : q.status === 'accepted' ? A.ok : q.status === 'offer_sent' ? A.accent : A.muted;
 
 export default function AdminInquiryScreen() {
-  return <OwnerGate title="Zapytanie"><AdminInquiry /></OwnerGate>;
+  return <DeskGate title="Zapytanie"><AdminInquiry /></DeskGate>;
 }
 
 function AdminInquiry() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const owner = useSession().isOwner; // recepcja (0094) odpowiada i blokuje termin; cena, notatka i usuwanie u właściciela
   const { inquiries, inquiriesLoaded } = useOwner();
   const q = inquiries.find((x) => x.id === id) ?? null;
   useEffect(() => { if (!inquiriesLoaded) reloadInquiries().catch(() => {}); }, [inquiriesLoaded]);
@@ -80,7 +83,7 @@ function AdminInquiry() {
             ))}
           </View>
           {tell === false ? null : <Field label="Dopisek od Ciebie" hint="Opcjonalnie, np. powód albo inny termin" value={clientNote} onChangeText={setClientNote} multiline max={300} />}
-          <Btn kind="link" label="Zmień stałe teksty wiadomości ›" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/admin/wynajem-wiadomosci')} />
+          {owner ? <Btn kind="link" label="Zmień stałe teksty wiadomości ›" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/admin/wynajem-wiadomosci')} /> : null}
         </>
       ) : <Text style={as.hint}>Ta osoba nie ma konta w aplikacji i nie dostanie wiadomości. Zadzwoń do niej.</Text>}
     </Card>
@@ -97,9 +100,9 @@ function AdminInquiry() {
     return run(async () => { await updateInquiry(q.id, { ownerNote: noteText, ...(newPrice ? { price: priceText } : {}) }); setNote(null); setPrice(null); }, ['Zapisano']);
   };
   const accept = () => {
-    if (badPrice()) return;
+    if (owner && badPrice()) return;
     confirmAsk('Zablokować termin?', `${dayLabel(dayOf(term.day))}, ${timeRange(start, end)}${nextDay ? ' (do następnego dnia)' : ''}.\n${what}${tells('accepted')}`,
-      'Zablokuj', () => run(async () => { await acceptInquiry(q.id, start, end, parsedPrice, choice); clearChoice(); }, ['Termin zablokowany', ['Wynajem jest w planie dnia.', told('accepted')].filter(Boolean).join(' ')]));
+      'Zablokuj', () => run(async () => { await acceptInquiry(q.id, start, end, owner ? parsedPrice : null, choice); clearChoice(); }, ['Termin zablokowany', ['Wynajem jest w planie dnia.', told('accepted')].filter(Boolean).join(' ')]));
   };
   const cancel = () => confirmAsk('Odwołać wynajem?', 'Termin wróci do puli — klienci znowu będą mogli rezerwować saunę i masaże.' + tells('cancelled'), 'Odwołaj',
     () => run(async () => { await cancelRental(q.id, choice); clearChoice(); setEditing(false); }, ['Wynajem odwołany', told('cancelled')]));
@@ -150,7 +153,7 @@ function AdminInquiry() {
 
         {messageCard}
 
-        <Card>
+        {owner ? <Card>
           <Field label="Notatka" hint="Tylko dla Ciebie: ustalenia, menu, zaliczka…" value={noteText} onChangeText={setNote} multiline max={2000} />
           {accepted ? null : <Row right={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -161,23 +164,28 @@ function AdminInquiry() {
             <Label hint="Kwota za cały wynajem">Cena oferty</Label>
           </Row>}
           {dirty ? <Btn label={busy ? 'Zapisuję…' : accepted ? 'Zapisz notatkę' : 'Zapisz notatkę i cenę'} onPress={saveNote} disabled={busy} /> : null}
-        </Card>
+        </Card> : !accepted ? <Text style={as.hint}>{basePrice != null ? `Cena: ${formatPrice(basePrice)}. ` : ''}Cenę ustala właściciel.</Text> : null}
 
         {accepted && q.start && q.end ? (
           <Card style={{ borderColor: A.ok }}>
             <Label>Zablokowany termin</Label>
             <Text style={[as.body, { fontWeight: '800' }]}>{dayLabel(dayOf(isoDate(q.start)))} · {timeRange(q.start, q.end)}</Text>
             <Text style={as.hint}>{q.price != null ? `Cena: ${formatPrice(q.price)} · ` : ''}{sauna ? 'w tym czasie strefa saun jest zajęta' : 'w tym czasie sauna i gabinety są niedostępne dla klientów'}</Text>
-            {editing ? <RentalEditForm q={q} busy={busy} onSave={edit} onClose={() => setEditing(false)} /> : (
+            {editing ? <RentalEditForm q={q} owner={owner} busy={busy} onSave={edit} onClose={() => setEditing(false)} /> : (
               <>
                 <Btn label="Zmień wynajem" kind="secondary" onPress={() => setEditing(true)} disabled={busy} />
-                <Btn label="Odwołaj wynajem" kind="danger" onPress={cancel} disabled={busy} />
+                {owner || +q.end > Date.now() ? <Btn label="Odwołaj wynajem" kind="danger" onPress={cancel} disabled={busy} /> : null}
               </>
             )}
           </Card>
         ) : null}
 
-        {!accepted && q.status !== 'rejected' ? (
+        {!accepted && q.status !== 'rejected' && !owner && basePrice == null ? (
+          <Card>
+            <Label>Przyjmij i zablokuj termin</Label>
+            <Text style={as.body}>Najpierw cena: wpisuje ją właściciel. Potem zablokujesz tu termin.</Text>
+          </Card>
+        ) : !accepted && q.status !== 'rejected' ? (
           <Card>
             <Label hint={sauna ? 'Termin z prośby klienta — zmień, jeśli umówiliście inny' : 'Gdy klient potwierdzi — zablokuj cały obiekt na ten czas'}>Przyjmij i zablokuj termin</Label>
             <TermPicker value={term} onChange={setTerm} />
@@ -186,7 +194,8 @@ function AdminInquiry() {
         ) : null}
 
         {/* 0068: zamknięte i minione można usunąć z listy; aktywne najpierw odrzuć albo odwołaj */}
-        {canHideInquiry(q) ? <Btn label={busy ? 'Chwileczkę…' : 'Usuń zapytanie'} kind="danger" onPress={remove} disabled={busy} /> : null}
+        {owner && canHideInquiry(q) ? <Btn label={busy ? 'Chwileczkę…' : 'Usuń zapytanie'} kind="danger" onPress={remove} disabled={busy} /> : null}
+        <HistoryLink kind="rental" id={q.id} />
         <Btn label="Wróć do listy" kind="secondary" onPress={() => router.back()} />
       </ScrollView>
     </View>

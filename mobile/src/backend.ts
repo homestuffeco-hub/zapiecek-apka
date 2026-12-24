@@ -18,6 +18,8 @@ export type Me = {
   id: string; email: string | null; fullName: string | null; role: Role; therapistId: string | null;
   // 0030: telefon (konto z WhatsAppa), data założenia konta, sposoby logowania (email, google, facebook, phone)
   phone?: string | null; createdAt?: string | null; methods?: string[];
+  // 0094: rola Recepcja / Menedżer z przełącznikami od właściciela (src/desk.ts); brak klucza = stara baza, null = bez roli
+  desk?: { phones?: boolean; undo?: boolean; reports?: boolean } | null;
 };
 
 type McpLike = {

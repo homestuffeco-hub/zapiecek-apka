@@ -93,8 +93,8 @@ async function accessToken(sa: ServiceAccount, f: Fetch): Promise<string> {
 /** Zrozumiały opis błędu Google dla właściciela/masażysty. */
 export function explain(code: number, body: unknown): string {
   const msg = (body as { error?: { message?: string } })?.error?.message ?? '';
-  if (code === 404) return 'Brak dostępu do kalendarza — udostępnij go adresowi robota (uprawnienie „Wprowadzanie zmian w wydarzeniach”).';
-  if (code === 403) return 'Robot nie ma prawa zapisu — przy udostępnianiu wybierz „Wprowadzanie zmian w wydarzeniach”.' + (msg ? ` (${msg})` : '');
+  if (code === 404) return 'Brak dostępu do kalendarza — udostępnij go adresowi robota (uprawnienie „Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”).';
+  if (code === 403) return 'Robot nie ma prawa zapisu — przy udostępnianiu wybierz „Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”.' + (msg ? ` (${msg})` : '');
   if (code === 401) return 'Google nie przyjął logowania robota — sprawdź klucz konta usługi.';
   return `Błąd Google ${code}${msg ? `: ${msg}` : ''}`;
 }

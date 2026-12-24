@@ -15,6 +15,7 @@ import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
+import { earlyPassOk } from '@/src/early-use';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { nearestClosure, useClosures } from '@/src/closures';
 import { ClosureBanner } from '@/src/closure-ui';
@@ -87,6 +88,7 @@ function EventsBody() {
     setSaving(true);
     try {
       const usePass = payPass && evPass ? evPass : null;
+      if (usePass && !await earlyPassOk(usePass, isoDate(e.start))) return;
       const bookingId = await sureBooking(() => bookEvent(e.id, n, usePass?.id ?? null),
         (b) => b.kind === 'wydarzenie' && startsAt(b, e.start) && b.seats === n && (!b.serviceId || b.serviceId === e.typeId), (b) => b.id);
       await refreshBookings();

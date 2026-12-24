@@ -46,7 +46,7 @@ export function VoucherCard({ v }: { v: Voucher }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', borderTopWidth: 1, borderColor: K.line, paddingTop: 10, marginTop: 4, gap: 10 }}>
         <View style={{ flexShrink: 1 }}>
           <Text style={{ color: K.muted, fontSize: 10, letterSpacing: 1.2 }}>KOD</Text>
-          <Text selectable accessibilityLabel={v.code ? `Kod ${v.code}` : 'Kod po opłaceniu'}
+          <Text selectable accessibilityLabel={v.code ? (v.codeHidden ? `Kod ukryty, kończy się na ${v.code.slice(-4)}` : `Kod ${v.code}`) : 'Kod po opłaceniu'}
             style={{ color: v.code ? K.text : K.muted, fontSize: v.code ? 20 : 14, fontWeight: '800', letterSpacing: v.code ? 1.5 : 0, fontFamily: v.code ? mono : undefined }}>
             {v.code ?? 'pojawi się po opłaceniu'}
           </Text>

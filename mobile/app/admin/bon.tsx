@@ -1,26 +1,31 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
+import { HistoryLink } from '@/src/history-ui';
 import { moneyFromText } from '@/src/number-text';
 import { ItemPayments } from '@/src/pay-admin-ui';
 import type { ApiError } from '@/src/backend';
 import { futureVisitsText, undoneText, undoQuestion, usedText, voucherRefund } from '@/src/refund-text';
 import { failTitle, newSaver } from '@/src/request-id';
+import { useSession } from '@/src/session';
 import { isoDate } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 import { printVoucher, shareVoucherPdf, shareVoucherWhatsApp, StateBadge, VoucherCard } from '@/src/voucher-ui';
-import { addMonths, deskEveningHint, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
+import { addMonths, deskEveningHint, earlyLine, money, PAID_WITH, plDate, voucherAdmin, voucherAt, type PaidWith, type Voucher } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
 // Jeden bon: pokaż / wyślij / wydrukuj, opłacenie, wykorzystanie (całość albo część), cofnięcie, ważność, poprawki.
+// Recepcja (0094): opłacenie i wykorzystanie, cofnięcie z przełącznikiem. Ważność, poprawki, wpłaty online i zwroty ma właściciel.
 export default function AdminVoucherScreen() {
-  return <OwnerGate title="Bon"><AdminVoucher /></OwnerGate>;
+  return <DeskGate title="Bon"><AdminVoucher /></DeskGate>;
 }
 
 function AdminVoucher() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const s = useSession(), owner = s.isOwner, canUndo = deskMay(s, 'undo');
   const [v, setV] = useState<Voucher | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<PaidWith>('cash');
@@ -95,6 +100,7 @@ function AdminVoucher() {
           </Text>
         </View>
         <VoucherCard v={v} />
+        {v.codeHidden ? <Text style={as.hint}>Cały kod widzi właściciel i osoba, która sprzedała bon. Klient ma kod na swoim bonie.</Text> : null}
 
         {v.state === 'pending' ? (
           <Card>
@@ -105,7 +111,7 @@ function AdminVoucher() {
           </Card>
         ) : null}
 
-        <ItemPayments itemId={v.id} stamp={v.state} />
+        {owner ? <ItemPayments itemId={v.id} stamp={v.state} /> : null}
 
         {v.state === 'active' ? (
           <Card>
@@ -119,7 +125,7 @@ function AdminVoucher() {
           </Card>
         ) : null}
 
-        {v.code && (v.state === 'active' || v.state === 'pending') ? (
+        {v.code && !v.codeHidden && (v.state === 'active' || v.state === 'pending') ? (
           <Card>
             <Text style={as.h2}>Wyślij albo wydrukuj</Text>
             <Btn label={Platform.OS === 'web' ? 'Drukuj albo zapisz PDF' : 'Wyślij bon (PDF)'} kind="secondary" onPress={busy ? undefined : () => run(() => shareVoucherPdf(v))} />
@@ -129,7 +135,7 @@ function AdminVoucher() {
           </Card>
         ) : null}
 
-        {live ? (
+        {live && owner ? (
           <Card>
             <Label hint={v.validUntil ? `Teraz: do ${plDate(v.validUntil)}` : undefined}>Przedłuż ważność</Label>
             <View style={as.wrap}>
@@ -145,6 +151,7 @@ function AdminVoucher() {
           {v.buyerEmail ? <Text style={as.hint}>{v.buyerEmail}</Text> : null}
           {v.holderName ? <Text style={as.hint}>Dodany do konta: {v.holderName}</Text> : null}
           <Text style={as.hint}>{v.paidAt ? `Opłacony ${plDate(v.paidAt.slice(0, 10))}${v.paidWith ? ` · ${PAID_WITH[v.paidWith].toLowerCase()}` : ''}` : 'Nieopłacony'}</Text>
+          {earlyLine(v) ? <Text style={as.hint}>{earlyLine(v)}</Text> : null}
           {v.note ? <Text style={as.body}>Notatka: {v.note}</Text> : null}
           {edit ? (
             <>
@@ -161,7 +168,7 @@ function AdminVoucher() {
                 }, ['Zapisano'])} />
               </View>
             </>
-          ) : (
+          ) : !owner ? null : (
             <Btn label="Popraw imiona, życzenia, notatkę" kind="link" style={{ alignSelf: 'flex-start' }}
               onPress={() => setEdit(Object.fromEntries(fields.map(([k]) => [k, String(v[k] ?? '')])))} />
           )}
@@ -175,7 +182,7 @@ function AdminVoucher() {
                 <Text style={[as.body, { flex: 1 }, r.undone && { textDecorationLine: 'line-through', color: A.muted }]}>
                   {plDate(r.at.slice(0, 10))} · {r.amount == null ? 'w całości' : money(r.amount)}{r.note ? ` · ${r.note}` : ''}
                 </Text>
-                {!r.undone && v.state !== 'cancelled' ? (
+                {canUndo && !r.undone && v.state !== 'cancelled' ? (
                   <Btn kind="link" label="Cofnij" onPress={() => confirmAsk('Cofnąć użycie bonu?', undoQuestion(v, r), 'Cofnij',
                     () => run(() => voucherAdmin.undo(r.id), (x) => ['Cofnięte', x ? undoneText(x) : undefined]))} />
                 ) : null}
@@ -184,20 +191,22 @@ function AdminVoucher() {
           </Card>
         ) : null}
 
-        {v.state === 'active' && (future || refund) ? (
+        {owner && v.state === 'active' && (future || refund) ? (
           <Card>
             <Text style={as.h2}>Zwrot pieniędzy</Text>
             {future ? <Text style={[as.body, { fontWeight: '700' }]}>{future}</Text> : null}
             {refund ? <Text style={as.body}>{refund}</Text> : null}
           </Card>
         ) : null}
-        {v.state === 'pending' || v.state === 'active' ? (
+        {!owner && (v.state === 'pending' || live) ? <Text style={as.hint}>Ważność, poprawki, anulowanie i zwroty prowadzi właściciel.</Text> : null}
+        {owner && (v.state === 'pending' || v.state === 'active') ? (
           <Btn kind="danger" label={v.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj bon (zwrot pieniędzy)'}
             onPress={() => confirmAsk(v.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować bon?',
               v.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : ['Kod przestanie działać.', future, refund ?? 'Zrób to tylko, gdy oddajesz pieniądze albo to pomyłka.'].filter(Boolean).join(' '),
               'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {v.cancelReason && v.state === 'cancelled' ? <Text style={as.hint}>Powód: {v.cancelReason}</Text> : null}
+        <HistoryLink kind="voucher" id={v.id} />
       </ScrollView>
     </View>
   );

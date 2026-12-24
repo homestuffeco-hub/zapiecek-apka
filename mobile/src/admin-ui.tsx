@@ -3,8 +3,9 @@ import { router, Stack } from 'expo-router';
 import { Children, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { deskMay, type DeskRight } from './desk';
 import { moneyFromText, numberFromText } from './number-text';
-import { accountMissing, retry, useSession } from './session';
+import { accountMissing, refreshRole, retry, useSession } from './session';
 import { notify } from './ui';
 
 export const A = {
@@ -237,18 +238,31 @@ export function NoConnection() {
 
 // Panel tylko dla właściciela. W aplikacji: konto z rolą właściciela; w podglądzie i trybie przykładowym — zawsze.
 export function OwnerGate({ children, title }: { children: React.ReactNode; title: string }) {
+  return <Gate title={title} allowed={(s) => s.isOwner}>{children}</Gate>;
+}
+
+// Ekran właściciela, z którego korzysta też Recepcja / Menedżer (0094). `need` = działa tylko z tym przełącznikiem.
+// Lista tych ekranów jest zamknięta: tests/desk.test.mjs pilnuje, żeby każdy inny ekran Panelu miał OwnerGate.
+export function DeskGate({ children, title, need }: { children: React.ReactNode; title: string; need?: DeskRight }) {
+  useEffect(() => { refreshRole(); }, []); // odebrana rola albo wyłączony przełącznik zamyka też już otwartą aplikację
+  // klucz: po zmianie przełącznika ekran wczytuje dane od nowa, już według nowych uprawnień
+  return <Gate key={JSON.stringify(useSession().desk)} title={title} allowed={(s) => (need ? deskMay(s, need) : s.isOwner || !!s.desk)}>{children}</Gate>;
+}
+
+function Gate({ children, title, allowed }: { children: React.ReactNode; title: string; allowed: (s: ReturnType<typeof useSession>) => boolean }) {
   const s = useSession();
   const header = <Stack.Screen options={{ title, headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   if (!s.ready) return <View style={[as.screen, as.content]}>{header}<Text style={as.hint}>Wczytuję…</Text></View>;
-  if (s.isOwner) return <>{children}</>;
+  if (allowed(s)) return <>{children}</>;
   if (accountMissing(s)) return <View style={[as.screen, as.content]}>{header}<NoConnection /></View>;
   return (
     <View style={[as.screen, as.content]}>
       {header}
       <Card>
         <Text style={as.h2}>Tylko dla właściciela</Text>
-        <Text style={as.body}>{s.me ? 'To konto nie ma uprawnień właściciela.' : 'Zaloguj się kontem właściciela, żeby zarządzać ofertą.'}</Text>
-        <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />
+        <Text style={as.body}>{s.desk ? 'Ta część Panelu jest poza rolą Recepcja / Menedżer. Jeśli jej potrzebujesz, porozmawiaj z właścicielem.'
+          : s.me ? 'To konto nie ma uprawnień właściciela.' : 'Zaloguj się kontem właściciela, żeby zarządzać ofertą.'}</Text>
+        {s.desk ? <Btn label="Wróć do Panelu" onPress={() => router.replace('/panel')} /> : <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />}
       </Card>
     </View>
   );

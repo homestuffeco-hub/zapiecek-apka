@@ -9,13 +9,14 @@ import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from
 import { isoDate } from './slots';
 import { shiftStore } from './store';
 import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import { loadSplit, saveStaffNote, type Split } from './remarks';
 import type { Quote } from './rental'; // tylko typ: rental.ts sam importuje owner.ts
 
 export type Task = { id: string; title: string; dueDate: string | null; important: boolean; done: boolean; doneAt: string | null };
 export type AgendaMassage = {
   bookingId: string; start: Date; end: Date; service: string | null; minutes: number | null; price: number | null;
   therapistId: string; therapist: string; color: string; room: string; status: string;
-  client: string; phone: string | null; email: string | null; note: string | null;
+  client: string; phone: string | null; email: string | null; note: string | null; split: Split | null; // 0095: uwagi klienta osobno od notatki obsługi
   walkIn: boolean; locked: 'package' | 'price' | null; // 0061: klient bez konta; pakiet z sauną albo cena z promocji Zapiecka
   pass: boolean; settle: Settlement | null; // rozliczenie (tylko właściciel, 0021)
 };
@@ -61,7 +62,9 @@ const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listene
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useOwner = () => useSyncExternalStore(subscribe, () => state, () => state);
 export const getOwnerState = () => state;
-export function clearOwner() { set({ tasks: [], inquiries: [], tasksLoaded: false, inquiriesLoaded: false }); }
+let person = 0; // spóźniona odpowiedź poprzedniej osoby nie wraca na listy
+/** Inna osoba na tym telefonie albo inne uprawnienia recepcji (session.ts): zadania i zapytania z telefonami klientów znikają. */
+export function clearOwner() { person++; set({ tasks: [], inquiries: [], tasksLoaded: false, inquiriesLoaded: false }); }
 
 const demo = getMode;
 const isDemo = () => demo() === 'demo';
@@ -77,7 +80,9 @@ const sortTasks = (list: Task[]) => [...list].sort((a, b) =>
 
 export async function reloadTasks() {
   if (isDemo()) { set({ tasks: sortTasks(demoTasks()), tasksLoaded: true }); return; }
+  const who = person;
   const r = await call<Raw[]>('admin_tasks', { p_include_done: true });
+  if (who !== person) return;
   set({ tasks: (r ?? []).map(parseTask), tasksLoaded: true });
 }
 
@@ -123,18 +128,21 @@ export async function deleteTask(id: string) {
 }
 
 // ---------- edycja rezerwacji przez właściciela (0041, 0042) ----------
-export type BookingEdit = { forName?: string; note?: string; start?: Date; providerId?: string | null; resourceId?: string; seats?: number; sessionId?: string };
+/** `apart`: `note` to sama notatka obsługi, bez uwag klienta (0095). */
+export type BookingEdit = { forName?: string; note?: string; apart?: boolean; start?: Date; providerId?: string | null; resourceId?: string; seats?: number; sessionId?: string };
 export async function editBooking(bookingId: string, e: BookingEdit) {
   if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić rezerwacji.');
   const p: Record<string, unknown> = {};
   if (e.forName !== undefined) p.forName = e.forName;
-  if (e.note !== undefined) p.note = e.note;
+  if (e.note !== undefined && !e.apart) p.note = e.note;
   if (e.start) p.start = e.start.toISOString();
   if (e.providerId !== undefined) p.providerId = e.providerId;
   if (e.resourceId) p.resourceId = e.resourceId;
   if (e.seats) p.seats = e.seats;
   if (e.sessionId) p.sessionId = e.sessionId;
-  await call('admin_edit_booking', { p_booking: bookingId, p });
+  // notatka pierwsza: gdy baza odrzuci nowy termin, ponowny zapis niczego nie zepsuje
+  if (e.note !== undefined && e.apart) await saveStaffNote(bookingId, e.note);
+  if (Object.keys(p).length) await call('admin_edit_booking', { p_booking: bookingId, p });
 }
 // Rodzaj, czas trwania i cena zarezerwowanego masażu (0043): bez `price` cena idzie za cennikiem (u masażysty — jego cena).
 export async function editMassage(bookingId: string, e: { serviceId?: string; variantId?: string; price?: number }) {
@@ -159,13 +167,14 @@ export async function loadAgenda(day: string): Promise<Agenda> {
   if (isDemo()) return demoAgenda(day);
   const r = await call<Raw>('app_day_agenda', { p_date: day });
   const arr = (k: string) => ((r?.[k] as Raw[]) ?? []);
+  const splits = await loadSplit(arr('massages').filter((m) => m.note).map((m) => String(m.bookingId)));
   return {
     date: day, owner: !!r?.owner,
     massages: arr('massages').map((m) => ({
       bookingId: String(m.bookingId), start: new Date(String(m.start)), end: new Date(String(m.end)), service: str(m.service),
       minutes: m.minutes == null ? null : Number(m.minutes), price: m.price == null ? null : Number(m.price),
       therapistId: String(m.therapistId), therapist: String(m.therapist ?? ''), color: String(m.color ?? '#8A7B6E'), room: String(m.room ?? ''),
-      status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note),
+      status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note), split: splits.get(String(m.bookingId)) ?? null,
       walkIn: m.walkIn === true, locked: m.package ? 'package' : m.promoLocked ? 'price' : null,
       // 0026: masażysta też rozlicza swoje masaże (baza zwraca „due” przy jego wizytach)
       pass: !!m.pass, settle: 'due' in m ? { ...parseSettlement(m), clientHidden: !r?.owner } : null,
@@ -213,7 +222,9 @@ export async function submitInquiry(f: InquiryForm) {
 
 export async function reloadInquiries() {
   if (isDemo()) { set({ inquiries: [...demoInquiries()], inquiriesLoaded: true }); return; }
+  const who = person;
   const r = await call<Raw[]>('admin_inquiries');
+  if (who !== person) return;
   set({ inquiries: (r ?? []).map(parseInquiry), inquiriesLoaded: true });
 }
 
@@ -381,7 +392,8 @@ function demoAgenda(day: string): Agenda {
     massages: demoBusy.filter((b) => b.therapistId && b.roomId && sameDay(b.start)).map((b, i) => ({
       bookingId: `demo-${i}`, start: b.start, end: b.end, service: 'Masaż (przykład)', minutes: Math.round((+b.end - +b.start) / 60_000), price: null,
       therapistId: b.therapistId!, therapist: name(b.therapistId), color: color(b.therapistId), room: room(b.roomId), status: 'confirmed',
-      client: 'Przykładowy klient', phone: null, email: null, note: null, walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
+      client: 'Przykładowy klient', phone: null, email: null,
+      ...(i ? { note: null, split: null } : { note: 'Uraz lewego barku · Woli popołudnia', split: { clientNote: 'Uraz lewego barku', staffNote: 'Woli popołudnia' } }), walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
     })),
     shifts: shiftStore.get().filter((x) => sameDay(x.start)).map((x) => ({ therapistId: x.therapistId, therapist: name(x.therapistId), start: x.start, end: x.end })),
     sauna: s.sauna?.evenings.find((e) => e.date === day) ?? null,

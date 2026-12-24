@@ -108,7 +108,7 @@ await t('brak prawa zapisu (403) → czytelny błąd', async () => {
   const out = await (await handle(req({ ops: [up] }), env, g.f)).json();
   assert.equal(out.results[0].ok, false);
   assert.equal(out.results[0].code, 403);
-  assert.match(out.results[0].error, /Wprowadzanie zmian w wydarzeniach/);
+  assert.match(out.results[0].error, /„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”/);
 });
 await t('zajęte terminy: bez wolnych, odwołanych i naszych; całodniowe osobno; dwie strony wyników', async () => {
   const g = fakeGoogle([
@@ -136,7 +136,7 @@ await t('kalendarz nieudostępniony przy odczycie → 404 z podpowiedzią', asyn
   const g = fakeGoogle([{ status: 404, body: { error: { message: 'Not Found' } } }]);
   const out = await (await handle(req({ pulls: [{ targetId: 't1', calendarId: 'x@gmail.com', from: '2026-12-10T00:00:00Z', to: '2026-12-20T00:00:00Z' }] }), env, g.f)).json();
   assert.equal(out.pulls[0].ok, false);
-  assert.match(out.pulls[0].error, /udostępnij go adresowi robota/);
+  assert.match(out.pulls[0].error, /udostępnij go adresowi robota.*„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”/);
 });
 await t('Google odrzuca klucz → 502 z opisem', async () => {
   const f = async () => new Response(JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid JWT Signature.' }), { status: 400 });

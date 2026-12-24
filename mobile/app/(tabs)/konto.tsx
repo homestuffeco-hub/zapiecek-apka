@@ -20,6 +20,7 @@ import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
 import { notOver, refreshAfterCancel, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
 import { failTitle, freshVisit } from '@/src/sure-booking';
+import { deleteRemarks, loadMyRemarks, pastRemarks, type MyRemark } from '@/src/remarks';
 import { useAppearance } from '@/src/appearance';
 import { choiceName } from '@/src/theme-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
@@ -36,8 +37,8 @@ import { clearWallet, dukaty, useWallet, visitsLeft, zl } from '@/src/loyalty';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
-const roleLabel = (role?: string, therapist?: string | null) =>
-  role === 'admin' ? 'Właściciel' : therapist ? 'Masażysta' : 'Klient';
+const roleLabel = (role: string, therapist: string | null, desk: boolean) =>
+  role === 'admin' ? 'Właściciel' : [desk ? 'Recepcja / Menedżer' : null, therapist ? 'Masażysta' : null].filter(Boolean).join(' · ') || 'Klient';
 
 // Ustaw / zmień hasło (także konto z Google/Facebooka albo z kodu e-mail może dodać hasło).
 function PasswordChange() {
@@ -68,7 +69,22 @@ function voucherText(v: NonNullable<MyBooking['voucher']>, total: number | null)
   return `Bon nr ${v.number}: ${money(v.amount)}${rest > 0 ? ` · dopłata na miejscu ${formatPrice(rest)}` : ' · opłacone'}`;
 }
 
-function BookingRow({ b, other }: { b: MyBooking; other: MyBooking | null }) {
+// Uwagi, które klient wpisał dla masażysty (0095): może je usunąć także po wizycie; 30 dni po niej znikają same.
+function Remarks({ r, onGone }: { r: MyRemark; onGone: (id: string) => void }) {
+  const { busy, hold, free } = useHold();
+  const remove = hold(() => confirmAsk('Usunąć uwagi?', 'Masażysta też ich już nie zobaczy. Jeśli to coś ważnego dla masażu, powiedz o tym na miejscu.', 'Usuń uwagi', async () => {
+    try { await deleteRemarks(r.bookingId); onGone(r.bookingId); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); }
+    free();
+  }, free));
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={st.muted}>Twoje uwagi: {r.note}</Text>
+      <Button label="Usuń uwagi" variant="ghost" disabled={busy} onPress={remove} />
+    </View>
+  );
+}
+
+function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: MyBooking | null; remark?: MyRemark; onRemarkGone: (id: string) => void }) {
   const start = b.start ? new Date(b.start) : null;
   const end = b.end ? new Date(b.end) : null;
   const massage = b.kind === 'masaz';
@@ -157,7 +173,9 @@ function BookingRow({ b, other }: { b: MyBooking; other: MyBooking | null }) {
       {canCancel && b.voucher && !b.settled ? (
         <Button label="Nie płać bonem — bon wraca" variant="ghost" disabled={busy} onPress={unpay} />
       ) : null}
+      {b.partLeft && !over && !b.settled ? <Text style={st.muted}>Drugą część pakietu odwołaliśmy. Tę możesz zostawić i zapłacić mniej niż za cały pakiet albo odwołać bez kosztów, także w ostatniej chwili.</Text> : null}
       {busy ? <Text style={st.muted}>Chwileczkę…</Text> : null}
+      {remark ? <Remarks r={remark} onGone={onRemarkGone} /> : null}
       {over ? <Button label="⭐ Oceń wizytę" variant="ghost" onPress={() => router.push({ pathname: '/opinia', params: { b: b.id } })} /> : null}
     </View>
   );
@@ -198,6 +216,17 @@ export default function AccountScreen() {
   const [rentalsError, setRentalsError] = useState(false);
   const loadRentals = useCallback(() => loadMyRentals(loggedIn).then(() => setRentalsError(false), () => setRentalsError(true)), [loggedIn]);
   useFocusEffect(useCallback(() => { loadRentals(); reloadPromotions().catch(() => {}); }, [loadRentals]));
+  // uwagi do wizyt; bez nich lista wizyt działa dalej, a przycisk „Usuń uwagi” pojawi się przy następnym wejściu
+  const myId = s.me?.id;
+  const [loaded, setLoaded] = useState<{ me?: string; list: MyRemark[] }>({ list: [] });
+  const remarks = myId && loaded.me === myId ? loaded.list : []; // nigdy uwagi osoby, która była zalogowana wcześniej
+  const remarkGone = (id: string) => setLoaded((cur) => ({ ...cur, list: cur.list.filter((r) => r.bookingId !== id) }));
+  useFocusEffect(useCallback(() => {
+    let alive = true;
+    if (myId) loadMyRemarks().then((list) => { if (alive) setLoaded({ me: myId, list }); }, () => {});
+    return () => { alive = false; };
+  }, [myId]));
+  const oldRemarks = pastRemarks(remarks, s.bookings);
   const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
@@ -205,7 +234,8 @@ export default function AccountScreen() {
   const cfg = useConfig();
   const f = cfg.features;
   const T = (key: string) => textOf(cfg, key);
-  const canSchedule = s.isOwner || !!s.me?.therapistId;
+  const canSchedule = s.isOwner || !!s.me?.therapistId || !!s.desk;
+  const panelName = s.isOwner ? 'Panel właściciela' : s.desk ? 'Panel recepcji' : 'Panel masażysty';
   const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
   const { mine, mineLoaded: vouchersLoaded } = useVouchers();
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
@@ -251,7 +281,7 @@ export default function AccountScreen() {
         {live && s.me && !s.me.fullName ? <NamePrompt /> : null}
         {live && s.me ? (
           <Card>
-            <Text style={st.label}>{roleLabel(s.me.role, s.me.therapistId)}</Text>
+            <Text style={st.label}>{roleLabel(s.me.role, s.me.therapistId, !!s.desk)}</Text>
             <Text style={st.h2}>{s.me.fullName || s.me.email || s.me.phone}</Text>
             {s.me.fullName && (s.me.email || s.me.phone) ? <Text style={st.muted}>{s.me.email ?? s.me.phone}</Text> : null}
             {s.me.role === 'admin' ? <Text style={st.muted}>Masz dostęp do panelu właściciela.</Text> : null}
@@ -269,11 +299,11 @@ export default function AccountScreen() {
         ) : null}
 
         {canSchedule ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={s.isOwner ? 'Otwórz panel właściciela' : 'Otwórz panel masażysty'} onPress={() => router.push('/panel')}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Otwórz: ${panelName}`} onPress={() => router.push('/panel')}>
             <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[st.h2, { color: C.onAccent }]}>{s.isOwner ? 'Panel właściciela' : 'Panel masażysty'}</Text>
-                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : 'Mój plan dnia i mój grafik'}</Text>
+                <Text style={[st.h2, { color: C.onAccent }]}>{panelName}</Text>
+                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : s.desk ? 'Plan dnia, klienci, bony, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
               </View>
               <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: 18 }}>›</Text>
             </Card>
@@ -283,7 +313,7 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Card>
             <Text style={st.label}>Moje wizyty</Text>
-            {s.bookings.map((b) => <BookingRow key={b.id} b={b} other={otherPart(b, s.bookings)} />)}
+            {s.bookings.map((b) => <BookingRow key={b.id} b={b} other={otherPart(b, s.bookings)} remark={remarks.find((r) => r.bookingId === b.id)} onRemarkGone={remarkGone} />)}
             {rentals.map((r) => <RentalRow key={r.id} r={r} />)}
             {rentalsError ? (
               <>
@@ -298,6 +328,19 @@ export default function AccountScreen() {
             </View>
             <Button label="Wynajem na wyłączność" onPress={() => router.push('/wynajem')} />
             {promotions.slice(0, 3).map((p) => <Button key={p.id} label={`Promocja: ${p.title}`} variant="ghost" onPress={() => router.push({ pathname: '/promocja', params: { id: p.id } })} />)}
+          </Card>
+        ) : null}
+
+        {live && s.me && oldRemarks.length ? (
+          <Card>
+            <Text style={st.label}>Uwagi do minionych wizyt</Text>
+            <Text style={st.muted}>Znikną same 30 dni po wizycie. Możesz je też usunąć teraz.</Text>
+            {oldRemarks.map((r) => (
+              <View key={r.bookingId} style={{ gap: 2, borderTopWidth: 1, borderColor: C.line, paddingTop: 10 }}>
+                {r.start ? <Text style={[st.body, { fontWeight: '700' }]}>{formatDateTime(r.start)}</Text> : null}
+                <Remarks r={r} onGone={remarkGone} />
+              </View>
+            ))}
           </Card>
         ) : null}
 

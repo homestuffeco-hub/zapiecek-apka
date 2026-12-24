@@ -9,16 +9,18 @@ import { askCancel } from './cancel-ask';
 import { guestCancelNote, osob } from './event-people';
 import { plural } from './plural';
 import { saunaAdmin, useSauna, type Guest, type GuestList } from './sauna';
+import { useSession } from './session';
 import { failTitle } from './sure-booking';
 import { notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
-import { packageCancelText } from './vouchers';
+import { packageDone } from './vouchers';
 
 /** `start`, `end` = when the event starts and ends (the booking screen offers "Nieobecność" after the start; nobody is told about
  *  a cancelled booking after the end); a sauna evening finds its own hours by `day`. */
 export function GuestsCard({ sessionId, day, left, canAdd, version, label, start, end }: {
   sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string; start?: Date | null; end?: Date | null;
 }) {
+  const { isOwner } = useSession();
   const { sauna } = useSauna();
   const { rules } = useAvailability();
   const evening = day ? sauna?.evenings.find((e) => e.date === day) : null;
@@ -58,11 +60,12 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
     }
   };
   const cancel = async (g: Guest) => {
-    const pack = await saunaAdmin.packageInfo(g.bookingId).catch(() => null);
+    let pack: Awaited<ReturnType<typeof saunaAdmin.packageInfo>>;
+    try { pack = await saunaAdmin.packageInfo(g.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const note = guestCancelNote({ client: g.settle && g.settle.clientId, phone: g.phone }, !!endsAt && +endsAt <= Date.now());
-    askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note, pack && packageCancelText(pack)].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
-      rules, hasAccount: !!g.settle?.clientId }, async (byClient) => {
-      try { await saunaAdmin.cancelGuest(g.bookingId, byClient); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
+    askCancel({ bookingId: g.bookingId, title: 'Odwołać rezerwację?', message: [`${g.name} · ${osob(g.seats)}. Miejsca wrócą do puli.`, note].filter(Boolean).join('\n\n'), yes: 'Odwołaj',
+      rules, hasAccount: !!g.settle?.clientId, pack, owner: isOwner }, async (byClient) => {
+      try { await saunaAdmin.cancelGuest(g.bookingId, byClient, !!pack && !byClient); if (pack) notify('Rezerwacja odwołana', packageDone(byClient, isOwner)); await load(); } catch (e) { notify('Nie udało się odwołać', (e as Error).message); }
     });
   };
 
@@ -80,8 +83,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[as.body, { fontWeight: '700' }]}>{g.name} · {osob(g.seats)}</Text>
               <Text style={as.hint}>
-                {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note,
-                  g.source === 'admin' ? 'dopisany przez Ciebie' : 'z aplikacji'].filter(Boolean).join(' · ')}
+                {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note?.replace('tel. (telefon ukryty)', 'telefon ukryty'),
+                  g.source === 'admin' ? 'dopisany przez obsługę' : 'z aplikacji'].filter(Boolean).join(' · ')}
               </Text>
               {g.settle ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -92,7 +95,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
                 </View>
               ) : null}
             </View>
-            {g.settle?.settled ? null : (
+            {/* po końcu zmienia i odwołuje tylko właściciel (0094, 0096), więc recepcja nie dostaje przycisków, które i tak odmówią */}
+            {g.settle?.settled || (!isOwner && endsAt && +endsAt <= Date.now()) ? null : (
               <View style={{ alignItems: 'flex-end' }}>
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
                   kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`,
@@ -122,7 +126,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
             <Label hint={`Wolnych miejsc: ${left}`}>Liczba osób</Label>
           </Row>
           <Btn label={saving ? 'Zapisuję…' : 'Dopisz gościa'} onPress={add} disabled={saving || left < 1} />
-          {left < 1 ? <Text style={as.hint}>Brak wolnych miejsc — zwiększ limit, żeby dopisać kolejną osobę.</Text> : null}
+          {left < 1 ? <Text style={as.hint}>{isOwner ? 'Brak wolnych miejsc — zwiększ limit, żeby dopisać kolejną osobę.' : 'Brak wolnych miejsc. Limit zmienia właściciel.'}</Text> : null}
         </Card>
       ) : null}
     </>

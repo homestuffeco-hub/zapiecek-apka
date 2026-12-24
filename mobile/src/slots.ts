@@ -4,13 +4,15 @@
 // - termin jest wolny, gdy jest JEDNOCZEŚNIE wolny masażysta (w pracy, robi ten masaż) i wolny gabinet.
 // Baza i tak pilnuje podwójnych rezerwacji — ta funkcja tylko pokazuje klientowi realne wolne godziny.
 
+import { warsawAt, warsawDay } from './closures';
+
 export type OpeningHours = Record<number, [string, string] | null>; // 0 = niedziela … 6 = sobota
 export type Room = { id: string; name: string; bufferMin: number };
 export type Therapist = {
   id: string;
   name: string;
   external: boolean; // dochodzący
-  hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe (stały masażysta); brak dnia = nie pracuje
+  hours?: Partial<OpeningHours> | null; // stałe godziny tygodniowe w czasie polskim (stały masażysta); brak dnia = nie pracuje
   services?: string[]; // brak = robi wszystkie masaże
   breakMin?: number; // przerwa po liczonym teraz masażu
 };
@@ -44,13 +46,26 @@ export const doesService = (t: Therapist, serviceId: string) => !t.services || t
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const minOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
+// Stałe godziny jako minuty od północy dnia `day` na zegarze telefonu. Tydzień masażysty jest w czasie polskim, a telefon może być gdzie indziej:
+// jego dzień zahacza wtedy o dwa polskie dni, a praca może zacząć się przed jego północą (minuty ujemne) albo skończyć po niej (ponad 24 h).
+function weeklyWindows(hours: Therapist['hours'], day: Date): [number, number][] {
+  if (!hours) return [];
+  const [y, m, d] = [day.getFullYear(), day.getMonth(), day.getDate()];
+  const from = new Date(y, m, d), to = new Date(y, m, d + 1);
+  const onClock = (t: Date) => (Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(y, m, d)) / 60_000 + minOfDay(t);
+  return [...new Set([warsawDay(from), warsawDay(new Date(+to - 1))])].flatMap((polish): [number, number][] => {
+    const weekly = hours[new Date(`${polish}T00:00:00Z`).getUTCDay()];
+    if (!weekly) return [];
+    const start = warsawAt(polish, weekly[0]), end = warsawAt(polish, weekly[1]);
+    return start < to && end > from ? [[onClock(start), onClock(end)]] : [];
+  });
+}
+
 // Okna pracy masażysty w danym dniu, w minutach od północy: stałe godziny + dyżury.
 // Okna stykające się albo nachodzące łączymy w jedno (tak samo liczy baza — provider_works, migracja 0018):
 // „Rano” 10–14 + „Popołudnie” 14–18 = praca 10–18, więc wizyta 13:30–14:30 jest możliwa.
 export function workWindows(t: Therapist, day: Date, shifts: Shift[]): [number, number][] {
-  const raw: [number, number][] = [];
-  const weekly = t.hours?.[day.getDay()];
-  if (weekly) raw.push([toMin(weekly[0]), toMin(weekly[1])]);
+  const raw = weeklyWindows(t.hours, day);
   for (const s of shifts) {
     if (s.therapistId !== t.id || !sameDay(s.start, day)) continue;
     // dyżur do północy (albo dłużej) kończy się dla tego dnia o 24:00
@@ -66,6 +81,11 @@ export function workWindows(t: Therapist, day: Date, shifts: Shift[]): [number, 
   return out;
 }
 export const worksOn = (t: Therapist, day: Date, shifts: Shift[]) => workWindows(t, day, shifts).length > 0;
+/** Stałe godziny w tym dniu do pokazania w grafiku, na zegarze telefonu jak dyżury: „10:00–18:00”; null = brak. */
+export function weeklyText(t: Therapist, day: Date): string | null {
+  const clock = (min: number) => { const m = min === 24 * 60 ? min : ((min % (24 * 60)) + 24 * 60) % (24 * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+  return weeklyWindows(t.hours, day).map(([from, to]) => `${clock(from)}–${clock(to)}`).join(', ') || null;
+}
 
 export function freeSlots(opts: {
   day: Date;
@@ -96,7 +116,8 @@ export function freeSlots(opts: {
   const latest = opts.maxAheadDays == null ? null : addMin(now, opts.maxAheadDays * 24 * 60);
   const out: Slot[] = [];
 
-  for (let m = dayFrom; m + durationMin <= dayTo; m += stepMin) {
+  for (let m = dayFrom; m + durationMin <= dayTo && m < 24 * 60; m += stepMin) {
+    if (m < 0) continue; // ta godzina jest jeszcze poprzedniego dnia telefonu
     const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
     const end = addMin(start, durationMin);
     if (latest && start > latest) break; // dalej, niż właściciel pozwala rezerwować

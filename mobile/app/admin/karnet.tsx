@@ -1,7 +1,9 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, Row, Stepper } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
+import { HistoryLink } from '@/src/history-ui';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { entriesText, leftText, PAID_WITH, passAdmin, willRemainText, type Pass } from '@/src/passes';
 import { ItemPayments } from '@/src/pay-admin-ui';
@@ -9,19 +11,23 @@ import { plural } from '@/src/plural';
 import { futureVisitsText, passRefund } from '@/src/refund-text';
 import type { ApiError } from '@/src/backend';
 import { failTitle, newSaver } from '@/src/request-id';
+import { useSession } from '@/src/session';
 import { formatDateTime, isoDate } from '@/src/slots';
+import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
-import { addMonths, money, plDate, type PaidWith } from '@/src/vouchers';
+import { addMonths, earlyLine, money, plDate, type PaidWith } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
 // Jeden karnet: opłacenie, „odbij wejście”, historia z cofnięciem, przedłużenie, poprawki, anulowanie.
+// Recepcja (0094): opłacenie i wejścia, cofnięcie z przełącznikiem. Ważność, poprawki, wpłaty online i zwroty ma właściciel.
 export default function AdminPassScreen() {
-  return <OwnerGate title="Karnet"><AdminPass /></OwnerGate>;
+  return <DeskGate title="Karnet"><AdminPass /></DeskGate>;
 }
 
 function AdminPass() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const s = useSession(), owner = s.isOwner, canUndo = deskMay(s, 'undo');
   const [p, setP] = useState<Pass | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [method, setMethod] = useState<PaidWith>('cash');
@@ -90,6 +96,7 @@ function AdminPass() {
           <Text style={as.body}>{plural(p.left, 'Zostało', 'Zostały', 'Zostało')} <Text style={{ fontWeight: '800' }}>{entriesText(p.left)}</Text> z {p.entries}{p.validUntil ? ` · ważny do ${plDate(p.validUntil)}` : ''}</Text>
           {p.holderPhone ? <Btn kind="link" label={`Zadzwoń: ${p.holderPhone}`} onPress={() => Linking.openURL(`tel:${p.holderPhone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
           {p.holderEmail ? <Text style={as.hint}>{p.holderEmail}{p.account ? ' · konto w aplikacji' : ''}</Text> : null}
+          {earlyLine(p) ? <Text style={as.hint}>{earlyLine(p)}</Text> : null}
           {p.note ? <Text style={as.body}>Notatka: {p.note}</Text> : null}
         </Card>
 
@@ -102,7 +109,7 @@ function AdminPass() {
           </Card>
         ) : null}
 
-        <ItemPayments itemId={p.id} stamp={p.state} />
+        {owner ? <ItemPayments itemId={p.id} stamp={p.state} /> : null}
 
         {p.state === 'active' ? (
           <Card>
@@ -115,7 +122,7 @@ function AdminPass() {
           </Card>
         ) : null}
 
-        {p.state === 'active' || p.state === 'expired' ? (
+        {owner && (p.state === 'active' || p.state === 'expired') ? (
           <Card>
             <Label hint={p.validUntil ? `Teraz: do ${plDate(p.validUntil)}` : undefined}>Przedłuż ważność</Label>
             <View style={as.wrap}>{[1, 2, 3].map((m) => <Pill key={m} label={`+${m} ${m === 1 ? 'miesiąc' : 'miesiące'}`} onPress={() => extend(m)} />)}</View>
@@ -130,23 +137,23 @@ function AdminPass() {
                 <Text style={[as.body, { flex: 1 }, u.undone && { textDecorationLine: 'line-through', color: A.muted }]}>
                   {u.visit ? formatDateTime(new Date(u.visit)) : plDate(u.at.slice(0, 10))} · {entriesText(u.entries)}{u.bookingCancelled && !u.undone ? ' · odwołana po terminie' : u.bookingId ? ' · rezerwacja' : ' · recepcja'}{u.note ? ` · ${u.note}` : ''}
                 </Text>
-                {!u.undone && (!u.bookingId || u.bookingCancelled) && p.state !== 'cancelled' ? (
+                {canUndo && !u.undone && (!u.bookingId || u.bookingCancelled) && p.state !== 'cancelled' ? (
                   <Btn kind="link" label="Cofnij" onPress={() => (u.bookingCancelled
                     ? confirmAsk('Oddać wejście za odwołaną wizytę?', `Klient zrezygnował po terminie, więc wejście przepadło. Po cofnięciu ${entriesText(u.entries)} ${plural(u.entries, 'wróci', 'wrócą', 'wróci')} na karnet.`, 'Oddaj', () => run(() => passAdmin.undo(u.id), ['Oddane']))
                     : confirmAsk('Cofnąć?', 'Jeśli to była pomyłka — wejście wróci na karnet.', 'Cofnij', () => run(() => passAdmin.undo(u.id), ['Cofnięte'])))} />
                 ) : null}
               </View>
             ))}
-            <Text style={as.hint}>Wejście za rezerwację wraca samo, gdy odwołasz wizytę. Gdy klient zrezygnował po terminie, oddasz je przez „Cofnij”.</Text>
+            <Text style={as.hint}>Wejście za rezerwację wraca samo, gdy odwołasz wizytę. Gdy klient zrezygnował po terminie, {canUndo ? 'oddasz je przez „Cofnij”.' : 'odda je właściciel.'}</Text>
           </Card>
         ) : null}
 
-        <Card>
+        {owner ? <Card>
           {edit ? (
             <>
               <Field label="Imię i nazwisko" value={edit.holderName} max={80} onChangeText={(t) => setEdit({ ...edit, holderName: t })} />
               <Field label="Telefon" value={edit.holderPhone} max={30} keyboardType="phone-pad" onChangeText={(t) => setEdit({ ...edit, holderPhone: t })} />
-              <Field label="Notatka (tylko dla Ciebie)" value={edit.note} max={500} multiline onChangeText={(t) => setEdit({ ...edit, note: t })} />
+              <Field label="Notatka (tylko dla Ciebie)" hint={HEALTH_HINT} value={edit.note} max={500} multiline onChangeText={(t) => setEdit({ ...edit, note: t })} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setEdit(null)} />
                 <Btn label="Zapisz" style={{ flex: 1 }} onPress={busy ? undefined : () => run(async () => {
@@ -162,22 +169,24 @@ function AdminPass() {
             <Btn label="Popraw imię, telefon, notatkę" kind="link" style={{ alignSelf: 'flex-start' }}
               onPress={() => setEdit({ holderName: p.holderName ?? '', holderPhone: p.holderPhone ?? '', note: p.note ?? '' })} />
           )}
-        </Card>
+        </Card> : null}
 
-        {p.state === 'active' && (future || refund) ? (
+        {owner && p.state === 'active' && (future || refund) ? (
           <Card>
             <Text style={as.h2}>Zwrot pieniędzy</Text>
             {future ? <Text style={[as.body, { fontWeight: '700' }]}>{future}</Text> : null}
             {refund ? <Text style={as.body}>{refund}</Text> : null}
           </Card>
         ) : null}
-        {p.state === 'pending' || p.state === 'active' ? (
+        {!owner && p.state !== 'cancelled' && p.state !== 'used' ? <Text style={as.hint}>Ważność, poprawki, anulowanie i zwroty prowadzi właściciel.</Text> : null}
+        {owner && (p.state === 'pending' || p.state === 'active') ? (
           <Btn kind="danger" label={p.state === 'pending' ? 'Anuluj zamówienie' : 'Anuluj karnet (zwrot pieniędzy)'}
             onPress={() => confirmAsk(p.state === 'pending' ? 'Anulować zamówienie?' : 'Anulować karnet?',
               p.state === 'pending' ? 'Klient dostanie informację, że zamówienie anulowano.' : ['Karnetem nie da się już płacić.', future, refund ?? 'Zrób to tylko przy zwrocie pieniędzy albo pomyłce.'].filter(Boolean).join(' '),
               'Zatwierdź anulowanie', () => run(cancel, ['Anulowano']))} />
         ) : null}
         {p.state === 'cancelled' && p.cancelReason ? <Text style={as.hint}>Powód: {p.cancelReason}</Text> : null}
+        <HistoryLink kind="pass" id={p.id} />
       </ScrollView>
     </View>
   );

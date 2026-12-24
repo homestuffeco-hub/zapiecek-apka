@@ -2,6 +2,8 @@
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode, refreshed } from './backend';
+import { formatPrice } from './catalog';
+import { moneyFromText } from './number-text';
 import { cleanUnusedPhotos, cleanUnusedTherapistPhotos } from './photos';
 import type { Raw, SaunaEvent } from './sauna';
 import { isoDate } from './slots';
@@ -11,6 +13,8 @@ export type EveningMode = 'none' | 'any' | 'dates';
 export type EventMode = 'none' | 'any' | 'types' | 'events';
 export type MassageTiming = 'any' | 'same_day' | 'before';
 export type PriceOption = { label: string; people: number; price: number };
+/** Najniższa cena z 30 dni przed obniżką (0095): '' = jedna cena, inaczej nazwa wariantu. Wpisuje ją ten, kto ustawia promocję. */
+export type LowestPrices = Record<string, number>;
 export type PromoState = 'live' | 'scheduled' | 'expired' | 'soldout' | 'unavailable' | 'hidden';
 export type Promotion = {
   id: string; title: string; body: string; image: string | null; photos: string[];
@@ -20,6 +24,7 @@ export type Promotion = {
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number;
   eventMode: EventMode; eventTypes: string[]; eventIds: string[]; massageTiming: MassageTiming;
   options: PriceOption[]; // puste = jedna cena (price, eveningSeats); inaczej price = najtańszy wariant
+  lowest: LowestPrices;
   price: number; validFrom: string | null; validTo: string | null; maxUses: number | null; used: number; left: number | null;
   dukaty: boolean; visible: boolean; sort: number; state: PromoState;
 };
@@ -28,6 +33,7 @@ export type PromoDraft = {
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number; price: number;
   eventMode: EventMode; eventTypes: string[]; eventIds: string[]; massageTiming: MassageTiming; options: PriceOption[];
   validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean; photos: string[];
+  lowest: LowestPrices;
 };
 
 export const STATE_LABEL: Record<PromoState, string> = {
@@ -51,8 +57,47 @@ export const parsePromotion = (r: Raw): Promotion => ({
   options: ((r.options as Raw[]) ?? []).map((o) => ({ label: String(o.label ?? ''), people: Number(o.people ?? 1), price: Number(o.price ?? 0) })),
   price: Number(r.price ?? 0), validFrom: s(r.validFrom), validTo: s(r.validTo), maxUses: r.maxUses == null ? null : Number(r.maxUses),
   used: Number(r.used ?? 0), left: r.left == null ? null : Number(r.left),
+  lowest: Object.fromEntries(Object.entries((r.lowest as Raw | null) ?? {}).map(([k, v]) => [k, Number(v)] as const).filter(([, v]) => v > 0)),
   dukaty: r.dukaty !== false, visible: r.visible !== false, sort: Number(r.sort ?? 0), state: (String(r.state ?? 'live')) as PromoState,
 });
+
+// ---------- najniższa cena z 30 dni przed obniżką (0095) ----------
+const LOWEST = 'Najniższa cena z 30 dni przed obniżką';
+export const lowestFor = (p: Pick<Promotion, 'lowest'>, option: string | null): number | null => p.lowest[option ?? ''] ?? null;
+/** Zdanie obok ceny: „Najniższa cena z 30 dni przed obniżką: 170 zł”, przy kilku cenach osobno dla każdej. */
+export function lowestText(p: Pick<Promotion, 'lowest' | 'options'>): string | null {
+  if (!p.options.length) { const x = lowestFor(p, null); return x === null ? null : `${LOWEST}: ${formatPrice(x)}`; }
+  const each = p.options.flatMap((o) => { const x = lowestFor(p, o.label); return x === null ? [] : [`${o.label} ${formatPrice(x)}`]; });
+  return each.length ? `${LOWEST}: ${each.join(', ')}` : null;
+}
+/** Sam masaż w niższej cenie to zwykła obniżka, więc klient musi widzieć najniższą cenę. Pakiet z sauną ma swoją cenę i nie zawsze jest obniżką. */
+export const lowestMissing = (p: Pick<Promotion, 'lowest' | 'options' | 'serviceId' | 'eveningMode' | 'eventMode'>): boolean =>
+  !!p.serviceId && p.eveningMode === 'none' && p.eventMode === 'none'
+  && (p.options.length ? p.options.some((o) => lowestFor(p, o.label) === null) : lowestFor(p, null) === null);
+/** Pola z formularza → zapis; null = któraś kwota jest zła. Puste pole = brak najniższej ceny. */
+export function readLowest(rows: { label: string; text: string }[]): LowestPrices | null {
+  const out: LowestPrices = {};
+  for (const r of rows) {
+    if (!r.text.trim()) continue;
+    const x = moneyFromText(r.text);
+    if (x === null || !(x > 0 && x <= 10000)) return null;
+    out[r.label.trim()] = x;
+  }
+  return out;
+}
+const sameLowest = (a: LowestPrices, b: LowestPrices) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+/** Promocja jest zapisana, tylko bez najniższej ceny. `promoId` pozwala poprawić tę samą promocję zamiast zakładać drugą. */
+export class LowestNotSaved extends ApiError {
+  promoId: string;
+  constructor(promoId: string, why: string) { super(`Promocja jest zapisana, ale bez najniższej ceny z 30 dni. ${why}`); this.promoId = promoId; }
+}
+async function saveLowest(id: string, d: PromoDraft, before: LowestPrices | undefined) {
+  if (sameLowest(d.lowest, before ?? {})) return;
+  try { await call('set_promotion_lowest', { p_id: id, p_prices: d.lowest }); } catch (e) { throw new LowestNotSaved(id, (e as Error).message); }
+}
 
 // Prawdziwa data RRRR-MM-DD (2026-02-31 → false)
 export function validDate(iso: string): boolean {
@@ -137,7 +182,8 @@ export const promoAdmin = {
     if (getMode() === 'demo') return [];
     return ((await call<Raw[]>('admin_promotions')) ?? []).map(parsePromotion);
   },
-  async save(d: PromoDraft): Promise<string> {
+  /** `before` = najniższe ceny sprzed zmiany: bez zmiany nie ma drugiego zapisu. */
+  async save(d: PromoDraft, before?: LowestPrices): Promise<string> {
     noDemo();
     const id = await call<string>('admin_save_promotion', { p: {
       id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, massageDates: d.massageDates, eveningMode: d.eveningMode,
@@ -147,7 +193,7 @@ export const promoAdmin = {
     } });
     cleanUnusedPhotos();
     if (!d.visible) drop(id);
-    await refreshed(fetchPromotions());
+    try { await saveLowest(id, d, before); } finally { await refreshed(fetchPromotions()); }
     return id;
   },
   async setVisible(id: string, visible: boolean) {
@@ -170,13 +216,13 @@ export const promoAdmin = {
 // ---------- masażysta: promocje na własne masaże (0061) ----------
 export const myPromotions = {
   async list(): Promise<Promotion[]> { return getMode() === 'demo' ? [] : ((await call<Raw[]>('therapist_promotions')) ?? []).map(parsePromotion); },
-  async save(d: PromoDraft): Promise<string> {
+  async save(d: PromoDraft, before?: LowestPrices): Promise<string> {
     noDemo();
     const id = await call<string>('therapist_save_promotion', { p: { promotion: { id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, price: d.price, options: d.options,
       massageDates: d.massageDates, validFrom: d.validFrom, validTo: d.validTo, maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos } } });
     cleanUnusedTherapistPhotos();
     if (!d.visible) drop(id);
-    await refreshed(fetchPromotions());
+    try { await saveLowest(id, d, before); } finally { await refreshed(fetchPromotions()); }
     return id;
   },
   async action(id: string, action: 'show' | 'hide' | 'duplicate' | 'delete'): Promise<string> {
@@ -192,9 +238,9 @@ export const myPromotions = {
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {
   id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, massageDates: p.massageDates, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
   eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible, photos: p.photos,
-  eventMode: p.eventMode, eventTypes: p.eventTypes, eventIds: p.eventIds, massageTiming: p.massageTiming, options: p.options,
+  eventMode: p.eventMode, eventTypes: p.eventTypes, eventIds: p.eventIds, massageTiming: p.massageTiming, options: p.options, lowest: p.lowest,
 } : {
   title: '', body: '', serviceId: null, variantId: null, massageDates: [], eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
   validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true, photos: [],
-  eventMode: 'none', eventTypes: [], eventIds: [], massageTiming: 'any', options: [],
+  eventMode: 'none', eventTypes: [], eventIds: [], massageTiming: 'any', options: [], lowest: {},
 };

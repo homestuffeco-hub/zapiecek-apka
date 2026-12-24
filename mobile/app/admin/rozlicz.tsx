@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge, NoConnection, Pill } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
 import { accountMissing, useSession } from '@/src/session';
 import { dukaty, METHOD_LABEL, METHODS, mult, settleBooking, unsettleBooking, zl, type PayMethod } from '@/src/loyalty';
 import { moneyFromText } from '@/src/number-text';
@@ -11,21 +12,22 @@ import { confirmAsk, notify } from '@/src/ui';
 
 type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; dukaty?: string; sa?: string; sm?: string; client?: string };
 
-// Właściciel — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
+// Właściciel i recepcja (0094) — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
 export default function SettleScreen() {
   const s = useSession();
-  if (s.isOwner || s.me?.therapistId) return <Settle />;
+  if (s.isOwner || s.me?.therapistId || s.desk) return <Settle canUndo={deskMay(s, 'undo') || !!s.me?.therapistId} fixed={!s.isOwner && !s.me?.therapistId} />;
   return (
     <View style={[as.screen, as.content]}>
       <Stack.Screen options={{ title: 'Rozlicz wizytę', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       {s.ready && accountMissing(s) ? <NoConnection />
-        : <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel i masażyści.' : 'Wczytuję…'}</Text></Card>}
+        : <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel, recepcja i masażyści.' : 'Wczytuję…'}</Text></Card>}
     </View>
   );
 }
 
-
-function Settle() {
+// canUndo: właściciel, recepcja z przełącznikiem „Może cofać rozliczenia” i masażysta przy swoich wizytach
+// fixed: recepcja rozlicza dokładnie to, co jest do zapłaty (od kwoty liczą się dukaty); inną kwotę wpisuje właściciel, baza też tego pilnuje
+function Settle({ canUndo, fixed }: { canUndo: boolean; fixed: boolean }) {
   const p = useLocalSearchParams<Params>();
   const due = p.due != null && p.due !== '' ? Number(p.due) : null;
   const settled = p.sa != null && p.sa !== '';
@@ -33,7 +35,7 @@ function Settle() {
   const [method, setMethod] = useState<PayMethod | null>(null);
   const [busy, setBusy] = useState(false);
   const hasClient = p.client === '1';
-  const value = moneyFromText(amount) ?? NaN;
+  const value = fixed ? due ?? NaN : moneyFromText(amount) ?? NaN;
 
   const save = async () => {
     if (!p.b) return;
@@ -77,23 +79,26 @@ function Settle() {
           {p.pass ? <Text style={as.body}>🎟️ Opłacone karnetem</Text> : null}
           {p.voucher ? <Text style={as.body}>🎁 {p.voucher}</Text> : null}
           {p.dukaty ? <Text style={as.body}>💰 {p.dukaty}</Text> : null}
-          <Text style={[as.body, { fontWeight: '800' }]}>{due == null ? 'Cena nieustalona — wpisz, ile klient zapłacił.' : `Do zapłaty na miejscu: ${zl(due)}`}</Text>
+          <Text style={[as.body, { fontWeight: '800' }]}>{due == null ? (fixed ? 'Cena nieustalona, więc tę wizytę rozliczy właściciel.' : 'Cena nieustalona — wpisz, ile klient zapłacił.') : `Do zapłaty na miejscu: ${zl(due)}`}</Text>
         </Card>
 
         {settled ? (
           <Card>
             <Text style={[as.h2, { color: A.ok }]}>Rozliczona ✓</Text>
             <Text style={as.body}>{zl(Number(p.sa))}{p.sm ? ` · ${METHOD_LABEL[p.sm as PayMethod] ?? p.sm}` : ''}</Text>
-            <Btn label="Cofnij rozliczenie" kind="danger" onPress={undo} />
+            {/* baza i tak pyta o przełącznik i o to, czyja to wizyta */}
+            {canUndo ? <Btn label="Cofnij rozliczenie" kind="danger" onPress={undo} /> : <Text style={as.hint}>Pomyłka? Rozliczenie cofnie właściciel.</Text>}
           </Card>
-        ) : (
+        ) : fixed && due == null ? null : (
           <Card>
-            <Field label="Klient zapłacił na miejscu (zł)" hint="Zapłacił inaczej? Wpisz, ile faktycznie (bez napiwku)." value={amount}
-              onChangeText={(t) => setAmount(t.replace(/[^0-9,.]/g, ''))} keyboardType="decimal-pad" placeholder="0" />
-            <Text style={as.label}>Jak zapłacił</Text>
-            <View style={as.wrap}>
-              {METHODS.map((m) => <Pill key={m} label={METHOD_LABEL[m]} selected={method === m} onPress={() => setMethod(m)} />)}
-            </View>
+            {fixed ? <Text style={as.hint}>Klient zapłacił inną kwotę? Taką wizytę rozlicza właściciel.</Text> : <Field label="Klient zapłacił na miejscu (zł)" hint="Zapłacił inaczej? Wpisz, ile faktycznie (bez napiwku)." value={amount}
+              onChangeText={(t) => setAmount(t.replace(/[^0-9,.]/g, ''))} keyboardType="decimal-pad" placeholder="0" />}
+            {fixed && due === 0 ? null : <>
+              <Text style={as.label}>Jak zapłacił</Text>
+              <View style={as.wrap}>
+                {METHODS.map((m) => <Pill key={m} label={METHOD_LABEL[m]} selected={method === m} onPress={() => setMethod(m)} />)}
+              </View>
+            </>}
             <Text style={as.hint}>{p.client === '?'
               ? 'Klient z kontem w aplikacji dostanie po rozliczeniu dukaty i pieczątkę na karcie wizyt u Ciebie (i powiadomienie).'
               : hasClient

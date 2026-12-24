@@ -22,6 +22,10 @@ export type ForumBan = { userId: string; nick: string; until: string | null; rea
 export type ForumSettings = { enabled: boolean; rules: string; sections: { key: string; name: string; description: string }[]; bannedWords: string[] };
 
 export const BADGE_LABEL: Record<'zapiecek' | 'masazysta', string> = { zapiecek: 'Zapiecek', masazysta: 'masażysta' };
+/** Powód ukrycia wpisu, który autor sam usunął. Taki wpis nie wraca na forum, pilnuje tego baza (0095). */
+export const DELETED_BY_AUTHOR = 'Usunięte przez autora';
+/** Podpis pod wpisami Zapiecka (forum_nick w bazie). Klient nie może się tak nazwać. */
+export const STAFF_AUTHOR = 'Sauna Zapiecek';
 export const PREVIEW_FORUM = 'W podglądzie piszesz jako „Sauna Zapiecek”.';
 
 // „przed chwilą”, „15 min temu”, „3 h temu”, „wczoraj”, „12.12”
@@ -112,7 +116,7 @@ export async function acceptRules() {
 // Zamiast formularza pokaż zasady: zalogowany klient, który ich jeszcze nie zaakceptował (właściciel sam je pisze).
 export const mustAcceptRules = (home: ForumHome | null) => !!home && home.me.loggedIn && !home.owner && !home.me.acceptedRules;
 export async function deleteMine(kind: 'topic' | 'post', id: string) {
-  if (isDemo()) demo.hide(kind, id, 'Usunięte przez autora'); else await call('forum_delete_mine', { p_kind: kind, p_id: id });
+  if (isDemo()) demo.hide(kind, id, DELETED_BY_AUTHOR); else await call('forum_delete_mine', { p_kind: kind, p_id: id });
 }
 export async function report(kind: 'topic' | 'post', id: string, reason: string): Promise<'reported' | 'hidden'> {
   if (isDemo()) return 'reported';
@@ -124,6 +128,18 @@ export async function mute(userId: string, on: boolean) {
 }
 
 // ---------- właściciel ----------
+export type ForumDecision = 'hide' | 'ban';
+export const REASON_MAX = 200;
+/** Podpowiedzi powodu, jak w punkcie 3 zasad forum. Właściciel może je dowolnie zmienić. */
+export const DECISION_REASONS = ['Obraża inną osobę', 'Wulgaryzmy', 'Reklama lub spam', 'Czyjś telefon, adres lub inne prywatne dane', 'Rady groźne dla zdrowia'];
+/** Czego brakuje w formularzu decyzji; null = można zapisać. Te same reguły pilnuje baza. */
+export function decisionProblem(action: ForumDecision, reason: string, days: number | null): string | null {
+  const r = reason.trim();
+  if (r.length < 3) return 'Podaj powód. Autor wpisu go zobaczy.';
+  if (r.length > REASON_MAX) return `Powód może mieć najwyżej ${REASON_MAX} znaków.`;
+  if (action === 'ban' && days != null && (!Number.isInteger(days) || days < 1 || days > 365)) return 'Blokada: od 1 do 365 dni. Puste pole to blokada bez daty końca.';
+  return null;
+}
 export const forumAdmin = {
   async reports(): Promise<ForumReport[]> {
     if (isDemo()) return [];
@@ -144,9 +160,10 @@ export const forumAdmin = {
     if (isDemo()) { demo.edit(kind, id, p); return; }
     await call('admin_forum_edit', { p_kind: kind, p_id: id, p });
   },
-  async ban(kind: 'topic' | 'post', id: string, days: number | null, reason: string) {
-    if (isDemo()) { demo.hide(kind, id, 'Ukryte przez Zapiecek'); return; }
-    await call('admin_forum_ban', { p_kind: kind, p_id: id, p_days: days, p_reason: reason || null });
+  // Ukrycie wpisu albo blokada autora (0095): zawsze z powodem, bo autor dostaje go w wiadomości. days: null = bez daty końca.
+  async decide(kind: 'topic' | 'post', id: string, action: ForumDecision, reason: string, days: number | null) {
+    if (isDemo()) { demo.hide(kind, id, reason.trim()); return; }
+    await call('admin_forum_decide', { p_kind: kind, p_id: id, p_action: action, p_reason: reason.trim(), p_days: action === 'ban' ? days : null });
   },
   async bans(): Promise<ForumBan[]> {
     if (isDemo()) return [];

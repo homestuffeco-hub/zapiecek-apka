@@ -32,6 +32,35 @@ const has = (view, ...what) => { const t = text(view()); return what.map((w) => 
 
 // ---------- forum ----------
 const OWNER_TOOLS = ['Ukryj', 'Przypnij', 'Zablokuj autora (7 dni)', 'Pisz jako „Sauna Zapiecek”'];
+await check('forum: wpisu usuniętego przez autora nie da się przywrócić, ukryty przez Zapiecek tak (0095)', async () => {
+  const usual = db.answers.app_forum_topic;
+  const shown = async (hiddenReason) => { db.answers.app_forum_topic = () => ({ ...usual(), hidden: true, hiddenReason }); return has(await open('lawka-temat', { id: 'q1' }), 'Przywróć', 'Przypnij'); };
+  try { assert.deepEqual([await shown('Usunięte przez autora'), await shown('Obraża kogoś')], [[false, true], [true, true]]); } finally { db.answers.app_forum_topic = usual; }
+});
+await check('forum: wpis Zapiecka właściciel ukrywa od razu, bez powodu i bez „Zablokuj autora” (sam jest autorem)', async () => {
+  const usual = db.answers.app_forum_topic, decision = () => globalThis.__ROUTES__.at(-1)?.pathname;
+  const report = (id, author) => ({ kind: 'topic', id, topicId: id, text: id, author, hidden: false, count: 1, reasons: ['Inne'], lastAt: day(0, 8) });
+  Object.assign(db.answers, { admin_forum_moderate: null, admin_forum_bans: [], admin_forum_settings: { enabled: true, rules: '', sections: [], bannedWords: [] },
+    app_forum_topic: () => ({ ...usual(), author: 'Sauna Zapiecek', authorId: null, badge: 'zapiecek', mine: false }) });
+  const HIDE = { p_kind: 'topic', p_id: 'q1', p_action: 'hide' };
+  await signAs(user('u1', 'Paweł', 'admin'));
+  try {
+    const topic = await open('lawka-temat', { id: 'q1' });
+    assert.deepEqual(has(topic, 'Zgłoś'), [false], 'właściciel nie zgłasza sam siebie');
+    await press(topic, 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [HIDE, undefined], 'temat');
+    db.answers.admin_forum_reports = [report('q1', 'Sauna Zapiecek')];
+    const own = await open('admin/lawka');
+    assert.equal(!!button(own(), 'Zablokuj autora'), false);
+    await press(own, 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [HIDE, undefined], 'Panel');
+    db.answers.admin_forum_reports = [report('q2', 'Jan K.')];
+    const guest = await open('admin/lawka');
+    assert.equal(!!button(guest(), 'Zablokuj autora'), true);
+    await press(guest, 'Ukryj');
+    assert.deepEqual([sent('admin_forum_moderate'), decision()], [undefined, '/admin/lawka-decyzja'], 'wpis gościa: najpierw powód');
+  } finally { db.answers.app_forum_topic = usual; close(); await signAs(user('u1', 'Ala Nowak')); }
+});
 await check('forum: temat po zmianie konta nie pokazuje przycisków, podpisu ani szkicu poprzedniej osoby', async () => {
   const view = await open('lawka-temat', { id: 'q1' });
   assert.deepEqual([...has(view, 'Ukryj', 'Przypnij', 'Usuń mój wpis', 'Podpis: Sauna Zapiecek')], [true, true, true, true]);
@@ -63,6 +92,30 @@ await check('forum: temat z powiadomienia, otwarty już przez drugą osobę, te�
   assert.deepEqual(has(await open('lawka'), 'Moderacja forum'), [true]);
   close(); await signOut(); await signAs(user('u2', 'Basia Lis'));
   assert.deepEqual(has(await open('lawka-temat', { id: 'q1' }), ...OWNER_TOOLS, 'Podpis: Basia L.'), [false, false, false, false, true]);
+});
+await check('forum: „Zgłoś” jest też pod tematem i odpowiedzią Zapiecka, blokady osoby tam nie ma (Google Play)', async () => {
+  const usual = db.answers.app_forum_topic;
+  const staff = { author: 'Sauna Zapiecek', authorId: null, badge: 'zapiecek', mine: false, createdAt: day(-1, 10), hidden: false };
+  Object.assign(db.answers, { forum_report: 'reported', app_forum_topic: () => ({ ...usual(), ...staff, body: 'Witamy', posts: [{ ...staff, id: 'p1', body: 'Zapraszamy' }] }) });
+  try {
+    const view = await open('lawka-temat', { id: 'q1' });
+    const reports = all(view(), 'Pressable').filter((p) => p.props.accessibilityLabel === 'Zgłoś wpis: Sauna Zapiecek');
+    assert.deepEqual([reports.length, ...has(view, 'Zablokuj u mnie tę osobę', 'Usuń mój wpis')], [2, false, false]);
+    reports[1].props.onPress(); await idle(); view();
+    await press(view, 'Inne');
+    assert.deepEqual([sent('forum_report'), alerts.at(-1).message], [{ p_kind: 'post', p_id: 'p1', p_reason: 'Inne' }, 'Zapiecek sprawdzi ten wpis.']);
+  } finally { db.answers.app_forum_topic = usual; }
+});
+await check('forum: przy kratce „Znam i akceptuję” i pod „Zasady forum” jest link do pełnych zasad na stronie', async () => {
+  const { loadForum } = await import('../src/forum.ts'), RULES = 'https://sauna-zapiecek.expo.app/zasady-forum/';
+  const opened = async (view) => { await press(view, 'Pełne zasady forum'); return globalThis.__ROUTES__.at(-1); };
+  FORUM.u2 = { ...forum(false, 'Basia L.'), me: { ...forum(false, 'Basia L.').me, acceptedRules: false } }; await loadForum();
+  try {
+    const gate = await open('lawka-temat', { id: 'q1' });
+    assert.deepEqual([...has(gate, 'Znam i akceptuję zasady forum'), await opened(gate)], [true, RULES]);
+    const list = await open('lawka'); await press(list, 'Zasady forum ▾');
+    assert.equal(await opened(list), RULES);
+  } finally { FORUM.u2 = forum(false, 'Basia L.'); await loadForum(); }
 });
 await check('forum: spóźniona odpowiedź dla poprzedniej osoby nie przywraca jej uprawnień', async () => {
   close(); await signAs(user('u1', 'Ala Nowak'));

@@ -40,12 +40,14 @@ export type Voucher = {
   payChoice: PayChoice | null; paidWith: PaidWith | null; paidAt: string | null; createdAt: string;
   cancelReason: string | null; source: 'app' | 'admin' | 'reward';
   buyerName: string | null; buyerPhone: string | null; buyerEmail: string | null; buyerAccount: boolean; holderName: string | null; note: string | null;
+  codeHidden?: boolean; // 0094: recepcja widzi tylko końcówkę kodu bonu, którego nie sprzedała
   redemptions: Redemption[]; mine: 'bought' | 'received' | 'both' | null; transfer: Transfer | null;
   payment: Payment | null; // płatność online w toku (operator czeka np. na bank)
   therapistId: string | null; therapist: string | null;
   evening: boolean; eveningBookingId: string | null; massagePart?: number | null; saunaPart?: number | null; // 0084, see VoucherOffer
   // 0090, tylko dla właściciela i masażysty: ile najwyżej oddać (null = starsza baza nie wie), przyszłe wizyty opłacone tym bonem, wpłata online
   refundAmount?: number | null; futureVisits?: number; paidOnline?: boolean;
+  earlyUntil?: string | null; earlyAt?: string | null; // 0092, tak samo jak w karnecie (passes.ts)
   cancelledVisit?: { id: string; title: string; start: string | null } | null; // tylko w odpowiedzi na cofnięcie: odwołane razem z nim wejście na saunę
 };
 export type VoucherOverview = {
@@ -98,11 +100,18 @@ export const packageLine = (v: { evening: boolean; people: number }) =>
 export const deskEveningHint = (v: { evening: boolean }, owner: boolean) =>
   (v.evening ? `Ten bon obejmuje też wejście na saunę tego samego dnia. Tutaj wieczór nie zapisze się sam: ${owner ? 'dopisz klienta do listy gości' : 'poproś właściciela, żeby dopisał klienta do listy gości'}.` : null);
 
+/** Po odwołaniu części pakietu: co z drugą. */
+export const packageDone = (byClient: boolean, owner: boolean) => (byClient ? 'Odwołane są obie części pakietu.'
+  : `Druga część pakietu została. ${owner ? 'W planie dnia jest' : 'Właściciel dostał'} zadanie, żeby zapytać o nią klienta.`);
 // Two bookings made from one voucher: a package without a promotion.
 export const VOUCHER_PACKAGE = 'To pakiet z bonu: masaż + wejście na saunę';
-// The owner cancels one half of a package: what goes away with it. promotion is null for a voucher package (booking_package_info).
-export const packageCancelText = (p: { promotion: string | null; other: string; start: string }) =>
-  `${p.promotion ? `To część promocji „${p.promotion}” — razem z nią odwoła się` : `${VOUCHER_PACKAGE}. Razem z tą rezerwacją odwoła się`}: ${p.other}, ${formatDateTime(new Date(p.start))}.`;
+// We cancel one half of a package: what happens to the other half (0095). promotion is null for a voucher package (booking_package_info).
+// The reception (0096) neither sets prices nor sees tasks, so the rest goes to the owner.
+export type PackageOther = { promotion: string | null; other: string; start: string };
+export const packageCancelText = (p: PackageOther, owner: boolean) =>
+  `${p.promotion ? `To część promocji „${p.promotion}”` : VOUCHER_PACKAGE}. Druga część: ${p.other}, ${formatDateTime(new Date(p.start))}.\n\n`
+  + `My odwołujemy: druga część zostaje. ${owner ? 'Zapytaj klienta, czy ją zostawia, i ustal cenę. Zadanie o tym będzie w planie dnia.'
+    : 'Właściciel dostanie zadanie, żeby zapytać o nią klienta i ustalić cenę.'}\n\nKlient zrezygnował: odwołają się obie części.`;
 
 // „Wykorzystaj” on a therapist's voucher → parameters of /masaz: the person and the massage from the voucher
 // (an amount voucher: the first massage this person does, so that the screen does not open on somebody else's).
@@ -131,6 +140,9 @@ export const voucherWorthLeft = (v: { paidAt: string | null; source: string; kin
 // Co zostało na bonie — krótko, do list.
 export const voucherWorth = (v: Voucher) =>
   v.kind === 'amount' ? (v.state === 'active' || v.state === 'expired' ? `zostało ${money(v.balance)}` : money(v.value)) : money(v.value);
+/** Linijka dla właściciela przy bonie i karnecie (0092); null = klient nie musiał potwierdzać albo jeszcze tego nie zrobił. */
+export const earlyLine = (v: { earlyAt?: string | null }) =>
+  (v.earlyAt ? `Klient potwierdził ${plDate(isoDate(new Date(v.earlyAt)))}, że chce skorzystać przed końcem 14 dni na zwrot.` : null);
 // Tekst do wysłania obdarowanemu (WhatsApp, SMS, Messenger).
 export function shareText(v: Voucher) {
   return [
@@ -160,6 +172,9 @@ export const useVouchers = () => useSyncExternalStore(subscribe, () => state, ()
 export const getVoucherState = () => state;
 let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje bonów osoby, która się wylogowała
 export function clearMyVouchers() { shown = ++asked; set({ mine: [], mineLoaded: false }); }
+let person = 0; // spóźniona odpowiedź poprzedniej osoby nie wraca na listy Panelu
+/** Listy Panelu (nazwiska, telefony, kody) znikają przy zmianie osoby i uprawnień recepcji (session.ts). */
+export function clearAdminVouchers() { person++; set({ adminOffers: [], settings: null, list: [], overview: null }); }
 const isDemo = () => getMode() === 'demo';
 
 // ---------- odczyt z bazy ----------
@@ -179,7 +194,7 @@ export const parseVoucher = (r: Raw): Voucher => {
     id: String(r.id), number: Number(r.number ?? 0), kind: r.kind === 'service' ? 'service' : 'amount', title: String(r.title ?? ''),
     description: str(r.description), value: Number(r.value ?? 0), balance: num(r.balance), people: Number(r.people ?? 1),
     serviceId: str(r.serviceId), variantId: str(r.variantId),
-    state: (r.state as VoucherState) ?? 'pending', code: str(r.code), validUntil: str(r.validUntil), validMonths: Number(r.validMonths ?? 6),
+    state: (r.state as VoucherState) ?? 'pending', code: str(r.code), codeHidden: r.codeHidden === true, validUntil: str(r.validUntil), validMonths: Number(r.validMonths ?? 6),
     recipientName: str(r.recipientName), fromName: str(r.fromName), message: str(r.message),
     payChoice: (str(r.payChoice) as Voucher['payChoice']) ?? null, paidWith: (str(r.paidWith) as PaidWith | null) ?? null, paidAt: str(r.paidAt),
     createdAt: String(r.createdAt ?? ''), cancelReason: str(r.cancelReason), source: r.source === 'app' || r.source === 'reward' ? r.source : 'admin',
@@ -192,6 +207,7 @@ export const parseVoucher = (r: Raw): Voucher => {
     therapistId: str(r.therapistId), therapist: str(r.therapist),
     evening: r.evening === true, eveningBookingId: str(r.eveningBookingId), massagePart: num(r.massagePart), saunaPart: num(r.saunaPart),
     refundAmount: num(r.refundAmount), futureVisits: Number(r.futureVisits ?? 0), paidOnline: r.paidOnline === true,
+    earlyUntil: str(r.earlyUntil), earlyAt: str(r.earlyAt),
     cancelledVisit: gone ? { id: String(gone.id), title: String(gone.title ?? ''), start: str(gone.start) } : null,
   };
 };
@@ -306,7 +322,9 @@ const refreshOffers = () => refreshed(voucherAdmin.offers(), loadShop());
 export const voucherAdmin = {
   async offers() {
     if (isDemo()) { set({ adminOffers: [...demoOffers()], settings: demoSettings() }); return; }
+    const who = person;
     const r = await call<Raw>('admin_voucher_offers');
+    if (who !== person) return;
     set({ adminOffers: ((r?.offers as Raw[]) ?? []).map(parseOffer), settings: parseSettings((r?.settings as Raw) ?? {}) });
   },
   async saveOffer(d: OfferDraft): Promise<string> {
@@ -375,7 +393,9 @@ export const voucherAdmin = {
       set({ list: list.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
       return;
     }
+    const who = person;
     const r = await call<Raw[]>('admin_vouchers', { p_filter: filter, p_search: search.trim() || null });
+    if (who !== person) return;
     set({ list: (r ?? []).map(parseVoucher) });
   },
   async get(id: string): Promise<Voucher> {
@@ -389,7 +409,9 @@ export const voucherAdmin = {
   },
   async overview() {
     if (isDemo()) { set({ overview: demoOverview() }); return; }
+    const who = person;
     const r = await call<Raw>('admin_voucher_overview');
+    if (who !== person) return;
     set({ overview: {
       pending: Number(r?.pending ?? 0), active: Number(r?.active ?? 0), activeValue: Number(r?.activeValue ?? 0), expiringSoon: Number(r?.expiringSoon ?? 0),
       soldMonth: Number(r?.soldMonth ?? 0), soldMonthValue: Number(r?.soldMonthValue ?? 0), redeemedMonthValue: Number(r?.redeemedMonthValue ?? 0),

@@ -1,9 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, ModeBadge, Pill } from '@/src/admin-ui';
 import { canHideInquiry, hideClosedInquiries, hideInquiry, INQUIRY_STATUS, reloadInquiries, useOwner, type Inquiry } from '@/src/owner';
 import { plural } from '@/src/plural';
+import { useSession } from '@/src/session';
 import { formatDateTime, timeRange } from '@/src/slots';
 import { confirmAsk, notify } from '@/src/ui';
 
@@ -18,10 +19,11 @@ const count = (n: number) => `${n} ${plural(n, 'zapytanie', 'zapytania', 'zapyta
 
 // Zapytania o wynajem całego obiektu.
 export default function AdminInquiriesScreen() {
-  return <OwnerGate title="Zapytania o wynajem"><AdminInquiries /></OwnerGate>;
+  return <DeskGate title="Zapytania o wynajem"><AdminInquiries /></DeskGate>;
 }
 
 function AdminInquiries() {
+  const owner = useSession().isOwner; // z listy usuwa tylko właściciel
   const { inquiries, inquiriesLoaded } = useOwner();
   const [filter, setFilter] = useState<Filter>('all');
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ function AdminInquiries() {
         </View>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!inquiriesLoaded && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
-        {filter === 'closed' && shown.length ? (
+        {owner && filter === 'closed' && shown.length ? (
           <Btn kind="danger" label={busy ? 'Usuwam…' : `Usuń wszystkie zamknięte (${shown.length})`} onPress={removeAll} disabled={busy}
             accessibilityLabel={`Usuń wszystkie zamknięte: ${count(shown.length)}`} style={{ alignSelf: 'flex-start', borderWidth: 1, borderColor: A.danger }} />
         ) : null}
@@ -73,7 +75,7 @@ function AdminInquiries() {
               </Text>
             </Pressable>
             {/* aktywne (nowe, z ofertą, przyjęte z przyszłym terminem) trzeba najpierw odrzucić albo odwołać, więc bez „Usuń” */}
-            {canHideInquiry(q, now) ? (
+            {owner && canHideInquiry(q, now) ? (
               <Btn kind="danger" label="Usuń" onPress={() => remove(q)} disabled={busy} accessibilityLabel={`Usuń zapytanie: ${q.company ?? q.name}`}
                 style={{ alignSelf: 'flex-start', minHeight: 48, minWidth: 48, paddingHorizontal: 4 }} />
             ) : null}

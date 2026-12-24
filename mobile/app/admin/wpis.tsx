@@ -59,7 +59,7 @@ function AdminPost() {
             {(Object.keys(POST_KINDS) as PostKind[]).map((k) => <Pill key={k} label={POST_KINDS[k]} selected={d.kind === k} onPress={() => set({ kind: k })} />)}
           </View>
           <Field label="Tytuł" max={80} value={d.title} onChangeText={(title) => set({ title })} placeholder="np. Nowość: masaż świecą" autoFocus={!existing} />
-          <Field label="Treść" hint="Krótko: 1–3 zdania" max={1000} value={d.body} onChangeText={(body) => set({ body })} multiline
+          <Field label="Treść" hint={d.kind === 'promo' ? 'Krótko: 1–3 zdania. Gdy piszesz o obniżonej cenie, podaj też najniższą z 30 dni przed obniżką.' : 'Krótko: 1–3 zdania'} max={1000} value={d.body} onChangeText={(body) => set({ body })} multiline
             placeholder="np. Ciepły wosk z masłem shea. W grudniu −15% na pierwszą wizytę." />
         </Card>
 

@@ -162,7 +162,7 @@ function Clients() {
                 <ToggleRow label="Blokuj rezerwacje po nieobecnościach" hint="Liczą się tylko nieobecności klientów z kontem; wizyty wpisane z telefonu nie."
                   value={form.on} onChange={(on) => change({ on })} />
                 {form.on ? (
-                  <NumberField label="Po ilu nieobecnościach" hint={`Od ${NO_SHOW_LIMIT_MIN} do ${NO_SHOW_LIMIT_MAX}`} integer value={form.limit} onChange={(limit) => change({ limit })} />
+                  <NumberField label="Po ilu nieobecnościach" hint={`Od ${NO_SHOW_LIMIT_MIN} do ${NO_SHOW_LIMIT_MAX}. O jedną wcześniej klient dostaje ostrzeżenie. Bez niego nikt nie zostanie zablokowany sam.`} integer value={form.limit} onChange={(limit) => change({ limit })} />
                 ) : null}
                 <Field label="Komunikat dla zablokowanego klienta" hint="Klient zobaczy go przy próbie rezerwacji." value={form.message} max={BLOCKED_MESSAGE_MAX} multiline
                   placeholder={DEFAULT_BLOCKED_MESSAGE} onChangeText={(message) => change({ message })} />

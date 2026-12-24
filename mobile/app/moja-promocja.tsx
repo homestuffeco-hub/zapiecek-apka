@@ -9,10 +9,10 @@ import { pickAndUploadProviderImage } from '@/src/media';
 import { MonthCalendar } from '@/src/month-calendar';
 import { moneyFromText } from '@/src/number-text';
 import { PhotoEditor } from '@/src/photo-editor';
-import { draftOf, myPromotions, validDate, type PromoDraft } from '@/src/promotions';
+import { draftOf, LowestNotSaved, lowestText, myPromotions, readLowest, validDate, type LowestPrices, type PromoDraft } from '@/src/promotions';
 import { useSession } from '@/src/session';
 import { isoDate } from '@/src/slots';
-import { notify } from '@/src/ui';
+import { confirmAsk, notify } from '@/src/ui';
 
 const EMPTY: PromoDraft = { ...draftOf(null), eveningMode: 'none', eveningSeats: 1 };
 const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d); };
@@ -31,6 +31,8 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
   const DAYS = useDays(62);
   const [d, setD] = useState<PromoDraft | null>(id ? null : EMPTY);
   const [price, setPrice] = useState('');
+  const [lowest, setLowest] = useState(''); // najniższa cena z 30 dni przed obniżką (0095)
+  const [savedLowest, setSavedLowest] = useState<LowestPrices>({});
   const [limit, setLimit] = useState('');
   const [pickDays, setPickDays] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,6 +45,7 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
       if (!p) return setError('Nie ma takiej promocji.');
       const now = isoDate(new Date());
       setD({ ...draftOf(p), massageDates: p.massageDates.filter((x) => x >= now) }); // minionych dni nie widać w kalendarzu
+      setLowest(p.lowest[''] === undefined ? '' : String(p.lowest['']).replace('.', ',')); setSavedLowest(p.lowest);
       setPickDays(p.massageDates.length > 0); setPrice(String(p.price)); setLimit(p.maxUses == null ? '' : String(p.maxUses));
     }).catch((e) => setError((e as Error).message));
   }, [id]);
@@ -56,7 +59,7 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
   const usual = variant ? priceFor(me, variant) : null;
   const cost = moneyFromText(price) ?? NaN;
 
-  const save = async () => {
+  const save = async (noLowest = false) => {
     if (uploading) return notify('Zdjęcie jeszcze się wysyła', 'Zapisz za chwilę.');
     if (!d.title.trim()) return notify('Wpisz tytuł promocji');
     if (!service || !variant) return notify('Wybierz masaż i czas');
@@ -66,9 +69,16 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
     if (max !== null && max < 1) return notify('Limit', 'Wpisz liczbę od 1 albo zostaw puste (bez limitu).');
     for (const v of [d.validFrom, d.validTo]) if (v && !validDate(v)) return notify('Data', 'Wpisz prawdziwą datę w formie 2026-12-31 albo zostaw puste.');
     if (pickDays && !d.massageDates.length) return notify('Dni', 'Zaznacz w kalendarzu co najmniej jeden dzień albo wybierz „Każdy dzień”.');
+    const low = d.options.length ? savedLowest : readLowest([{ label: '', text: lowest }]);
+    if (!low) return notify('Najniższa cena z 30 dni', 'Wpisz kwotę od 0,01 do 10 000 zł albo zostaw puste.');
+    if (!noLowest && d.visible && !d.options.length && low[''] === undefined) {
+      return confirmAsk('Brakuje najniższej ceny', 'Gdy obniżasz cenę masażu, obok nowej ceny trzeba pokazać najniższą z 30 dni przed obniżką. Zapisać bez niej?', 'Zapisz bez niej', () => save(true));
+    }
     setBusy(true);
-    try { await myPromotions.save({ ...d, massageDates: pickDays ? d.massageDates : [], price: d.options.length ? d.price : cost, maxUses: max }); notify('Zapisano', d.visible ? 'Klienci widzą promocję na Start i w Twoim profilu.' : 'Promocja jest ukryta.'); router.back(); }
-    catch (e) { notify('Nie udało się zapisać', (e as Error).message); } finally { setBusy(false); }
+    try { await myPromotions.save({ ...d, massageDates: pickDays ? d.massageDates : [], price: d.options.length ? d.price : cost, maxUses: max, lowest: low }, savedLowest); notify('Zapisano', d.visible ? 'Klienci widzą promocję na Start i w Twoim profilu.' : 'Promocja jest ukryta.'); router.back(); }
+    catch (e) {
+      if (e instanceof LowestNotSaved) { upd({ id: e.promoId }); notify('Zapisane bez najniższej ceny', `${e.message} Dotknij „Zapisz promocję” jeszcze raz.`); } else notify('Nie udało się zapisać', (e as Error).message);
+    } finally { setBusy(false); }
   };
 
   return (
@@ -88,8 +98,14 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
             <View style={as.wrap}>{variants.map((v) => <Pill key={v.id} label={variantLabel(v)} selected={d.variantId === v.id} onPress={() => upd({ variantId: v.id })} />)}</View>
           </>
         ) : null}
-        {d.options.length ? <Text style={as.hint}>Ta promocja ma kilka cen: {d.options.map((o) => `${o.label} ${formatPrice(o.price)}`).join(', ')}. Zmieni je właściciel.</Text>
-          : <Field label="Cena w promocji (zł)" hint={usual == null ? undefined : `Zwykle: ${formatPrice(usual)}`} value={price} onChangeText={(x) => setPrice(x.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" max={8} placeholder="np. 149" />}
+        {d.options.length ? <Text style={as.hint}>Ta promocja ma kilka cen: {d.options.map((o) => `${o.label} ${formatPrice(o.price)}`).join(', ')}. {lowestText(d) ? `${lowestText(d)}. ` : ''}Zmieni je właściciel.</Text>
+          : (
+            <>
+              <Field label="Cena w promocji (zł)" hint={usual == null ? undefined : `Zwykle: ${formatPrice(usual)}`} value={price} onChangeText={(x) => setPrice(x.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" max={8} placeholder="np. 149" />
+              <Field label="Najniższa cena z 30 dni (zł)" hint="Wpisz najniższą cenę tego masażu z 30 dni przed obniżką. Klient zobaczy ją obok nowej ceny." value={lowest}
+                onChangeText={(x) => setLowest(x.replace(/[^\d.,]/g, ''))} keyboardType="decimal-pad" max={8} placeholder="np. 170" />
+            </>
+          )}
       </Card>
       <Card>
         <Label hint="Klient zobaczy tylko te dni i tylko wolne godziny z Twojego grafiku">Kiedy można rezerwować</Label>
@@ -118,7 +134,7 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
         <ToggleRow label="Dukaty za tę promocję" hint="Wyłączone: wizyta z tej promocji nie daje dukatów" value={d.dukaty} onChange={(dukaty) => upd({ dukaty })} />
         <ToggleRow label="Widoczna dla klientów" hint="Wyłącz, żeby schować promocję bez usuwania" value={d.visible} onChange={(visible) => upd({ visible })} />
       </Card>
-      <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : save} disabled={busy || uploading} />
+      <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : () => save()} disabled={busy || uploading} />
     </ScrollView>
   );
 }

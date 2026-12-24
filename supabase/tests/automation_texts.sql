@@ -60,12 +60,12 @@ select pg_temp.check(t_all(:'ANIA') = 1 and t_all(:'OWNER') = 1, 'masażystka i 
 select pg_temp.clock(:'today'::date, '14:30') as x \gset
 reset role; select push_tick() as x \gset
 set role authenticated;
-select pg_temp.check(t_msg('r24:' || :'m1') = 'Masaż jutro 🙂 | Czekamy na Ciebie jutro o 14:00 — Masaż relaksacyjny, prowadzi Ania. Gdyby coś wypadło, odwołaj w aplikacji — ktoś inny skorzysta.',
+select pg_temp.check(t_msg('r24:' || :'m1') = 'Masaż jutro 🙂 | Czekamy na Ciebie jutro o 14:00 — Masaż, prowadzi Ania. Gdyby coś wypadło, odwołaj w aplikacji — ktoś inny skorzysta.',
   'przypomnienie dzień przed: co do znaku jak dotąd');
 select pg_temp.clock(:'d1'::date, '12:30') as x \gset
 reset role; select push_tick() as x \gset
 set role authenticated;
-select pg_temp.check(t_msg('r2:' || :'m1') = 'Za 2 godziny masaż | Masaż relaksacyjny o 14:00, prowadzi Ania. Zjedz coś lekkiego i przyjdź 10 minut wcześniej 🙂',
+select pg_temp.check(t_msg('r2:' || :'m1') = 'Za 2 godziny masaż | Masaż o 14:00, prowadzi Ania. Zjedz coś lekkiego i przyjdź 10 minut wcześniej 🙂',
   'przypomnienie 2 h przed: co do znaku jak dotąd');
 
 -- ===== Lista tekstów w panelu =====
@@ -94,7 +94,7 @@ select book_appointment(:'relaks', :'g1', :'ta', pg_temp.at(:'d2'::date, '14:00'
 select pg_temp.clock(:'d1'::date, '14:30') as x \gset
 reset role; select push_tick() as x \gset
 set role authenticated;
-select pg_temp.check(t_msg('r24:' || :'m2') = 'Do zobaczenia jutro! | Hej Ala! Masaż relaksacyjny jutro o 14:00, prowadzi Ania.', 'przypomnienie z tekstem właściciela i wypełnionymi polami');
+select pg_temp.check(t_msg('r24:' || :'m2') = 'Do zobaczenia jutro! | Hej Ala! Masaż jutro o 14:00, prowadzi Ania.', 'przypomnienie z tekstem właściciela i wypełnionymi polami');
 
 -- ===== (c) Sprawdzanie tekstów =====
 set test.uid = :'OWNER';
@@ -150,8 +150,8 @@ select book_appointment(:'relaks', :'g2', :'td', pg_temp.at(:'d3'::date, '14:00'
 select pg_temp.clock(:'d2'::date, '14:30') as x \gset
 reset role; select push_tick() as x \gset
 set role authenticated;
-select pg_temp.check(t_msg('r24:' || :'m3a') = 'Do jutra u Ani 🙂 | Hej Ala! Masaż relaksacyjny jutro o 14:00, prowadzi Ania.', 'wizyta u Ani: jej tytuł, treść Zapiecka');
-select pg_temp.check(t_msg('r24:' || :'m3d') = 'Do zobaczenia jutro! | Hej Bartek! Masaż relaksacyjny jutro o 14:00, prowadzi Darek.', 'wizyta u Darka: teksty Zapiecka');
+select pg_temp.check(t_msg('r24:' || :'m3a') = 'Do jutra u Ani 🙂 | Hej Ala! Masaż jutro o 14:00, prowadzi Ania.', 'wizyta u Ani: jej tytuł, treść Zapiecka');
+select pg_temp.check(t_msg('r24:' || :'m3d') = 'Do zobaczenia jutro! | Hej Bartek! Masaż jutro o 14:00, prowadzi Darek.', 'wizyta u Darka: teksty Zapiecka');
 set test.uid = :'ANIA';
 select therapist_save_messages('{"on": false}') as am \gset
 select pg_temp.check(not (:'am'::jsonb->>'on')::boolean and :'am'::jsonb->'texts' ? 'reminder_24h_massage', 'wyłączenie nie kasuje tekstów Ani');
@@ -196,10 +196,10 @@ select admin_save_automation_texts('{"visit_cancelled": {"title": "{imie}, musim
 select set_config('push.test_now', '', false) as x \gset
 set test.uid = :'ANIA';
 select therapist_edit_visit(:'m4', jsonb_build_object('start', pg_temp.at(:'d4'::date, '15:00'), 'clientNote', 'Przepraszam {imie}')) is null as x \gset
-select pg_temp.check(t_visit(:'A') = 'Zmiana w Twojej wizycie | Masaż relaksacyjny, ' || to_char(:'d4'::date, 'DD.MM') || ', 15:00, Ania. Zmienione: termin. Wiadomość: Przepraszam {imie}',
+select pg_temp.check(t_visit(:'A') = 'Zmiana w Twojej wizycie | Masaż, ' || to_char(:'d4'::date, 'DD.MM') || ', 15:00, Ania. Zmienione: termin. Wiadomość: Przepraszam {imie}',
   'zmiana wizyty: tekst jak dotąd, dopisek masażystki bez zmian');
 select therapist_cancel_visit(:'m4', 'Choroba') is null as x \gset
-select pg_temp.check(t_visit(:'A') = 'Ala, musimy odwołać wizytę | Masaż relaksacyjny, ' || to_char(:'d4'::date, 'DD.MM') || ', 15:00, Ania. Wiadomość: Choroba',
+select pg_temp.check(t_visit(:'A') = 'Ala, musimy odwołać wizytę | Masaż, ' || to_char(:'d4'::date, 'DD.MM') || ', 15:00, Ania. Wiadomość: Choroba',
   'odwołanie: tytuł właściciela, treść domyślna z dopiskiem');
 
 -- dopisek masażystki dochodzi także wtedy, gdy tekst właściciela nie ma pola {wiadomosc}
@@ -209,7 +209,7 @@ set test.uid = :'OWNER';
 select admin_save_automation_texts('{"visit_changed": {"body": "Zmiana: {szczegoly}"}, "visit_cancelled": {"body": "Przykro nam, wizyta odwołana."}}') is not null as x \gset
 set test.uid = :'ANIA';
 select therapist_edit_visit(:'m4b', jsonb_build_object('start', pg_temp.at(:'d4'::date, '18:00'), 'clientNote', 'Do zobaczenia')) is null as x \gset
-select pg_temp.check(t_visit(:'A') like 'Zmiana w Twojej wizycie | Zmiana: Masaż relaksacyjny, %. Zmienione: termin. Wiadomość: Do zobaczenia', 'zmiana: dopisek dołączony do tekstu bez {wiadomosc}');
+select pg_temp.check(t_visit(:'A') like 'Zmiana w Twojej wizycie | Zmiana: Masaż, %. Zmienione: termin. Wiadomość: Do zobaczenia', 'zmiana: dopisek dołączony do tekstu bez {wiadomosc}');
 select therapist_cancel_visit(:'m4b', 'Zadzwoń do mnie') is null as x \gset
 select pg_temp.check(t_visit(:'A') = 'Ala, musimy odwołać wizytę | Przykro nam, wizyta odwołana. Wiadomość: Zadzwoń do mnie', 'odwołanie: dopisek dołączony do tekstu bez {wiadomosc}');
 set test.uid = :'A';
@@ -227,7 +227,7 @@ select pg_temp.check((admin_push_overview()->'automations'->'booking_confirm'->>
 select pg_temp.clock(:'d4'::date, '10:00') as x \gset
 set test.uid = :'A';
 select book_appointment(:'relaks', :'g1', :'ta', pg_temp.at(:'d5'::date, '14:00'), '{}', null, :'v60') as m5 \gset
-select pg_temp.check(t_cf(:'A') = 1 and t_msg('cf:' || :'m5') = 'Rezerwacja przyjęta 🙂 | Cześć Ala! Czekamy na Ciebie jutro o 14:00 — Masaż relaksacyjny, prowadzi Ania. Gdyby coś wypadło, odwołaj w aplikacji.',
+select pg_temp.check(t_cf(:'A') = 1 and t_msg('cf:' || :'m5') = 'Rezerwacja przyjęta 🙂 | Cześć Ala! Czekamy na Ciebie jutro o 14:00 — Masaż, prowadzi Ania. Gdyby coś wypadło, odwołaj w aplikacji.',
   'masaż: dokładnie jedno potwierdzenie z imieniem, terminem i masażystką');
 set test.uid = :'OWNER';
 select admin_save_event(jsonb_build_object('typeId', md5('zapiecek:e-ceremonia')::uuid, 'title', 'Ceremonia ognia',
@@ -242,7 +242,7 @@ select admin_save_promotion(jsonb_build_object('title', 'Masaż + wieczór', 'se
   'price', 199, 'validFrom', :'today', 'validTo', (:'today'::date + 30)::text)) as promo \gset
 set test.uid = :'B';
 select book_promotion(:'promo', :'g2', :'td', pg_temp.at(:'d6'::date, '14:00'), :'d6'::date)->>'bookingId' as bp \gset
-select pg_temp.check(t_cf(:'B') = 2 and t_msg('cf:' || :'bp') like '%Masaż relaksacyjny, prowadzi Darek%', 'pakiet promocyjny: jedno potwierdzenie (o masażu), nie dwa');
+select pg_temp.check(t_cf(:'B') = 2 and t_msg('cf:' || :'bp') like '%Masaż, prowadzi Darek%', 'pakiet promocyjny: jedno potwierdzenie (o masażu), nie dwa');
 -- własny tekst Ani w potwierdzeniu
 set test.uid = :'ANIA';
 select therapist_save_messages('{"on": true, "texts": {"booking_confirm_massage": {"body": "{masazysta} czeka {dzien}, {data}, {godzina}"}}}') is not null as x \gset
@@ -262,7 +262,7 @@ select (array['nd', 'pon', 'wt', 'śr', 'czw', 'pt', 'sob'])[extract(dow from :'
 select pg_temp.clock(:'d4'::date, '23:30') as x \gset
 set test.uid = :'B';
 select book_appointment(:'relaks', :'g2', :'td', pg_temp.at(:'d5'::date, '12:00'), '{}', null, :'v60') as mn \gset
-select pg_temp.check(t_msg('cf:' || :'mn') = 'Rezerwacja przyjęta 🙂 | Cześć Bartek! Czekamy na Ciebie ' || :'d5pl' || ' o 12:00 — Masaż relaksacyjny, prowadzi Darek. Gdyby coś wypadło, odwołaj w aplikacji.',
+select pg_temp.check(t_msg('cf:' || :'mn') = 'Rezerwacja przyjęta 🙂 | Cześć Bartek! Czekamy na Ciebie ' || :'d5pl' || ' o 12:00 — Masaż, prowadzi Darek. Gdyby coś wypadło, odwołaj w aplikacji.',
   'rezerwacja o 23:30: konkretny dzień zamiast „jutro”');
 select pg_temp.clock(:'d4'::date, '21:49') as x \gset
 select book_appointment(:'relaks', :'g2', :'td', pg_temp.at(:'d5'::date, '14:00'), '{}', null, :'v60') as mn2 \gset
@@ -305,7 +305,7 @@ select admin_save_automation_texts('{"review_request": {"body": "{imie}, jak min
 reset role; reset test.uid;
 select pg_temp.clock(:'d5'::date, '20:10') as x \gset
 select push_tick() as x \gset
-select pg_temp.check(t_msg('review:' || :'m5b') = 'Jak było w Zapiecku? 🌿 | Ala, jak minęła wizyta (Masaż relaksacyjny)?', 'prośba o opinię z tekstem właściciela');
+select pg_temp.check(t_msg('review:' || :'m5b') = 'Jak było w Zapiecku? 🌿 | Ala, jak minęła wizyta (Masaż)?', 'prośba o opinię z tekstem właściciela');
 select pg_temp.clock(:'d6'::date, '20:30') as x \gset
 select push_tick() as x \gset
 select pg_temp.check(t_msg('r24:' || :'bw') = 'Sauna jutro | Bartek, od 17:00', 'dzień przed wieczorem w saunie: tekst właściciela');

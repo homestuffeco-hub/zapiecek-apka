@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { addShift, removeShift, useAvailability } from '@/src/availability';
 import { isCatalogLoaded, roomsOf, useCatalog } from '@/src/catalog';
 import { accountMissing, retry, useSession } from '@/src/session';
-import { dayLabel, nextDays, worksOn } from '@/src/slots';
+import { dayLabel, nextDays, weeklyText, worksOn } from '@/src/slots';
 import { useDays } from '@/src/clock';
 import { C } from '@/src/theme';
 import { TimeInput } from '@/src/time-input';
@@ -71,7 +71,7 @@ export default function ScheduleScreen() {
   const at = (min: number) => new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate(), Math.floor(min / 60), min % 60);
   const myShifts = shifts.filter((s) => s.therapistId === t.id && s.start.toDateString() === day.key).sort((a, b) => +a.start - +b.start);
   const myBookings = busy.filter((b) => b.therapistId === t.id && b.roomId && b.start.toDateString() === day.key);
-  const weekly = t.hours?.[day.date.getDay()];
+  const weekly = weeklyText(t, day.date);
 
   const run = async (fn: () => Promise<string | null>, title: string) => {
     if (saving) return;
@@ -116,7 +116,7 @@ export default function ScheduleScreen() {
 
         <SectionTitle>{dayLabel(day)}</SectionTitle>
         {weekly ? (
-          <View style={st.card}><Text style={st.body}>Stałe godziny: {weekly[0]}–{weekly[1]}</Text></View>
+          <View style={st.card}><Text style={st.body}>Stałe godziny: {weekly}</Text></View>
         ) : null}
         {myShifts.map((s) => (
           <View key={s.id} style={[st.card, { flexDirection: 'row', alignItems: 'center' }]}>

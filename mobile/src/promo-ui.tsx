@@ -2,7 +2,7 @@
 import { Text } from 'react-native';
 import { formatPrice } from './catalog';
 import { CoverImage } from './photo-gallery';
-import { periodText, type Promotion } from './promotions';
+import { lowestText, periodText, type Promotion } from './promotions';
 import { C } from './theme';
 import { Button, Card, st, TextLink } from './ui';
 
@@ -17,6 +17,7 @@ export const promoContents = (p: Promotion) => [
 
 export function PromoCard({ p, onPress }: { p: Promotion; onPress?: () => void }) {
   const period = periodText(p);
+  const lowest = lowestText(p);
   return (
     <Card style={{ backgroundColor: C.promo, borderColor: C.promo }}>
       <CoverImage photos={p.photos} height={140} />
@@ -28,6 +29,7 @@ export function PromoCard({ p, onPress }: { p: Promotion; onPress?: () => void }
       {p.body && onPress ? <TextLink label="Czytaj więcej" onPress={onPress} /> : null}
       <Text style={[st.h2, { color: C.text }]}>{promoPrice(p)}</Text>
       {p.options.length ? <Text style={st.body}>{p.options.map((o) => `${o.label}: ${formatPrice(o.price)}`).join(' · ')}</Text> : null}
+      {lowest ? <Text style={st.muted}>{lowest}</Text> : null}
       {period || p.left != null ? (
         <Text style={st.muted}>{[period, p.left != null ? `zostało ${p.left}` : null].filter(Boolean).join(' · ')}</Text>
       ) : null}

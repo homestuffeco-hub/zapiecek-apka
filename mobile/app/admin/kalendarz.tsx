@@ -55,7 +55,8 @@ function AdminCalendarView() {
         <Text style={as.hint}>
           Wizyty z aplikacji same trafiają do Kalendarza Google — Twojego i masażystów — w ciągu 1–2 minut. Odwołanie albo
           zmiana w aplikacji poprawia kalendarz. A zajęte godziny w kalendarzu masażysty (lekarz, urlop) blokują jego
-          rezerwacje w aplikacji. Uwagi klientów i informacje o zdrowiu zostają w aplikacji — nie trafiają do Google.
+          rezerwacje w aplikacji. Do Google trafia samo słowo „Masaż”: nazwa zabiegu, uwagi klientów i informacje o zdrowiu
+          zostają w aplikacji.
         </Text>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
 
@@ -64,6 +65,10 @@ function AdminCalendarView() {
         <Card>
           <Text style={as.h2}>Twój kalendarz</Text>
           <StatusLine target={data?.owner ?? null} />
+          <Text style={as.hint}>
+            Twój kalendarz jest tylko kopią z aplikacji: wpis dodany ręcznie w Google nie blokuje wynajmu ani masaży (blokują tylko
+            zajęte godziny z kalendarza masażysty).
+          </Text>
           <Field label="Adres kalendarza" hint="Twój Gmail albo identyfikator osobnego kalendarza"
             value={cal} onChangeText={setCal} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
             placeholder="np. saunazapiecek@gmail.com" />

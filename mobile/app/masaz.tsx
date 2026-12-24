@@ -19,6 +19,7 @@ import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { pickRule, plZl } from '@/src/price-rules';
 import { offerVoucherAfterBooking } from '@/src/voucher-pay';
+import { earlyPassOk } from '@/src/early-use';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { refreshBookings, refreshIfStale, retry, useSession } from '@/src/session';
@@ -210,6 +211,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
     if (needAccount('Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     try {
+      if (usePass && !await earlyPassOk(usePass, isoDate(day.date))) return;
       const bookingId = await sureBooking(() => bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null }),
         (b) => b.kind === 'masaz' && startsAt(b, slot.start) && (!b.therapistId || b.therapistId === slot.therapistId), (b) => b.id);
@@ -327,6 +329,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
         <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
+        <Text style={st.muted}>Uwagi widzi masażysta i obsługa. Usuniesz je w Koncie, a 30 dni po wizycie znikną same.</Text>
         {/* własne pytania właściciela: tekstowe albo do zaznaczenia; wymagane oznaczone gwiazdką */}
         {questions.map((q) => q.kind === 'yesno' ? (
           <CheckRow key={q.id} label={`${q.label}${q.required ? ' *' : ''}`} checked={answers[q.id] === true} onToggle={() => setAnswers((cur) => ({ ...cur, [q.id]: cur[q.id] !== true }))} />

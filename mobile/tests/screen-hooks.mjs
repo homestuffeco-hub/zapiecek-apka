@@ -6,7 +6,7 @@ const VIEWS = ['View', 'Text', 'ScrollView', 'Pressable', 'TextInput', 'Image', 
 const STUBS = {
   'react-native': `${VIEWS.map((v) => `export const ${v} = '${v}';`).join(' ')}
     export const Platform = { OS: 'android', select: (o) => o.android ?? o.default }; export const AppState = { addEventListener: () => ({ remove() {} }) };
-    export const Alert = { alert: (title, message, buttons) => { globalThis.__ALERTS__.push({ title, message, buttons }); } };
+    export const Alert = { alert: (title, message, buttons, options) => { globalThis.__ALERTS__.push({ title, message, buttons, options }); } };
     export const StyleSheet = { create: (x) => x }; export const useWindowDimensions = () => ({ width: 390, height: 800, fontScale: 1 });
     export const Linking = { openURL: async (url) => { globalThis.__ROUTES__.push(url); } }, Share = {}; export default {};`,
   'react-native-safe-area-context': `export const SafeAreaView = 'SafeAreaView'; export const useSafeAreaInsets = () => ({ top: 0, bottom: 0, left: 0, right: 0 });`,

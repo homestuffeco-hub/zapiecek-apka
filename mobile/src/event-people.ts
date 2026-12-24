@@ -59,7 +59,7 @@ export function cancelQuestion(title: string, p: EventPeople | null, taken: numb
     `Na „${title}” są już zapisani goście (${p?.guests || taken}). Ich rezerwacje zostaną anulowane.`,
     !p ? 'Daj im znać.' : p.notified ? 'Wyślemy im wiadomość.' : null,
     p?.toCall.length ? without(p.toCall) : null,
-    p?.inPackage ? `Razem z wydarzeniem odwoła się masaż z pakietu (${osob(p.inPackage)}).` : null,
+    p?.inPackage ? `Masaż z pakietu zostaje (${osob(p.inPackage)}). Klient zdecyduje, czy go zostawia, a zadania w planie dnia przypomną, kogo zapytać i komu ustalić cenę.` : null,
   ].filter(Boolean).join(' ');
 }
 export type RemovedEvent = { deleted: boolean; cancelledBookings: number; notified?: number; toCall?: EventContact[] };

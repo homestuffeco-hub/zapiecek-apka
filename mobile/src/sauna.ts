@@ -433,20 +433,20 @@ export const saunaAdmin = {
     await refreshAll();
   },
 
-  // Część pakietu promocyjnego: co zniknie razem z tą rezerwacją (null = tylko ona).
+  // Część pakietu: co jest drugą częścią (null = to nie pakiet albo druga część już się zaczęła).
   async packageInfo(bookingId: string): Promise<{ promotion: string; other: string; start: string } | null> {
     return getMode() === 'demo' ? null : call('booking_package_info', { p_booking: bookingId });
   },
 
-  // byClient: to klient zrezygnował (0088), bez tego odwołujemy my
-  async cancelGuest(bookingId: string, byClient = false) {
+  // byClient: to klient zrezygnował (0088), bez tego odwołujemy my; keepOther: druga część pakietu zostaje do decyzji klienta (0095)
+  async cancelGuest(bookingId: string, byClient = false, keepOther = false) {
     if (getMode() === 'demo') {
       for (const t of [...demo.evenings.values(), ...demoEvents()]) {
         const g = t.guests.find((x) => x.bookingId === bookingId);
         if (g) { t.guests = t.guests.filter((x) => x !== g); t.taken = Math.max(0, t.taken - g.seats); }
       }
     } else {
-      await call('cancel_booking', { p_booking: bookingId, ...(byClient ? { p_by_client: true } : {}) });
+      await (keepOther ? call('admin_cancel_package_part', { p_booking: bookingId }) : call('cancel_booking', { p_booking: bookingId, ...(byClient ? { p_by_client: true } : {}) }));
     }
     await refreshAll();
   },

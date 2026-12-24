@@ -1,22 +1,27 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, Row, Stepper, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { moneyFromText } from '@/src/number-text';
 import { failTitle, newSaver } from '@/src/request-id';
+import { HEALTH_HINT } from '@/src/remarks';
+import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 import { money, PAID_WITH, useVouchers, voucherAdmin, voucherAt, type PaidWith, type VoucherKind } from '@/src/vouchers';
 
 const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
 // Sprzedaż bonu w recepcji albo przez telefon. Po zapisaniu — karta bonu do pokazania, wysłania albo druku.
+// Recepcja (0094): bon z oferty albo na kwotę w granicach z ustawień; własna nazwa, usługa i ważność tylko u właściciela.
 export default function SellVoucherScreen() {
-  return <OwnerGate title="Sprzedaj bon"><SellVoucher /></OwnerGate>;
+  return <DeskGate title="Sprzedaj bon"><SellVoucher /></DeskGate>;
 }
 
 function SellVoucher() {
+  const owner = useSession().isOwner;
   const { adminOffers, settings } = useVouchers();
-  useEffect(() => { voucherAdmin.offers().catch(() => {}); }, []);
+  const [offersError, setOffersError] = useState<string | null>(null);
+  useEffect(() => { voucherAdmin.offers().catch((e) => setOffersError((e as Error).message)); }, []);
   const offers = adminOffers.filter((o) => o.visible);
   const [offerId, setOfferId] = useState<string | null>(null);
   const [custom, setCustom] = useState(false);
@@ -39,7 +44,7 @@ function SellVoucher() {
   const m = months ?? defMonths;
 
   const sell = async () => {
-    if (!offer && !custom) return notify('Wybierz bon', 'Z oferty albo „Inny bon”.');
+    if (!offer && !custom) return notify('Wybierz bon', owner ? 'Z oferty albo „Inny bon”.' : 'Z oferty albo na dowolną kwotę.');
     setBusy(true);
     try {
       const sale = { offerId: offer?.id ?? null, kind, title, value, recipientName, fromName, message, buyerName, buyerPhone, note,
@@ -65,10 +70,14 @@ function SellVoucher() {
               <Pill key={o.id} label={[o.title, voucherAt(o), money(o.price)].filter(Boolean).join(' · ')} selected={offerId === o.id && !custom}
                 onPress={() => { setOfferId(o.id); setCustom(false); setMonths(null); }} />
             ))}
-            <Pill label="Inny bon" selected={custom} onPress={() => { setCustom(true); setOfferId(null); setMonths(null); }} />
+            <Pill label={owner ? 'Inny bon' : 'Na dowolną kwotę'} selected={custom} onPress={() => { setCustom(true); setOfferId(null); setMonths(null); }} />
           </View>
+          {offersError ? <Text style={{ color: A.danger }}>Nie udało się wczytać oferty: {offersError}</Text> : null}
           {offer?.therapist && !custom ? <Text style={as.hint}>Ten bon klient wykorzysta tylko przy masażu {voucherAt(offer)}.</Text> : null}
-          {custom ? (
+          {custom && !owner ? (
+            <Field label="Kwota bonu (zł)" hint={settings ? `Od ${money(settings.minAmount)} do ${money(settings.maxAmount)}` : undefined} value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="np. 250" />
+          ) : null}
+          {custom && owner ? (
             <>
               <View style={as.wrap}>
                 <Pill label="Na kwotę" selected={kind === 'amount'} onPress={() => setKind('amount')} />
@@ -91,16 +100,18 @@ function SellVoucher() {
         <Card>
           <ToggleRow label="Klient już zapłacił" hint={paid ? 'Bon od razu aktywny' : 'Bon czeka na płatność (np. zamówienie przez telefon)'} value={paid} onChange={setPaid} />
           {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
-          <Row right={<Stepper value={m} onChange={setMonths} step={1} min={1} max={36} format={(x) => `${x} mies.`} compact label="Ważność" />}>
-            <Label hint="od dnia płatności">Ważność</Label>
-          </Row>
+          {owner ? (
+            <Row right={<Stepper value={m} onChange={setMonths} step={1} min={1} max={36} format={(x) => `${x} mies.`} compact label="Ważność" />}>
+              <Label hint="od dnia płatności">Ważność</Label>
+            </Row>
+          ) : <Text style={as.hint}>Ważny {m} mies. od dnia płatności</Text>}
         </Card>
 
         <Card>
           <Label hint="Gdyby bon zginął — znajdziesz go po imieniu albo telefonie.">Kupujący (opcjonalnie)</Label>
           <Field label="Imię i nazwisko" value={buyerName} onChangeText={setBuyer} max={80} />
           <Field label="Telefon" value={buyerPhone} onChangeText={setPhone} max={30} keyboardType="phone-pad" />
-          <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
+          <Field label={owner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (zobaczy ją tylko właściciel)'} hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>

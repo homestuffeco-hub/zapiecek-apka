@@ -3,6 +3,64 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Kalendarz Google, nowe kroki udostępniania (w kodzie, jeszcze nie na żywo)
+
+Google zmieniło nazwy na ekranie udostępniania, więc nasza instrukcja prowadziła do przycisków, których już nie ma.
+
+- **Nowe kroki:** „Moje kalendarze” → trzy kropki przy swoim kalendarzu → „Ustawienia i udostępnianie” → „Udostępnione dla” → „Dodaj osoby i grupy” → adres robota → „Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń” → „Wyślij”. Nazwy są z pomocy Google.
+- **Gdzie:** Panel → Kalendarz Google, „Mój kalendarz Google” u masażysty, wiadomość z adresem robota, `docs/13-kalendarz-google.md` i komunikaty błędów w funkcji `calendar-sync`.
+- **Nowe zdanie w Panelu:** kalendarz właściciela jest tylko kopią z aplikacji, a wpis dodany w nim ręcznie nie blokuje wynajmu ani masaży. Blokują tylko zajęte godziny z kalendarza masażysty.
+- **Do wgrania za zgodą:** ekrany z następną aktualizacją telefonów, komunikaty błędów po wdrożeniu funkcji `calendar-sync`. Kolejność dowolna, baza bez zmian. Bez wdrożenia funkcji komunikat błędu dalej podaje starą nazwę uprawnienia.
+
+## 24.12.2026: recepcja razem z poprawkami do regulaminu (0096, w kodzie, jeszcze nie na żywo)
+
+Gałąź `recepcja-menedzer` ma teraz jedno i drugie: rolę „Recepcja / Menedżer” (0094) i zmiany z `braki-przed-oddaniem` (0095). Nowa migracja 0096 mówi, co z tych drugich wolno recepcji.
+
+- **Recepcja może:** przeczytać osobno uwagi klienta i notatkę obsługi, napisać notatkę i odwołać jedną część pakietu, gdy to my odwołujemy. Klient zawsze dostaje wtedy wiadomość, a właściciel zadanie, żeby go zapytać i ustalić cenę.
+- **Ukryte telefony:** gdy przełącznik „Widzi telefony klientów” jest wyłączony, numery i e-maile są zakryte także w uwagach i w notatce. Notatki z ukrytym numerem recepcja nie poprawi, więc nie da się go skasować przez pomyłkę. Dotyczy to też numeru wpisanego w imię.
+- **Skopiowane „(telefon ukryty)”** (poprawka po przeglądzie): gdy recepcja wkleiła te słowa do pustej notatki albo pustego imienia, aplikacja mówiła „Zapisano”, a tekst przepadał. Teraz wychodzi komunikat, żeby usunąć te słowa i zapisać jeszcze raz. Tak samo przy „(e-mail ukryty)” i w nazwie wynajmu.
+- **Recepcja nie może:** usunąć uwag klienta (nie da się tego cofnąć, więc nie widzi tego przycisku), decydować o wpisach na forum, ostrzec ani zablokować klienta, wpisać najniższej ceny promocji, dodać własnego dopisku do odwołania ani odwołać części własnego pakietu.
+- **Zmiana wobec 0094:** wizyty, która się skończyła, recepcja już w ogóle nie zmieni. Wcześniej mogła poprawić w niej imię, notatkę i rodzaj masażu, a inny masaż to inna kwota do zapłaty. Rozliczyć ją może jak dotąd. Przyciski zmiany znikają po końcu wizyty i wydarzenia.
+- **Historia zmian** zapisuje, że ktoś zmienił notatkę albo usunął uwagi klienta, ale nigdy ich treść. Kasowanie uwag po 30 dniach robi baza sama i nie zostawia wpisu. Gdy recepcja odwoła część pakietu, w historii jest też nowa cena drugiej części: wylicza ją baza, nie ta osoba.
+- **Testy:** 78 plików SQL, 4111 sprawdzeń, jeden znany wyjątek tego komputera („duplikat nazwy”). Nowy `supabase/tests/reception_remarks.sql` ma 82 sprawdzenia, bez 0096 nie przechodzą 44 z nich. `reception_role.sql`: 184. Pełna bramka przeszła, a plan dnia i karta rezerwacji są przeklikane na lokalnej bazie jako recepcja (z telefonami i bez) i jako właściciel.
+- **Kolejność wgrania:** 0092, 0093, 0094, 0095, 0096, potem telefony, na końcu strona. Rolę nadawać dopiero po 0096.
+- **Cofnięcie:** `supabase/rollback/0096_cofnij.sql`, wypróbowane lokalnie, baza wraca do stanu sprzed 0096 co do znaku. Zawsze przed cofnięciem 0095 albo 0094.
+
+## 24.12.2026: rola „Recepcja / Menedżer” (0094, w kodzie, jeszcze nie na żywo)
+
+Partia 13 z `docs/21-edycja-na-maxa.md`: ktoś pomaga w recepcji i nie potrzebuje do tego konta właściciela.
+
+- **Właściciel:** Panel → Treści i wygląd → „Recepcja / Menedżer”. Zaprasza adresem e-mail konta Google, przy każdej osobie ma trzy przełączniki (widzi telefony klientów, może cofać rozliczenia, widzi raporty) i przycisk „Odbierz dostęp”, który działa od razu. Na początku wszystkie trzy są wyłączone. Aplikacja nie wysyła zaproszenia mailem, trzeba powiedzieć tej osobie samemu.
+- **Ta osoba może:** wpisać, przenieść i odwołać rezerwację, rozliczyć wizytę na miejscu, sprzedać i przyjąć bon albo karnet, znaleźć klienta i jego wizyty, zobaczyć i dopisać gości wydarzenia, odpowiedzieć na zapytanie o wynajem i zablokować termin.
+- **Nie może:** zmieniać cen, oferty, wyglądu i tekstów, robić zwrotów, ruszać płatności online, pisać do klientów ani dawać ról. Pilnuje tego baza, nie ekran. Wpisanie adresu zamkniętego ekranu nic nie da.
+- **Zabezpieczenia przed nadużyciem:** rozlicza dokładnie kwotę do zapłaty, nie obsługuje własnych wizyt, bonów, karnetów i wynajmów, nie przyjmie cudzego bonu na swoje konto, nie przeniesie wizyty, która już była, a po 20 błędnych kodach bonu czeka godzinę. Cały obiekt zablokuje dopiero, gdy właściciel wpisze cenę.
+- **Historia zmian** (tylko dla właściciela): kto i kiedy zmienił rezerwację, rozliczenie, bon, karnet albo wynajem. Jest na osobnym ekranie, przy osobie i na dole rezerwacji, bonu, karnetu i wynajmu. Bez imion i telefonów klientów w samym zapisie.
+- **Stara aplikacja 1.1.0** działa z nową bazą bez zmian. Osoba z tą rolą widzi w niej tylko to, co klient.
+- **Strona:** w polityce prywatności i w „Usuwaniu danych” jest gotowy tekst o tej roli. Nieopublikowany, data na stronie bez zmian.
+- Niezależny przegląd na przekór znalazł 15 sposobów obejścia uprawnień. Wszystkie są zamknięte i mają test.
+- Testy: 70 plików SQL, 3846 sprawdzeń, jeden znany wyjątek tego komputera („duplikat nazwy”), nowy `supabase/tests/reception_role.sql` (183 sprawdzenia, bez 0094 pada). Cofnięcie: `supabase/rollback/0094_cofnij.sql`, sprawdzone, że baza wraca dokładnie do stanu sprzed 0094.
+- Do wgrania po zgodzie, po kolei: 0092–0096, potem aktualizacja telefonów (wpis wyżej).
+
+## 24.12.2026: to, co obiecują regulamin i polityka, a czego aplikacja nie robiła (baza 0095, gotowa w kodzie, nie na żywo)
+
+Gałąź `braki-przed-oddaniem`. Nic nie jest wgrane, wysłane ani opublikowane.
+
+- **Forum:** autor ukrytego wpisu i osoba z blokadą dostają wiadomość z powodem i z tym, jak się odwołać. Kto zgłosił wpis, dostaje odpowiedź, także wtedy, gdy wpis zostaje. Właściciel wybiera powód na nowym ekranie „Decyzja”. Wpis, który autor sam usunął, nie wraca już na forum, gdy obsługa zamyka stare zgłoszenie.
+- **Uwagi do wizyty:** uwagi klienta są osobno od notatek obsługi i dopisku o bonie. Klient ma w Koncie „Usuń uwagi”, a 30 dni po wizycie baza kasuje je sama. Wszystko, co było zapisane do tej pory, trafia do notatek obsługi, bo nie da się odróżnić, kto to pisał. Tych starszych uwag klient nie zobaczy w Koncie i nie skasują się same. Gdy obsługa poprawia notatkę w starej aplikacji, baza sama oddziela od niej uwagi klienta. Jeden wyjątek: jeśli klient usunie uwagi, kiedy ktoś ma już otwarty stary formularz, zapis z tego formularza wpisze je do notatki obsługi.
+- **Pakiet:** gdy to my odwołujemy jedną część, druga zostaje. Klient dostaje wiadomość, że może z niej skorzystać albo odwołać ją bez kosztów, a w „Do zrobienia” pojawia się zadanie, żeby go zapytać. Przy pakiecie z bonu zadanie podaje numer bonu i kwotę za saunę. Dotyczy też odwołanego wydarzenia. Gdy bez internetu nie da się sprawdzić, czy to pakiet, aplikacja mówi o tym i niczego nie odwołuje. Gdy rezygnuje klient, znikają obie części, jak dotąd.
+- **Blokada rezerwacji:** przed blokadą jest ostrzeżenie, a blokada wysyła klientowi powód, który właściciel wpisuje w osobnym polu. Prywatna uwaga właściciela nie wychodzi do klienta. Automat ostrzega o jedną nieobecność przed progiem i nie zablokuje nikogo, kto nie dostał ostrzeżenia. Cofnięcie nieobecności zaznaczonej przez pomyłkę cofa też ostrzeżenie automatu. Późne odwołania same nie blokują, właściciel może za nie wysłać ostrzeżenie.
+- **Zdrowie:** w powiadomieniach i w kalendarzu Google jest samo „Masaż”, bez nazwy zabiegu. W aplikacji pełna nazwa zostaje, a dopisek obsługi do klienta wychodzi tak, jak został napisany. Przy notatkach obsługi jest zdanie „Nie wpisuj informacji o zdrowiu bez zgody klienta”.
+- **Promocje:** przy cenie jest pole „Najniższa cena z 30 dni”, a klient widzi ją obok obniżonej. Baza nie ma historii cen, więc wpisuje ją ten, kto ustawia promocję. Przy obniżce samego masażu aplikacja przypomina o pustym polu.
+- **Bon:** nic nie trzeba było dodawać. Zasady bonu, 14 dni na rezygnację i odnośniki są nad przyciskiem od 23.12.
+- **Z audytu Google Play, forum:** „Zgłoś” jest też pod tematami i odpowiedziami Zapiecka, a przy kratce „Znam i akceptuję zasady forum” i pod „Zasady forum” jest link do pełnych zasad na stronie. Wpis Zapiecka zgłoszony przez trzy osoby chowa się sam jak każdy inny, właściciel przywraca go jednym dotknięciem. Przy takim wpisie nie ma „Zablokuj autora”, a „Ukryj” działa od razu, bez pytania o powód.
+- **Z audytu Google Play, stałe godziny masażysty:** liczone są w czasie polskim także wtedy, gdy telefon jest ustawiony na inny kraj. Wcześniej taki telefon pokazywał godziny, których baza nie przyjmowała. „Mój grafik” pokazuje je tak samo. Dziś nikt nie ma stałych godzin, więc nikomu to nie przeszkadzało.
+- **Z audytu Google Play, kalendarz Google:** po usunięciu konta miniona wizyta zostaje w kalendarzu bez imienia i telefonu. Dotyczy tylko wizyt, które już tam są: stare wizyty nie pojawią się w nim na nowo. Do kalendarza, który ktoś wcześniej odłączył, aplikacja nie ma dostępu, więc strona mówi o tym wprost. Kalendarz nie jest dziś podłączony.
+- **Strona:** poprawione teksty w `site/` (regulamin, polityka prywatności, zasady forum, usuwanie danych). Adres IP z zakładania konta ma teraz podany czas: około 7 dni (tak działa baza od 0089), a polityka mówi też o adresie IP, który system logowania trzyma do wylogowania. Bez nowej daty, datę poda budujący. Publikować dopiero razem z bazą i aplikacją.
+- **Rola „Recepcja / Menedżer” (0094):** nowe funkcje tej zmiany działają dla właściciela, klienta i masażysty. Dostęp dla recepcji dodaje 0096 (wpis wyżej).
+- **Kolejność wgrania:** 0092, 0093, 0094, 0095, 0096, dopiero potem aplikacja i strona. Stara aplikacja działa z nową bazą.
+- **Zaraz przed wgraniem** zajrzyj, ile jest uwag wpisanych przez klientów: `select count(*) from bookings where notes is not null and source = 'app' and client_id is not null`. Trafią do notatek obsługi.
+- **Cofnięcie:** `supabase/rollback/0095_cofnij.sql`, wypróbowane lokalnie, odtwarza funkcje i wyzwalacze co do znaku. Najpierw cofnij aplikację, bo nowe ekrany wołają nowe funkcje.
+
 ## 24.12.2026, 11:02: aktualizacja dla wersji 1.2.0 (tylko telefon budującego)
 
 - Trzy rzeczy: oczko przy haśle, odstęp w przyciskach z długim napisem i ponowne ustawianie koloru dolnych przycisków telefonu.
@@ -21,12 +79,36 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - Napis w kilku liniach nie dotyka już ramki przycisku.
 - Dotyczy tylko wersji 1.2.0. Wystarczy zwykła aktualizacja, bez nowego pliku.
 
+## 24.12.2026: odstęp w przyciskach z długim napisem (w kodzie, jeszcze nie na telefonach)
+
+- Zrzut budującego z 1.2.0, ekran Konto: w przyciskach promocji napis w dwóch i trzech liniach dotykał ramki. Teraz nad i pod napisem jest odstęp, u klienta i w Panelu. Krótkie przyciski wyglądają jak dotąd.
+- Na tym samym zrzucie przyciski telefonu na samym dole były białe na białym tle, tylko zaraz po pierwszym logowaniu przez Google. Po ponownym otwarciu aplikacji i po drugim logowaniu przez Google (10:50) były już czytelne. Dotyczy tylko 1.2.0, poprawka jest na gałęzi `wersja-1.2.0`.
+
+## 24.12.2026, 10:14: plik 1.2.0 na telefon budującego
+
+- Plik do instalacji z linku, tylko do próby 1.2.0 przed testem zamkniętym w Google Play: wersja 1.2.0, numer 6, gałąź `wersja-1.2.0` (`07ce327`), build `15909c45-8cc1-4df8-a2f0-7111f26d0d24`, kanał `preview`. Ten sam podpis co 1.1.0, więc instaluje się na starą aplikację.
+- Telefon z 1.2.0 nie dostaje już aktualizacji wysyłanych dla 1.1.0. Poprawki dla niego trzeba wysłać osobno z gałęzi `wersja-1.2.0`.
+- Następny plik do sklepu będzie miał numer co najmniej 7. Na stronie `/pobierz/` nic się nie zmieniło.
+
 ## 24.12.2026, 09:52 — Wersja 1.2.0: nowy plik do Google Play, z ekranami z 09:12
 
 - **Po co drugi plik:** poprzedni (numer 4, z 03:35) powstał przed nowymi ekranami. Ten ma dokładnie te same ekrany co telefony z wersją 1.1.0, a do tego pasek z przyciskami telefonu w kolorach aplikacji.
 - Plik AAB, wersja 1.2.0, numer 5, profil `production`, commit `6ce7453` (build `0ef2936d-0d28-44d5-8e8c-4a4559a592b6`). Kopia: `apk\zapiecek-1.2.0-5-2026-12-24-google-play.aab` w folderze nadrzędnym. Pełna bramka `--strict-deps` PASS przed budowaniem.
 - **Sprawdzone w samym pliku** tak jak poprzedni, wynik ten sam: API 36, bez identyfikatora reklamowego, aparatu, mikrofonu, lokalizacji i kontaktów, biblioteki gotowe na pamięć 16 KB, bez kluczy tajnych, kanał `store`, raporty o awariach bez zgody wyłączone, ten sam klucz podpisu. W porównaniu z numerem 4 zmienił się tylko kod ekranów, numer i podpis; nowe napisy są, a „zapisz się na listę” i „masażysta oddzwoni” zniknęły.
 - Wgrywa go budujący. Pliku z numerem 4 już nie używamy; gdyby był wgrany, numer 5 go zastąpi.
+
+## 24.12.2026 — Wizyta przed końcem 14 dni na zwrot: pytanie i zapis (0092, w kodzie, jeszcze nie na żywo)
+
+Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez niego klient mógłby wykorzystać bon albo karnet i jeszcze zażądać zwrotu całości.
+
+- **Klient:** gdy płaci bonem albo karnetem zamówionym w aplikacji, a wizyta wypada przed końcem 14 dni od zapłaty, potwierdza, że chce skorzystać wcześniej i wie, że po pełnym wykonaniu usługi nie może już odstąpić od umowy. Aplikacja pyta raz na każdy bon i karnet. „Nie” niczego nie rezerwuje i niczego nie pobiera. Przy pakiecie z promocji liczy się jego wcześniejsza część, na przykład sauna, nawet gdy masaż jest później.
+- **Przycisk nie zawiesza się po zamkniętym pytaniu:** Android pokazuje jedno okienko naraz, więc nowe (na przykład „Nowa wersja aplikacji”) zamyka poprzednie bez odpowiedzi. Aplikacja liczy to teraz jak „Nie”. Wcześniej przycisk czekał bez końca, także w Koncie.
+- **Nie pyta** przy bonie i karnecie sprzedanym na miejscu, przy nagrodzie z karty wizyt i przy wizycie po tych 14 dniach.
+- **Gdy ostatni dzień wypada w sobotę, niedzielę albo święto,** czas na zwrot trwa do najbliższego dnia roboczego. Tak liczy kodeks cywilny i tak liczy baza.
+- **Właściciel:** Panel → bon lub karnet pokazuje, kiedy klient potwierdził.
+- **Czego nie obejmuje:** wizyty, którą właściciel sam dopisze albo rozliczy w recepcji, oraz bonu i karnetu sprzedanego przez telefon i wpisanego w Panelu (kupujący też ma wtedy 14 dni, ale baza nie odróżnia go od kupującego na miejscu). Tam trzeba zapytać klienta osobiście.
+- **Baza `0092_early_use_consent.sql`:** data `early_consent_at` przy bonie i karnecie, funkcja `confirm_early_use`, w danych dla klienta `earlyUntil` (do kiedy pytać), dla właściciela `earlyAt`. Święta, także Wielkanoc i Boże Ciało, liczy sama (`is_day_off`). 0088–0090 są już na żywo, więc można wgrywać. Stara aplikacja działa dalej, tylko nie pyta. Cofnięcie: `supabase/rollback/0092_cofnij.sql`; zapisanych potwierdzeń nie kasuje. Wgranie i cofnięcie 0092 i 0093, w obu kolejnościach, wypróbowane 24.12 na lokalnej bazie w stanie takim jak żywa: zgodne co do znaku.
+- **Polityka prywatności** wymienia tę datę wśród zapisywanych danych. Strona jeszcze nieopublikowana.
 
 ## 24.12.2026, 09:12 — Nowe ekrany i czytelny Panel na telefonach
 

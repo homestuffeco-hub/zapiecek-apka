@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, OwnerGate } from '@/src/admin-ui';
 import { promoContents, promoPrice } from '@/src/promo-ui';
-import { EVENT_MODE_LABEL, periodText, promoAdmin, STATE_LABEL, TIMING_LABEL, type Promotion } from '@/src/promotions';
+import { EVENT_MODE_LABEL, lowestMissing, lowestText, periodText, promoAdmin, STATE_LABEL, TIMING_LABEL, type Promotion } from '@/src/promotions';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function AdminPromotionsScreen() {
@@ -41,6 +41,8 @@ function AdminPromotions() {
                 p.eventMode !== 'none' ? EVENT_MODE_LABEL[p.eventMode].toLowerCase() : null, p.massageTiming !== 'any' ? `masaż: ${TIMING_LABEL[p.massageTiming].toLowerCase()}` : null,
                 p.maxUses != null ? `użyto ${p.used} z ${p.maxUses}` : `użyto ${p.used}`].filter(Boolean).join(' · ')}
             </Text>
+            {lowestText(p) ? <Text style={as.hint}>{lowestText(p)}</Text> : null}
+            {p.visible && lowestMissing(p) ? <Text style={[as.hint, { color: A.danger }]}>Brakuje najniższej ceny z 30 dni przed obniżką. Dotknij „Edytuj” i wpisz ją pod ceną.</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
               <Btn kind="link" label="Edytuj" onPress={() => router.push({ pathname: '/admin/promocja', params: { id: p.id } })} />
               <Btn kind="link" label={p.visible ? 'Ukryj' : 'Pokaż'} onPress={() => act(() => promoAdmin.setVisible(p.id, !p.visible))} />

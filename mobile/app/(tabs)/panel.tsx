@@ -5,8 +5,9 @@ import { LayoutAnimation, Pressable, ScrollView, Text, View } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { A, as, Btn, Card, Field, ModeBadge, NoConnection, TileGrid } from '@/src/admin-ui';
 import { routeOn, useConfig } from '@/src/app-config';
-import { applyLayout, EMPTY_LAYOUT, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, ownerTiles, PANEL_LAYOUT_KEY, PANEL_STORE_KEY, parseLayout, parseSaved, togglePin, waitingLabel, type GroupId, type OpenState, type PanelLayout, type PanelTile } from '@/src/panel-layout';
-import { accountMissing, useSession } from '@/src/session';
+import type { DeskRights } from '@/src/desk';
+import { applyLayout, deskTiles, EMPTY_LAYOUT, filterTiles, groupTiles, isDefaultLayout, isOpen, moveTile, ownerTiles, PANEL_LAYOUT_KEY, PANEL_STORE_KEY, parseLayout, parseSaved, togglePin, waitingLabel, type GroupId, type OpenState, type PanelLayout, type PanelTile } from '@/src/panel-layout';
+import { accountMissing, refreshRole, useSession } from '@/src/session';
 import { useAvailability } from '@/src/availability';
 import { roomsOf, useCatalog } from '@/src/catalog';
 import { useContent } from '@/src/content';
@@ -27,17 +28,21 @@ const hours = (d: Date) => d.getHours() + d.getMinutes() / 60;
 // Płynne przesunięcie kafelków przy układaniu (Android i iPhone; na webie bez animacji, bez błędu).
 const animateLayout = () => LayoutAnimation?.configureNext?.(LayoutAnimation.create(220, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
 
-// Zakładka „Panel” — widać ją tylko u właściciela i masażystów (app/(tabs)/_layout.tsx).
+// Zakładka „Panel” — widać ją tylko u właściciela, masażystów i w roli Recepcja / Menedżer (app/(tabs)/_layout.tsx).
 // Wejście wprost z adresu /panel bez uprawnień pokazuje prośbę o zalogowanie.
 export default function StaffPanelScreen() {
   const s = useSession();
+  useFocusEffect(useCallback(() => { refreshRole(); }, [])); // właściciel mógł właśnie dać albo odebrać rolę recepcji (0094)
   if (s.isOwner) return <OwnerPanel />;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: A.bg }} edges={['top']}>
       <ScrollView contentContainerStyle={[as.content, { gap: 12 }]}>
-        <Text style={as.h1}>{s.me?.therapistId ? 'Panel masażysty' : 'Panel'}</Text>
+        <Text style={as.h1} accessibilityRole="header">{s.desk ? 'Panel recepcji' : s.me?.therapistId ? 'Panel masażysty' : 'Panel'}</Text>
+        {s.ready && s.desk ? <DeskPanel rights={s.desk} name={s.me?.therapistId ? null : s.me?.fullName || s.me?.email || ''} /> : null}
+        {s.ready && s.desk && s.me?.therapistId ? <Text style={as.h2} accessibilityRole="header">Moja praca masażysty</Text> : null}
         {!s.ready ? <Text style={as.hint}>Wczytuję…</Text>
-          : s.me?.therapistId ? <TherapistPanel name={s.me.fullName || s.me.email || ''} />
+          : s.me?.therapistId ? <TherapistPanel name={s.me.fullName || s.me.email || ''} wholeDay={!!s.desk} />
+          : s.desk ? null
           : accountMissing(s) ? <NoConnection />
           : (
             <Card>
@@ -51,7 +56,31 @@ export default function StaffPanelScreen() {
   );
 }
 
-function TherapistPanel({ name }: { name: string }) {
+// Rola Recepcja / Menedżer (0094): kafelki tylko tych części, które otwiera jej baza. Reszta Panelu zostaje u właściciela.
+const noEdit = () => {};
+function DeskPanel({ rights, name }: { rights: DeskRights; name: string | null }) {
+  const { inquiries } = useOwner();
+  const { overview: vo } = useVouchers();
+  const { overview: po } = usePasses();
+  const cfg = useConfig();
+  useFocusEffect(useCallback(() => {
+    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {});
+  }, []));
+  const tiles = deskTiles({
+    newInquiries: inquiries.filter((q) => q.status === 'new').length,
+    vouchers: vo ? { pending: vo.pending, active: vo.active } : null, passes: po ? { pending: po.pending, active: po.active } : null,
+  }, rights).filter((x) => routeOn(cfg.features, x.to));
+  return (
+    <>
+      {name ? <Text style={as.hint}>Zalogowano: {name}</Text> : null}
+      <PanelTiles tiles={tiles} editing={false} pinned={[]} onMove={noEdit} onPin={noEdit} />
+      <Text style={as.hint}>Ceny, ofertę, wygląd i zwroty prowadzi właściciel. Każda zmiana zapisuje się z Twoim imieniem.</Text>
+    </>
+  );
+}
+
+// wholeDay: osoba ma też rolę recepcji, więc plan dnia (cały, nie tylko swój) ma już wyżej
+function TherapistPanel({ name, wholeDay }: { name: string; wholeDay: boolean }) {
   const items = [
     { label: 'Mój plan dnia', sub: 'moi klienci: zmień, odwołaj albo wpisz wizytę', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
@@ -72,7 +101,7 @@ function TherapistPanel({ name }: { name: string }) {
   return (
     <>
       <Text style={as.hint}>Zalogowano: {name}</Text>
-      {items.map((x) => (
+      {items.filter((x) => !(wholeDay && x.to === '/plan')).map((x) => (
         <Pressable key={x.to} accessibilityRole="button" accessibilityLabel={x.label} onPress={() => router.push(x.to)}>
           <Card>
             <Text style={as.h2}>{x.label}</Text>

@@ -1,23 +1,25 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill } from '@/src/admin-ui';
 import { formatPrice } from '@/src/catalog';
 import { moneyFromText, numberFromText } from '@/src/number-text';
 import { addRental } from '@/src/owner';
 import { loadRentalAdmin, quote, type Quote, type RentalSettings } from '@/src/rental';
 import { TermPicker, termDates, type Term } from '@/src/rental-edit';
+import { useSession } from '@/src/session';
 import { isoDate } from '@/src/slots';
 import { notify } from '@/src/ui';
 
 
 // Panel → Zapytania o wynajem → „+ Wpisz wynajem” (uwaga Pawła nr 37): klient zadzwonił i zarezerwował saunę.
-// Właściciel wpisuje termin, co jest wynajęte i kontakt; baza od razu blokuje strefę saun (admin_add_rental, 0070).
+// Właściciel albo recepcja (0094, cena tylko z cennika) wpisuje termin, co jest wynajęte i kontakt; baza od razu blokuje strefę saun (admin_add_rental, 0070).
 export default function NewRentalScreen() {
-  return <OwnerGate title="Wpisz wynajem"><NewRental /></OwnerGate>;
+  return <DeskGate title="Wpisz wynajem"><NewRental /></DeskGate>;
 }
 
 function NewRental() {
+  const owner = useSession().isOwner;
   const [settings, setSettings] = useState<RentalSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -87,14 +89,14 @@ function NewRental() {
         </Card>
 
         <Card>
-          <Label hint="Cena i czas liczą się z Twojego cennika">Co jest wynajęte</Label>
+          <Label hint="Cena i czas liczą się z cennika">Co jest wynajęte</Label>
           {loadError ? (
             <>
               <Text style={{ color: A.danger }}>Nie udało się wczytać cennika: {loadError}</Text>
               <Btn kind="secondary" label="Spróbuj ponownie" onPress={() => setAttempt((n) => n + 1)} style={{ alignSelf: 'flex-start' }} />
             </>
           ) : !settings ? <Text style={as.hint}>Wczytuję cennik…</Text> : !offer.length ? (
-            <Text style={as.hint}>Cennik jest pusty. Dodaj pozycje w Panel → Sauna na wyłączność.</Text>
+            <Text style={as.hint}>{owner ? 'Cennik jest pusty. Dodaj pozycje w Panel → Sauna na wyłączność.' : 'Cennik jest pusty. Pozycje dodaje właściciel.'}</Text>
           ) : (
             <View style={as.wrap}>
               {offer.map((p) => <Pill key={p.key} label={`${keys.includes(p.key) ? '✓ ' : ''}${p.name}`} selected={keys.includes(p.key)} onPress={() => toggle(p.key)} />)}
@@ -111,18 +113,18 @@ function NewRental() {
           {calcError ? <Text style={{ color: A.danger }}>{calcError}</Text> : null}
         </Card>
 
-        <Card>
+        {owner ? <Card>
           <Field label="Cena (zł)" hint="Podpowiedź z cennika — możesz wpisać inną" value={priceText} onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, ''))}
             keyboardType="decimal-pad" placeholder="np. 540" />
           {calc && price != null && nPrice !== calc.total ? (
             <Btn kind="link" label={`Wg cennika: ${formatPrice(calc.total)}. Wpisz tę cenę`} style={{ alignSelf: 'flex-start' }} onPress={() => setPrice(null)} />
           ) : null}
-        </Card>
+        </Card> : null}
 
         <Card>
           <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} autoCapitalize="words" />
           <Field label="Telefon" hint="Klient nie ma konta — wiadomości z aplikacji nie dostanie" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="np. 600 100 200" />
-          <Field label="Notatka" hint="Tylko dla Ciebie: zaliczka, ustalenia…" value={note} onChangeText={setNote} multiline max={2000} />
+          <Field label="Notatka" hint={owner ? 'Tylko dla Ciebie: zaliczka, ustalenia…' : 'Dla właściciela: ustalenia, prośby klienta. Po zapisaniu zobaczy ją tylko właściciel.'} value={note} onChangeText={setNote} multiline max={2000} />
         </Card>
 
         <Btn label={busy ? 'Zapisuję…' : 'Zablokuj termin'} onPress={busy ? undefined : save} disabled={busy} />

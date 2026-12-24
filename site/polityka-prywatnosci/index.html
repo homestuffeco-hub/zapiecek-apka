@@ -45,7 +45,7 @@
   <ul>
     <li><strong>Dane konta:</strong> imię i nazwisko, adres e-mail, numer telefonu (jeśli go podasz), hasło w postaci zaszyfrowanej, data założenia konta i logowania. Przy logowaniu przez Google lub Facebook dostajemy imię i nazwisko, adres e-mail, identyfikator konta i adres zdjęcia profilowego. Zdjęcia nie pokazujemy w aplikacji. Nie dostajemy Twojego hasła do Google ani Facebooka.</li>
     <li><strong>Rezerwacje:</strong> masaże, wydarzenia, wieczory w saunie w pakietach, sauna na wyłączność, listy oczekujących, a także godzina odwołania wizyty i nieobecności.</li>
-    <li><strong>Zakupy i rozliczenia:</strong> bony, karnety, punkty w programie lojalnościowym (Dukaty), kwota, sposób i status płatności. Przy płatności online także jej numer u operatora oraz to, kiedy i którą wersję regulaminu zaakceptowałeś. Numeru karty i kodu BLIK nie widzimy: podajesz je tylko na stronie operatora.</li>
+    <li><strong>Zakupy i rozliczenia:</strong> bony, karnety, punkty w programie lojalnościowym (Dukaty), kwota, sposób i status płatności. Przy płatności online także jej numer u operatora oraz to, kiedy i którą wersję regulaminu zaakceptowałeś. Gdy korzystasz z bonu lub karnetu przed końcem 14 dni na zwrot, zapisujemy też datę Twojego potwierdzenia. Numeru karty i kodu BLIK nie widzimy: podajesz je tylko na stronie operatora.</li>
     <li><strong>Uwagi do wizyty:</strong> to, co wpiszesz dla masażysty, na przykład o urazie, ciąży lub alergii. Pole jest dobrowolne. Mogą to być informacje o zdrowiu, dlatego traktujemy je szczególnie (punkt 4). Zaznaczenie „Nie mam przeciwwskazań” sprawdza tylko Twój telefon. Nie zapisujemy go w bazie.</li>
     <li><strong>To, co publikujesz i do nas piszesz:</strong> wpisy i odpowiedzi na forum, zgłoszenia wpisów, data akceptacji zasad forum, oceny i komentarze po wizycie.</li>
     <li><strong>Dane dobrowolne:</strong> data urodzenia (do prezentu urodzinowego) i kod polecający.</li>
@@ -68,12 +68,15 @@
     <li><strong>Powiadomienia:</strong> identyfikator telefonu do powiadomień push i rodzaj systemu, gdy zgodzisz się na powiadomienia, oraz informacja, że wiadomość została przeczytana.</li>
     <li><strong>Losowe numery instalacji:</strong> jeden nadaje Google (Firebase) przy pierwszym uruchomieniu aplikacji, żeby dało się doręczać powiadomienia. Drugiego używa Expo, gdy aplikacja sprawdza, czy jest nowa wersja. Expo liczy też po nim, na ilu telefonach działa aplikacja. Nie jest to numer telefonu ani identyfikator reklamowy.</li>
     <li><strong>Raporty o awariach</strong> (od wersji 1.2.0, tylko jeśli się zgodzisz): opis błędu, godzina, model telefonu, wersja systemu i aplikacji, język, numer sesji i losowy numer instalacji. Dostawca zapisuje też adres IP i ustalony na jego podstawie kraj. Nie dołączamy Twojego imienia, telefonu ani rezerwacji.</li>
-    <li><strong>Adres IP:</strong> zapisujemy go przy zakładaniu konta e-mailem oraz przy prośbach i zapytaniach wysłanych bez konta, żeby zatrzymać masowe, fałszywe zgłoszenia. Gdy płacisz online, przekazujemy go operatorowi płatności, ale nie zapisujemy go w naszej bazie. Dostawcy serwerów, także tych, na których stoi ta strona, zapisują adresy IP w swoich dziennikach technicznych.</li>
+    <li><strong>Adres IP:</strong> zapisujemy go przy zakładaniu konta e-mailem oraz przy prośbach i zapytaniach wysłanych bez konta, żeby zatrzymać masowe, fałszywe zgłoszenia. System logowania zapisuje też adres IP, z którego łączy się zalogowany telefon. Gdy płacisz online, przekazujemy go operatorowi płatności, ale nie zapisujemy go w naszej bazie. Dostawcy serwerów, także tych, na których stoi ta strona, zapisują adresy IP w swoich dziennikach technicznych.</li>
   </ul>
   <p>Aplikacja nie pobiera lokalizacji GPS, listy kontaktów, wiadomości SMS, zdjęć klientów ani identyfikatora reklamowego. Zdjęcia wysyłają tylko właściciel i masażyści.</p>
 
   <h3>Gdy jesteś masażystą</h3>
   <p>Na profilu publicznym pokazujemy to, co sam wpiszesz: imię, opis, specjalizacje, języki, certyfikaty i zdjęcia. Przetwarzamy też grafik, cennik i rozliczenia wizyt. Jeśli podłączysz swój kalendarz Google, zapisujemy jego adres i czytamy z niego zajęte godziny, żeby klienci nie rezerwowali wtedy wizyt. Tytułów i opisów wydarzeń nie pobieramy.</p>
+
+  <h3>Gdy pomagasz w recepcji</h3>
+  <p>Gdy właściciel da Ci w aplikacji rolę Recepcja / Menedżer, zapisujemy adres e-mail z zaproszenia, Twoje uprawnienia oraz to, co i kiedy zmieniasz przy rezerwacjach, rozliczeniach, bonach, karnetach i wynajmach. Widzi to tylko właściciel, razem z datą Twojej ostatniej wizyty w aplikacji.</p>
 
   <h2>3. Po co używamy danych i na jakiej podstawie</h2>
   <ul>
@@ -85,7 +88,7 @@
     <li><strong>Rozliczenia, księgowość i odpowiedzi na reklamacje</strong>: bo wymagają tego przepisy (art. 6 ust. 1 lit. c RODO).</li>
     <li><strong>Zgłoszenia wpisów na forum</strong>: bo wymaga tego akt o usługach cyfrowych (art. 6 ust. 1 lit. c RODO).</li>
     <li><strong>Dane masażystów</strong>: żeby wykonać umowę o współpracy (art. 6 ust. 1 lit. b RODO).</li>
-    <li><strong>Nasz prawnie uzasadniony interes</strong> (art. 6 ust. 1 lit. f RODO): bezpieczeństwo i utrzymanie aplikacji, ochrona przed nadużyciami, porządek na forum, notatki potrzebne do obsługi, statystyki obiektu i aplikacji, poprawianie usług na podstawie ocen oraz ustalanie i obrona roszczeń.</li>
+    <li><strong>Nasz prawnie uzasadniony interes</strong> (art. 6 ust. 1 lit. f RODO): bezpieczeństwo i utrzymanie aplikacji, ochrona przed nadużyciami, porządek na forum, notatki potrzebne do obsługi, historia zmian wprowadzonych przez obsługę (żeby wyjaśnić pomyłkę), statystyki obiektu i aplikacji, poprawianie usług na podstawie ocen oraz ustalanie i obrona roszczeń.</li>
   </ul>
   <p><strong>Zapis w telefonie.</strong> To, co jest konieczne do działania aplikacji, zapisujemy bez pytania, bo pozwala na to art. 399 ust. 3 Prawa komunikacji elektronicznej. O resztę pytamy. Listę zapisów pokazuje strona <a href="/cookies/">cookies</a>.</p>
   <p><strong>Historia odwołań i nieobecności.</strong> Zapisujemy, kiedy odwołano wizytę i czy ktoś nie przyszedł. Robimy to w naszym uzasadnionym interesie (art. 6 ust. 1 lit. f RODO): rozliczamy późne odwołania i chronimy masażystów przed pustymi terminami. Trzymamy to do usunięcia konta. Możesz się temu sprzeciwić (punkt 12).</p>
@@ -96,14 +99,15 @@
     <li>Wpisujesz je tylko, jeśli chcesz. Możesz też powiedzieć o nich masażyście na miejscu.</li>
     <li>Gdy powiesz nam o zdrowiu przez telefon lub na miejscu, zapiszemy to tylko za Twoją wyraźną zgodą.</li>
     <li>Widzi je masażysta, do którego idziesz, oraz właściciel i osoby, którym powierzył obsługę. Dostęp techniczny mają też osoby, które utrzymują aplikację (punkt 5). Uwagi są też w kopiach zapasowych.</li>
-    <li>Uwagi nie trafiają do kalendarza Google, do powiadomień ani do reklam. W kalendarzu i w powiadomieniach jest jednak nazwa masażu, a ona też może coś mówić o zdrowiu, na przykład „Masaż dla kobiet w ciąży”.</li>
-    <li>Zgodę możesz wycofać w każdej chwili. Napisz na <a href="mailto:saunazapiecek@gmail.com">saunazapiecek@gmail.com</a> albo zadzwoń, a usuniemy uwagi i informacje o zdrowiu z notatek obsługi. Usuwa je też skasowanie konta.</li>
+    <li>Uwagi nie trafiają do kalendarza Google, do powiadomień ani do reklam. Nazwa masażu też może coś mówić o zdrowiu, na przykład „Masaż dla kobiet w ciąży”. Dlatego w kalendarzu i w powiadomieniach o wizycie piszemy samo „Masaż”.</li>
+    <li>Zgodę możesz wycofać w każdej chwili. Swoje uwagi usuniesz w aplikacji: <strong>Konto</strong>, przycisk „Usuń uwagi” przy wizycie. Możesz też napisać na <a href="mailto:saunazapiecek@gmail.com">saunazapiecek@gmail.com</a> albo zadzwonić, a usuniemy uwagi i informacje o zdrowiu z notatek obsługi. Usuwa je też skasowanie konta.</li>
   </ul>
   <p>Nie wpisuj informacji o zdrowiu na forum. Tam widzą je wszyscy.</p>
 
   <h2>5. Kto widzi Twoje dane w Zapiecku</h2>
   <ul>
-    <li><strong>Właściciel i osoby, którym powierzy obsługę:</strong> całość danych potrzebnych do prowadzenia obiektu.</li>
+    <li><strong>Właściciel i współwłaściciele:</strong> całość danych potrzebnych do prowadzenia obiektu.</li>
+    <li><strong>Recepcja / Menedżer, czyli osoby, którym właściciel dał tę rolę:</strong> rezerwacje z uwagami do wizyty, listy gości, rozliczenia na miejscu, bony, karnety i zapytania o wynajem oraz Twoje imię i historię wizyt. Telefon i e-mail widzą tylko wtedy, gdy właściciel im na to pozwoli. Rolę może odebrać w każdej chwili.</li>
     <li><strong>Masażysta:</strong> swoje wizyty, czyli Twoje imię i nazwisko, telefon, e-mail, uwagi do wizyty i jej rozliczenie, historię wizyt u siebie i swoje notatki. Widzi też bony i karnety na wizyty u niego, razem z danymi kupującego i obdarowanego.</li>
     <li><strong>Inni użytkownicy:</strong> tylko wpisy na forum, podpisane imieniem z konta i jedną literą, zwykle nazwiska. Forum można czytać bez logowania.</li>
     <li><strong>Osoby, które budują i utrzymują aplikację:</strong> mają dostęp techniczny, żeby ją naprawiać i pomagać użytkownikom. Działają na nasze polecenie.</li>
@@ -124,8 +128,8 @@
     <li><strong>Dostawca poczty</strong>: adres e-mail i treść wiadomości, na przykład z kodem do zmiany hasła albo z potwierdzeniem zakupu.</li>
     <li><strong>Współpracujący masażyści, biuro rachunkowe, bank, doradcy prawni i urzędy</strong>: gdy jest to potrzebne do wizyty, rozliczeń albo wymaga tego prawo.</li>
   </ul>
-  <p><strong>Treść powiadomień.</strong> Powiadomienia przechodzą przez serwery Expo i Google. Powiadomienie dla Ciebie może zawierać rodzaj i godzinę wizyty. Powiadomienie dla obsługi może zawierać Twoje imię i nazwisko (albo e-mail), usługę, termin, szczegóły zamówienia, fragment oceny lub zgłoszonego wpisu. Nie wysyłamy w nich uwag o zdrowiu.</p>
-  <p><strong>Kalendarz Google.</strong> Jeśli Zapiecek lub masażysta podłączy swój kalendarz, trafia do niego termin i rodzaj wizyty, masażysta, Twoje imię i nazwisko oraz telefon. Przy wynajmie także cena i liczba osób. Nie trafiają tam uwagi do wizyty.</p>
+  <p><strong>Treść powiadomień.</strong> Powiadomienia przechodzą przez serwery Expo i Google. Powiadomienie dla Ciebie może zawierać rodzaj i godzinę wizyty (przy masażu samo „Masaż”, bez nazwy zabiegu), nazwę bonu lub karnetu, powód ostrzeżenia albo blokady rezerwacji, a przy forum fragment wpisu i powód naszej decyzji. Powiadomienie dla obsługi może zawierać Twoje imię i nazwisko (albo e-mail), rodzaj wizyty, termin, szczegóły zamówienia, fragment oceny lub zgłoszonego wpisu. Nie wysyłamy w nich uwag o zdrowiu.</p>
+  <p><strong>Kalendarz Google.</strong> Jeśli Zapiecek lub masażysta podłączy swój kalendarz, trafia do niego termin i rodzaj wizyty (przy masażu samo „Masaż”, bez nazwy zabiegu), masażysta, Twoje imię i nazwisko oraz telefon. Przy wynajmie także cena i liczba osób. Nie trafiają tam uwagi do wizyty.</p>
   <p><strong>Dane poza Unią Europejską.</strong> Część dostawców działa w USA. Przekazujemy im dane na podstawie decyzji Komisji Europejskiej o ochronie danych (EU–US Data Privacy Framework) albo standardowych klauzul umownych. Napisz do nas, jeśli chcesz dostać więcej informacji lub kopię zabezpieczeń.</p>
 
   <h2 id="reklamy">7. Reklamy, Facebook, Instagram, Google i YouTube</h2>
@@ -155,19 +159,21 @@
 
   <h2>9. Jak długo trzymamy dane</h2>
   <ul>
+    <li><strong>Historia zmian wprowadzonych przez obsługę:</strong> tak długo jak historię wizyt i sprzedaży. Nie ma w niej imion ani kontaktów klientów. Gdy osoba z obsługi usunie konto, zostaje sam zapis, że zmianę zrobiła recepcja, bez jej imienia.</li>
     <li><strong>Konto, data urodzenia, rezerwacje, karnety, Dukaty, wpisy na forum, oceny i komentarze po wizycie, skrzynka wiadomości, zgody i ustawienia oraz notatki obsługi (oprócz informacji o zdrowiu):</strong> do usunięcia konta.</li>
-    <li><strong>Uwagi do wizyty i informacje o zdrowiu w notatkach obsługi:</strong> do wycofania zgody lub usunięcia konta. Na Twoją prośbę usuniemy je zaraz po wizycie, również przy rezerwacji bez konta.</li>
+    <li><strong>Uwagi do wizyty, które wpiszesz w aplikacji:</strong> do 30 dni po wizycie. Potem aplikacja kasuje je sama. Wcześniej możesz je usunąć w Koncie.</li>
+    <li><strong>Informacje o zdrowiu w notatkach obsługi:</strong> do wycofania zgody lub usunięcia konta. Na Twoją prośbę usuniemy je zaraz po wizycie, również przy rezerwacji bez konta.</li>
     <li><strong>Dokumenty księgowe:</strong> przez 5 lat od końca roku, w którym minął termin zapłaty podatku.</li>
     <li><strong>Płatności online:</strong> udane, razem z potwierdzeniem zakupu w naszej poczcie, tak długo jak dokumenty księgowe, a nieudane i przerwane próby przez 12 miesięcy.</li>
     <li><strong>Opłacone bony:</strong> razem z imionami i życzeniami do końca ważności, a potem przez czas potrzebny do rozliczeń i ewentualnych reklamacji.</li>
     <li><strong>Wiadomości, kontakty z formularzy w reklamach i zgłoszenia wpisów:</strong> do 12 miesięcy od zakończenia sprawy.</li>
     <li><strong>Dane masażystów:</strong> przez czas współpracy, a potem do przedawnienia roszczeń.</li>
     <li><strong>Prośby i zapytania o wynajem, rezerwacje bez konta oraz karnety wystawione na samo imię i telefon:</strong> przez czas potrzebny do obsługi, a potem najdłużej do przedawnienia roszczeń, czyli do końca roku, w którym mija 6 lat od wizyty lub zakończenia sprawy. Na Twoją prośbę usuniemy je wcześniej, jeśli nie są potrzebne do rozliczeń.</li>
-    <li><strong>Adres IP z zakładania konta i zapytań:</strong> tak długo, jak jest potrzebny do ochrony przed nadużyciami.</li>
+    <li><strong>Adres IP z zakładania konta i zapytań:</strong> około 7 dni. Adres IP zapisany przy logowaniu: do wylogowania lub usunięcia konta.</li>
     <li><strong>Dziennik kodów SMS:</strong> do 30 dni.</li>
     <li><strong>Raporty o awariach:</strong> około 90 dni.</li>
     <li><strong>Adres telefonu do powiadomień:</strong> do wylogowania lub usunięcia konta. Losowy numer instalacji Google kasuje w ciągu 180 dni od naszego zlecenia.</li>
-    <li><strong>Wpisy w kalendarzu Google:</strong> minione wizyty mogą zostać w kalendarzu Zapiecka lub masażysty. Usuniemy je na Twoją prośbę.</li>
+    <li><strong>Wpisy w kalendarzu Google:</strong> minione wizyty zostają w kalendarzu Zapiecka lub masażysty. Po usunięciu konta są w nim bez Twojego imienia i telefonu. Jeśli ktoś wcześniej odłączył swój kalendarz od aplikacji, stary wpis mógł w nim zostać z imieniem i telefonem. Usuniemy go na Twoją prośbę.</li>
     <li><strong>Kopie zapasowe:</strong> robimy je codziennie i przechowujemy ograniczoną liczbę ostatnich kopii. Usunięte dane znikają z nich, gdy zastąpią je nowsze, zwykle w ciągu około 3 miesięcy.</li>
   </ul>
   <p>Dłużej trzymamy tylko to, co jest potrzebne w trwającym sporze lub postępowaniu.</p>
@@ -176,12 +182,12 @@
   <ul>
     <li>Połączenie aplikacji z bazą jest szyfrowane.</li>
     <li>Hasła przechowujemy tylko w postaci zaszyfrowanej. Nikt z nas ich nie widzi.</li>
-    <li>Baza pilnuje, żeby klient widział tylko swoje dane, a masażysta tylko swoje wizyty oraz bony i karnety na wizyty u niego.</li>
+    <li>Baza pilnuje, żeby klient widział tylko swoje dane, masażysta tylko swoje wizyty oraz bony i karnety na wizyty u niego, a recepcja tylko to, na co pozwala jej rola.</li>
     <li>Do kopii zapasowych mają dostęp tylko osoby prowadzące aplikację.</li>
   </ul>
 
   <h2>11. Blokada rezerwacji i decyzje automatyczne</h2>
-  <p>Jeśli ktoś wielokrotnie nie przychodzi na wizyty albo odwołuje je w ostatniej chwili, możemy zablokować mu rezerwacje online. Blokadę włącza właściciel albo sama aplikacja, gdy nieobecności dojdą do liczby, którą ustalił właściciel. Właściciel patrzy na to, ile razy i jak dawno to się stało i jaki był powód. Aplikacja tylko liczy nieobecności, które zaznaczyła obsługa. Blokada nie zamyka konta i nie odbiera opłaconych bonów ani karnetów. Jeśli uważasz, że jest niesłuszna, zadzwoń lub napisz. Człowiek sprawdzi daty i powody i może ją zdjąć.</p>
+  <p>Jeśli ktoś wielokrotnie nie przychodzi na wizyty albo odwołuje je w ostatniej chwili, możemy zablokować mu rezerwacje online. Blokadę włącza właściciel albo sama aplikacja, gdy nieobecności dojdą do liczby, którą ustalił właściciel. Właściciel patrzy na to, ile razy i jak dawno to się stało i jaki był powód. Aplikacja tylko liczy nieobecności, które zaznaczyła obsługa. Zanim sama włączy blokadę, wyśle Ci ostrzeżenie. O blokadzie i jej powodzie też dostaniesz wiadomość w aplikacji. Blokada nie zamyka konta i nie odbiera opłaconych bonów ani karnetów. Jeśli uważasz, że jest niesłuszna, zadzwoń lub napisz. Człowiek sprawdzi daty i powody i może ją zdjąć.</p>
   <p>Na forum automat zatrzymuje wpisy z niedozwolonymi słowami i ukrywa wpis zgłoszony przez trzy osoby, dopóki nie sprawdzi go człowiek. Innych decyzji automatycznych nie podejmujemy. Nie tworzymy profili na podstawie informacji o zdrowiu.</p>
 
   <h2>12. Twoje prawa</h2>

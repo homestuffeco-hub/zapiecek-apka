@@ -11,10 +11,10 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   // wąski telefon (360 pt, większość tańszych Androidów): „Wydarzenia” nie mieściło się (ucięte „Wydarze…”)
   const narrow = useWindowDimensions().width < 430;
-  // Zakładka „Panel” tylko dla obsługi: właściciel (także podgląd na claude.ai) i masażyści z kontem.
+  // Zakładka „Panel” tylko dla obsługi: właściciel (także podgląd na claude.ai), masażyści z kontem i recepcja (0094).
   // Klient jej nie widzi; obsługa loguje się w Koncie (feedback klienta 08.12.2026: wejście do panelu było niewidoczne).
   const s = useSession();
-  const staff = s.isOwner || !!s.me?.therapistId;
+  const staff = s.isOwner || !!s.me?.therapistId || !!s.desk;
   // Nazwy zakładek i przełączniki funkcji od właściciela (0071, Panel → Teksty aplikacji / Funkcje aplikacji):
   // wyłączona funkcja = jej zakładka znika z paska (trasa zostaje, ekran pokazuje kartę „wyłączone”).
   const cfg = useConfig();
@@ -72,7 +72,7 @@ export default function TabLayout() {
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.15} style={{ color: C.onAccent, fontSize: small ? 10 : 11, fontWeight: '800' }}>{T('tab.panel')}</Text>
           </View>
         ),
-        tabBarAccessibilityLabel: s.isOwner ? 'Panel właściciela' : 'Panel masażysty',
+        tabBarAccessibilityLabel: s.isOwner ? 'Panel właściciela' : s.desk ? 'Panel recepcji' : 'Panel masażysty',
       }} />
     </Tabs>
   );

@@ -2,7 +2,7 @@
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
-import { A, as, Btn, Card, Field, ModeBadge, OwnerGate, Pill } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, ModeBadge, Pill } from '@/src/admin-ui';
 import { METHOD_LABEL, METHODS } from '@/src/loyalty';
 import { plural } from '@/src/plural';
 import {
@@ -13,7 +13,7 @@ import { loadReport } from '@/src/reports-api';
 import { notify } from '@/src/ui';
 
 export default function AdminReportsScreen() {
-  return <OwnerGate title="Raporty"><AdminReports /></OwnerGate>;
+  return <DeskGate title="Raporty" need="reports"><AdminReports /></DeskGate>;
 }
 
 const RANGES: { kind: RangeKind; label: string }[] = [
