@@ -92,6 +92,7 @@ for (const f of FLOWS) {
   await check(`${f.name}: gdy sieć działa, zwykły sukces bez sprawdzania`, async () => {
     const got = await run(f, { after: [f.mine], fail: [] });
     assert.equal(got[0]?.[0], f.ok);
+    assert.equal(alerts[0].buttons?.[0].text, 'Dodaj do kalendarza', 'okienko ma przycisk kalendarza');
   });
 }
 await check('odmowa bazy (termin zajęty) przechodzi bez zmian', async () => {

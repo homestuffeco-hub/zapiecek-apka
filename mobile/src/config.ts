@@ -5,6 +5,7 @@ export const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://giq
 export const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? 'sb_publishable_-Thwssx-SNscdpjUXxMH-w_h2I0bcsb';
 // Identyfikator projektu — używany przez podgląd na claude.ai (connector Supabase właściciela).
 export const SUPABASE_PROJECT_REF = 'giqiqimtvrnkifsvnvrv';
+export const ADDRESS = 'ul. Podgórna 11, 16-010 Studzianki';
 // Publiczna strona: polityka prywatności (wymóg Google Play: link także w aplikacji).
 export const PRIVACY_URL = 'https://sauna-zapiecek.expo.app/polityka-prywatnosci/';
 export const TERMS_URL = 'https://sauna-zapiecek.expo.app/regulamin/';

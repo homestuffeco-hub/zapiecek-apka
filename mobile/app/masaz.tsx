@@ -7,6 +7,7 @@ import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
 import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
 import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
+import { notifyBooked } from '@/src/calendar-link';
 import { CallUs } from '@/src/call-us';
 import { formatPrice, hasRulesFor, isBookable, isCatalogLoaded, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
@@ -222,8 +223,8 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
       setTime(null);
       setNote('');
       setAnswers({});
-      notify(noteSaved ? 'Zarezerwowano' : 'Zarezerwowano, ale bez uwag', `${noteSaved ? '' : 'Masażysta nie dostał Twoich uwag. Wyślij je ponownie przyciskiem na dole ekranu albo zadzwoń do nas.\n\n'}${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
-        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`);
+      notifyBooked(noteSaved ? 'Zarezerwowano' : 'Zarezerwowano, ale bez uwag', `${noteSaved ? '' : 'Masażysta nie dostał Twoich uwag. Wyślij je ponownie przyciskiem na dole ekranu albo zadzwoń do nas.\n\n'}${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
+        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`, [slot.start]);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date), therapistId: slot.therapistId });
     } catch (e) {
       notify(failTitle(e), (e as Error).message);

@@ -7,6 +7,7 @@ import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
 import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
+import { notifyBooked } from '@/src/calendar-link';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays, useToday } from '@/src/clock';
 import { cancelText, DAYS_FETCHED, daysShown, pickedWho, tooLate } from '@/src/massage-rules';
@@ -160,7 +161,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
         eveningDate: evening?.date ?? null, eventId: event?.id ?? null, option: needOption ? optionIdx : null, price })).price),
         (b) => b.promotion === promo.title && startsAt(b, (slot ?? event ?? evening)?.start), () => price);
       await Promise.all([refreshBookings(), refreshed(reloadSauna(), reloadEvents(), reloadAvailability())]);
-      notify('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(paid)}, płatność na miejscu.`);
+      notifyBooked('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(paid)}, płatność na miejscu.`, [slot?.start, event?.start, evening?.start]);
       router.replace('/');
     } catch (e) {
       onHold(null);
