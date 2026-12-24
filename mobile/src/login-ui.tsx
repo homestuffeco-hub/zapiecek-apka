@@ -11,7 +11,7 @@ import { confirmMethod, METHOD_LABEL, readMemory, setPendingMethod, type LoginMe
 import { retry } from './session';
 import { CONSENT_KEYS, CONSENT_LABELS, DEFAULT_CONSENTS, type ConsentKey } from './settings';
 import { C } from './theme';
-import { AppSwitch, Button, Card, notify, PrivacyLink, st } from './ui';
+import { AppSwitch, Button, Card, notify, PasswordInput, PrivacyLink, st } from './ui';
 import { BrandBanner } from './brand-ui';
 
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
@@ -188,8 +188,8 @@ function EmailForm() {
         </>
       ) : null}
       {tab !== 'reset' || codeSent ? (
-        <TextInput value={password} onChangeText={setPassword} placeholder={tab === 'login' ? 'Hasło' : 'Hasło (min. 8 znaków)'}
-          placeholderTextColor={C.muted} secureTextEntry autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+        <PasswordInput key={tab} value={password} onChangeText={setPassword} placeholder={tab === 'login' ? 'Hasło' : 'Hasło (min. 8 znaków)'}
+          autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
           style={input} accessibilityLabel={tab === 'reset' ? 'Nowe hasło' : 'Hasło'} onSubmitEditing={submit} />
       ) : <Text style={st.muted}>Wyślemy kod na Twój e-mail, a potem ustawisz nowe hasło.</Text>}
       {tab === 'register' ? (

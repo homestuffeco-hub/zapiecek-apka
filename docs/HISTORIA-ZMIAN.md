@@ -3,10 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: oczko przy haśle (w kodzie, jeszcze nie na telefonach)
+
+- Uwaga budującego: przy wpisywaniu hasła było widać tylko kropki. Teraz po prawej stronie pola jest oczko: pokazuje wpisane hasło i zakrywa je z powrotem. Jest przy logowaniu, zakładaniu konta, ustawianiu nowego hasła i w Koncie. Na początku hasło jest zawsze zakryte.
+
 ## 24.12.2026: wersja 1.2.0, przyciski telefonu na dole i odstęp w długich przyciskach (w kodzie, jeszcze nie na telefonach)
 
 - Po pierwszym logowaniu przez Google przyciski telefonu na samym dole były białe na białym tle. Po ponownym otwarciu aplikacji były już szare i czytelne (zrzuty budującego z 10:27 i 10:35).
-- Najbardziej prawdopodobna przyczyna: Android tworzy okno od nowa przy powrocie z przeglądarki, a biblioteka paska pamięta, że kolor już ustawiła, i nie robi tego drugi raz. Teraz aplikacja ustawia kolor bezpośrednio i powtarza to przy każdym powrocie na ekran.
+- Po drugim logowaniu przez Google (10:50) błąd się nie powtórzył, więc przyczyna nie jest potwierdzona. Możliwa: Android czasem tworzy okno od nowa, a biblioteka paska pamięta, że kolor już ustawiła, i nie robi tego drugi raz. Teraz aplikacja ustawia kolor bezpośrednio i powtarza to przy każdym powrocie na ekran.
 - Napis w kilku liniach nie dotyka już ramki przycisku.
 - Dotyczy tylko wersji 1.2.0. Wystarczy zwykła aktualizacja, bez nowego pliku.
 
