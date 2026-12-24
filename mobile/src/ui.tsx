@@ -1,4 +1,5 @@
-import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native';
 import { COOKIES_URL, PRIVACY_URL, RETURNS_URL, TERMS_URL } from './config';
 import { C, R, S } from './theme';
 
@@ -54,6 +55,34 @@ export function LegalLinks() {
       <PrivacyLink />
       <DocLink label="Reklamacje i zwroty" url={RETURNS_URL} />
       <DocLink label="Pliki cookies" url={COOKIES_URL} />
+    </View>
+  );
+}
+
+// Oko z prostych kształtów: aplikacja nie ma biblioteki ikon, a emoji nie bierze koloru z palety. Tło kreski = tło pola.
+function EyeIcon({ crossed }: { crossed: boolean }) {
+  return (
+    <View style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ position: 'absolute', width: 17, height: 17, borderWidth: 2, borderColor: C.muted, borderTopLeftRadius: 13, borderBottomRightRadius: 13,
+        borderTopRightRadius: 2, borderBottomLeftRadius: 2, transform: [{ scaleY: 0.85 }, { rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: 7, height: 7, borderRadius: 4, backgroundColor: C.muted }} />
+      {crossed ? <View style={{ position: 'absolute', width: 28, height: 5, borderRadius: 3, borderWidth: 1.5, borderColor: C.surface, backgroundColor: C.muted,
+        transform: [{ rotate: '-45deg' }] }} /> : null}
+    </View>
+  );
+}
+
+// Pole hasła: na początku kropki, oczko po prawej pokazuje i zakrywa wpisany tekst.
+export function PasswordInput({ style, ...rest }: Omit<TextInputProps, 'secureTextEntry'>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <View style={{ justifyContent: 'center' }}>
+      <TextInput placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} spellCheck={false} {...rest}
+        secureTextEntry={!shown} style={[style, { paddingRight: 52 }]} />
+      <Pressable accessibilityRole="button" accessibilityLabel={shown ? 'Ukryj hasło' : 'Pokaż hasło'} onPress={() => setShown((v) => !v)}
+        style={({ pressed }) => [{ position: 'absolute', right: 0, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+        <EyeIcon crossed={shown} />
+      </Pressable>
     </View>
   );
 }

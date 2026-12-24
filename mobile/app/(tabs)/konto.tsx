@@ -4,7 +4,7 @@ import { deleteWarnings } from '@/src/account-delete';
 import { textOf, useConfig } from '@/src/app-config';
 import { CallUs } from '@/src/call-us';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cancelBooking, reloadAvailability, useAvailability } from '@/src/availability';
 import { changePassword, deleteMyAccount, refreshed, signOut, sureWrite, type ApiError } from '@/src/backend';
@@ -26,7 +26,7 @@ import { formatDateTime, formatTime } from '@/src/slots';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
-import { Button, Card, confirmAsk, LegalLinks, notify, st } from '@/src/ui';
+import { Button, Card, confirmAsk, LegalLinks, notify, PasswordInput, st } from '@/src/ui';
 import { useHold } from '@/src/use-hold';
 import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
@@ -48,8 +48,8 @@ function PasswordChange() {
   return (
     <Card>
       <Text style={st.label}>Nowe hasło</Text>
-      <TextInput value={pw} onChangeText={setPw} placeholder="Nowe hasło (min. 8 znaków)" placeholderTextColor="#8A7B6E"
-        secureTextEntry autoComplete="new-password" style={input} accessibilityLabel="Nowe hasło" />
+      <PasswordInput value={pw} onChangeText={setPw} placeholder="Nowe hasło (min. 8 znaków)"
+        autoComplete="new-password" style={input} accessibilityLabel="Nowe hasło" />
       <Button label={busy ? 'Chwileczkę…' : 'Zapisz hasło'} onPress={busy ? undefined : async () => {
         setBusy(true);
         try { await changePassword(pw); setPw(''); setOpen(false); notify('Hasło zapisane'); }

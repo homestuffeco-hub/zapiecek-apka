@@ -3,10 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: oczko przy haśle (w kodzie, jeszcze nie na telefonach)
+
+- Uwaga budującego: przy wpisywaniu hasła było widać tylko kropki. Teraz po prawej stronie pola jest oczko: pokazuje wpisane hasło i zakrywa je z powrotem. Jest przy logowaniu, zakładaniu konta, ustawianiu nowego hasła i w Koncie. Na początku hasło jest zawsze zakryte.
+
 ## 24.12.2026: odstęp w przyciskach z długim napisem (w kodzie, jeszcze nie na telefonach)
 
 - Zrzut budującego z 1.2.0, ekran Konto: w przyciskach promocji napis w dwóch i trzech liniach dotykał ramki. Teraz nad i pod napisem jest odstęp, u klienta i w Panelu. Krótkie przyciski wyglądają jak dotąd.
-- Na tym samym zrzucie przyciski telefonu na samym dole były białe na białym tle, tylko zaraz po pierwszym logowaniu przez Google. Po ponownym otwarciu aplikacji były już czytelne. Dotyczy tylko 1.2.0, poprawka jest na gałęzi `wersja-1.2.0`.
+- Na tym samym zrzucie przyciski telefonu na samym dole były białe na białym tle, tylko zaraz po pierwszym logowaniu przez Google. Po ponownym otwarciu aplikacji i po drugim logowaniu przez Google (10:50) były już czytelne. Dotyczy tylko 1.2.0, poprawka jest na gałęzi `wersja-1.2.0`.
 
 ## 24.12.2026, 10:14: plik 1.2.0 na telefon budującego
 
