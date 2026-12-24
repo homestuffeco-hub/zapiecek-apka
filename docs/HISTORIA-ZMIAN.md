@@ -6,11 +6,11 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 ## 24.12.2026: Wersja do Google Play bez Dukatów i bez pytań o zdrowie (gałąź `sklep-bez-dukatow`, nie na telefonach)
 
 - **Po co:** Google odrzucił dziś aplikację dwa razy, bo formularz mówi co innego niż aplikacja. Aplikacja ma teraz być dokładnie tym, co wpisujemy: rezerwacje sauny, wydarzeń i masaży.
-- **Dukaty:** nie ma ich na żadnym ekranie, u klienta, masażysty ani w Panelu. Zniknęły też pieczątki, karta wizyt i polecenia. Zebrane punkty zostają w bazie, a cały kod w historii projektu, więc program da się przywrócić. Bony i karnety zostają.
+- **Dukaty:** nie ma ich na żadnym ekranie, u klienta, masażysty ani w Panelu. Zniknęły też pieczątki, karta wizyt i polecenia. Zebrane punkty zostają w bazie, a cały kod w historii projektu, więc nic nie przepadło. Bony i karnety zostają.
 - **Zdrowie:** aplikacja nie zadaje ani jednego pytania o zdrowie. Zamiast „Nie mam przeciwwskazań” klient zaznacza, że zna zasady bezpieczeństwa. Przy uwagach stoi, że o zdrowiu ma powiedzieć masażyście na miejscu. W Panelu nie da się dodać takiego pytania do formularza, także potocznie i z literówką.
 - **Zabiegi z prądem i ultradźwiękami:** tylko przez telefon. Aplikacja poznaje je po nazwie i po opisie.
 - **Raporty:** wrócił udział masażystów w bonach i karnetach. Był na skasowanym ekranie programu.
-- **Baza, migracja 0097 (przygotowana, nie na żywo):** jeden znacznik zawiesza Dukaty. Bez niego nowy albo przywrócony masażysta ma program włączony od razu, a nowa aplikacja nie ma przycisku, żeby go wyłączyć. Stara aplikacja też już go nie włączy. Cofnięcie: `supabase/rollback/0097_cofnij.sql`.
+- **Baza, migracja 0097 (przygotowana, nie na żywo):** jeden znacznik blokuje Dukaty. Bez niego nowy albo przywrócony masażysta ma program włączony od razu, a nowa aplikacja nie ma przycisku, żeby go wyłączyć. Stara aplikacja też już go nie włączy. Cofnięcie: `supabase/rollback/0097_cofnij.sql`.
 - **Uwaga przy wysyłce:** aktualizacje na kanały `production` i `store` muszą iść z tego kodu. Aktualizacja ze starszego przywróci Dukaty i pytanie o zdrowie, także w wersji ze sklepu.
 - **Dokumenty na stronie** czekają na gałęzi `sklep-dokumenty` na wybór daty.
 

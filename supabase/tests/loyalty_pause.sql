@@ -32,9 +32,9 @@ select pg_temp.check(t_bal(:'A', null) = 50, 'bez zawieszenia nowe konto dostał
 -- ===== Zawieszony =====
 select t_pause(true) as x \gset
 select pg_temp.check(not t_on(null) and not t_on(:'tania'), 'zawieszony: wyłączony Zapiecek i każdy masażysta, także z domyślnymi zasadami');
-select pg_temp.expect_error($$select admin_save_loyalty_settings('{"enabled": true}')$$, 'zawieszony', 'stara aplikacja nie włączy programu Zapiecka');
-select pg_temp.expect_error(format('select therapist_save_loyalty(%L)', jsonb_build_object('id', :'tania', 'enabled', true)), 'zawieszony', 'ani programu masażystki');
-select pg_temp.expect_error(format('select admin_adjust_dukaty(%L, 50, %L)', :'A', 'prezent'), 'zawieszony', 'nie da się dodać dukatów ręcznie');
+select pg_temp.expect_error($$select admin_save_loyalty_settings('{"enabled": true}')$$, 'już nie ma', 'stara aplikacja nie włączy programu Zapiecka');
+select pg_temp.expect_error(format('select therapist_save_loyalty(%L)', jsonb_build_object('id', :'tania', 'enabled', true)), 'już nie ma', 'ani programu masażystki');
+select pg_temp.expect_error(format('select admin_adjust_dukaty(%L, 50, %L)', :'A', 'prezent'), 'już nie ma', 'nie da się dodać dukatów ręcznie');
 select admin_save_loyalty_settings('{"minRedeem": 200}') as x \gset
 select pg_temp.check((select (:'x'::jsonb->>'minRedeem')::int = 200 and not (:'x'::jsonb->>'enabled')::boolean), 'inne zasady da się zapisać, program zostaje wyłączony');
 

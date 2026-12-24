@@ -1,4 +1,4 @@
--- The rewards program (Dukaty) is paused: it is not in the Google Play version, so nothing may switch it on by accident.
+-- The rewards program (Dukaty) is gone from the app (user, 24.12.2026), so nothing in the database may switch it on by accident.
 -- Why: a new therapist gets the program switched on by default (loyalty_settings_for, 0026), and the new app has no screen to switch it off.
 --   The same happens when somebody who was inactive comes back, and the old app can still switch it on with "Przywróć zalecane" + "Zapisz".
 -- What: one key in locations.settings, "loyaltyPaused". When it is true, both programs read as switched off, whatever is saved for them.
@@ -33,13 +33,13 @@ select pg_temp.patch('loyalty_settings_for(uuid)',
 -- =====================================================================
 -- 2. The old app: a clear message instead of a switch that goes back by itself
 select pg_temp.patch('admin_save_loyalty_settings(jsonb)', $x$    perform loyalty_check_bounds(v);$x$,
-  $x$    if (v->>'enabled')::boolean and loyalty_paused() then raise exception 'Program Dukaty jest zawieszony i na razie nie da się go włączyć.'; end if;
+  $x$    if (v->>'enabled')::boolean and loyalty_paused() then raise exception 'Programu Dukaty już nie ma i nie da się go włączyć.'; end if;
     perform loyalty_check_bounds(v);$x$);
 select pg_temp.patch('therapist_save_loyalty(jsonb)', $x$    perform loyalty_check_bounds(v);$x$,
-  $x$    if (v->>'enabled')::boolean and loyalty_paused() then raise exception 'Program Dukaty jest zawieszony i na razie nie da się go włączyć.'; end if;
+  $x$    if (v->>'enabled')::boolean and loyalty_paused() then raise exception 'Programu Dukaty już nie ma i nie da się go włączyć.'; end if;
     perform loyalty_check_bounds(v);$x$);
 select pg_temp.patch('admin_adjust_dukaty(uuid, int, text, uuid)', $x$  if p_points > 0 then$x$,
-  $x$  if p_points > 0 and loyalty_paused() then raise exception 'Program Dukaty jest zawieszony. Nie da się teraz dodać dukatów.'; end if;
+  $x$  if p_points > 0 and loyalty_paused() then raise exception 'Programu Dukaty już nie ma. Nie da się dodać dukatów.'; end if;
   if p_points > 0 then$x$);
 
 -- =====================================================================
