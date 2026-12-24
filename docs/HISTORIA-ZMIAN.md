@@ -8,6 +8,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - Z regulaminu i z zasad bonów i karnetów zniknęło zdanie, że osoby ze starszym kontem nowe zasady obowiązują od 7 stycznia 2027 r. Strona mówi teraz to samo, co robi aplikacja. Reszta strony bez zmian. Za zgodą budującego.
 - Opublikowane z tego komputera komendą z `site.yml`. Wszystkie 13 plików (12 podstron i `app-version.json`) porównane na żywo z repo, zgodne; linki do strony z aplikacji otwierają właściwe podstrony.
 - Dobrze wiedzieć: zaraz po publikacji główny adres jeszcze chwilę pokazywał stary tekst. Adres bez ukośnika na końcu (`/regulamin`) otwiera stronę główną, dlatego linki podajemy z ukośnikiem (`/regulamin/`).
+- **Wpis w Aktualnościach poprawiony** za zgodą budującego, bez powiadomienia dla klientów: tytuł „Nowy regulamin Sauny Zapiecek”, zamiast akapitu z datą „Regulamin już obowiązuje. Jeśli się z nim nie zgadzasz, możesz usunąć konto w aplikacji.”, a adres regulaminu ma ukośnik na końcu. W żadnym tekście w bazie nie ma już tej daty. E-mail z 23.12 do 6 osób z kontem ją zawierał i tego nie da się zmienić.
 
 ## 24.12.2026, 02:35 — Poprawki po audycie na telefonach
 
