@@ -10,7 +10,7 @@ globalThis.__FOCUS__ = (f) => React.useEffect(f, [f]);
 export const routes = globalThis.__ROUTES__;
 const OWNER = { id: 'u1', email: 'u1@example.com', fullName: 'Paweł', role: 'admin', therapistId: null, methods: ['google'] };
 export async function signInOwner(answers = {}) {
-  Object.assign(db.answers, { app_me: OWNER, app_my_bookings: [], app_my_wallet: {}, app_catalog: { categories: [], services: [], therapists: [], rooms: [] },
+  Object.assign(db.answers, { app_me: OWNER, app_my_bookings: [], app_catalog: { categories: [], services: [], therapists: [], rooms: [] },
     app_events: { types: [], events: [] }, app_availability: { busy: [], shifts: [], rules: { breakMin: 10, stepMin: 30, leadMin: 120, cancelHours: 3 } },
     app_voucher_shop: { offers: [], settings: {} }, app_my_vouchers: [] }, answers);
   const { bootstrap } = await import('../src/session.ts');

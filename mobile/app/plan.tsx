@@ -11,7 +11,7 @@ import { accountMissing, refreshRole, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
 import { notify } from '@/src/ui';
-import { settleParams, settleSummary, zl } from '@/src/loyalty';
+import { settleParams, settleSummary, zl } from '@/src/settlement';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
 // masażysta — swoje masaże (z uwagami klientów) i swoje dyżury; recepcja (0094) — cały dzień bez zadań, utarg z przełącznikiem.
@@ -102,7 +102,7 @@ function DayPlan() {
         <Text style={as.h1}>{dayLabel(dayOf(day))}</Text>
         {a ? <Text style={as.hint}>{summary}</Text> : null}
         {a?.revenue && a.revenue.count ? (
-          <Pressable accessibilityRole={session.isOwner ? 'button' : undefined} disabled={!session.isOwner} onPress={() => router.push('/admin/lojalnosc')}>
+          <Pressable accessibilityRole={session.isOwner ? 'button' : undefined} disabled={!session.isOwner} onPress={() => router.push('/admin/raporty')}>
             <Text style={[as.body, { color: A.ok, fontWeight: '700' }]}>Utarg dnia: {zl(a.revenue.total)} · gotówka {zl(a.revenue.cash)} · karta/BLIK {zl(a.revenue.card)}</Text>
           </Pressable>
         ) : null}

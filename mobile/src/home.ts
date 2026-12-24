@@ -33,7 +33,6 @@ export const BUILTIN = [
   { id: 'wylacznosc', name: 'Zarezerwuj saunę na wyłączność' },
   { id: 'masaz', name: 'Masaż w Zapiecku / następna wizyta' },
   { id: 'profil', name: 'Mój profil' },
-  { id: 'portfel', name: 'Mój portfel' },
   { id: 'skroty', name: 'Przyciski skrótów' },
   { id: 'zasady', name: 'Zasady saunowania' },
 ] as const;
@@ -41,7 +40,7 @@ export const BUILTIN = [
 export const isCustom = (id: string) => id.startsWith('wlasny-');
 
 // Panele wbudowane należące do funkcji, które właściciel może wyłączyć (0071): wyłączona = panel znika ze Startu.
-const PANEL_FEATURE: Record<string, FeatureKey> = { wydarzenia: 'wydarzenia', wylacznosc: 'wynajem', portfel: 'dukaty' };
+const PANEL_FEATURE: Record<string, FeatureKey> = { wydarzenia: 'wydarzenia', wylacznosc: 'wynajem' };
 export const panelOn = (features: Features, id: string): boolean => { const k = PANEL_FEATURE[id]; return k ? features[k] : true; };
 export const panelName = (p: Panel) => BUILTIN.find((b) => b.id === p.id)?.name ?? (p.title?.trim() || 'Nowy panel');
 export const newPanel = (): Panel => ({ id: `wlasny-${Date.now().toString(36)}`, title: '', text: '', button: '', image: null, to: null });

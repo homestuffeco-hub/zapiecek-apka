@@ -6,7 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, BottomBar, Btn, Card, Field, Label, ModeBadge, NumberField, Pill, ToggleRow } from '@/src/admin-ui';
 import { isBookable, offersVariant, priceFor, therapistDoes, useCatalog, variantLabel, type Catalog, type Service, type Therapist, type Variant } from '@/src/catalog';
-import { parseDate, plDate } from '@/src/loyalty';
+import { parseDate, plDate } from '@/src/settlement';
 import { applyRule, describeRule, plZl, RULE_NAME_MAX, ruleProblem, warsawDay, WEEKDAYS, type PriceRule, type PriceRuleInput, type PriceRuleKind } from '@/src/price-rules';
 import { deletePriceRule, loadPriceRules, names, savePriceRule, type PriceRulesView, type RuleScope } from '@/src/price-rules-api';
 import { accountMissing, retry, useSession } from '@/src/session';

@@ -10,7 +10,7 @@ const load = async (names) => Object.fromEntries(await Promise.all(names.map(asy
 const SCREENS = await load(['powiadomienia', 'wiadomosci', 'ceny-dni', 'moi-klienci', 'moje-bony', 'moje-wiadomosci', 'wolne', 'przerwy', 'bony', 'lawka']);
 
 const me = { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] };
-Object.assign(db.answers, { app_me: me, app_my_bookings: [], app_my_wallet: {}, app_catalog: { categories: [], services: [], therapists: [], rooms: [] },
+Object.assign(db.answers, { app_me: me, app_my_bookings: [], app_catalog: { categories: [], services: [], therapists: [], rooms: [] },
   app_events: { types: [], events: [] }, app_availability: { busy: [], shifts: [], rules: { breakMin: 10, stepMin: 30, leadMin: 120, cancelHours: 3 } },
   app_voucher_shop: { offers: [], settings: {} }, app_my_vouchers: [], app_forum: { sections: [{ key: 'inne', name: 'Inne', topics: 0 }], me: {}, rules: '' }, app_forum_topics: [] });
 const goes = () => globalThis.__ROUTES__.map((r) => JSON.stringify(r)).join();

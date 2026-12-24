@@ -129,7 +129,6 @@ function EmailForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [refCode, setRefCode] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -150,7 +149,7 @@ function EmailForm() {
       if (password.length < 8) return notify('Hasło: co najmniej 8 znaków');
       return run(async () => {
         setPendingMethod('email');
-        const r = await signUp(email, password, name, consents, refCode);
+        const r = await signUp(email, password, name, consents);
         if (r.needsConfirmation) notify('Konto założone', 'Zaloguj się adresem i hasłem, które właśnie wpisałeś.');
       }, 'Nie udało się założyć konta');
     }
@@ -194,9 +193,6 @@ function EmailForm() {
       ) : <Text style={st.muted}>Wyślemy kod na Twój e-mail, a potem ustawisz nowe hasło.</Text>}
       {tab === 'register' ? (
         <>
-          <TextInput value={refCode} onChangeText={(t) => setRefCode(t.replace(/[^0-9A-Za-z]/g, '').toUpperCase().slice(0, 12))}
-            placeholder="Kod polecający od znajomego (jeśli masz)" placeholderTextColor={C.muted} autoCapitalize="characters" autoCorrect={false}
-            style={input} accessibilityLabel="Kod polecający od znajomego" />
           <Text style={st.muted}>Chcę dostawać informacje o promocjach i nowościach:</Text>
           {CONSENT_KEYS.map((k) => (
             <View key={k} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>

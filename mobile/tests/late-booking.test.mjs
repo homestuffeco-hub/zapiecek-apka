@@ -1,5 +1,5 @@
 // Rezerwacja na dziś, gdy termin bezpłatnego odwołania już minął (próba z 23.12.2026): ekran mówi to przed zapłatą, a nie „odwołasz najpóźniej 3 godziny przed”.
-// Do tego telefon do Zapiecka jednym dotknięciem i zdanie o karcie wizyt zgodne z tym, jak liczy baza.
+// Do tego telefon do Zapiecka jednym dotknięciem.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/late-booking.test.mjs
 import assert from 'node:assert/strict';
 import { alerts, asked, button, check, db, done, idle, open, press, signInOwner, text } from './panel.mjs';
@@ -25,13 +25,11 @@ await check('właściciel nie pilnuje terminu albo go nie ma: nikt nie straszy, 
 // ---------- ekrany ----------
 const night = (id, h, more) => ({ id, typeId: 't1', type: 'Noc saunowa', title: `Noc ${id}`, description: '', start: inHours(h).toISOString(), end: inHours(h + 5).toISOString(), capacity: 20, price: 80, taken: 0, left: 20, mine: 0, waiting: 0, status: 'open', photos: [], meWaiting: false, ...more });
 const visit = (h, more) => ({ id: 'b1', kind: 'wydarzenie', status: 'confirmed', service: 'Noc saunowa', serviceId: 't1', seats: 1, price: 80, due: 80, start: inHours(h).toISOString(), end: inHours(h + 5).toISOString(), ...more });
-const program = { enabled: true, earnPerZloty: 1, valuePer100: 10, minRedeem: 100, maxRedeemPercent: 50, stampsEnabled: true, cardSize: 7, stampKinds: ['sauna'], rewardTitle: 'Wizyta gratis', rewardValue: 100 };
 await signInOwner({
   app_events: { types: [{ id: 't1', name: 'Noc saunowa' }], events: [night('dziś', 2), night('później', 30)] }, app_my_rentals: [],
   app_availability: { busy: [], shifts: [], rules: { breakMin: 0, stepMin: 30, leadMin: 120, eventMaxSeats: 4, ...R } },
   app_my_passes: [{ id: 'm1', number: 7, title: 'Karnet Ali', serviceId: 't1', kind: 'event', entries: 5, left: 3, state: 'active', validUntil: '2099-01-01', uses: [] }],
   app_my_vouchers: [{ id: 'v1', number: 1001, kind: 'amount', title: 'Bon od Basi', value: 100, balance: 100, state: 'active', validUntil: '2099-01-01', redemptions: [], code: 'ZAP-1111-2222' }],
-  app_my_wallet: { loggedIn: true, balance: 300, value: 30, rules: program, card: { count: 2, size: 7 }, campaigns: [], history: [], therapists: [{ id: 'ania', name: 'Ania', balance: 0, value: 0, card: { count: 0, size: 2 }, rules: { ...program, cardSize: 2 } }] },
   app_config: { bookingForm: { massageHealthOn: false, eventHealthOn: false, questions: [] } },
 });
 const { retry } = await import('../src/session.ts'), { syncConfig } = await import('../src/app-config.ts');
@@ -47,17 +45,14 @@ await check('wydarzenie za 2 godziny: ekran i karnet mówią, że termin minął
   all(view(), 'Pressable').filter((p) => text(p) === 'Zarezerwuj bilet')[1].props.onPress(); view();
   assert.deepEqual(has(view, LATE, USUAL, 'Odwołasz wizytę najpóźniej 3 godziny przed: wejścia wrócą. Później przepadają.'), [false, true, true]);
 });
-await check('pytanie przed zapłatą bonem i dukatami: po terminie wprost, przed terminem po staremu', async () => {
+await check('pytanie przed zapłatą bonem: po terminie wprost, przed terminem po staremu', async () => {
   const say = async (h) => {
-    await bookings(visit(h, { dukaty: null })); const view = await open('(tabs)/konto'), out = [];
-    for (const label of ['🎁 Zapłać bonem (100 zł)', '💰 Zapłać dukatami (masz 300 dukatów)']) { await press(view, label); out.push(asked().message); asked().buttons[0].onPress?.(); view(); }
-    return out;
+    await bookings(visit(h)); await press(await open('(tabs)/konto'), '🎁 Zapłać bonem (100 zł)');
+    return asked().message;
   };
-  const [bon, dukaty] = await say(2), [bon2, dukaty2] = await say(30);
+  const bon = await say(2), bon2 = await say(30);
   assert.ok(bon.endsWith('Do wizyty zostało mniej niż 3 godziny. Gdy zrezygnujesz, bon przepada.'), bon);
-  assert.ok(dukaty.endsWith('Do wizyty zostało mniej niż 3 godziny. Gdy zrezygnujesz, zadzwoń: dukaty wrócą. Przepadają, gdy nie przyjdziesz i nie odwołasz wizyty.'), dukaty);
   assert.ok(bon2.endsWith('Odwołasz wizytę najpóźniej 3 godziny przed: bon wróci. Później przepada.'), bon2);
-  assert.ok(dukaty2.includes('Odwołasz wizytę najpóźniej 3 godziny przed: dukaty wrócą.'), dukaty2);
 });
 
 // ---------- telefon ----------
@@ -84,8 +79,4 @@ await check('telefon nie umie zadzwonić (tablet): okienko z numerem zamiast cis
   assert.deepEqual(alerts.map((a) => [a.title, a.message]), [['Nie udało się zadzwonić', 'Nasz numer: 793 463 105']]);
 });
 
-// ---------- karta wizyt: baza daje nagrodę po N opłaconych wizytach ----------
-await check('Portfel: nagroda po 7 opłaconych wizytach, a nie „co 7. wizyta”', async () => {
-  assert.deepEqual(has(await open('portfel'), 'Po 7 opłaconych wizytach — wizyta gratis', 'po 2 opłaconych wizytach: wizyta gratis', '7. wizyta'), [true, true, false]);
-});
 done();

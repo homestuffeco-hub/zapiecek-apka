@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode, refreshed, sureWrite } from './backend';
 import { warsawAt, warsawHM } from './closures';
 import { parseEventPeople, parseRemoved, type EventPeople, type RemovedEvent } from './event-people';
-import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import { demoSettlement, parseSettlement, type Settlement } from './settlement';
 import { DEMO_RULES } from './massage-rules';
 import { demoSpendPass } from './passes';
 import { eventsDemo, eventTypesDemo, saunaDemo } from './mock';
@@ -128,7 +128,7 @@ export async function reloadOwnerEvents() {
   set({ types: r?.types ?? [], ownerEvents: (r?.events ?? []).map(parseEvent) });
 }
 
-// „Usuń z listy” (0069): minione albo odwołane znika tylko z Panelu; bilety, utarg i dukaty zostają w bazie.
+// „Usuń z listy” (0069): minione albo odwołane znika tylko z Panelu; bilety i utarg zostają w bazie.
 // Nadchodzące trzeba najpierw odwołać (saunaAdmin.removeEvent). Ta sama zasada co w bazie.
 const hideable = (e: { cancelled: boolean; end: Date }, now = Date.now()) => e.cancelled || +e.end <= now;
 const dropOwnerEvents = (gone: (e: SaunaEvent) => boolean) => set({ ownerEvents: state.ownerEvents.filter((x) => !gone(x)) });

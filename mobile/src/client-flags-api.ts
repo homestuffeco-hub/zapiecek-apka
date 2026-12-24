@@ -96,7 +96,7 @@ export async function saveClientSettings(p: Partial<ClientSettings>): Promise<Cl
   return toSettings(await call('admin_save_client_settings', { p: args }));
 }
 
-/** Marks (or takes back) a no-show. Passes, vouchers and dukaty are not returned; reaching the limit blocks the client. */
+/** Marks (or takes back) a no-show. Passes and vouchers are not returned; reaching the limit blocks the client. */
 export async function markNoShow(bookingId: string, on = true): Promise<NoShowResult> {
   if (getMode() === 'demo') return demoMarkNoShow(bookingId, on);
   const r = obj(await call('admin_mark_no_show', { p_booking: bookingId, p_on: on }));
@@ -212,7 +212,7 @@ function demoPage(p: ClientsQuery): ClientsPage {
   return { clients, total: clients.length, labels, settings: { ...demoSettings } };
 }
 function demoClient(id: string): DemoClient {
-  // 'demo-client' is the example client of passes and the loyalty program
+  // 'demo-client' is the example client of passes
   const c = demoClients.find((x) => x.id === (id === 'demo-client' ? 'k-ala' : id));
   if (!c) throw new ApiError('Nie ma takiego klienta.');
   return c;

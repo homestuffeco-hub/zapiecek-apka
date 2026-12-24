@@ -31,7 +31,7 @@ t('odczyt odporny na śmieci: złe typy i nieznane klucze pomijane', () => {
   const saved = parseSaved({
     texts: { 'tab.start': 5, 'Tab.x': 'a', 'home.greeting': '  Hej  ', 'a.b': 'x'.repeat(301) },
     brand: { name: 'x'.repeat(61), tagline: 7, logoPath: 'https://zly/logo.png', heroPath: 'site/../x.png', logoBg: 'rozowe', logoOn: 'tak' },
-    features: { forum: 'nie', sauna: false, blog: false },
+    features: { forum: 'nie', sauna: false, dukaty: true, blog: false }, // „dukaty”: klucz z bazy, którego aplikacja już nie zna
   });
   assert.deepEqual({ texts: saved.texts, brand: saved.brand, features: saved.features }, { texts: { 'home.greeting': 'Hej' }, brand: {}, features: { blog: false } });
   assert.deepEqual(parseSaved('nie obiekt'), EMPTY_SAVED);
@@ -55,9 +55,6 @@ t('funkcja dla adresu ekranu', () => {
   assert.equal(featureForRoute('/moje-bony?id=t-ania'), 'bony');
   assert.equal(featureForRoute('/karnety'), 'karnety');
   assert.equal(featureForRoute('/moje-karnety'), 'karnety');
-  assert.equal(featureForRoute('/portfel'), 'dukaty');
-  assert.equal(featureForRoute('/admin/lojalnosc'), 'dukaty');
-  assert.equal(featureForRoute('/moje-dukaty'), 'dukaty');
   assert.equal(featureForRoute('/lawka'), 'forum');
   assert.equal(featureForRoute('/admin/lawka'), 'forum');
   assert.equal(featureForRoute('/wiedza'), 'blog');

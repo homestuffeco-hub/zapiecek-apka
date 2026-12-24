@@ -8,7 +8,7 @@ import { busy as demoBusy, ownerTasks } from './mock';
 import { demoRentals, getSaunaState, parseEvening, type Evening, type Raw } from './sauna';
 import { isoDate } from './slots';
 import { shiftStore } from './store';
-import { demoSettlement, parseSettlement, type Settlement } from './loyalty';
+import { demoSettlement, parseSettlement, type Settlement } from './settlement';
 import { loadSplit, saveStaffNote, type Split } from './remarks';
 import type { Quote } from './rental'; // tylko typ: rental.ts sam importuje owner.ts
 
@@ -157,7 +157,14 @@ export async function moveEveningBooking(bookingId: string, day: string) {
   if (isDemo()) throw new ApiError('W trybie przykładowym nie da się przenieść rezerwacji.');
   await call('admin_move_evening_booking', { p_booking: bookingId, p_date: day });
 }
-export async function updateClient(clientId: string, c: { fullName?: string; phone?: string; birthDate?: string | null }) {
+/** Karta klienta: kontakt i liczby; notatki, etykiety i blokada są w client-flags-api.ts. */
+export type ClientCard = { id: string; name: string | null; email: string | null; phone: string | null; visits: number; spent: number };
+export async function loadClientCard(id: string): Promise<ClientCard> {
+  if (isDemo()) return { id, name: 'Ala Nowak (przykład)', email: 'ala@example.com', phone: '600 700 800', visits: 6, spent: 1_020 };
+  const r = await call<Raw>('admin_client_wallet', { p_client: id }); // stara nazwa w bazie; bierzemy tylko dane klienta
+  return { id: String(r?.id ?? id), name: str(r?.name), email: str(r?.email), phone: str(r?.phone), visits: Number(r?.visits ?? 0), spent: Number(r?.spent ?? 0) };
+}
+export async function updateClient(clientId: string, c: { fullName?: string; phone?: string }) {
   if (isDemo()) throw new ApiError('W trybie przykładowym nie da się zmienić danych klienta.');
   await call('admin_update_client', { p_client: clientId, p: c });
 }
@@ -177,7 +184,7 @@ export async function loadAgenda(day: string): Promise<Agenda> {
       status: String(m.status ?? ''), client: String(m.client ?? 'Gość'), phone: str(m.phone), email: str(m.email), note: str(m.note), split: splits.get(String(m.bookingId)) ?? null,
       walkIn: m.walkIn === true, locked: m.package ? 'package' : m.promoLocked ? 'price' : null,
       // 0026: masażysta też rozlicza swoje masaże (baza zwraca „due” przy jego wizytach)
-      pass: !!m.pass, settle: 'due' in m ? { ...parseSettlement(m), clientHidden: !r?.owner } : null,
+      pass: !!m.pass, settle: 'due' in m ? parseSettlement(m) : null,
     })),
     shifts: arr('shifts').map((s) => ({ therapistId: String(s.therapistId), therapist: String(s.therapist ?? ''), start: new Date(String(s.start)), end: new Date(String(s.end)) })),
     sauna: r?.sauna ? parseEvening(r.sauna as Raw) : null,

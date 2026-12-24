@@ -93,7 +93,7 @@ t('szukanie „bony”, „Bóny”, „BONY” daje to samo', () => {
 t('szukanie bez polskich znaków i w podpisie', () => {
   assert.deepEqual(filterTiles(tiles, 'wylacznosc').map((x) => x.label), ['Sauna na wyłączność']);
   assert.deepEqual(filterTiles(tiles, 'kalkulator').map((x) => x.label), ['Sauna na wyłączność']);
-  assert.deepEqual(filterTiles(tiles, 'lojalnosciowy').map((x) => x.label), ['Program lojalnościowy']);
+  assert.deepEqual(filterTiles(tiles, 'lojalnosciowy'), []);
 });
 t('szukanie kilku słów: każde musi pasować', () => {
   assert.deepEqual(filterTiles(tiles, 'sauna kalk').map((x) => x.label), ['Sauna na wyłączność']);

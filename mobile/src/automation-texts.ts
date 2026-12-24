@@ -4,8 +4,8 @@ import { ApiError, call, getMode } from './backend';
 import { pushAdmin, type AutomationKey } from './push';
 
 export type TextField = { tag: string; label: string; sample: string };
-/** push_automations key, 'reviews' / 'birthday' = switched on elsewhere, null = always on. */
-export type TextSwitch = AutomationKey | 'reviews' | 'birthday' | null;
+/** push_automations key, 'reviews' = switched on elsewhere, null = always on. */
+export type TextSwitch = AutomationKey | 'reviews' | null;
 export type AutomationItem = {
   key: string; group: string; label: string; switch: TextSwitch; enabled: boolean;
   title: string; body: string; defaultTitle: string; defaultBody: string;
@@ -21,7 +21,8 @@ export type TherapistMessages = { on: boolean; texts: TextOverrides; items: Ther
 
 type TextDefault = { group: string; label: string; switch: TextSwitch; title: string; body: string; fields: string[]; maxTitle: number; maxBody: number };
 
-// Exact copy of automation_text_defaults() in supabase/migrations/0076_automation_texts.sql — the unit test compares both.
+// Copy of automation_text_defaults() in supabase/migrations/0076_automation_texts.sql — the unit test compares both.
+// The database also has texts of things this app does not show; `knownTexts` leaves them out.
 export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: Record<string, { label: string; sample: string }> } = {
   texts: {
     booking_confirm_massage: {
@@ -113,22 +114,10 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
       fields: ['imie', 'czeka', 'karnet', 'zostalo', 'data'], maxTitle: 80, maxBody: 400,
     },
     review_request: {
-      group: 'Opinie i lojalność', label: 'Prośba o opinię po wizycie', switch: 'reviews',
+      group: 'Opinie', label: 'Prośba o opinię po wizycie', switch: 'reviews',
       title: 'Jak było w Zapiecku? 🌿',
       body: 'Dziękujemy za wizytę{usluga}! Napisz nam, jak było — a jeśli masz minutę, zostaw opinię w Google. To bardzo pomaga.',
       fields: ['imie', 'usluga'], maxTitle: 80, maxBody: 400,
-    },
-    dukaty_expiry: {
-      group: 'Opinie i lojalność', label: 'Dukaty wkrótce przepadną', switch: null,
-      title: 'Dukaty wkrótce przepadną ⏳',
-      body: 'Masz {dukaty} ({kwota}), które tracą ważność {data}. Wykorzystaj je przy najbliższej wizycie — zapłacisz nimi w aplikacji.',
-      fields: ['imie', 'dukaty', 'kwota', 'data'], maxTitle: 80, maxBody: 400,
-    },
-    birthday: {
-      group: 'Opinie i lojalność', label: 'Urodziny', switch: 'birthday',
-      title: 'Wszystkiego najlepszego! 🎂',
-      body: 'Z okazji urodzin dostajesz {dukaty} ({kwota}) do wykorzystania w Zapiecku. Zrób sobie prezent — masaż albo wieczór w saunie!',
-      fields: ['imie', 'dukaty', 'kwota'], maxTitle: 80, maxBody: 400,
     },
   },
   fields: {
@@ -151,8 +140,6 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
     traci: { label: 'Kiedy karnet traci ważność', sample: 'Karnet traci ważność za 2 dni' },
     czeka: { label: 'Ile wejść czeka', sample: 'Na karnecie czekają 3 wejścia' },
     usluga: { label: 'Usługa w nawiasie', sample: ' (Masaż)' },
-    dukaty: { label: 'Dukaty', sample: '120 dukatów' },
-    kwota: { label: 'Wartość w złotych', sample: '12 zł' },
     szczegoly: { label: 'Szczegóły wizyty', sample: 'Masaż, 23.12, 14:00, Ania. Zmienione: godzina.' },
     wiadomosc: { label: 'Wiadomość masażysty', sample: ' Wiadomość: przepraszam za zmianę.' },
   },
@@ -225,10 +212,13 @@ export const sharedWith = (items: readonly AutomationItem[], item: AutomationIte
 
 // ---------- API ----------
 type ItemsResult = { items?: AutomationItem[] } | null;
+/** Only the texts this app knows, under its own group names. */
+export const knownTexts = (r: ItemsResult): AutomationItem[] =>
+  (r?.items ?? []).filter((x) => Object.hasOwn(AUTOMATION_DEFAULTS.texts, x.key)).map((x) => ({ ...x, group: AUTOMATION_DEFAULTS.texts[x.key].group }));
 
 export async function loadAutomationTexts(): Promise<AutomationItem[]> {
   if (getMode() === 'demo') return demoItems();
-  return (await call<ItemsResult>('admin_automation_texts'))?.items ?? [];
+  return knownTexts(await call<ItemsResult>('admin_automation_texts'));
 }
 
 export async function saveAutomationTexts(patch: TextPatch): Promise<AutomationItem[]> {
@@ -241,7 +231,7 @@ export async function saveAutomationTexts(patch: TextPatch): Promise<AutomationI
     });
     return demoItems();
   }
-  return (await call<ItemsResult>('admin_save_automation_texts', { p: patch }))?.items ?? [];
+  return knownTexts(await call<ItemsResult>('admin_save_automation_texts', { p: patch }));
 }
 
 const parseTherapist = (r: Partial<TherapistMessages> | null): TherapistMessages => ({ on: r?.on === true, texts: r?.texts ?? {}, items: r?.items ?? [] });
@@ -273,7 +263,7 @@ async function demoItems(): Promise<AutomationItem[]> {
   const { automations } = await pushAdmin.overview();
   return Object.entries(AUTOMATION_DEFAULTS.texts).map(([key, d]) => ({
     key, group: d.group, label: d.label, switch: d.switch,
-    enabled: d.switch === null || d.switch === 'reviews' || d.switch === 'birthday' ? true : automations[d.switch].enabled,
+    enabled: d.switch === null || d.switch === 'reviews' ? true : automations[d.switch].enabled,
     title: demoOwner[key]?.title ?? d.title, body: demoOwner[key]?.body ?? d.body, defaultTitle: d.title, defaultBody: d.body,
     fields: d.fields.map((tag) => ({ tag, ...AUTOMATION_DEFAULTS.fields[tag] })), maxTitle: d.maxTitle, maxBody: d.maxBody,
   }));

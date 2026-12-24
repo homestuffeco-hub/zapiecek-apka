@@ -12,7 +12,7 @@ const rules = { breakMin: 0, stepMin: 30, leadMin: 120, cancelHours: 24, cancelE
 const event = { id: 'e1', typeId: 't1', type: 'Noc saunowa', title: 'Noc z ogniem', description: '', start: NIGHT, end: day(3, 23), capacity: 20, price: 80, taken: 0, left: 20, mine: 0, waiting: 0, status: 'open', photos: [], hideSeats: true };
 const promo = (id, more) => ({ id, title: `Promocja ${id}`, body: '', photos: [], price: 199, used: 0, left: null, visible: true, state: 'live', eveningMode: 'none', eveningSeats: 1, eventMode: 'none', ...more });
 Object.assign(db.answers, {
-  app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [], app_my_wallet: {},
+  app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [],
   app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [{ id: 'm1', categoryId: 'c1', name: 'Klasyczny', short: '', description: '', visible: true, variants: [{ id: 'v1', minutes: 60, price: 150 }] }],
     therapists: [{ id: 'darek', name: 'Darek', bio: '', external: false, active: true, allServices: true, serviceIds: [], color: '#111111' }], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_availability: { busy: [], shifts: [{ id: 'z1', therapistId: 'darek', start: day(1, 8), end: day(1, 20) }], rules },

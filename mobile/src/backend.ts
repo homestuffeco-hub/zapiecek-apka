@@ -290,19 +290,18 @@ export async function signIn(email: string, password: string) {
 
 // Nowe konto e-mailem z hasłem — od razu aktywne, bez maila (0031: konto zakłada baza, register_with_password),
 // potem zwykłe logowanie hasłem. Gdyby baza nie umiała (nieoczekiwany błąd), próbujemy zwykłej rejestracji Supabase.
-export async function signUp(email: string, password: string, fullName: string, consents?: Record<string, boolean>, referralCode?: string) {
+export async function signUp(email: string, password: string, fullName: string, consents?: Record<string, boolean>) {
   await initBackend();
   if (!client) throw new ApiError('Zakładanie konta działa w aplikacji, nie w podglądzie.');
   if (password.length < 8) throw new ApiError('Hasło musi mieć co najmniej 8 znaków.');
   let created: string | null;
   try {
-    created = await call<string>('register_with_password', { p: { email: email.trim(), password, name: fullName.trim(), consents: consents ?? {},
-      ref: referralCode?.trim() || null } });
+    created = await call<string>('register_with_password', { p: { email: email.trim(), password, name: fullName.trim(), consents: consents ?? {} } });
   } catch (e) {
     const err = e as ApiError;
     if (err.code === 'P0001') throw err; // nasze komunikaty (zajęty adres, za krótkie hasło, limit)
     const { data, error } = await client.auth.signUp({
-      email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {}, ...(referralCode?.trim() ? { ref: referralCode.trim() } : {}) } },
+      email: email.trim(), password, options: { data: { full_name: fullName.trim(), consents: consents ?? {} } },
     });
     if (error) {
       if (/already registered/i.test(error.message)) throw new ApiError('Konto z tym adresem już istnieje — zaloguj się.');

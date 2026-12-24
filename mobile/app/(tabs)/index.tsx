@@ -16,8 +16,6 @@ import { notOver, retry, useSession, type MyBooking } from '@/src/session';
 import { dayOf, formatDateTime, formatTime, isoDate, timeRange } from '@/src/slots';
 import { C } from '@/src/theme';
 import { Button, Card, st } from '@/src/ui';
-import { useWallet } from '@/src/loyalty';
-import { WalletCard } from '@/src/loyalty-ui';
 import { BrandBanner, BrandHero } from '@/src/brand-ui';
 import { routeOn, textOf, useConfig } from '@/src/app-config';
 import { nearestClosure, useClosures } from '@/src/closures';
@@ -48,7 +46,6 @@ export default function StartScreen() {
   const { posts } = useContent();
   const promos = usePromotions();
   const { unread } = useInbox();
-  const wallet = useWallet();
   const next = nextEvent(events);
   // najbliższa wizyta, która jeszcze się nie skończyła (lista z bazy zawiera też wizyty z ostatniej doby)
   const visit = session.bookings.find((b) => notOver(b));
@@ -98,8 +95,6 @@ export default function StartScreen() {
             <Button label="Zarezerwuj masaż" onPress={() => router.push('/masaz')} />
           </Card>
         );
-      case 'portfel':
-        return <WalletCard w={wallet} loggedIn={session.mode === 'demo' || !!session.me} />;
       case 'skroty':
         return (
           <View style={st.row}>

@@ -1,7 +1,7 @@
 // Who changed what (0094): bookings, settlements, vouchers, passes and rentals. Only the owner reads it (admin_change_log).
 // The log keeps no names, phones or notes of clients, only what was done. Test: tests/desk.test.mjs.
 import { ApiError, call, getMode } from './backend';
-import { METHOD_LABEL, plDate, zl, type PayMethod } from './loyalty';
+import { METHOD_LABEL, plDate, zl, type PayMethod } from './settlement';
 import { entriesText } from './passes';
 import { formatDateTime, formatTime } from './slots';
 

@@ -1,5 +1,5 @@
 // Promocja: tytuł, opis, jedna cena albo kilka (1 osoba, para…), masaż i czas, wieczór w saunie albo wydarzenie, pora masażu, osoby, daty od–do,
-// limit użyć (puste = bez limitu), dukaty, widoczność. Wszystko edytowalne w każdej chwili (0044).
+// limit użyć (puste = bez limitu), widoczność. Wszystko edytowalne w każdej chwili (0044).
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -237,7 +237,6 @@ function AdminPromotion() {
         </Card>
 
         <Card>
-          <ToggleRow label="Dukaty za tę promocję" hint="Wyłączone: wizyta z tej promocji nie daje dukatów" value={d.dukaty} onChange={(v) => upd({ dukaty: v })} />
           <ToggleRow label="Widoczna dla klientów" hint="Wyłącz, żeby schować promocję bez usuwania" value={d.visible} onChange={(v) => upd({ visible: v })} />
         </Card>
 

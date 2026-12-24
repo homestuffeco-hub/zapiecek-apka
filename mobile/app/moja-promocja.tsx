@@ -1,4 +1,4 @@
-// Jedna promocja masażysty (0061): tytuł, opis, masaż i czas, cena, dni, daty od–do, limit, zdjęcia, dukaty, widoczność.
+// Jedna promocja masażysty (0061): tytuł, opis, masaż i czas, cena, dni, daty od–do, limit, zdjęcia, widoczność.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -131,7 +131,6 @@ function PromotionForm({ me, id }: { me: Therapist; id?: string }) {
       </Card>
       <PhotoEditor photos={d.photos} onChange={(photos) => upd({ photos })} folder="" upload={() => pickAndUploadProviderImage(me.id, 'cover')} label="Zdjęcia promocji" onBusy={setUploading} />
       <Card>
-        <ToggleRow label="Dukaty za tę promocję" hint="Wyłączone: wizyta z tej promocji nie daje dukatów" value={d.dukaty} onChange={(dukaty) => upd({ dukaty })} />
         <ToggleRow label="Widoczna dla klientów" hint="Wyłącz, żeby schować promocję bez usuwania" value={d.visible} onChange={(visible) => upd({ visible })} />
       </Card>
       <Btn label={busy ? 'Zapisuję…' : uploading ? 'Wysyłam zdjęcie…' : 'Zapisz promocję'} onPress={busy ? undefined : () => save()} disabled={busy || uploading} />

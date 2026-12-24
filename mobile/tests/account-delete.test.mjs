@@ -1,10 +1,10 @@
-// Ostrzeżenie przed „Usuń konto” (strona „Jak usunąć konto i dane”, punkt „Zanim usuniesz konto”): karnety, bony, Dukaty, potwierdzony wynajem.
+// Ostrzeżenie przed „Usuń konto” (strona „Jak usunąć konto i dane”, punkt „Zanim usuniesz konto”): karnety, bony, potwierdzony wynajem.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/account-delete.test.mjs
 import assert from 'node:assert/strict';
 import { deleteWarnings } from '../src/account-delete.ts';
 
 const NOW = new Date('2026-12-24T10:00:00Z');
-const base = { passes: [], vouchers: [], returning: [], dukaty: 0, rentals: [], loaded: true, now: NOW };
+const base = { passes: [], vouchers: [], returning: [], rentals: [], loaded: true, now: NOW };
 const pass = (more = {}) => ({ number: 7, state: 'active', left: 3, ...more });
 const voucher = (more = {}) => ({ number: 1003, state: 'active', ...more });
 const rental = (more = {}) => ({ status: 'accepted', start: new Date('2027-01-03T17:00:00Z'), end: new Date('2027-01-03T21:00:00Z'), ...more });
@@ -34,12 +34,12 @@ check('zapłata za przyszłą wizytę wróci po odwołaniu, więc też trzeba j�
   // po terminie ważności nie wraca nic, a inny wykorzystany bon zostaje wykorzystany
   assert.deepEqual(deleteWarnings({ ...base, returning: paid, passes: [pass({ state: 'used', left: 0, validUntil: '2026-12-23' })], vouchers: [voucher({ state: 'used', number: 1004 })] }), []);
 });
-check('Dukaty przepadają, wynajem sam się nie odwoła', () => {
-  assert.deepEqual(deleteWarnings({ ...base, dukaty: 120, rentals: [rental()] }),
-    ['Stracisz 120 dukatów.','Potwierdzony wynajem sauny nie odwoła się sam. Jeśli z niego rezygnujesz, zadzwoń do nas.']);
+check('wynajem sam się nie odwoła', () => {
+  assert.deepEqual(deleteWarnings({ ...base, rentals: [rental()] }),
+    ['Potwierdzony wynajem sauny nie odwoła się sam. Jeśli z niego rezygnujesz, zadzwoń do nas.']);
 });
 check('brak danych z bazy: ogólne ostrzeżenie zamiast ciszy', () => {
-  assert.deepEqual(deleteWarnings({ ...base, loaded: false }), ['Nie udało się teraz sprawdzić, czy masz karnet, bon, dukaty albo wynajem. Zajrzyj tam, zanim usuniesz konto.']);
+  assert.deepEqual(deleteWarnings({ ...base, loaded: false }), ['Nie udało się teraz sprawdzić, czy masz karnet, bon albo wynajem. Zajrzyj tam, zanim usuniesz konto.']);
 });
 console.log(failed ? `${failed} FAIL` : 'WSZYSTKO OK');
 process.exit(failed ? 1 : 0);

@@ -33,8 +33,6 @@ import { useHold } from '@/src/use-hold';
 import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
-import { askPayWithDukaty, askUnpayDukaty, dukatyFor } from '@/src/dukaty-pay';
-import { clearWallet, dukaty, useWallet, visitsLeft, zl } from '@/src/loyalty';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
@@ -94,28 +92,25 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
   const massage = b.kind === 'masaz';
   const title = b.service ?? (massage ? 'Masaż' : 'Wieczór w saunie');
   const seats = b.seats ?? 1;
-  // bez bonu, dukatów i karnetu „do zapłaty” z bazy to dokładna cena (promocja dla grupy bywa niepodzielna co do grosza)
-  const exact = !b.pass && !b.voucher && !b.dukaty && !b.settled && b.due != null ? b.due : null;
+  // bez bonu i karnetu „do zapłaty” z bazy to dokładna cena (promocja dla grupy bywa niepodzielna co do grosza)
+  const exact = !b.pass && !b.voucher && !b.settled && b.due != null ? b.due : null;
   const total = exact ?? (b.price == null ? null : massage ? b.price : b.price * seats);
   const included = !!b.package && !b.packageMain; // wieczór w pakiecie: cena jest przy masażu
   // Odwołać w aplikacji można do terminu z zasad (masaż i wydarzenie), nie po rozpoczęciu i nie po rozliczeniu — potem baza i tak odmówi.
   const now = new Date();
   const { rules } = useAvailability(); // zasady przychodzą z bazy później niż wizyty, więc wiersz musi się wtedy odświeżyć
   const canCancel = canCancelNow(b, rules, now, other);
-  // Zapłacić bonem albo dukatami można dalej, aż do rozpoczęcia: okno dotyczy tylko odwołania.
+  // Zapłacić bonem można dalej, aż do rozpoczęcia: okno dotyczy tylko odwołania.
   const payUntil = cancelUntil(b, { ...rules, cancelEnforce: false });
   const canPay = !payUntil || payUntil > now;
   const over = !notOver(b, now);
   const { mine } = useVouchers();
-  const wallet = useWallet();
   const voucher = b.pass || b.voucher || b.settled || included ? null : bestVoucher(bookingNeed(b), mine);
-  const dk = canPay ? dukatyFor(b, wallet) : null;
-  // nowa baza (0021) podaje „do zapłaty” po bonie i dukatach
+  // nowa baza (0021) podaje „do zapłaty” po bonie
   const payLine = b.settled ? 'Rozliczona — dziękujemy za wizytę!'
     : b.pass ? null
-    : b.due !== undefined && (b.voucher || b.dukaty)
-      ? [b.voucher ? `bon nr ${b.voucher.number}${b.voucher.amount != null ? `: ${money(b.voucher.amount)}` : ''}` : null,
-        b.dukaty ? `${dukaty(b.dukaty.points)}: ${zl(b.dukaty.value)}` : null,
+    : b.due !== undefined && b.voucher
+      ? [`bon nr ${b.voucher.number}${b.voucher.amount != null ? `: ${money(b.voucher.amount)}` : ''}`,
         b.due == null ? null : b.due > 0 ? `do zapłaty na miejscu ${formatPrice(b.due)}` : 'opłacone'].filter(Boolean).join(' · ')
     : null;
   // a massage + sauna voucher (0084): giving up the payment also cancels the sauna evening of that day
@@ -168,12 +163,6 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
       {canPay && !b.pass && !b.voucher && voucher ? (
         <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost" disabled={busy}
           onPress={hold(() => askPayWithVoucher(b.id, voucher, free))} />
-      ) : null}
-      {dk ? (
-        <Button label={`💰 Zapłać dukatami (masz ${dukaty(dk.balance)})`} variant="ghost" disabled={busy} onPress={hold(() => askPayWithDukaty(b, free))} />
-      ) : null}
-      {canCancel && b.dukaty && !b.settled ? (
-        <Button label="Nie płać dukatami — wracają do portfela" variant="ghost" disabled={busy} onPress={hold(() => askUnpayDukaty(b, free))} />
       ) : null}
       {canCancel && b.voucher && !b.settled ? (
         <Button label="Nie płać bonem — bon wraca" variant="ghost" disabled={busy} onPress={unpay} />
@@ -236,19 +225,18 @@ export default function AccountScreen() {
   const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
-  // nagłówek od właściciela i tylko włączone części (0071): wyłączone dukaty, karnety albo bony znikają z Konta
+  // nagłówek od właściciela i tylko włączone części (0071): wyłączone karnety albo bony znikają z Konta
   const cfg = useConfig();
   const f = cfg.features;
   const T = (key: string) => textOf(cfg, key);
   const canSchedule = s.isOwner || !!s.me?.therapistId || !!s.desk;
   const panelName = s.isOwner ? 'Panel właściciela' : s.desk ? 'Panel recepcji' : 'Panel masażysty';
-  const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
+  const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); await signOut(); };
   const { mine, mineLoaded: vouchersLoaded } = useVouchers();
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
   const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
   const { mine: allPasses, mineLoaded: passesLoaded } = usePasses();
   const myPasses = allPasses.filter((p) => p.state === 'active' || p.state === 'pending');
-  const wallet = useWallet();
   // wizyta przed nami, której zapłata (bon, karnet) już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
   const { rules } = useAvailability();
   const prepaid = (late: boolean) => {
@@ -260,10 +248,8 @@ export default function AccountScreen() {
   };
   const lostPay = () => prepaid(true).length > 0;
 
-  // wyłączony program dukatów: klient ich nigdy nie widział, więc nie straszymy
-  const points = wallet ? [wallet, ...wallet.therapists].reduce((n, w) => n + (w.rules.enabled ? w.balance : 0), 0) : 0;
-  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, returning: prepaid(false), dukaty: points, rentals: myRentals,
-    loaded: vouchersLoaded && passesLoaded && !!wallet && rentalsLoaded && !rentalsError, now: new Date() })
+  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, returning: prepaid(false), rentals: myRentals,
+    loaded: vouchersLoaded && passesLoaded && rentalsLoaded && !rentalsError, now: new Date() })
     .map((w) => `• ${w}\n`).join('');
 
   return (
@@ -309,7 +295,7 @@ export default function AccountScreen() {
             <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[st.h2, { color: C.onAccent }]}>{panelName}</Text>
-                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : s.desk ? 'Plan dnia, klienci, bony, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
+                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, karnety' : s.desk ? 'Plan dnia, klienci, bony, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
               </View>
               <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: 18 }}>›</Text>
             </Card>
@@ -351,18 +337,6 @@ export default function AccountScreen() {
           </Card>
         ) : null}
 
-        {f.dukaty && (!live || s.me) && wallet?.rules.enabled ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Mój portfel — dukaty i karta wizyt" onPress={() => router.push('/portfel')}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.label}>Mój portfel</Text>
-                <Text style={st.body}>{dukaty(wallet.balance)} = {zl(wallet.value)}</Text>
-                {wallet.rules.stampsEnabled ? <Text style={st.muted}>Karta wizyt {wallet.card.count}/{wallet.card.size} · jeszcze {visitsLeft(wallet.card)} do nagrody</Text> : null}
-              </View>
-              <Text style={{ color: C.accent, fontWeight: '700' }}>💰</Text>
-            </Card>
-          </Pressable>
-        ) : null}
         {f.karnety && (!live || s.me) ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Moje karnety" onPress={() => router.push('/karnety')}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

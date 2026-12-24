@@ -161,7 +161,7 @@ function EditBooking() {
   const noShow = () => {
     if (!p.bookingId) return;
     // the mark is taken back on the client's card, which a guest without an account does not have
-    const info = hasAccount ? 'Karnet, bon ani dukaty nie wracają same. Żeby je oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
+    const info = hasAccount ? 'Karnet ani bon nie wraca sam. Żeby go oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
       : 'Ten klient nie ma konta, więc nieobecności nie cofniesz w aplikacji.';
     confirmAsk('Zaznaczyć nieobecność?', `Rezerwacja zniknie z listy. ${info}`, 'Zaznacz nieobecność', async () => {
       setBusy(true); setMarking(true);

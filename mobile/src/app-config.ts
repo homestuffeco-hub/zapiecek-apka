@@ -8,7 +8,7 @@ import { parseBookingForm, type BookingForm } from './booking-form';
 import { readBootJson, writeBootJson } from './boot-store';
 
 // ===== Funkcje (przełączniki) =====
-export type FeatureKey = 'wydarzenia' | 'wynajem' | 'blog' | 'forum' | 'bony' | 'karnety' | 'dukaty' | 'promocje';
+export type FeatureKey = 'wydarzenia' | 'wynajem' | 'blog' | 'forum' | 'bony' | 'karnety' | 'promocje';
 export type Features = Record<FeatureKey, boolean>;
 export const FEATURE_LIST: { key: FeatureKey; label: string; hint: string }[] = [
   { key: 'wydarzenia', label: 'Wydarzenia saunowe', hint: 'Zakładka Wydarzenia, karta na Start i bilety. W Panelu: Wydarzenia i Rodzaje wydarzeń.' },
@@ -17,15 +17,14 @@ export const FEATURE_LIST: { key: FeatureKey; label: string; hint: string }[] = 
   { key: 'forum', label: 'Forum', hint: 'Rozmowy gości: karta w Blogu i skrót na Start. W Panelu: Forum.' },
   { key: 'bony', label: 'Bony podarunkowe', hint: 'Sklep z bonami, Moje bony, skrót na Start. W Panelu: Bony.' },
   { key: 'karnety', label: 'Karnety', hint: 'Sklep z karnetami, Moje karnety, skrót na Start. W Panelu: Karnety.' },
-  { key: 'dukaty', label: 'Program lojalnościowy', hint: 'Portfel z dukatami i kartą wizyt na Start i w Koncie. W Panelu: Program lojalnościowy.' },
   { key: 'promocje', label: 'Promocje', hint: 'Karty promocji na Start i rezerwacja pakietów. W Panelu: Promocje.' },
 ];
-export const FEATURE_DEFAULTS: Features = { wydarzenia: true, wynajem: true, blog: true, forum: true, bony: true, karnety: true, dukaty: true, promocje: true };
+export const FEATURE_DEFAULTS: Features = { wydarzenia: true, wynajem: true, blog: true, forum: true, bony: true, karnety: true, promocje: true };
 
 // Która funkcja odpowiada za ekran pod tym adresem (null = zawsze dostępny). Używane przy skrótach, kafelkach i kartach.
 const ROUTE_FEATURES: [RegExp, FeatureKey][] = [
   [/wydarze|goscie/, 'wydarzenia'], [/wynajem|wylacznosc/, 'wynajem'], [/\/bon|moje-bony/, 'bony'], [/karnet/, 'karnety'],
-  [/portfel|lojalnosc|dukaty|kampania/, 'dukaty'], [/lawka|forum/, 'forum'], [/wiedza|artykul|blog/, 'blog'], [/promocj/, 'promocje'],
+  [/lawka|forum/, 'forum'], [/wiedza|artykul|blog/, 'blog'], [/promocj/, 'promocje'],
 ];
 export function featureForRoute(to: string): FeatureKey | null {
   const path = to.toLowerCase().split('?')[0];
@@ -44,13 +43,12 @@ export const BRAND_DEFAULTS: Brand = { name: 'Sauna Zapiecek', tagline: 'Para z 
 export const LOGO_BG_LIST: { key: LogoBg; label: string }[] = [{ key: 'cream', label: 'Krem (jak w logo)' }, { key: 'dark', label: 'Ciemne' }, { key: 'app', label: 'Jak w aplikacji' }];
 
 // ===== Teksty =====
-export type TextGroup = 'zakladki' | 'start' | 'ekrany' | 'lojalnosc';
+export type TextGroup = 'zakladki' | 'start' | 'ekrany';
 export type TextDef = { key: string; label: string; def: string; max: number; group: TextGroup; hint?: string };
 export const TEXT_GROUPS: { id: TextGroup; title: string; hint: string }[] = [
   { id: 'zakladki', title: 'Zakładki na dole', hint: 'Krótko: na wąskim telefonie jest 6–7 zakładek obok siebie.' },
   { id: 'start', title: 'Ekran Start', hint: 'Powitanie u góry, nad kartami.' },
   { id: 'ekrany', title: 'Nagłówki i podpisy ekranów', hint: 'To, co klient czyta na górze zakładek.' },
-  { id: 'lojalnosc', title: 'Program lojalnościowy: nazwa punktów', hint: 'Trzy formy, jak „1 dukat / 2 dukaty / 5 dukatów”, i nazwa programu w nagłówkach.' },
 ];
 export const TEXTS: TextDef[] = [
   { key: 'tab.start', label: 'Zakładka Start', def: 'Start', max: 14, group: 'zakladki' },
@@ -76,10 +74,6 @@ export const TEXTS: TextDef[] = [
   { key: 'blog.intro', label: 'Blog: podpis listy', def: 'Jak saunować, przeciwwskazania, ceremonie i masaże', max: 120, group: 'ekrany' },
   { key: 'konto.title', label: 'Konto: nagłówek', def: 'Konto', max: 30, group: 'ekrany' },
   { key: 'kontakt.telefon', label: 'Telefon do nas', def: '793 463 105', max: 20, group: 'ekrany', hint: 'Klient dzwoni jednym dotknięciem, np. gdy minął termin odwołania. Wpisz „brak”, żeby numeru nie pokazywać.' },
-  { key: 'dukaty.one', label: 'Jeden punkt (1 …)', def: 'dukat', max: 20, group: 'lojalnosc' },
-  { key: 'dukaty.few', label: 'Kilka punktów (2, 3, 4 …)', def: 'dukaty', max: 20, group: 'lojalnosc' },
-  { key: 'dukaty.many', label: 'Wiele punktów (5, 10, 100 …)', def: 'dukatów', max: 20, group: 'lojalnosc' },
-  { key: 'dukaty.program', label: 'Nazwa programu', def: 'Dukaty', max: 30, group: 'lojalnosc', hint: 'np. „Program Dukaty” na karcie w aplikacji' },
 ];
 export const TEXT_DEFAULTS: Record<string, string> = Object.fromEntries(TEXTS.map((t) => [t.key, t.def]));
 

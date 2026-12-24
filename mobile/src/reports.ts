@@ -1,7 +1,7 @@
 // Reports for the owner (0079, Panel → Raporty): date ranges, formatting and reading the admin_report answer.
 // Pure functions only (no backend, no react-native). Days are Polish calendar days, whatever the phone's time zone.
 // Test: tests/reports.test.mjs. Loading the data: reports-api.ts.
-import type { PayMethod, Revenue } from './loyalty';
+import type { PayMethod, Revenue } from './settlement';
 
 export type RangeKind = 'today' | 'week' | 'month' | 'prevMonth' | 'custom';
 export type DateRange = { from: string; to: string };
@@ -133,7 +133,7 @@ export function parseReport(raw: unknown, from: string, to: string): Report {
     revenue: {
       from, to, total: num(rev.total), count: num(rev.count), byMethod,
       byKind: { masaz: num(k.masaz), sauna: num(k.sauna), wydarzenie: num(k.wydarzenie), inne: num(k.inne) },
-      vouchersSold: num(rev.vouchersSold), passesSold: num(rev.passesSold), dukatyRedeemed: num(rev.dukatyRedeemed), unsettled: num(rev.unsettled),
+      vouchersSold: num(rev.vouchersSold), passesSold: num(rev.passesSold), unsettled: num(rev.unsettled),
       therapists: rowsOf(rev.therapists).map((t) => ({ id: String(t.id ?? ''), name: str(t.name), color: str(t.color) || null, total: num(t.total), count: num(t.count) })),
     },
     days: rowsOf(r.days).map((d) => ({ day: str(d.day), total: num(d.total), count: num(d.count) })).filter((d) => DAY_RE.test(d.day)),

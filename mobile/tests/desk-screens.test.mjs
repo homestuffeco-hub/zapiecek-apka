@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { all, asked, button, check, close, db, done, idle, open, press, sent, show, signInOwner, text, type, yes } from './panel.mjs';
+import { all, asked, button, check, chosen, close, db, done, hold, idle, open, press, sent, show, signInOwner, sleep, text, type, yes } from './panel.mjs';
 
 // kilka ekranów bierze z telefonu i z src/ rzeczy, których wspólne atrapy nie mają
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(name, context, next) {
@@ -55,6 +55,21 @@ await check('raporty: zamknięte bez przełącznika, otwarte z przełącznikiem'
   const now = words(await open('admin/raporty'));
   await asRole(person(NONE));
   assert.ok(!now.includes(CLOSED));
+});
+await check('raporty: utarg za dziś, który przyszedł za późno, nie staje pod „Ten miesiąc”, a bez sieci nie zostaje stara kwota', async () => {
+  await asRole(person({ ...NONE, reports: true }));
+  let slow = true; const sum = (n) => ({ revenue: { total: n, count: 1, byMethod: {}, byKind: {} } });
+  db.answers.admin_report = () => sum(slow ? 170 : 4200);
+  const late = hold('admin_report'), opening = open('admin/raporty'); await sleep(60); delete db.hold.admin_report; slow = false;
+  const Raporty = (await import('../app/admin/raporty.tsx')).default, view = () => { show(Raporty); return show(Raporty); };
+  button(view(), 'Ten miesiąc').props.onPress(); view(); await sleep(30);
+  late(); await opening; await idle();
+  const now = [chosen(view())[0], ...['4\u00A0200\u00A0zł', '170\u00A0zł'].map((x) => words(view).includes(x))];
+  db.fail = new Set(['admin_report']);
+  button(view(), 'Ten tydzień').props.onPress(); view(); await idle(); db.fail = new Set();
+  const offline = [chosen(view())[0], ...['Brak połączenia', '4\u00A0200\u00A0zł'].map((x) => words(view).includes(x))];
+  delete db.answers.admin_report; await asRole(person(NONE));
+  assert.deepEqual([now, offline], [['Ten miesiąc', true, false], ['Ten tydzień', true, false]]);
 });
 for (const f of OPEN.filter((x) => x !== 'raporty')) {
   await check(`/admin/${f} otwiera się recepcji`, async () => {
@@ -134,9 +149,9 @@ await check('cały obiekt bez ceny: recepcja nie zablokuje terminu, dopóki wła
   assert.deepEqual([await blocks(null), await blocks(2500)], [false, true]);
 });
 await check('rozliczenie: recepcja nie wpisuje kwoty, wysyła dokładnie to, co jest do zapłaty', async () => {
-  db.answers.admin_settle_booking = { points: 17, multiplier: 1, stamp: false, rewards: 0, card: null, balance: 17, wallet: null, client: true };
+  db.answers.admin_settle_booking = null;
   const field = (view) => all(view(), 'TextInput').some((x) => /zapłacił na miejscu/.test(x.props.accessibilityLabel ?? ''));
-  const view = await open('admin/rozlicz', { b: 'b1', name: 'Ola', due: '169.5', price: '169.5', client: '1' });
+  const view = await open('admin/rozlicz', { b: 'b1', name: 'Ola', due: '169.5', price: '169.5' });
   assert.ok(!field(view) && words(view).includes('Taką wizytę rozlicza właściciel'), words(view));
   await press(view, 'Gotówka');
   const b = all(view(), 'Pressable').find((x) => /^Rozlicz /.test(text(x)));

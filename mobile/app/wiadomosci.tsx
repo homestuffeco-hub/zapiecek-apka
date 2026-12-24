@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { NotHere, useMine } from '@/src/no-connection';
-import { deleteMessage, markRead, reloadInbox, useInbox, type InboxItem } from '@/src/push';
+import { deleteMessage, markRead, messageRoute, reloadInbox, useInbox, type InboxItem } from '@/src/push';
 import { useSession } from '@/src/session';
 import { formatDateTime } from '@/src/slots';
 import { C } from '@/src/theme';
@@ -22,7 +22,7 @@ export default function InboxScreen() {
   const open = (m: InboxItem) => {
     if (!m.read) markRead(m.id).catch(() => {});
     if (m.route === '/artykul' && m.routeId) router.push({ pathname: '/artykul', params: { id: m.routeId } });
-    else if (m.route && m.route !== '/') router.push(m.route as '/sauna');
+    else if (m.route && m.route !== '/') router.push(messageRoute(m.route) as '/sauna');
     else router.push('/');
   };
 

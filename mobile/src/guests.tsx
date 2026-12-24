@@ -12,7 +12,7 @@ import { saunaAdmin, useSauna, type Guest, type GuestList } from './sauna';
 import { useSession } from './session';
 import { failTitle } from './sure-booking';
 import { notify } from './ui';
-import { settleParams, settleSummary } from './loyalty';
+import { settleParams, settleSummary } from './settlement';
 import { packageDone } from './vouchers';
 
 /** `start`, `end` = when the event starts and ends (the booking screen offers "Nieobecność" after the start; nobody is told about

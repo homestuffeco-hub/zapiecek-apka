@@ -19,7 +19,6 @@ import { loadMySettings } from './settings';
 import { clearAdminVouchers, clearMyVouchers, loadMyVouchers, loadShop } from './vouchers';
 import { clearAdminPasses, clearMyPasses, loadMyPasses, loadPassShop } from './passes';
 import { clearOwner } from './owner';
-import { clearWallet, loadWallet } from './loyalty';
 import { clearForum } from './forum';
 import { hideReviewed } from './reviews';
 
@@ -27,18 +26,17 @@ export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
   seats: number | null; price: number | null; // wieczór i wydarzenie: cena za osobę × seats
   therapist: string | null; room: string | null; start: string | null; end: string | null;
-  therapistId?: string | null; // 0026: masaż → portfel dukatów tego masażysty
+  therapistId?: string | null; // 0026: kto robi masaż (bon masażysty działa tylko u niego)
   pass?: { number: number; title: string; entries: number } | null; // opłacone karnetem (app_my_bookings → booking_pass)
   voucher?: { number: number; title: string; kind: 'amount' | 'service'; amount: number | null } | null; // opłacone bonem (0020)
   serviceId?: string | null; variantId?: string | null;
-  dukaty?: { points: number; value: number } | null; // część zapłacona dukatami (0021)
-  due?: number | null; // do zapłaty na miejscu (cena − bon − dukaty; karnet = 0; null = cena nieustalona)
+  due?: number | null; // do zapłaty na miejscu (cena − bon; karnet = 0; null = cena nieustalona)
   promotion?: string | null; // zarezerwowane w promocji (0049)
   package?: boolean; packageMain?: boolean; // pakiet masaż + wieczór: druga część aktualna; cała cena jest przy części głównej
   partLeft?: boolean; // 0095: drugą część tego pakietu odwołaliśmy my; tę klient zostawia albo odwołuje bez kosztów i bez terminu
   packageMassageStart?: string | null; // 0083: początek masażu z drugiej części pakietu (stara baza nie podaje)
   cancelUntil?: string | null; // 0088: do kiedy bezpłatne odwołanie; null = bez terminu (stara baza nie podaje)
-  settled?: boolean; // właściciel rozliczył wizytę (dukaty i pieczątka przyznane)
+  settled?: boolean; // właściciel rozliczył wizytę
 };
 
 // Wizyta jeszcze przed nami albo trwa (app_my_bookings zwraca też wizyty z ostatniej doby).
@@ -88,7 +86,6 @@ const loadMine = (mine: boolean) => Promise.all([
   reloadInbox(mine).catch(() => {}),
   loadMyVouchers(mine).catch(() => {}),
   loadMyPasses(mine).catch(() => {}),
-  loadWallet(mine).catch(() => {}),
 ]);
 // Listy Panelu z danymi klientów: przy zmianie konta i po zmianie uprawnień recepcji (0094).
 function clearPanel() { clearOwner(); clearAdminVouchers(); clearAdminPasses(); }
@@ -132,7 +129,7 @@ async function loadAll(n: number) {
     if (seen !== userId) {
       const left = seen !== null;
       seen = userId;
-      clearForum(); clearMyVouchers(); clearMyPasses(); clearWallet(); clearPanel(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
+      clearForum(); clearMyVouchers(); clearMyPasses(); clearPanel(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
       if (left) {
         clearPerson();
         set({ me: null, isOwner: ownerFor(mode, null), desk: null, bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });

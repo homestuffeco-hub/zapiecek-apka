@@ -109,7 +109,7 @@ function VoucherOffer() {
         </Card>
 
         <Card>
-          <Label hint="Bon masażysty działa tylko u tej osoby, klient płaci za niego na miejscu, a dukaty z zakupu trafiają do jej portfela.">U kogo</Label>
+          <Label hint="Bon masażysty działa tylko u tej osoby, a klient płaci za niego na miejscu.">U kogo</Label>
           <View style={as.wrap}>
             <Pill label="Zapiecek — u każdego" selected={!d.providerId} onPress={() => pickPerson(null)} />
             {who.map((t) => <Pill key={t.id} label={t.name} selected={d.providerId === t.id} onPress={() => pickPerson(t.id)} />)}

@@ -45,7 +45,7 @@ export default function MyPromotionsScreen() {
           const sauna = p.eveningMode !== 'none' || p.eventMode !== 'none';
           return (
             <Card key={p.id} style={{ gap: 4 }}>
-              <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}{p.dukaty ? '' : ' · bez dukatów'}</Text>
+              <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}</Text>
               <Text style={[as.body, { fontWeight: '800' }]}>{p.title}</Text>
               <Text style={as.body}>{promoContents(p)} · {promoPrice(p)}</Text>
               <Text style={as.hint}>{[periodText(p), p.massageDates.length ? `wybrane dni: ${p.massageDates.length}` : null, p.maxUses != null ? `użyto ${p.used} z ${p.maxUses}` : `użyto ${p.used}`].filter(Boolean).join(' · ')}</Text>

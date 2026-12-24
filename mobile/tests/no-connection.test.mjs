@@ -23,7 +23,7 @@ const Brama = () => createElement(OwnerGate, { title: 'Masaże' }, 'TREŚĆ WŁA
 const person = { id: 'ania', name: 'Ania', bio: '', external: false, active: true, allServices: true, serviceIds: [], color: '#111111' };
 const catalog = { categories: [], services: [], therapists: [person], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] };
 const me = (role, therapistId = null) => ({ id: 'u1', email: 'u1@example.com', fullName: 'Ania', role, therapistId, methods: ['google'] });
-Object.assign(db.answers, { app_me: me('admin'), app_my_bookings: [], app_my_wallet: {}, app_catalog: catalog, app_events: { types: [], events: [] },
+Object.assign(db.answers, { app_me: me('admin'), app_my_bookings: [], app_catalog: catalog, app_events: { types: [], events: [] },
   app_availability: { busy: [], shifts: [], rules: { breakMin: 10, stepMin: 30, leadMin: 120, cancelHours: 3 } } });
 // ekran → zdanie dla kogoś naprawdę niezalogowanego
 const SCREENS = [['bramka właściciela', Brama, 'Zaloguj się kontem właściciela'], ['Panel', Panel, 'logują się w zakładce Konto'], ['Plan dnia', Plan, 'Zaloguj się swoim kontem'],

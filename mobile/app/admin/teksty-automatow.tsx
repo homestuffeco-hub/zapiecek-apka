@@ -17,17 +17,16 @@ export default function AutomationTextsScreen() {
 
 const SWITCH_HINT: Partial<Record<string, string>> = {
   reviews: 'Włącza się w Panel → Opinie',
-  birthday: 'Włącza się w Programie lojalnościowym (urodziny)',
   last_minute: 'Klienci nie rezerwują teraz pojedynczych wieczorów w aplikacji', // since 0052
 };
 
-// memo: typing in one card must not re-render the other seventeen
+// memo: typing in one card must not re-render the others
 const ItemCard = memo(function ItemCard({ item, shared, draft, onEdit, onSwitch }: {
   item: AutomationItem; shared: string; draft?: Draft; onEdit: (key: string, d: Draft) => void; onSwitch: (sw: TextSwitch, v: boolean) => void;
 }) {
   const fields = useMemo(() => fieldsOf(item), [item]);
   const vars = useMemo(() => sampleVars(item), [item]);
-  const own = item.switch !== null && item.switch !== 'reviews' && item.switch !== 'birthday';
+  const own = item.switch !== null && item.switch !== 'reviews';
   return (
     <MessageEditor label={item.label} title={draft?.title ?? item.title} body={draft?.body ?? item.body}
       defaults={{ title: item.defaultTitle, body: item.defaultBody }} fields={fields} previewVars={vars}
@@ -57,7 +56,7 @@ function AutomationTexts() {
   const edit = useCallback((key: string, d: Draft) => setDrafts((cur) => ({ ...cur, [key]: d })), []);
   // several texts can share one switch (three kinds of the day-before reminder)
   const onSwitch = useCallback(async (sw: TextSwitch, v: boolean) => {
-    if (!sw || sw === 'reviews' || sw === 'birthday') return;
+    if (!sw || sw === 'reviews') return;
     const show = (on: boolean) => setItems((cur) => cur && cur.map((x) => (x.switch === sw ? { ...x, enabled: on } : x)));
     show(v);
     try { await pushAdmin.setAutomation(sw, v); } catch (e) { show(!v); notify('Nie udało się zapisać', (e as Error).message); }

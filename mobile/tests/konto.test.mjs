@@ -10,7 +10,7 @@ const buttons = globalThis.__BUTTONS__ = new Map(), asks = globalThis.__ASKS__, 
 const visit = (id) => ({ id, status: 'confirmed', kind: 'masaz', service: `Masaż ${id}`, start: new Date(Date.now() + 86_400_000).toISOString(), end: new Date(Date.now() + 90_000_000).toISOString() });
 Object.assign(db.answers, {
   app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'admin', therapistId: null, methods: ['google'] }, app_my_bookings: [visit('b1'), visit('b2')],
-  app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] }, app_my_wallet: {},
+  app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] },
 });
 const ses = await import('../src/session.ts');
 const { loadMyRentals } = await import('../src/rental.ts');
@@ -67,9 +67,9 @@ await check('pytanie przed „Usuń konto” uprzedza, że bon albo karnet nie w
   assert.match(await ask([]), /Nie udało się teraz sprawdzić/);
   await loadMyRentals(true);
   assert.deepEqual([await ask({ voucher }), await ask({ pass }), await ask([{ start: at(50), end: at(51), pass }, { voucher }])], [LOST, LOST, LOST]);
-  // bez wizyt; bez takiej zapłaty; dukaty wracają zawsze; przed terminem; dłuższy termin z bazy; rozliczona; już się zaczęła; właściciel nie pilnuje terminu
-  assert.deepEqual([await ask([]), await ask({}), await ask({ dukaty: { points: 100, value: 10 } }), await ask({ voucher, start: at(5), end: at(6) }), await ask({ voucher, cancelUntil: at(0.5) }),
-    await ask({ voucher, settled: true }), await ask({ voucher, start: at(-1), end: at(1) }), await ask({ voucher }, { cancelHours: 3, cancelEnforce: false })], Array(8).fill(PLAIN));
+  // bez wizyt; bez takiej zapłaty; przed terminem; dłuższy termin z bazy; rozliczona; już się zaczęła; właściciel nie pilnuje terminu
+  assert.deepEqual([await ask([]), await ask({}), await ask({ voucher, start: at(5), end: at(6) }), await ask({ voucher, cancelUntil: at(0.5) }),
+    await ask({ voucher, settled: true }), await ask({ voucher, start: at(-1), end: at(1) }), await ask({ voucher }, { cancelHours: 3, cancelEnforce: false })], Array(7).fill(PLAIN));
   // bon wydany na wizytę, którą usunięcie konta odwoła przed terminem, wróci: klient ma zapisać kod; po terminie nie wróci
   db.answers.app_my_vouchers = [{ id: 'v1', number: 1003, state: 'used', kind: 'service', title: 'Bon', value: 0 }];
   await loadMyVouchers(true);

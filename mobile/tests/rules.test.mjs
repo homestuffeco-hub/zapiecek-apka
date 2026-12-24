@@ -177,7 +177,7 @@ t('do kiedy klient sam odwoła: okno przed masażem i wydarzeniem, także w paki
   assert.equal(until({ ...event, packageMassageStart: '2027-01-20T15:00:00Z' }, on), '2027-01-11T18:00:00.000Z');
   assert.equal(until({ ...massage, packageMassageStart: null }, on), '2027-01-09T15:00:00.000Z');
   // wieczór opłacony albo z pakietu: po rozpoczęciu wejście jest wykorzystane; okna przed samym wieczorem nie ma
-  for (const paid of [{ pass: {} }, { voucher: {} }, { dukaty: {} }, { package: true }]) assert.equal(until({ ...evening, ...paid }, on), '2027-01-10T16:00:00.000Z', Object.keys(paid)[0]);
+  for (const paid of [{ pass: {} }, { voucher: {} }, { package: true }]) assert.equal(until({ ...evening, ...paid }, on), '2027-01-10T16:00:00.000Z', Object.keys(paid)[0]);
 });
 t('pakiet przy masażu: druga część z listy wizyt skraca termin, a rozliczona blokuje odwołanie', () => {
   const m = { id: 'm', kind: 'masaz', start: '2027-01-20T15:00:00Z', end: '2027-01-20T16:00:00Z', package: true };

@@ -130,17 +130,12 @@ await check('gdy sieć działa, liczą się dane z bazy i nie ma fałszywego ala
   await co.contentAdmin.savePost(wpis); await ow.deleteTask('t1'); await pu.markRead(); await pr.promoAdmin.remove('p1');
   assert.deepEqual([ids('posts'), tasks().length, pu.getInbox().unread, promos().length, stale.length], ['a1 a2', 2, 2, 3, 0]);
 });
-// ---------- dukaty, karnety, bony i wynajem ----------
-READS.push('app_my_wallet', 'app_pass_shop', 'app_voucher_shop', 'app_my_rentals');
-const lo = await import('../src/loyalty.ts'), pa = await import('../src/passes.ts'), vo = await import('../src/vouchers.ts'), re = await import('../src/rental.ts');
-Object.assign(db.answers, { app_my_wallet: { loggedIn: true, balance: 300 }, app_pass_shop: { offers: [], settings: {} }, app_voucher_shop: { offers: [], settings: {} }, app_my_rentals: [], app_rental: { settings: {}, busy: [] },
-  pay_booking_with_dukaty: { points: 100, value: 10, toPay: 90, balance: 200 }, claim_referral: { ok: true, friendPoints: 50 }, admin_save_campaign: 'c1', therapist_save_pass_offer: 'o1', therapist_pass_offer_action: 'archived',
+// ---------- karnety, bony i wynajem ----------
+READS.push('app_pass_shop', 'app_voucher_shop', 'app_my_rentals');
+const pa = await import('../src/passes.ts'), vo = await import('../src/vouchers.ts'), re = await import('../src/rental.ts');
+Object.assign(db.answers, { app_pass_shop: { offers: [], settings: {} }, app_voucher_shop: { offers: [], settings: {} }, app_my_rentals: [], app_rental: { settings: {}, busy: [] },
+  therapist_save_pass_offer: 'o1', therapist_pass_offer_action: 'archived',
   therapist_save_voucher_offer: 'v1', therapist_voucher_offer_action: 'hidden', submit_private_sauna: { total: 240 } });
-await saved('zapłata dukatami', 'pay_booking_with_dukaty', () => lo.payWithDukaty('b1', 100), (r) => assert.deepEqual([r.points, r.toPay], [100, 90]));
-await saved('rezygnacja z dukatów', 'unpay_booking_dukaty', () => lo.unpayDukaty('b1'));
-await saved('kod od znajomego', 'claim_referral', () => lo.claimReferral('ABC123'), (r) => assert.deepEqual([r.ok, r.friendPoints], [true, 50]));
-await saved('data urodzenia', 'set_my_birth_date', () => lo.setBirthDate('12.05.1990'));
-await saved('kampania dukatów', 'admin_save_campaign', () => lo.saveCampaign({ title: 'Lato', startsOn: '2027-06-01', endsOn: '2027-08-31', multiplier: 2, hourFrom: null, hourTo: null, stampsVisits: null, active: true }), (id) => assert.equal(id, 'c1'));
 await saved('masażysta: karnet w ofercie', 'therapist_save_pass_offer', () => pa.saveTherapistPassOffer({}), (id) => assert.equal(id, 'o1'));
 await saved('masażysta: usunięty karnet z oferty', 'therapist_pass_offer_action', () => pa.therapistPassOfferAction('o1', 'delete'), (r) => assert.equal(r, 'archived'));
 await saved('masażysta: bon w ofercie', 'therapist_save_voucher_offer', () => vo.therapistVouchers.saveOffer(undefined, {}), (id) => assert.equal(id, 'v1'));

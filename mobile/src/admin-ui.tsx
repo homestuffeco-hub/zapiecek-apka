@@ -19,7 +19,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: V
 
 /** Kafelki w siatce, która sama dobiera liczbę kolumn do szerokości ekranu i wielkości czcionki w telefonie.
  *  `min` — najmniejsza szerokość kafelka przy zwykłej czcionce; przy powiększonej rośnie razem z nią,
- *  więc słowa („Powiadomienia”, „lojalnościowy”) nie łamią się w pół — zamiast tego jest mniej kolumn.
+ *  więc słowa („Powiadomienia”) nie łamią się w pół — zamiast tego jest mniej kolumn.
  *  `maxScale` — do liczenia kolumn bierze najwyżej taki mnożnik czcionki (sam tekst rośnie dalej);
  *  Panel właściciela: dwie kolumny także przy dużej czcionce (uwaga Pawła nr 35). */
 export function TileGrid({ children, min = 150, max = 4, maxScale = 99 }: { children: React.ReactNode; min?: number; max?: number; maxScale?: number }) {
@@ -127,7 +127,7 @@ export function Btn({ label, onPress, kind = 'primary', style, disabled, accessi
 // `optional`: puste pole = null (np. „bez limitu”). Bez tego puste pole wraca do liczby sprzed pisania, a przy `emptyAs` znaczy tę liczbę
 // (dopłata: 0). Liczbę, która się wtedy zapisze, widać w pustym polu na szaro.
 // Tekst, którego nie da się odczytać („1.200” to nie 1,20 zł), też zostawia liczbę sprzed pisania i pole od razu o tym mówi.
-// `fraction`: dowolny ułamek, np. 0,125 dukata za złotówkę; bez tego najwyżej grosze.
+// `fraction`: dowolny ułamek; bez tego najwyżej grosze.
 type NumberFieldProps = { label: string; hint?: string; suffix?: string; integer?: boolean; fraction?: boolean } & (
   { optional?: false; emptyAs?: number; value: number; onChange: (n: number) => void } | { optional: true; value: number | null; onChange: (n: number | null) => void });
 export function NumberField({ label, hint, suffix, integer, fraction, ...p }: NumberFieldProps) {

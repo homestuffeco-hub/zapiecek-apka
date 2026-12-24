@@ -96,7 +96,7 @@ function AdminVoucher() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
           <StateBadge state={v.state} light />
           <Text style={[as.hint, { flexShrink: 1, textAlign: 'right' }]}>
-            {[v.source === 'app' ? 'zamówiony w aplikacji' : v.source === 'reward' ? 'nagroda z karty wizyt' : 'sprzedany na miejscu', voucherAt(v), plDate(v.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}
+            {[v.source === 'app' ? 'zamówiony w aplikacji' : v.source === 'reward' ? 'nagroda' : 'sprzedany na miejscu', voucherAt(v), plDate(v.createdAt.slice(0, 10))].filter(Boolean).join(' · ')}
           </Text>
         </View>
         <VoucherCard v={v} />

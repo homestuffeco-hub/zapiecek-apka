@@ -51,7 +51,7 @@ export function useLoad(load: () => Promise<unknown>, deps: unknown[], when = tr
   return attempt;
 }
 
-/** Dane z konta (bony, karnety, portfel, skrzynka): pytamy dopiero, gdy wiadomo, kto jest zalogowany.
+/** Dane z konta (bony, karnety, skrzynka): pytamy dopiero, gdy wiadomo, kto jest zalogowany.
  *  `lost` = zalogowany, ale konta nie udało się wczytać: wtedy ponawiamy konto, bo bez niego baza oddałaby pustą listę. */
 export function useMine(load: (loggedIn: boolean) => Promise<unknown>, key?: string) {
   const s = useSession(), lost = accountMissing(s);

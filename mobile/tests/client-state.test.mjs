@@ -1,5 +1,5 @@
 // Ekrany, które pokazywały nie swoje dane: forum po zmianie konta, wolne i limity innej osoby, miejsca wybrane przy innym wydarzeniu,
-// ostatnia sztuka promocji w trakcie zapisu. Do tego zdanie o dukatach zgodne z regulaminem.
+// ostatnia sztuka promocji w trakcie zapisu, utarg za inny okres.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/client-state.test.mjs
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -12,14 +12,12 @@ const night = (id, more) => ({ id, typeId: 't1', type: 'Noc saunowa', title: `No
 const FULL = { taken: 20, left: 0, status: 'full' };
 const rules = { breakMin: 0, stepMin: 30, leadMin: 120, cancelHours: 3, cancelEnforce: true, eventMaxSeats: 4 };
 const forum = (owner, nick) => ({ enabled: true, rules: 'Zasady', owner, reports: 2, sections: [{ key: 'sauna', name: 'Sauna', topics: 1 }], me: { loggedIn: !!nick, nick, banned: false, muted: [], acceptedRules: true } });
-const program = { enabled: true, earnPerZloty: 1, valuePer100: 10, minRedeem: 100, maxRedeemPercent: 50, stampsEnabled: false, stampKinds: [] };
 let me = user('u1', 'Ala Nowak'), events = [night('e0'), night('e1', FULL), night('e2', FULL)], promos = [];
 const FORUM = { u1: forum(true, 'Ala N.'), u2: forum(false, 'Basia L.') };
 await signInOwner({
   app_me: () => me, app_my_rentals: [], app_events: () => ({ types: [{ id: 't1', name: 'Noc saunowa' }], events }), join_waitlist: null, book_session: 'b9',
   app_catalog: { categories: [], services: [], rooms: [], therapists: [therapist('darek', 'Darek'), therapist('ania', 'Ania')] },
   app_availability: { busy: [], shifts: [], rules },
-  app_my_wallet: { loggedIn: true, balance: 300, value: 30, rules: program, card: { count: 0, size: 8 }, campaigns: [], history: [], therapists: [] },
   app_config: { bookingForm: { massageHealthOn: false, eventHealthOn: false, questions: [] } }, app_promotions: () => promos,
   app_forum: () => FORUM[auth.session?.user.id] ?? forum(false, null), app_forum_topics: [],
   app_forum_topic: () => ({ id: 'q1', title: 'Pierwszy raz', body: 'Jak długo?', author: 'Jan', authorId: 'j1', badge: null, mine: auth.session?.user.id === 'u1', section: 'sauna', createdAt: day(-1, 10), hidden: false, canReply: true, posts: [] }),
@@ -197,19 +195,6 @@ await check('ktoś był szybszy: po odmowie bazy ekran mówi, że promocji już 
   assert.deepEqual([alerts.map((a) => [a.title, a.message]), has(view, 'nie jest już dostępna')], [[['Nie udało się zarezerwować', 'Ta promocja jest już wyprzedana.']], [true]]);
 });
 
-// ---------- dukaty: 0088 i regulamin oddają je także po późnym odwołaniu; przepadają przy nieobecności ----------
-const LATE = 'Odwołasz wizytę najpóźniej 3 godziny przed: dukaty wrócą. Później zadzwoń, dukaty też wrócą. Przepadają, gdy nie przyjdziesz i nie odwołasz wizyty.';
-await check('dukaty: pytanie przed zapłatą i Portfel mówią to, co regulamin', async () => {
-  const visit = { id: 'b1', kind: 'sauna', status: 'confirmed', service: 'Wieczór', seats: 1, price: 150, due: 150, start: day(2, 17), end: day(2, 22) };
-  db.answers.app_my_bookings = [visit]; await retry(); await idle();
-  const view = await open('(tabs)/konto'); await press(view, '💰 Zapłać dukatami (masz 300 dukatów)');
-  assert.ok(asked().message.endsWith(LATE), asked().message);
-  assert.ok(text((await open('portfel'))()).includes(`${LATE} Dukatów nie wymieniamy na gotówkę.`));
-  db.answers.app_availability = { busy: [], shifts: [], rules: { ...rules, cancelEnforce: false } }; await retry(); await idle();
-  assert.ok(text((await open('portfel'))()).includes('Odwołasz wizytę przed jej rozpoczęciem: dukaty wrócą. Przepadają, gdy nie przyjdziesz i nie odwołasz wizyty.'));
-  Object.assign(db.answers, { app_my_bookings: [], app_availability: { busy: [], shifts: [], rules } });
-});
-
 // ---------- wolne i limity ----------
 await check('wolne i limity: spóźniona odpowiedź o Darku nie wpisuje jego urlopu i limitów Ani', async () => {
   close(); await signAs(user('u1', 'Paweł', 'admin'));
@@ -236,12 +221,11 @@ await check('wolne i limity: spóźniona odpowiedź o Darku nie wpisuje jego url
   } finally { globalThis.__FOCUS__ = once; }
   assert.equal(count('therapist_time_offs') > 0, true);
 });
-for (const [name, fn, file, who] of [['mój utarg', 'therapist_revenue', '../app/utarg.tsx', { ...user('t1', 'Darek', 'therapist'), therapistId: 'darek' }],
-  ['utarg właściciela', 'admin_revenue', '../app/admin/lojalnosc.tsx', user('u1', 'Paweł', 'admin')]]) await check(`${name}: kwota za dziś, która przyszła za późno, nie staje pod „Ten miesiąc”`, async () => {
-  close(); await signAs(who);
-  let slow = true;
+await check('mój utarg: kwota za dziś, która przyszła za późno, nie staje pod „Ten miesiąc”', async () => { // Raporty właściciela: desk-screens.test.mjs
+  close(); await signAs({ ...user('t1', 'Darek', 'therapist'), therapistId: 'darek' });
+  let slow = true; const fn = 'therapist_revenue';
   db.answers[fn] = () => ({ total: slow ? 170 : 4200, count: slow ? 1 : 25, byMethod: {} });
-  const Utarg = (await import(file)).default, view = () => { show(Utarg); return show(Utarg); };
+  const Utarg = (await import('../app/utarg.tsx')).default, view = () => { show(Utarg); return show(Utarg); };
   const late = hold(fn); view(); await sleep(30); delete db.hold[fn]; slow = false;
   button(view(), 'Ten miesiąc').props.onPress(); view(); await sleep(60);
   late(); await idle();

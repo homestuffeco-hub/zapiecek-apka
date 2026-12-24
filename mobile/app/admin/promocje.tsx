@@ -26,14 +26,14 @@ function AdminPromotions() {
       <ScrollView contentContainerStyle={as.content}>
         <ModeBadge />
         <Text style={as.h1}>Promocje</Text>
-        <Text style={as.hint}>Pakiety: masaż, wieczór w saunie albo wydarzenie. Promocje masażystów też tu są i możesz je zmieniać. Sam ustawiasz, co wchodzi w pakiet, jedną lub kilka cen, dni, limit i dukaty — i zmieniasz to, kiedy chcesz.</Text>
+        <Text style={as.hint}>Pakiety: masaż, wieczór w saunie albo wydarzenie. Promocje masażystów też tu są i możesz je zmieniać. Sam ustawiasz, co wchodzi w pakiet, jedną lub kilka cen, dni i limit — i zmieniasz to, kiedy chcesz.</Text>
         <Btn label="+ Nowa promocja" onPress={() => router.push('/admin/promocja')} />
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
         {!list && !error ? <Text style={as.hint}>Wczytuję…</Text> : null}
         {list && !list.length ? <Text style={as.hint}>Nie ma jeszcze żadnej promocji.</Text> : null}
         {(list ?? []).map((p) => (
           <Card key={p.id} style={{ gap: 4, opacity: p.state === 'live' ? 1 : 0.75 }}>
-            <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}{p.dukaty ? '' : ' · bez dukatów'}{p.therapistName ? ` · promocja masażysty: ${p.therapistName}` : ''}</Text>
+            <Text style={[as.hint, p.state === 'live' && { color: A.ok, fontWeight: '700' }]}>{STATE_LABEL[p.state]}{p.therapistName ? ` · promocja masażysty: ${p.therapistName}` : ''}</Text>
             <Text style={[as.body, { fontWeight: '800' }]}>{p.title}</Text>
             <Text style={as.body}>{promoContents(p)} · {p.options.length ? p.options.map((o) => `${o.label} ${o.price} zł`).join(', ') : promoPrice(p)}</Text>
             <Text style={as.hint}>

@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 import { call, getMode } from './backend';
+import { messageRoute } from './push';
 
 const native = Platform.OS === 'ios' || Platform.OS === 'android';
 let lastToken: string | null = null;
@@ -78,7 +79,7 @@ function open(data: Record<string, unknown> | undefined) {
   const id = data.messageId != null ? Number(data.messageId) : null;
   if (id) call('mark_inbox_read', { p_id: id }).catch(() => {});
   if (route === '/artykul' && typeof data.routeId === 'string') router.push({ pathname: '/artykul', params: { id: data.routeId } });
-  else if (route && route !== '/') router.push(route as '/sauna');
+  else if (route && route !== '/') router.push(messageRoute(route) as '/sauna');
   else router.push('/wiadomosci');
 }
 

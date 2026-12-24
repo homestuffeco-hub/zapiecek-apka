@@ -1,7 +1,7 @@
 // Loading the owner's report (0079). live / preview: admin_report; demo: sample numbers worked out from the range,
 // so the same range always shows the same report and all parts add up. Test: tests/reports.test.mjs.
 import { ApiError, call, getMode } from './backend';
-import type { PayMethod } from './loyalty';
+import type { PayMethod } from './settlement';
 import { addDays, parseReport, pct, rangeProblem, todayWarsaw, type Report } from './reports';
 
 export async function loadReport(from: string, to: string): Promise<Report> {

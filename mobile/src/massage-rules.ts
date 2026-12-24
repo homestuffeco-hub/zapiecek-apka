@@ -82,7 +82,7 @@ export const cancelText = (r: CancelRules, start?: Date | null) => (r.cancelHour
   : `Bezpłatnie odwołasz do ${r.cancelHours === 0 ? 'rozpoczęcia wizyty' : `${r.cancelHours} ${plural(r.cancelHours, 'godziny', 'godzin', 'godzin')} przed`}.`
     + (r.cancelEnforce ? ' Później wpłata, bon lub wejście z karnetu przepada.' : ''));
 
-/** Co z bonem, karnetem albo dukatami po odwołaniu, np. returnText(r, 'bon wróci', 'przepada'). Ta sama zasada co cancelText i cancel_booking. */
+/** Co z bonem albo karnetem po odwołaniu, np. returnText(r, 'bon wróci', 'przepada'). Ta sama zasada co cancelText i cancel_booking. */
 export const returnText = (r: CancelRules, back: string, lost: string) => (r.cancelEnforce && r.cancelHours
   ? `Odwołasz wizytę najpóźniej ${r.cancelHours} ${plural(r.cancelHours, 'godzinę', 'godziny', 'godzin')} przed: ${back}. Później ${lost}.`
   : `Odwołasz wizytę przed jej rozpoczęciem: ${back}.`);
@@ -126,7 +126,7 @@ export function missingBreak(busy: Busy[], therapistId: string, start: Date, end
 /** Tyle z rezerwacji potrzeba do odwołania (MyBooking ma te pola; starsza baza nie poda części z nich). */
 export type Cancellable = {
   kind: 'masaz' | 'sauna' | 'wydarzenie'; start: string | null; end: string | null;
-  package?: boolean; packageMassageStart?: string | null; pass?: unknown; voucher?: unknown; dukaty?: unknown; settled?: boolean;
+  package?: boolean; packageMassageStart?: string | null; pass?: unknown; voucher?: unknown; settled?: boolean;
   cancelUntil?: string | null; // koniec okna odwołania z bazy (0088); starsza baza go nie poda
 };
 type CancelRules = Pick<MassageRules, 'cancelEnforce' | 'cancelHours'>;
@@ -142,7 +142,7 @@ export const otherPart = <T extends Cancellable>(b: T, list: T[]): T | null => (
 export function cancelUntil(b: Cancellable, r: CancelRules, other?: Cancellable | null): Date | null {
   const H = 3_600_000, at = (x: string | null | undefined) => (x ? Date.parse(x) : Infinity);
   const evening = b.kind === 'sauna';
-  const used = !!(b.package || b.packageMassageStart || other || b.pass || b.voucher || b.dukaty); // po rozpoczęciu wieczoru wejście jest wykorzystane
+  const used = !!(b.package || b.packageMassageStart || other || b.pass || b.voucher); // po rozpoczęciu wieczoru wejście jest wykorzystane
   const own = evening && b.end ? Math.min(at(b.end) - 2 * H, used ? at(b.start) : Infinity) : at(b.start);
   const rest = Math.min(at(b.packageMassageStart), at(other?.start)); // druga część pakietu już się zaczęła
   const guarded = Math.min(evening ? Infinity : at(b.start), at(b.packageMassageStart), other && other.kind !== 'sauna' ? at(other.start) : Infinity);

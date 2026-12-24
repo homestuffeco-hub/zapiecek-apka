@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { alerts, asked, check, count, db, done, open, press, sent, signInOwner, text, type, yes } from './panel.mjs';
 
 const FLAGS = { clientId: 'c1', note: '', labels: [], blocked: false, blockReason: 'Prywatna uwaga', noShows: 1, lateCancels: 2, settings: { noShowLimit: 3, blockedMessage: '' }, bookings: [] };
-const WALLET = { id: 'c1', name: 'Ewa Lis', email: null, phone: null, birthDate: null, balance: 0, value: 0, visits: 1, spent: 0, referredBy: null, friends: 0, therapists: [], card: { count: 0, size: 10 }, history: [] };
+const WALLET = { id: 'c1', name: 'Ewa Lis', email: null, phone: null, visits: 1, spent: 0 };
 await signInOwner({ admin_client_wallet: WALLET, admin_client_flags: FLAGS, admin_client_notice: { warnedAt: null, reason: '' }, admin_warn_client: { warnedAt: '2026-12-20T10:00:00Z', reason: 'Dwa odwołania' }, admin_block_client: FLAGS });
 const screen = () => open('admin/klient', { id: 'c1' });
 const REASON = 'Powód dla klienta';

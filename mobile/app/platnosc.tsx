@@ -1,7 +1,6 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, ScrollView, Text, View } from 'react-native';
-import { loadWallet } from '@/src/loyalty';
 import { loadMyPasses, loadPassShop, usePasses } from '@/src/passes';
 import { PayOrder } from '@/src/pay-ui';
 import { checkPayment, firstOpen, hasPage, methodLabel, nextCheck, openPage, payPhase, providerName, type Payment } from '@/src/payments';
@@ -92,7 +91,7 @@ function PaymentBody({ id }: { id: string }) {
         const x = await checkPayment(id);
         done = x.status === 'paid' || x.status === 'cancelled' || x.status === 'failed';
         // świeży bon albo karnet, zanim pokażemy wynik: przycisk prowadzi do gotowego kodu
-        if (done) await Promise.all([x.kind === 'pass' ? loadMyPasses(true) : loadMyVouchers(true), loadWallet(true)].map((q) => q.catch(() => {})));
+        if (done) await (x.kind === 'pass' ? loadMyPasses(true) : loadMyVouchers(true)).catch(() => {});
         if (cancelled) return;
         setP(x); setError(null);
       } catch (e) {

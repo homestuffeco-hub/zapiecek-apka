@@ -13,6 +13,7 @@ let ok = 0;
 const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
 const items = await m.loadAutomationTexts();
 const item = (key, list = items) => list.find((x) => x.key === key);
+const OLD_TEXTS = ['birthday', 'dukaty_expiry'], OLD_FIELDS = ['dukaty', 'kwota'];
 
 const file = new URL('../../supabase/migrations/0076_automation_texts.sql', import.meta.url);
 if (!fs.existsSync(file)) console.log('skip: migration not written yet');
@@ -27,6 +28,10 @@ else await t('teksty domyślne = blok JSON w migracji', () => {
   const patches = [...later.matchAll(/patch\('automation_text_defaults\(\)', \$x\$(.*?)\$x\$, \$x\$(.*?)\$x\$\)/gs)];
   assert.equal(patches.length, 2);
   const db = JSON.parse(patches.reduce((text, [, old, now]) => text.replace(old, () => now), json[1]).replaceAll("''", "'"));
+  // baza ma jeszcze teksty programu, którego w aplikacji nie ma (używają ich starsze wersje); reszta musi się zgadzać co do znaku
+  for (const key of OLD_TEXTS) { assert.ok(db.texts[key], key); delete db.texts[key]; }
+  for (const tag of OLD_FIELDS) { assert.ok(db.fields[tag], tag); delete db.fields[tag]; }
+  for (const x of Object.values(db.texts)) if (x.group === 'Opinie i lojalność') x.group = 'Opinie';
   assert.deepStrictEqual(db, D);
   assert.deepStrictEqual(Object.keys(db.texts), Object.keys(D.texts), 'kolejność tekstów');
 });
@@ -65,7 +70,7 @@ await t('podgląd odwołanej wizyty nie mówi o zmianie', () => {
 await t('wspólny przełącznik: nazwy pozostałych tekstów', () => {
   assert.deepEqual(m.sharedWith(items, item('booking_confirm_massage')), ['Potwierdzenie biletu (wieczór, wydarzenie)']);
   assert.equal(m.sharedWith(items, item('reminder_24h_event')).length, 2);
-  for (const k of ['reminder_2h', 'birthday', 'visit_changed', 'dukaty_expiry']) assert.deepEqual(m.sharedWith(items, item(k)), [], k);
+  for (const k of ['reminder_2h', 'visit_changed', 'waitlist']) assert.deepEqual(m.sharedWith(items, item(k)), [], k);
 });
 await t('textProblem: długość po przycięciu, emoji to jeden znak', () => {
   const it = item('nudge');
@@ -105,7 +110,7 @@ await t('insertTag: jedna spacja, pola z własnym przecinkiem bez spacji', () =>
 });
 await t('grupy w kolejności tekstów', () => {
   const g = m.groupsOf(items);
-  assert.deepEqual(g.map((x) => x.group), ['Rezerwacje', 'Przypomnienia', 'Wolne miejsca i powroty', 'Bony i karnety', 'Opinie i lojalność']);
+  assert.deepEqual(g.map((x) => x.group), ['Rezerwacje', 'Przypomnienia', 'Wolne miejsca i powroty', 'Bony i karnety', 'Opinie']);
   assert.equal(g.reduce((s, x) => s + x.items.length, 0), items.length);
 });
 await t('potwierdzenie rezerwacji domyślnie wyłączone, włącznik wspólny z Powiadomieniami', async () => {
@@ -152,7 +157,13 @@ await t('masażysta widzi, że wiadomość jest wyłączona w Zapiecku', async (
   await pushAdmin.setAutomation('booking_confirm', false);
 });
 await t('masażysta: tylko teksty o masażach', async () => {
-  await assert.rejects(m.saveTherapistMessages({ texts: { birthday: { title: 'x' } } }), /Masażysta może zmienić tylko teksty o masażach\./);
+  await assert.rejects(m.saveTherapistMessages({ texts: { nudge: { title: 'x' } } }), /Masażysta może zmienić tylko teksty o masażach\./);
+});
+await t('z bazy: teksty nieznane tej wersji aplikacji są pomijane, a grupa ma nazwę z aplikacji', () => {
+  const row = (key, group) => ({ key, group, label: key, switch: null, enabled: true, title: 'a', body: 'b', defaultTitle: 'a', defaultBody: 'b', fields: [], maxTitle: 80, maxBody: 400 });
+  const got = m.knownTexts({ items: [row('review_request', 'Opinie i lojalność'), ...OLD_TEXTS.map((k) => row(k, 'Opinie i lojalność')), row('constructor', 'x')] });
+  assert.deepEqual(got.map((x) => [x.key, x.group]), [['review_request', 'Opinie']]);
+  assert.deepEqual([m.knownTexts(null), m.knownTexts({})], [[], []]);
 });
 
 console.log(`${ok}/${ok} OK`);

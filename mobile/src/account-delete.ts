@@ -1,6 +1,5 @@
 // Co klient straci albo musi zapisać, zanim usunie konto. Te same punkty co na stronie „Jak usunąć konto i dane”, część „Zanim usuniesz konto”.
 // Czysta funkcja — test: tests/account-delete.test.mjs.
-import { dukaty } from './loyalty';
 import { entriesText, type Pass } from './passes';
 import { plural } from './plural';
 import type { MyRental } from './rental';
@@ -11,7 +10,6 @@ type Owned = {
   passes: Pick<Pass, 'number' | 'state' | 'left' | 'validUntil'>[];
   vouchers: Pick<Voucher, 'number' | 'state' | 'validUntil'>[];
   returning: { voucher?: { number: number } | null; pass?: { number: number; entries: number } | null }[]; // przyszłe wizyty, za które zapłata wróci po odwołaniu
-  dukaty: number; // razem u Zapiecka i u masażystów
   rentals: Pick<MyRental, 'status' | 'end'>[];
   loaded: boolean; // false = części danych nie udało się wczytać
   now: Date;
@@ -33,8 +31,7 @@ export function deleteWarnings(o: Owned): string[] {
     const nr = list(vouchers.map((v) => String(v.number)));
     out.push(vouchers.length === 1 ? `Bon nr ${nr} pozostanie ważny, ale zniknie z aplikacji: zapisz jego kod.` : `Bony nr ${nr} pozostaną ważne, ale znikną z aplikacji: zapisz ich kody.`);
   }
-  if (o.dukaty > 0) out.push(`Stracisz ${dukaty(o.dukaty)}.`);
   if (o.rentals.some((r) => r.status === 'accepted' && (!r.end || r.end > o.now))) out.push('Potwierdzony wynajem sauny nie odwoła się sam. Jeśli z niego rezygnujesz, zadzwoń do nas.');
-  if (!o.loaded) out.push('Nie udało się teraz sprawdzić, czy masz karnet, bon, dukaty albo wynajem. Zajrzyj tam, zanim usuniesz konto.');
+  if (!o.loaded) out.push('Nie udało się teraz sprawdzić, czy masz karnet, bon albo wynajem. Zajrzyj tam, zanim usuniesz konto.');
   return out;
 }

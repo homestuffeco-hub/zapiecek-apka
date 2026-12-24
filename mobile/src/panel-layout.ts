@@ -61,7 +61,6 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'klienci', label: 'Klienci masażystów', sub: 'stali i notatki, u każdego', to: '/moi-klienci' },
     { group: 'klienci', label: 'Opinie', sub: 'oceny i Google', to: '/admin/opinie' },
     { group: 'klienci', label: 'Raporty', sub: 'utarg, klienci, obłożenie', to: '/admin/raporty' },
-    { group: 'klienci', label: 'Program lojalnościowy', sub: 'dukaty, kampanie, utarg', to: '/admin/lojalnosc' },
     { group: 'klienci', label: 'Forum', sub: 'zgłoszenia, działy, zasady', to: '/admin/lawka' },
 
     { group: 'tresci', label: 'Aktualności', sub: c.posts ? `${c.posts} na ekranie Start` : 'promocje i nowości', to: '/admin/aktualnosci' },

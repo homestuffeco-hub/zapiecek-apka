@@ -88,7 +88,7 @@ function PassOffer() {
           ) : null}
           {massage && who.length ? (
             <>
-              <Text style={as.hint}>U kogo (karnet masażysty działa tylko u tej osoby, dukaty z zakupu trafiają do jej portfela):</Text>
+              <Text style={as.hint}>U kogo (karnet masażysty działa tylko u tej osoby):</Text>
               <View style={as.wrap}>
                 <Pill label="Zapiecek — u każdego" selected={!d.providerId} onPress={() => setD({ ...d, providerId: null })} />
                 {who.map((t) => <Pill key={t.id} label={t.name} selected={d.providerId === t.id} onPress={() => setD({ ...d, providerId: t.id })} />)}

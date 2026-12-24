@@ -62,7 +62,7 @@ export async function confirmMethod(m: LoginMethod): Promise<boolean> {
   if (!mem || mem.method === m) return true;
   return new Promise((resolve) => {
     confirmAsk(`Ostatnio logowałeś się tu ${viaText(mem.method)}`,
-      `${mem.name ? `${mem.name}${mem.hint ? ` (${mem.hint})` : ''}. ` : ''}Twoje wizyty, karnety i dukaty są na tamtym koncie. `
+      `${mem.name ? `${mem.name}${mem.hint ? ` (${mem.hint})` : ''}. ` : ''}Twoje wizyty, karnety i bony są na tamtym koncie. `
         + `Jeśli teraz wejdziesz ${viaText(m)} na inny adres, powstanie drugie, osobne konto. Czy tego chcesz?`,
       `Tak, ${viaText(m)}`, () => resolve(true), () => resolve(false));
   });
@@ -83,7 +83,7 @@ export async function afterLogin(me: Me | null) {
   const prev = mem;
   confirmAsk('To jest nowe konto',
     `Wszedłeś ${viaText(method)} i powstało nowe, puste konto. Twoje poprzednie konto `
-      + `(${viaText(prev.method)}${prev.name ? `, ${prev.name}` : ''}) ma Twoje wizyty, karnety i dukaty. Wrócić do niego?`,
+      + `(${viaText(prev.method)}${prev.name ? `, ${prev.name}` : ''}) ma Twoje wizyty, karnety i bony. Wrócić do niego?`,
     'Wróć do poprzedniego', async () => {
       try {
         await deleteMyAccount(); // nowe konto jest puste — usuwamy, żeby nie było dwóch

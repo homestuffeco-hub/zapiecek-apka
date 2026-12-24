@@ -25,15 +25,15 @@ function AdminEvents() {
   const old = ownerEvents.filter((e) => e.status === 'past' || e.status === 'cancelled').reverse();
   const open = (id: string) => router.push({ pathname: '/admin/wydarzenie', params: { id } });
 
-  // „Usuń z listy” (0069): wydarzenie znika tylko z Panelu, bilety, utarg i dukaty zostają w bazie
+  // „Usuń z listy” (0069): wydarzenie znika tylko z Panelu, bilety i utarg zostają w bazie
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     try { await fn(); notify('Usunięto'); } catch (e) { notify('Nie udało się usunąć', (e as Error).message); } finally { setBusy(false); }
   };
   const remove = (e: SaunaEvent) =>
-    confirmAsk('Usunąć z listy?', 'Wydarzenie zniknie z Panelu. Bilety, utarg i dukaty zostają.', 'Usuń', () => run(() => hideEvent(e.id)));
+    confirmAsk('Usunąć z listy?', 'Wydarzenie zniknie z Panelu. Bilety i utarg zostają.', 'Usuń', () => run(() => hideEvent(e.id)));
   const removeAll = () =>
-    confirmAsk(`Usunąć z listy ${count(old.length)}?`, 'Znikną z Panelu wszystkie minione i odwołane wydarzenia. Bilety, utarg i dukaty zostają.',
+    confirmAsk(`Usunąć z listy ${count(old.length)}?`, 'Znikną z Panelu wszystkie minione i odwołane wydarzenia. Bilety i utarg zostają.',
       'Usuń wszystkie', () => run(hideOldEvents));
 
   const body = (e: SaunaEvent) => (

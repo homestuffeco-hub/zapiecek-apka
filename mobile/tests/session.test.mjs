@@ -9,13 +9,12 @@ const owner = person('u1', 'admin', 'Właściciel');
 Object.assign(db.answers, {
   app_me: owner, app_my_bookings: [visit('b1')], app_my_vouchers: [{ id: 'v1', number: 1, title: 'Bon', value: 100, state: 'active' }], app_my_passes: [{ id: 'k1', number: 1, title: 'Karnet' }],
   app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] },
-  app_my_wallet: {}, app_my_settings: { consents: { marketing_push: false } }, app_my_inbox: { unread: 3, items: [] },
+  app_my_settings: { consents: { marketing_push: false } }, app_my_inbox: { unread: 3, items: [] },
 });
 signIn('u1');
 const ses = await import('../src/session.ts');
 const { getVoucherState } = await import('../src/vouchers.ts');
 const { getPassState } = await import('../src/passes.ts');
-const { getWallet } = await import('../src/loyalty.ts');
 const s = () => ses.getSessionState();
 
 await check('start aplikacji: konto, wizyty i katalog pobrane raz', async () => {
@@ -77,11 +76,11 @@ await check('spóźniona odpowiedź starszej próby nie nadpisuje nowszej', asyn
   assert.equal(s().me?.fullName, 'Nowe imię');
 });
 await check('wylogowanie czyści konto, Panel, wizyty, bony i karnety, zanim baza cokolwiek odpowie', async () => {
-  const go = ['app_catalog', 'app_availability', 'app_events', 'app_my_wallet'].map(hold);
+  const go = ['app_catalog', 'app_availability', 'app_events'].map(hold);
   auth.session = null; auth.listener('SIGNED_OUT'); await sleep(30);
-  const r = [[s().me, s().isOwner, s().bookings, s().signedIn, s().error], [getVoucherState().mine, getPassState().mine, getWallet()]];
+  const r = [[s().me, s().isOwner, s().bookings, s().signedIn, s().error], [getVoucherState().mine, getPassState().mine]];
   go.forEach((f) => f()); await idle();
-  assert.deepEqual(r, [[null, false, [], false, null], [[], [], null]]);
+  assert.deepEqual(r, [[null, false, [], false, null], [[], []]]);
 });
 await check('zmiana osoby: dane poprzedniej znikają, zanim przyjdzie konto nowej', async () => {
   signIn('u1'); db.answers.app_me = owner; auth.listener('SIGNED_IN'); await idle();

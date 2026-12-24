@@ -33,7 +33,7 @@ function FeaturesAdmin() {
       <ScrollView contentContainerStyle={as.content}>
         <ModeBadge />
         <Text style={as.hint}>
-          Wyłączona część znika klientom od razu: z paska na dole, ze Startu, z Konta i z Panelu. Dane (bony, karnety, dukaty, wpisy) zostają —
+          Wyłączona część znika klientom od razu: z paska na dole, ze Startu, z Konta i z Panelu. Dane (bony, karnety, wpisy) zostają —
           po włączeniu wszystko wraca. {off ? `Wyłączone: ${off}.` : 'Wszystko włączone.'}
         </Text>
         {FEATURE_LIST.map((f) => (

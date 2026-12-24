@@ -26,8 +26,11 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
 export const ROUTES: { route: string; label: string }[] = [
   { route: '/', label: 'Start' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
-  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' }, { route: '/portfel', label: 'Mój portfel' },
+  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' },
 ];
+// Wiadomość sprzed aktualizacji może prowadzić do ekranu, którego aplikacja już nie ma: wtedy otwiera się Konto.
+const GONE = ['/portfel'];
+export const messageRoute = (route: string): string => (GONE.includes(route) ? '/konto' : route);
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'booking_confirm', label: 'Potwierdzenie rezerwacji', hint: 'Od razu po rezerwacji; domyślnie wyłączone' },
   { key: 'reminder_24h', label: 'Przypomnienie dzień przed wizytą', hint: 'Masaż i wydarzenie' },

@@ -1,4 +1,4 @@
-// Promocje budowane przez właściciela (0044): masaż i/lub wieczór w saunie w jednej cenie, daty, limit, dukaty.
+// Promocje budowane przez właściciela (0044): masaż i/lub wieczór w saunie w jednej cenie, daty, limit.
 // Klient: karta na Start + rezerwacja pakietu (book_promotion). Właściciel: Panel → Promocje.
 import { useSyncExternalStore } from 'react';
 import { ApiError, call, getMode, refreshed } from './backend';
@@ -26,13 +26,13 @@ export type Promotion = {
   options: PriceOption[]; // puste = jedna cena (price, eveningSeats); inaczej price = najtańszy wariant
   lowest: LowestPrices;
   price: number; validFrom: string | null; validTo: string | null; maxUses: number | null; used: number; left: number | null;
-  dukaty: boolean; visible: boolean; sort: number; state: PromoState;
+  visible: boolean; sort: number; state: PromoState;
 };
 export type PromoDraft = {
   id?: string; title: string; body: string; serviceId: string | null; variantId: string | null; massageDates: string[];
   eveningMode: EveningMode; eveningDates: string[]; eveningSeats: number; price: number;
   eventMode: EventMode; eventTypes: string[]; eventIds: string[]; massageTiming: MassageTiming; options: PriceOption[];
-  validFrom: string | null; validTo: string | null; maxUses: number | null; dukaty: boolean; visible: boolean; photos: string[];
+  validFrom: string | null; validTo: string | null; maxUses: number | null; visible: boolean; photos: string[];
   lowest: LowestPrices;
 };
 
@@ -58,7 +58,7 @@ export const parsePromotion = (r: Raw): Promotion => ({
   price: Number(r.price ?? 0), validFrom: s(r.validFrom), validTo: s(r.validTo), maxUses: r.maxUses == null ? null : Number(r.maxUses),
   used: Number(r.used ?? 0), left: r.left == null ? null : Number(r.left),
   lowest: Object.fromEntries(Object.entries((r.lowest as Raw | null) ?? {}).map(([k, v]) => [k, Number(v)] as const).filter(([, v]) => v > 0)),
-  dukaty: r.dukaty !== false, visible: r.visible !== false, sort: Number(r.sort ?? 0), state: (String(r.state ?? 'live')) as PromoState,
+  visible: r.visible !== false, sort: Number(r.sort ?? 0), state: (String(r.state ?? 'live')) as PromoState,
 });
 
 // ---------- najniższa cena z 30 dni przed obniżką (0095) ----------
@@ -189,7 +189,7 @@ export const promoAdmin = {
       id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, massageDates: d.massageDates, eveningMode: d.eveningMode,
       eveningDates: d.eveningDates, eveningSeats: d.eveningSeats, price: d.price, validFrom: d.validFrom, validTo: d.validTo,
       eventMode: d.eventMode, eventTypes: d.eventTypes, eventIds: d.eventIds, massageTiming: d.massageTiming, options: d.options,
-      maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
+      maxUses: d.maxUses, visible: d.visible, photos: d.photos, // zdjęcia w tym samym zapisie (0049)
     } });
     cleanUnusedPhotos();
     if (!d.visible) drop(id);
@@ -219,7 +219,7 @@ export const myPromotions = {
   async save(d: PromoDraft, before?: LowestPrices): Promise<string> {
     noDemo();
     const id = await call<string>('therapist_save_promotion', { p: { promotion: { id: d.id ?? null, title: d.title, body: d.body, serviceId: d.serviceId, variantId: d.variantId, price: d.price, options: d.options,
-      massageDates: d.massageDates, validFrom: d.validFrom, validTo: d.validTo, maxUses: d.maxUses, dukaty: d.dukaty, visible: d.visible, photos: d.photos } } });
+      massageDates: d.massageDates, validFrom: d.validFrom, validTo: d.validTo, maxUses: d.maxUses, visible: d.visible, photos: d.photos } } });
     cleanUnusedTherapistPhotos();
     if (!d.visible) drop(id);
     try { await saveLowest(id, d, before); } finally { await refreshed(fetchPromotions()); }
@@ -237,10 +237,10 @@ export const myPromotions = {
 
 export const draftOf = (p: Promotion | null): PromoDraft => p ? {
   id: p.id, title: p.title, body: p.body, serviceId: p.serviceId, variantId: p.variantId, massageDates: p.massageDates, eveningMode: p.eveningMode, eveningDates: p.eveningDates,
-  eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, dukaty: p.dukaty, visible: p.visible, photos: p.photos,
+  eveningSeats: p.eveningSeats, price: p.price, validFrom: p.validFrom, validTo: p.validTo, maxUses: p.maxUses, visible: p.visible, photos: p.photos,
   eventMode: p.eventMode, eventTypes: p.eventTypes, eventIds: p.eventIds, massageTiming: p.massageTiming, options: p.options, lowest: p.lowest,
 } : {
   title: '', body: '', serviceId: null, variantId: null, massageDates: [], eveningMode: 'any', eveningDates: [], eveningSeats: 2, price: 0,
-  validFrom: null, validTo: null, maxUses: null, dukaty: true, visible: true, photos: [],
+  validFrom: null, validTo: null, maxUses: null, visible: true, photos: [],
   eventMode: 'none', eventTypes: [], eventIds: [], massageTiming: 'any', options: [], lowest: {},
 };

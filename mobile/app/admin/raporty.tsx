@@ -3,7 +3,7 @@ import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, DeskGate, Field, ModeBadge, Pill } from '@/src/admin-ui';
-import { METHOD_LABEL, METHODS } from '@/src/loyalty';
+import { METHOD_LABEL, METHODS } from '@/src/settlement';
 import { plural } from '@/src/plural';
 import {
   barWidth, dayRows, fmtHours, money, parsePlDate, plDate, plDay, rangeFor, rangeProblem, todayWarsaw,

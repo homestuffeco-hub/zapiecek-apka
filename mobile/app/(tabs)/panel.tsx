@@ -93,7 +93,6 @@ function TherapistPanel({ name, wholeDay }: { name: string; wholeDay: boolean })
     { label: 'Moje ceny wg dnia', sub: 'weekend drożej, dni taniej', to: '/ceny-dni' },
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
-    { label: 'Moje dukaty', sub: 'program lojalnościowy Twoich klientów', to: '/moje-dukaty' },
     { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },
     { label: 'Moje bony', sub: 'oferta, sprzedaż, realizacja', to: '/moje-bony' },
     { label: 'Mój kalendarz Google', sub: 'wizyty w Twoim kalendarzu, zajęte godziny blokują rezerwacje', to: '/moj-kalendarz' },

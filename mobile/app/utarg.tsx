@@ -1,9 +1,9 @@
-// „Mój utarg” (0026): rozliczone masaże masażysty — dziś / 7 dni / miesiąc, sposób płatności, rabat z jego dukatów.
+// „Mój utarg” (0026): rozliczone masaże masażysty — dziś / 7 dni / miesiąc, sposób płatności.
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Card, ModeBadge, Pill } from '@/src/admin-ui';
-import { addDays, isoToday, loadTherapistRevenue, METHOD_LABEL, METHODS, zl, type Revenue } from '@/src/loyalty';
+import { addDays, isoToday, loadTherapistRevenue, METHOD_LABEL, METHODS, zl, type Revenue } from '@/src/settlement';
 import { plural } from '@/src/plural';
 import { useSession } from '@/src/session';
 
@@ -49,7 +49,6 @@ export default function MyRevenueScreen() {
                 <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
                 <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
                 <Text style={as.hint}>Sprzedane bony: Twoja część (bez części za saunę)</Text>
-                <Text style={as.hint}>Rabat z Twoich dukatów: {zl(rev.dukatyRedeemed)}</Text>
                 {rev.unsettled ? (
                   <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>
                     <Text style={{ color: A.danger, fontWeight: '700' }}>⚠️ {rev.unsettled} {plural(rev.unsettled, 'wizyta po terminie nierozliczona', 'wizyty po terminie nierozliczone', 'wizyt po terminie nierozliczonych')} — otwórz Plan dnia i dotknij „Rozlicz”</Text>

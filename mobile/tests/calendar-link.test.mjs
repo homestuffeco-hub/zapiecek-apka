@@ -9,7 +9,7 @@ const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
 const visit = (more) => ({ id: 'b1', status: 'confirmed', kind: 'masaz', service: 'Masaż dla kobiet w ciąży', minutes: 60, seats: null, price: 150, therapist: 'Darek', room: 'Gabinet 1',
   start: at(48), end: at(49), ...more });
 Object.assign(db.answers, {
-  app_me: { id: 'u1', email: 'ala@example.com', phone: '600100200', fullName: 'Alicja Nowak', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [], app_my_wallet: {}, app_my_rentals: [],
+  app_me: { id: 'u1', email: 'ala@example.com', phone: '600100200', fullName: 'Alicja Nowak', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [], app_my_rentals: [],
   app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] },
 });
 const { Linking } = await import('react-native');

@@ -1,7 +1,7 @@
 // Kolor godziny, zasięgu i baterii na górze telefonu. Ekrany obsługi (kolory `A` z src/admin-ui.tsx) są zawsze jasne,
 // więc ikonki muszą tam być ciemne bez względu na paletę klienta. Listy pilnuje tests/status-bar.test.mjs.
 const STAFF = new Set([
-  'admin', 'panel', 'cennik', 'ceny-dni', 'moi-klienci', 'moj-kalendarz', 'moj-masaz', 'moja-promocja', 'moje-bony', 'moje-dukaty',
+  'admin', 'panel', 'cennik', 'ceny-dni', 'moi-klienci', 'moj-kalendarz', 'moj-masaz', 'moja-promocja', 'moje-bony',
   'moje-karnety', 'moje-promocje', 'moje-wiadomosci', 'plan', 'profil', 'przerwy', 'utarg', 'wizyta', 'wolne',
 ]);
 

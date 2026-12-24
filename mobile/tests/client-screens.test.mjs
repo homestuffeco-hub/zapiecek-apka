@@ -8,7 +8,7 @@ const tomorrow = (h) => { const d = new Date(); d.setDate(d.getDate() + 1); d.se
 const service = (id, name) => ({ id, categoryId: 'c1', name, short: '', description: '', visible: true, variants: [{ id: `v-${id}`, minutes: 60, price: 150 }] });
 const person = (id, name, serviceIds) => ({ id, name, bio: `Tu ${name}`, external: false, active: true, allServices: false, serviceIds, color: '#111111' });
 Object.assign(db.answers, {
-  app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: 'ania', methods: ['google'] }, app_my_bookings: [], app_my_wallet: {},
+  app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: 'ania', methods: ['google'] }, app_my_bookings: [],
   app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Lomi')],
     therapists: [person('darek', 'Darek', ['m1']), person('ania', 'Ania', ['m2'])], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_availability: { busy: [], shifts: ['darek', 'ania'].map((id) => ({ id: `z-${id}`, therapistId: id, start: tomorrow(8), end: tomorrow(20) })) },

@@ -150,7 +150,7 @@ await check('cena w zapytaniu o wynajem: „2500,50” trafia do bazy jako 2500.
 // „1.200” znaczy dla ludzi tysiąc dwieście: nigdzie nie może się zapisać jako 1,20 zł
 const SERVICE = { id: 's1', categoryId: null, name: 'Masaż relaksacyjny', short: '', description: '', badge: null, visible: true, photos: [], variants: [{ id: 'v1', minutes: 60, price: 200 }] };
 const ANIA = { id: 't1', name: 'Ania', active: true, allServices: true, color: '#B5712E' };
-await signInOwner({ app_catalog: { categories: [], services: [SERVICE], therapists: [ANIA], rooms: [] }, admin_client_wallet: { id: 'c1', name: 'Ewa', history: [], therapists: [] } });
+await signInOwner({ app_catalog: { categories: [], services: [SERVICE], therapists: [ANIA], rooms: [] } });
 const { reloadCatalog } = await import('../src/catalog.ts');
 await reloadCatalog(true);
 const writes = () => db.calls.filter((c) => /save|set_|adjust|add_visit/.test(c.fn)).map((c) => c.fn);
@@ -164,7 +164,7 @@ await check('masaż w Panelu: „1.200” zatrzymuje zapis, a „1200,50” zapi
   await press(view, 'Zapisz');
   assert.match(JSON.stringify(db.calls.find((c) => /save_service/.test(c.fn))?.args), /"price":1200\.5/);
 });
-await check('cena u masażysty, cena wizyty i dukaty: „1.200” nie idzie do bazy', async () => {
+await check('cena u masażysty i cena wizyty: „1.200” nie idzie do bazy', async () => {
   let view = await open('cennik', { id: 't1' });
   type(view, 'Moja cena: 60 min', '1.200');
   all(view(), 'TextInput').find((x) => x.props.accessibilityLabel === 'Moja cena: 60 min').props.onBlur();
@@ -173,9 +173,5 @@ await check('cena u masażysty, cena wizyty i dukaty: „1.200” nie idzie do b
   type(view, 'Cena tej wizyty (zł)', '1.200');
   await press(view, 'Zapisz zmiany');
   assert.deepEqual([asked()?.title, count('therapist_edit_visit')], ['Cena', 0]);
-  view = await open('admin/klient', { id: 'c1' });
-  type(view, 'Liczba dukatów', '1.000');
-  await press(view, 'Dodaj');
-  assert.deepEqual([asked()?.title, writes()], ['Wpisz liczbę dukatów', []]);
 });
 done();

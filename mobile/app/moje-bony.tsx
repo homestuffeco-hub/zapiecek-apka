@@ -452,9 +452,8 @@ function Vouchers({ t, owner }: { t: Therapist; owner: boolean }) {
           {lists.active.map(row)}
           {!lists.active.length ? <Text style={as.hint}>Nie ma teraz aktywnych bonów. Sprzedane i opłacone pojawią się tutaj.</Text> : null}
 
-          <Text accessibilityRole="header" style={as.h2}>{owner ? 'Nagrody z karty' : 'Nagrody z mojej karty'} ({lists.rewards.length})</Text>
+          {lists.rewards.length ? <Text accessibilityRole="header" style={as.h2}>Bony w prezencie ({lists.rewards.length})</Text> : null}
           {lists.rewards.map(row)}
-          {!lists.rewards.length ? <Text style={as.hint}>Gdy klient uzbiera pełną kartę wizyt, jego nagroda pojawi się tutaj.</Text> : null}
 
           {lists.used.length ? (
             <>

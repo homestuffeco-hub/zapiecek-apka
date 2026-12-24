@@ -6,7 +6,7 @@ import { check, db, done, open, signInOwner, text } from './panel.mjs';
 const booking = (id, status, x = {}) => ({ id, kind: 'massage', title: `Masaż ${id}`, start: '2026-12-10T10:00:00Z', status, settled: false, price: 200, ...x });
 const FLAGS = { clientId: 'c1', note: '', labels: [], blocked: false, noShows: 0, lateCancels: 2, settings: { noShowLimit: 3, blockedMessage: '' }, bookings: [
   booking('A', 'cancelled', { cancelledAt: '2026-12-10T09:00:00Z', lateCancel: true }), booking('B', 'cancelled', { cancelledAt: '2026-12-01T09:00:00Z', lateCancel: false }), booking('C', 'completed')] };
-await signInOwner({ admin_client_wallet: { id: 'c1', name: 'Ewa', history: [], therapists: [] } });
+await signInOwner({ admin_client_wallet: { id: 'c1', name: 'Ewa' } });
 const screen = async (flags) => { db.answers.admin_client_flags = flags; return text((await open('admin/klient', { id: 'c1' }))()); };
 const times = (seen, part) => seen.split(part).length - 1;
 
