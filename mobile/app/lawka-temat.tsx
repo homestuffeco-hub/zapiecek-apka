@@ -1,9 +1,10 @@
 // Ławka (0029): jeden temat — treść, odpowiedzi, odpowiedź, „Zgłoś”, „Nie pokazuj mi tej osoby”, usunięcie swojego wpisu;
 // właściciel: ukryj / przywróć, przypnij, zamknij, zablokuj autora.
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import type { ApiError } from '@/src/backend';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { ago, BADGE_LABEL, DELETED_BY_AUTHOR, deleteMine, forumAdmin, getForumState, loadForum, loadThread, mustAcceptRules, mute, reply, report, useForum, type ForumBadge, type ForumDecision, type ForumThread } from '@/src/forum';
 import { RulesGate } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
@@ -169,7 +170,8 @@ function Thread() {
       {header}
       <ScrollView contentContainerStyle={st.content} keyboardShouldPersistTaps="handled">
         {t.pinned || t.locked ? <Text style={[st.muted, { fontWeight: '700' }]}>{[t.pinned ? '📌 przypięty' : null, t.locked ? '🔒 zamknięty — tylko do czytania' : null].filter(Boolean).join(' · ')}</Text> : null}
-        {items.map((it, i) => renderEntry(it, i === 0))}
+        {/* zaraz pod tematem, nad odpowiedziami: rady innych gości czyta się właśnie tam */}
+        {items.map((it, i) => <Fragment key={it.id}>{renderEntry(it, i === 0)}{i === 0 ? <NotDoctorsLine /> : null}</Fragment>)}
         {t.canReply && mustAcceptRules(home) ? <RulesGate rules={home!.rules} /> : t.canReply || owner ? (
           <Card>
             <TextInput accessibilityLabel="Twoja odpowiedź" placeholder="Twoja odpowiedź…" placeholderTextColor={C.muted} value={text} onChangeText={setText}

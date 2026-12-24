@@ -3,6 +3,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { getForumState, loadForum, loadTopics, mute, pickSection, useForum } from '@/src/forum';
 import { ForumRulesLink, TopicRow } from '@/src/forum-ui';
 import { needAccount } from '@/src/need-account';
@@ -36,6 +37,7 @@ function ForumBody() {
       <ScrollView contentContainerStyle={st.content}>
         <Text style={st.h1}>Forum 💬</Text>
         <Text style={st.muted}>Rozmowy gości Zapiecka — jak na ławce między wejściami do sauny. Czytać może każdy, pisać — po zalogowaniu.</Text>
+        <NotDoctorsLine />
         {home && !home.enabled ? <Card><Text style={st.body}>Forum jest chwilowo zamknięte. Zajrzyj wkrótce!</Text></Card> : null}
         {home?.owner ? (
           <TextLink label={`Moderacja forum${home.reports ? ` — ${home.reports} ${plural(home.reports, 'zgłoszenie', 'zgłoszenia', 'zgłoszeń')}` : ''} ›`} onPress={() => router.push('/admin/lawka')} />

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { formatPrice, isBookable, isCatalogLoaded, offersVariant, priceFor, serviceText, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { mediaUrl } from '@/src/media';
 import { NotHere, useStartLoad } from '@/src/no-connection';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
@@ -107,6 +108,7 @@ export default function TherapistProfileScreen() {
         ) : null}
         {promos.map((x) => <PromoCard key={x.id} p={x} onPress={() => router.push({ pathname: '/promocja', params: { id: x.id } })} />)}
         <Text style={[st.label, { color: accent }]}>Masaże</Text>
+        <NotDoctorsLine color={p.muted} bar={accent} />
         {services.length ? services.map((s) => (
           <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name} — zarezerwuj`} onPress={() => book(s.id)}>
             <Card style={{ gap: 4, ...card }}>

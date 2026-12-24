@@ -6,6 +6,7 @@
   --muted: #C9B9A8;
   --accent: #D9A05B;
   --on-accent: #1C1714;
+  --danger: #E07A6B;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -74,9 +75,14 @@ footer .firm { flex-basis: 100%; border-top: 1px solid var(--line); margin: 12px
 .note > :first-child { margin-top: 0; }
 .note > :last-child { margin-bottom: 0; }
 .note strong { color: var(--text); }
+/* „Nie jesteśmy lekarzami”: duża ramka nad stopką (strona główna, cennik, pobieranie) */
+.warning { background: var(--surface); border: 2px solid var(--danger); border-radius: 16px; padding: 16px 18px; margin: 40px 0 36px; }
+.warning h2 { color: var(--danger); font-size: clamp(32px, 9vw, 40px); line-height: 1.15; font-weight: 900; letter-spacing: .03em; margin: 0 0 8px; }
+.warning p { margin: 0; }
+.warning strong { display: block; font-size: 20px; line-height: 1.35; margin-bottom: 8px; }
 .form-line { display: block; border-bottom: 1px solid var(--muted); min-height: 30px; margin: 4px 0 16px; }
 @media print {
-  :root { --bg: #fff; --surface: #fff; --line: #999; --text: #000; --muted: #333; --accent: #000; }
+  :root { --bg: #fff; --surface: #fff; --line: #999; --text: #000; --muted: #333; --accent: #000; --danger: #000; }
   header.top, footer { display: none; }
   .btn { background: none; color: var(--text); border: 1px solid var(--line); }
 }

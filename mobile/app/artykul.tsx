@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { reloadContent, useContent } from '@/src/content';
 import { ArticleBody } from '@/src/content-ui';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { NotHere, useLoad } from '@/src/no-connection';
 import { useSession } from '@/src/session';
 import { C } from '@/src/theme';
@@ -22,6 +23,7 @@ export default function ArticleScreen() {
           <>
             <Text style={st.h1}>{a.title}</Text>
             <ArticleBody body={a.body} />
+            <NotDoctorsLine />
             <View style={{ gap: 8, marginTop: 8 }}>
               <Button label="Zobacz wydarzenia saunowe" onPress={() => router.push('/wydarzenia')} />
               <Button label="Wróć do Wiedzy" variant="ghost" onPress={() => router.back()} />

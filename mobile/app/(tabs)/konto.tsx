@@ -11,6 +11,7 @@ import { changePassword, deleteMyAccount, refreshed, signOut, sureWrite, type Ap
 import { forgetLogin } from '@/src/login-memory';
 import { versionLabel } from '@/src/app-updates';
 import { CrashReportsCard } from '@/src/crash-card';
+import { WarningBox } from '@/src/disclaimer-ui';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
@@ -403,6 +404,8 @@ export default function AccountScreen() {
         ) : null}
         <View style={{ alignItems: 'center' }}><CallUs label="Zadzwoń do nas:" /><LegalLinks /></View>
         <Text style={[st.muted, { textAlign: 'center', fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
+        {/* zawsze i dla każdego, także przed zalogowaniem i bez internetu */}
+        <WarningBox />
       </ScrollView>
     </SafeAreaView>
   );

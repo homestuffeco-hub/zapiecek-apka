@@ -36,7 +36,7 @@ Dzieci mogą korzystać z sauny krócej, w niższej temperaturze i zawsze pod op
 
 Jeśli w trakcie seansu poczujesz się źle — wyjdź, usiądź, schładzaj się powoli i daj znać obsłudze.
 
-To ogólne wskazówki, nie porada medyczna. W razie wątpliwości porozmawiaj z lekarzem.', true, 1),
+W razie wątpliwości porozmawiaj z lekarzem.', true, 1),
   (md5('zapiecek:a-ceremonia')::uuid, md5('zapiecek:location')::uuid, 'Czym jest ceremonia zapachowa (Aufguss)?', 'Ceremonie', 'Ceremonia zapachowa (z niemieckiego Aufguss — „polewanie”) to seans prowadzony przez saunamistrza. Polewa on rozgrzane kamienie wodą z olejkami eterycznymi, a potem ręcznikiem rozprowadza gorące, pachnące powietrze po saunie.
 
 Jak to wygląda?

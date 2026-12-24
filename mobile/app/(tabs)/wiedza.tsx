@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { textOf, useConfig } from '@/src/app-config';
 import { FeatureOff } from '@/src/config-ui';
 import { useContent } from '@/src/content';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { NotHere, useStartLoad } from '@/src/no-connection';
 import { C } from '@/src/theme';
 import { st } from '@/src/ui';
@@ -28,6 +29,7 @@ export default function KnowledgeScreen() {
         ) : null}
         <Text style={st.section}>{T('blog.section')}</Text>
         <Text style={st.muted}>{T('blog.intro')}</Text>
+        <NotDoctorsLine />
         {!articles.length ? <NotHere loaded={loaded} gone="Wkrótce pierwsze artykuły." {...start} /> : null}
         {articles.map((a) => (
           <Pressable key={a.id} accessibilityRole="button" accessibilityLabel={a.title}

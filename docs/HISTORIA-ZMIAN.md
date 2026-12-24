@@ -3,6 +3,16 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
+
+- **Po co:** klient ma zawsze widzieć, że nie jesteśmy lekarzami i nie udzielamy porad lekarskich.
+- **Duża ramka „UWAGA!”:** w aplikacji na samym dole Konta, także przed zalogowaniem. Na stronie nad stopką: strona główna, cennik i pobieranie aplikacji.
+- **Krótkie zdanie w aplikacji:** przy rezerwacji masażu, promocji i wydarzenia, na zakładce Masaż, w profilu masażysty, na liście bloga i pod każdym artykułem, na forum i w każdym temacie. Zostaje też wtedy, gdy właściciel wyłączy potwierdzanie zasad przy rezerwacji.
+- **Strona:** to samo zdanie jest w stopce każdej podstrony i w punkcie 9 regulaminu.
+- **Gdzie zmienić słowa:** w aplikacji w jednym pliku, `mobile/src/disclaimer.ts`. W Panelu celowo nie ma takiego pola. Na stronie te same słowa są wpisane w plikach, a test `disclaimer.test.mjs` pada, gdy się rozjadą albo gdy zastrzeżenie zniknie z któregoś miejsca.
+- **Artykuł „Kiedy nie korzystać z sauny”:** z wersji startowej zniknęło zdanie „To ogólne wskazówki, nie porada medyczna”, bo aplikacja dopisuje teraz swoje. W artykule na żywo to zdanie zostaje, dopóki ktoś nie usunie go w Panelu.
+- **Strona pobierania:** szablon w `tools/site-download.mjs` mówił jeszcze o Dukatach. Teraz zgadza się ze stroną, więc następne wydanie ich nie przywróci.
+
 ## 24.12.2026: Strona dopasowana do wersji bez Dukatów i bez pytań o zdrowie (gałąź `sklep-dokumenty`, nieopublikowana)
 
 - **Po co:** Google porównuje stronę, formularze i aplikację. Strona ma mówić to samo co wersja do sklepu.

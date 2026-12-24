@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { routeOn, textOf, useConfig } from '@/src/app-config';
 import { useCatalog } from '@/src/catalog';
+import { NotDoctorsLine } from '@/src/disclaimer-ui';
 import { Avatar } from '@/src/profile-ui';
 import { C } from '@/src/theme';
 import { st } from '@/src/ui';
@@ -34,6 +35,7 @@ export default function BookScreen() {
           <Text style={[st.h2, { color: C.onAccent }]}>{T('masaz.cta')}</Text>
           <Text style={{ color: C.onAccent }}>{T('masaz.ctaHint')}</Text>
         </Pressable>
+        <NotDoctorsLine />
         {team.length ? (
           <>
             <Text style={[st.h2, { marginTop: 8 }]}>Nasi masażyści</Text>

@@ -1,6 +1,7 @@
 // Treści startowe: artykuły w zakładce Wiedza i przykładowy wpis na ekran Start (szkic).
 // Źródło dla bazy (tools/gen-content-seed.ts → supabase/seed_content.sql) i dla trybu przykładowego.
 // Właściciel zmienia je potem sam w Panelu → Wiedza / Aktualności.
+// Bez zdania, że to nie porada lekarska: aplikacja sama dopisuje je pod każdym artykułem (disclaimer.ts).
 
 export type SeedArticle = { key: string; title: string; topic: string; body: string };
 export type SeedPost = { key: string; kind: 'news' | 'promo' | 'event'; title: string; body: string; ctaTarget: string | null; published: boolean };
@@ -49,7 +50,7 @@ Dzieci mogą korzystać z sauny krócej, w niższej temperaturze i zawsze pod op
 
 Jeśli w trakcie seansu poczujesz się źle — wyjdź, usiądź, schładzaj się powoli i daj znać obsłudze.
 
-To ogólne wskazówki, nie porada medyczna. W razie wątpliwości porozmawiaj z lekarzem.`,
+W razie wątpliwości porozmawiaj z lekarzem.`,
   },
   {
     key: 'a-ceremonia',

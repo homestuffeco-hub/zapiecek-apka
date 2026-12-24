@@ -68,11 +68,17 @@ const html = `<!doctype html>
     <li>Jeśli pojawi się ostrzeżenie Google Play Protect — wybierz <strong>Więcej szczegółów → Zainstaluj mimo to</strong>.</li>
     <li>Otwórz aplikację i zaloguj się w zakładce <strong>Konto</strong> — na przykład przez Google albo e-mailem.</li>
   </ol>
-  <p class="note">Masz już aplikację? Nowa wersja zainstaluje się w miejsce starej, a Twoje konto, rezerwacje i Dukaty zostają.
+  <p class="note">Masz już aplikację? Nowa wersja zainstaluje się w miejsce starej, a Twoje konto, rezerwacje, bony i karnety zostają.
   Drobne nowości aplikacja pobiera sama — ta strona jest potrzebna tylko przy pierwszej instalacji albo gdy aplikacja o to poprosi.</p>
 
   <h2>iPhone</h2>
   <p>Wersja na iPhone'a jest w planach. Na razie zarezerwujesz wizytę telefonicznie albo na miejscu.</p>
+
+  <section class="warning" aria-labelledby="uwaga">
+    <h2 id="uwaga">UWAGA!</h2>
+    <p><strong>Nie jesteśmy lekarzami i nie udzielamy porad lekarskich.</strong></p>
+    <p>Masaże i sauna służą odpoczynkowi. Nie są świadczeniami zdrowotnymi i nie zastępują leczenia ani wizyty u lekarza. Informacje na tej stronie i w aplikacji są ogólne. Jeśli jesteś w ciąży, chorujesz, bierzesz leki lub masz wątpliwości, najpierw zapytaj lekarza.</p>
+  </section>
 </main>
 
 <footer><div class="wrap">
@@ -82,7 +88,7 @@ const html = `<!doctype html>
     <nav aria-label="Dokumenty"><h2>Dokumenty</h2><a href="/regulamin/">Regulamin</a><a href="/polityka-prywatnosci/">Polityka prywatności</a><a href="/cookies/">Cookies</a><a href="/usuwanie-danych/">Usuwanie konta i danych</a></nav>
     <nav aria-label="Kontakt"><h2>Kontakt</h2><a href="mailto:saunazapiecek@gmail.com">saunazapiecek<wbr>@gmail.com</a><a href="tel:+48793463105">793 463 105</a><a href="/#kontakt">Jak do nas trafić</a></nav>
   </div>
-  <p class="firm">© 2026 Sauna Zapiecek. Obiekt i aplikację prowadzi PG HORYZONT Sp. z o.o., ul. Podgórna 11, 16-010 Studzianki, KRS 0001086238 (Sąd Rejonowy w Białymstoku, XII Wydział Gospodarczy KRS), NIP 5273097538, REGON 527697639, kapitał zakładowy 25 000 zł. Sauna i masaż służą odpoczynkowi i nie zastępują leczenia.</p>
+  <p class="firm">© 2026 Sauna Zapiecek. Obiekt i aplikację prowadzi PG HORYZONT Sp. z o.o., ul. Podgórna 11, 16-010 Studzianki, KRS 0001086238 (Sąd Rejonowy w Białymstoku, XII Wydział Gospodarczy KRS), NIP 5273097538, REGON 527697639, kapitał zakładowy 25 000 zł. Nie jesteśmy lekarzami i nie udzielamy porad lekarskich. Masaże i sauna służą odpoczynkowi, nie leczeniu.</p>
 </div></footer>
 </body>
 </html>

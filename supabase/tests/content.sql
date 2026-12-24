@@ -16,7 +16,7 @@ set role anon;
 select pg_temp.check((select array_agg(x->>'title') from jsonb_array_elements(app_articles()) x) = array['5 zasad dobrego saunowania',
   'Kiedy nie korzystać z sauny', 'Czym jest ceremonia zapachowa (Aufguss)?', 'Jak przygotować się do masażu'],
   'Wiedza: 4 artykuły po kolei');
-select pg_temp.check(app_articles()->1->>'body' like '%nie porada medyczna%', 'artykuł ma pełną treść');
+select pg_temp.check(app_articles()->1->>'body' like '%porozmawiaj z lekarzem%', 'artykuł ma pełną treść');
 select pg_temp.check(jsonb_array_length(app_posts()) = 0, 'Start: szkic i zakończony wpis niewidoczne');
 select pg_temp.expect_error($q$select admin_posts()$q$, 'permission denied', 'niezalogowany nie widzi panelu wpisów');
 select pg_temp.expect_error($q$select admin_save_article('{}')$q$, 'permission denied', 'niezalogowany nie doda artykułu');
