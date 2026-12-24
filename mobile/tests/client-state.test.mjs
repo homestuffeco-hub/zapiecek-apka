@@ -112,7 +112,7 @@ await check('lista oczekujących: nie więcej miejsc, niż wydarzenie w ogóle m
 await check('po rezerwacji licznik biletów wraca do 1', async () => {
   const view = await open('(tabs)/wydarzenia');
   await press(view, 'Zarezerwuj bilet'); plus(view, 0).props.onPress(); await idle();
-  await press(view, 'Potwierdź · 160 zł');
+  await press(view, 'Rezerwuję z obowiązkiem zapłaty · 160 zł');
   assert.equal(sent('book_session').p_seats, 2);
   await press(view, 'Zarezerwuj bilet');
   assert.equal(seen(view)[0], 'Liczba biletów: 1');

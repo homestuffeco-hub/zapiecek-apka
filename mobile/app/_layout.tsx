@@ -10,6 +10,7 @@ import { initBackend } from '@/src/backend';
 import { setNavBarStyle } from '@/src/nav-bar';
 import { listenForNotificationTaps } from '@/src/notifications';
 import { bootstrap } from '@/src/session';
+import { sweepSharedFiles } from '@/src/shared-files';
 import { barStyle } from '@/src/status-bar';
 import { C } from '@/src/theme';
 
@@ -39,6 +40,8 @@ export default function RootLayout() {
   useEffect(() => listenForNotificationTaps(), []);
   // Nowe wersje aplikacji przychodzą same (src/app-updates.ts; tylko aplikacja na telefonie).
   useEffect(() => startAutoUpdates(), []);
+  // Wysłane kiedyś bony PDF i lista klientów nie zostają w telefonie.
+  useEffect(() => { sweepSharedFiles(); }, []);
 
   useEffect(() => {
     if (error) throw error;

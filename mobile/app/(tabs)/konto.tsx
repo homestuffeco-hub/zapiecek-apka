@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
+import { deleteWarnings } from '@/src/account-delete';
 import { textOf, useConfig } from '@/src/app-config';
 import { CallUs } from '@/src/call-us';
 import { useCallback, useState } from 'react';
@@ -25,7 +26,7 @@ import { formatDateTime, formatTime } from '@/src/slots';
 import { reloadPromotions, usePromotions } from '@/src/promotions';
 import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, rentalLabel, upcomingRentals, useRental, type MyRental } from '@/src/rental';
 import { C } from '@/src/theme';
-import { Button, Card, confirmAsk, notify, PrivacyLink, st } from '@/src/ui';
+import { Button, Card, confirmAsk, LegalLinks, notify, st } from '@/src/ui';
 import { useHold } from '@/src/use-hold';
 import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
 import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
@@ -137,7 +138,7 @@ function BookingRow({ b, other }: { b: MyBooking; other: MyBooking | null }) {
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
           : payLine ?? (b.voucher ? voucherText(b.voucher, total)
           : included ? (b.promotion ? `W cenie promocji „${b.promotion}”` : VOUCHER_PACKAGE)
-          : total == null ? 'Płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+          : total == null ? 'Cena do ustalenia · płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" disabled={busy} onPress={cancel} />
           : over ? <Text style={st.muted}>Zakończona</Text> : null}
       </View>
@@ -191,7 +192,8 @@ function RentalRow({ r }: { r: MyRental }) {
 export default function AccountScreen() {
   const s = useSession();
   const loggedIn = !!s.me;
-  const rentals = upcomingRentals(useRental().mine, new Date());
+  const { mine: myRentals, mineLoaded: rentalsLoaded } = useRental();
+  const rentals = upcomingRentals(myRentals, new Date());
   const promotions = usePromotions().list;
   const [rentalsError, setRentalsError] = useState(false);
   const loadRentals = useCallback(() => loadMyRentals(loggedIn).then(() => setRentalsError(false), () => setRentalsError(true)), [loggedIn]);
@@ -205,20 +207,28 @@ export default function AccountScreen() {
   const T = (key: string) => textOf(cfg, key);
   const canSchedule = s.isOwner || !!s.me?.therapistId;
   const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
-  const { mine } = useVouchers();
+  const { mine, mineLoaded: vouchersLoaded } = useVouchers();
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
   const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
-  const myPasses = usePasses().mine.filter((p) => p.state === 'active' || p.state === 'pending');
+  const { mine: allPasses, mineLoaded: passesLoaded } = usePasses();
+  const myPasses = allPasses.filter((p) => p.state === 'active' || p.state === 'pending');
   const wallet = useWallet();
   // wizyta przed nami, której zapłata (bon, karnet) już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
   const { rules } = useAvailability();
-  const lostPay = () => {
+  const prepaid = (late: boolean) => {
     const now = new Date();
-    return rules.cancelEnforce && s.bookings.some((b) => {
+    return s.bookings.filter((b) => {
       const until = cancelUntil(b, rules, otherPart(b, s.bookings));
-      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && !!until && until <= now;
+      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && (rules.cancelEnforce && !!until && until <= now) === late;
     });
   };
+  const lostPay = () => prepaid(true).length > 0;
+
+  // wyłączony program dukatów: klient ich nigdy nie widział, więc nie straszymy
+  const points = wallet ? [wallet, ...wallet.therapists].reduce((n, w) => n + (w.rules.enabled ? w.balance : 0), 0) : 0;
+  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, returning: prepaid(false), dukaty: points, rentals: myRentals,
+    loaded: vouchersLoaded && passesLoaded && !!wallet && rentalsLoaded && !rentalsError, now: new Date() })
+    .map((w) => `• ${w}\n`).join('');
 
   return (
     <SafeAreaView style={st.screen} edges={['top']}>
@@ -358,7 +368,7 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',
-              `Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. ${lostPay() ? 'Bon albo wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ' : ''}Tej operacji nie da się cofnąć.`, 'Usuń konto', async () => {
+              `${warnings() ? `Zanim usuniesz konto:\n${warnings()}\n` : ''}Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. ${lostPay() ? 'Bon albo wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ' : ''}Tej operacji nie da się cofnąć.`, 'Usuń konto', async () => {
                 try {
                   await deleteMyAccount(forgetLogin);
                   notify('Konto usunięte', 'Dziękujemy za wspólny czas. Nowe konto możesz założyć w każdej chwili.');
@@ -367,7 +377,7 @@ export default function AccountScreen() {
                 }
               })} />
         ) : null}
-        <View style={{ alignItems: 'center' }}><CallUs label="Zadzwoń do nas:" /><PrivacyLink /></View>
+        <View style={{ alignItems: 'center' }}><CallUs label="Zadzwoń do nas:" /><LegalLinks /></View>
         <Text style={[st.muted, { textAlign: 'center', fontSize: 12 }]}>{versionLabel(Constants.expoConfig?.version)}</Text>
       </ScrollView>
     </SafeAreaView>

@@ -3,6 +3,7 @@
 // admin_mark_no_show and admin_export_clients; demo keeps six made-up clients in memory with the same rules.
 import { Platform } from 'react-native';
 import { ApiError, call, getMode } from './backend';
+import { forgetFile } from './shared-files';
 import {
   addLabel, clientFlagsProblem, clientSettingsProblem, DEFAULT_BLOCKED_MESSAGE, filterClientsLocal, isVip,
   type BookingStatus, type ClientBooking, type ClientFlags, type ClientFlagsPatch, type ClientRow, type ClientSettings,
@@ -134,8 +135,10 @@ export async function shareCsv(text: string, fileName: string): Promise<void> {
   const { File, Paths } = require('expo-file-system') as typeof import('expo-file-system');
   const f = new File(Paths.cache, fileName);
   if (!f.exists) f.create();
-  await f.write(text);
-  await Sharing.shareAsync(f.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Lista klientów' });
+  try {
+    await f.write(text);
+    await Sharing.shareAsync(f.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text', dialogTitle: 'Lista klientów' });
+  } finally { forgetFile(f); } // dane klientów nie zostają w telefonie
 }
 
 // ===== Demo: clients in memory until the app closes; every number is counted from the bookings, like in the database =====

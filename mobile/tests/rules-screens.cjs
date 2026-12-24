@@ -154,7 +154,7 @@ async function prepare() {
   check(await ala.btn('Dowolna osoba').count() === 0 && t.includes('Najpierw wybierz, kto masuje.') && !(await chosen(ala, P1)), 'Promocja bez „Dowolnej osoby”: nic nie jest wybrane, prośba o wybór');
   await ala.shot('promocja-bez-osoby');
   await ala.pg.getByRole('checkbox').first().click();
-  await ala.btn('Rezerwuję').click(); await ala.pg.waitForTimeout(400);
+  await ala.pg.getByRole('button', { name: /^Rezerwuję/ }).click(); await ala.pg.waitForTimeout(400);
   check(ala.last().startsWith('Wybierz osobę'), 'Promocja: „Rezerwuję” bez osoby mówi, czego brakuje', ala.last());
   await ala.btn(P1).click(); await ala.pg.waitForTimeout(400);
   check(await chosen(ala, P1) && !(await ala.body()).includes('Najpierw wybierz, kto masuje.'), 'Promocja: po wskazaniu osoby widać dni');
@@ -163,7 +163,7 @@ async function prepare() {
   await ala.go(`/promocja?id=${d.group}`);
   await ala.pg.getByRole('radio').first().click();
   await ala.pg.getByRole('checkbox').first().click();
-  await ala.btn('Rezerwuję').click(); await ala.pg.waitForTimeout(2000);
+  await ala.pg.getByRole('button', { name: /^Rezerwuję/ }).click(); await ala.pg.waitForTimeout(2000);
   const seats = await psql(`select coalesce(sum(bi.seats), 0) from booking_items bi join bookings b on b.id = bi.booking_id where bi.session_id = '${d.event}' and b.status <> 'cancelled'`);
   check(ala.last().startsWith('Zarezerwowano') && seats === '6', 'Promocja dla 6 osób zarezerwowana mimo limitu 4 biletów', `${ala.last()} / ${seats}`);
 

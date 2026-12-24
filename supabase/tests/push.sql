@@ -82,11 +82,11 @@ set test.uid = :'OWNER';
 select admin_set_push_automation('last_minute', false);
 select admin_set_push_automation('nudge', false);
 select pg_temp.clock(:'d1', '12:00');
-select pg_temp.check(admin_push_audience('articles', 'all') @> '{"total": 6, "push": 1, "inbox": 4, "noApp": 3, "pushOff": 1, "optedOut": 1}',
-  'zasięg artykułu: 1 na telefon (Ala), 4 w aplikacji, Bartek nie chce artykułów');
+select pg_temp.check(admin_push_audience('articles', 'all') @> '{"total": 6, "push": 1, "inbox": 3, "noApp": 3, "pushOff": 0, "optedOut": 2}',
+  'zasięg artykułu: 1 na telefon (Ala), 3 w aplikacji; Bartek nie chce artykułów, Darek żadnych promocji (0093)');
 select admin_send_push('{"topic": "promotions", "title": "Coś miłego dla Ciebie 🎁", "body": "W tym tygodniu masaż + sauna taniej.", "route": "/masaz"}') as p1 \gset
-select pg_temp.check((:'p1'::jsonb)->>'sentNow' = 'true' and ((:'p1'::jsonb)->>'recipients')::int = 6 and ((:'p1'::jsonb)->>'push')::int = 2,
-  'promocja w południe: 6 osób, 2 na telefon (Ala, Bartek)');
+select pg_temp.check((:'p1'::jsonb)->>'sentNow' = 'true' and ((:'p1'::jsonb)->>'recipients')::int = 5 and ((:'p1'::jsonb)->>'push')::int = 2,
+  'promocja w południe: 5 osób (bez Darka), 2 na telefon (Ala, Bartek)');
 select admin_send_push('{"topic": "promotions", "title": "Druga promocja", "body": "Jeszcze jedna okazja."}') as p2 \gset
 select pg_temp.check(((:'p2'::jsonb)->>'push')::int = 1, 'limit tygodniowy: Bartek drugą promocję zobaczy tylko w aplikacji');
 select pg_temp.check((admin_push_audience('promotions')->>'cap')::int = 1, 'zasięg pokazuje osoby z wyczerpanym limitem');
@@ -210,7 +210,7 @@ select admin_set_push_automation('nudge', true, '{"weekday": 5, "hour": 10}');
 select pg_temp.check((admin_push_overview()->'automations'->'nudge'->'params') = '{"weekday": 5, "hour": 10}'
   and not (admin_push_overview()->'automations'->'last_minute'->>'enabled')::boolean, 'ustawienia automatów zapisane');
 select pg_temp.check((admin_push_overview()->>'people')::int = 3, 'statystyki: 3 osoby z aplikacją');
-select pg_temp.check((select (x->>'recipients')::int = 6 and (x->>'delivered')::int = 2 from jsonb_array_elements(admin_push_campaigns()) x
+select pg_temp.check((select (x->>'recipients')::int = 5 and (x->>'delivered')::int = 2 from jsonb_array_elements(admin_push_campaigns()) x
   where x->>'id' = (:'p1'::jsonb)->>'id'), 'historia: odbiorcy i dostarczone');
 
 -- ===== Wylogowanie: telefon przestaje dostawać =====

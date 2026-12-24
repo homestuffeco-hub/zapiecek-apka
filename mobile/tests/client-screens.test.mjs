@@ -71,7 +71,7 @@ const write = (n, value) => all(masaz(), 'TextInput')[n].props.onChangeText(valu
 const book = async (note, answer) => {
   await press('Godzina 10:00'); write(0, note); write(1, answer);
   alerts.length = 0; db.calls = [];
-  await press('Rezerwuję');
+  await press('Rezerwuję z obowiązkiem zapłaty · 150 zł');
 };
 await check('uwagi razem z odpowiedzią za długie: prośba o skrócenie, bez rezerwacji', async () => {
   globalThis.__PARAMS__ = {}; close();

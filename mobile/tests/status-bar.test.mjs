@@ -34,6 +34,17 @@ test('lista ekranów obsługi zgadza się z tym, co naprawdę jest jasne', () =>
   }
 });
 
+test('ekran Panelu ma jasny nagłówek także w czasie wczytywania, inaczej ciemne ikonki giną na ciemnej palecie', () => {
+  for (const file of screens.filter((f) => f.startsWith('admin/'))) {
+    const code = readFileSync(new URL(file, APP), 'utf8');
+    assert.match(code, /headerStyle: \{ backgroundColor: A\.bg \}/, `${file}: brak jasnego nagłówka`);
+    // nagłówek stoi w tej samej linii co widok ekranu albo w następnej
+    for (const [start] of code.matchAll(/return (\(\s*)?<View style=\{(\[as\.screen, as\.content\]|as\.screen)\}( \/)?>.*\n.*/g)) {
+      if (!/<View style=\{as\.screen\}>\r?\n/.test(start)) assert.match(start, /\{(header|title)\}|headerStyle/, `${file}: ekran bez nagłówka: ${start}`);
+    }
+  }
+});
+
 test('dolny pasek z przyciskiem w Panelu ma pełne tło, więc lista pod nim nie prześwituje', () => {
   const style = readFileSync(new URL('../src/admin-ui.tsx', import.meta.url), 'utf8').match(/bottomBar: \{.*?\}/)[0];
   assert.match(style, /backgroundColor: A\.bg/);

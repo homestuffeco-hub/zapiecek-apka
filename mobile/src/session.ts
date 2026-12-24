@@ -88,7 +88,6 @@ const loadMine = (mine: boolean) => Promise.all([
 ]);
 // Dane jednej osoby znikają od razu: po wylogowaniu i przy zmianie konta, zanim baza cokolwiek odpowie.
 function clearPerson() {
-  clearMyVouchers(); clearMyPasses(); clearWallet();
   loadMySettings(false).catch(() => {}); reloadInbox(false).catch(() => {});
 }
 
@@ -127,7 +126,7 @@ async function loadAll(n: number) {
     if (seen !== userId) {
       const left = seen !== null;
       seen = userId;
-      clearForum(); // także po zalogowaniu gościa: inne uprawnienia i podpis
+      clearForum(); clearMyVouchers(); clearMyPasses(); clearWallet(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
       if (left) {
         clearPerson();
         set({ me: null, isOwner: ownerFor(mode, null), bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });

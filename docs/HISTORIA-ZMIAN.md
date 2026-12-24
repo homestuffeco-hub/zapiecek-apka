@@ -3,6 +3,32 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 09:12 — Nowe ekrany i czytelny Panel na telefonach
+
+- **Co weszło:** dwa wpisy niżej z 24.12 (04:00 „Aplikacja mówi to samo co regulamin” i 02:55 „Panel: widoczna godzina i bateria”) oraz poprawki z niezależnego przeglądu zrobionego tuż przed wysyłką.
+- **Poprawki z przeglądu:** osoba z przeciwwskazaniem do zabiegu z prądem ma zapytać lekarza, a nie od razu brać zwykły masaż (tak mówi regulamin). Usuwanie konta ostrzega też o bonie i wejściu z karnetu za przyszłą wizytę, bo po jej odwołaniu wracają, a gdy lista jeszcze się wczytuje, mówi, że nie sprawdziło. Przy wydarzeniu i masażu bez ceny nie ma już słów, że wpłata przepadnie. „Ekran główny” i „Opis sauny” w Panelu mają jasny nagłówek i polski tytuł. Długi napis na przycisku jest na środku także w dwóch liniach.
+- **Aktualizacja na telefony (OTA)**, za zgodą budującego, na kanał `preview`, wersja 1.1.0, commit `094de7e`, po pełnej bramce PASS i obejrzeniu ekranów w przeglądarce. Grupa: 41e94fce-444e-4267-ac34-2a8d40cc0e4b; poprzednia: f06caf49-69f4-457f-b4eb-2c41cc0b7b69. Po wysłaniu pobrana tak, jak robi to telefon: zgodna co do bajta, razem z obrazkami.
+- **Awaria** = aplikacja się nie otwiera albo klient nie może zarezerwować masażu, promocji lub wydarzenia → `npx eas-cli@latest update:rollback 41e94fce-444e-4267-ac34-2a8d40cc0e4b`.
+- **Do sprawdzenia na telefonie:** godzina i bateria w Panelu, bon w PDF przez WhatsApp, zapis listy klientów. Baza bez zmian: 0092 i 0093 dalej czekają.
+
+## 24.12.2026, 04:05 — Wyłączone promocje są naprawdę wyłączone (baza 0093, gotowa w kodzie, nie na żywo)
+
+- **Kto wyłączy „Wiadomości od Zapiecka”**, nie dostanie już promocji nawet do skrzynki w aplikacji, ani prośby o opinię, ani życzeń urodzinowych (sam prezent dostanie). Tak obiecuje polityka prywatności. Przypomnienia o wizytach, lista oczekujących, kończące się bony i karnety oraz „ważna informacja” przychodzą dalej.
+- **Zgłoszenia wpisów z forum** kasują się same 12 miesięcy po załatwieniu, też zgodnie z polityką.
+- Sprawdzone odczytem na żywo 24.12: nikt z 7 osób nie ma dziś wyłączonych promocji, więc nikt nie dostał czegoś, czego nie chciał. Aktualizacja telefonów nie jest potrzebna, stara aplikacja działa z tą bazą.
+- Cofnięcie: `supabase/rollback/0093_cofnij.sql`, wypróbowane lokalnie, odtwarza funkcje co do znaku. Domyślne ustawienie zgód bez zmian, to osobna decyzja.
+
+## 24.12.2026, 04:00 — Aplikacja mówi to samo co regulamin (na telefonach od 24.12, 09:12)
+
+- **Zabiegi z prądem, impulsami i ultradźwiękami** (BEM, REM, TIM, nasadka ultradźwiękowa): przed rezerwacją klient osobno potwierdza, że nie ma rozrusznika ani innego wszczepionego urządzenia, nie jest w ciąży, nie ma padaczki, zakrzepicy ani nowotworu. Bez tego nie zarezerwuje. Tak samo w promocjach z takim zabiegiem. Aplikacja poznaje je po nazwie z cennika, więc nowy taki zabieg też dostanie pytanie.
+- **Przycisk mówi wprost o zapłacie:** „Rezerwuję z obowiązkiem zapłaty · 160 zł”. Przy karnecie jest „Rezerwuję · karnet”, a gdy nic się nie płaci albo ceny jeszcze nie ma, samo „Rezerwuję”. Nad nim zdanie, że przy konkretnym dniu nie działa 14 dni na odstąpienie, i link do regulaminu.
+- **Wydarzenie bez ceny** ma napis „cena do ustalenia” zamiast pustego miejsca i wyjaśnienie, że rezerwacja wiąże dopiero po zgodzie na cenę.
+- **Usuwanie konta** najpierw ostrzega o tym, co klient naprawdę ma: karnet i bon (zapisz numer lub kod), dukaty, potwierdzony wynajem.
+- **Znikły obietnice bez pokrycia** przy masażu („zapisz się na listę”, „masażysta oddzwoni”); zamiast nich jest numer telefonu. Lista oczekujących przy wydarzeniach działa i zostaje.
+- **W Koncie** są linki do regulaminu, polityki prywatności, reklamacji i cookies, a przy logowaniu zdanie, że telefon je zapamięta.
+- **PDF bonu i lista klientów** znikają z telefonu około minuty po wysłaniu, a resztki przy następnym starcie. Strona o cookies ma już ten opis w kodzie; opublikować ją dopiero po aktualizacji telefonów.
+- Bez zmian w bazie. Do sprawdzenia na telefonie: wysłanie bonu w PDF przez WhatsApp i zapis listy klientów.
+
 ## 24.12.2026, 03:35 — Wersja 1.2.0: plik do Google Play gotowy i sprawdzony
 
 - Plik AAB, wersja 1.2.0, numer 4, zbudowany w Expo profilem `production` z commita `dfed038` (build `88ccdfbc-c1b0-43ad-8b54-b07aa72fb75d`). Kopia: `apk\zapiecek-1.2.0-4-2026-12-24-google-play.aab` w folderze nadrzędnym.
@@ -17,7 +43,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - Test `tests/status-bar.test.mjs` najpierw padał, teraz 9/9. Pełna bramka `--strict-deps`: PASS (24.12, 03:13).
 - **Do sprawdzenia na telefonie po zainstalowaniu 1.2.0:** ciemna paleta, potem wejście do Panelu i powrót: pasek zmienia kolor razem z ikonkami na górze.
 
-## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (gotowe, czeka na wysyłkę)
+## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (na telefonach od 24.12, 09:12)
 
 - **Uwaga ze zrzutów budującego (02:50 i 02:51):** w Panelu białe ikonki telefonu (godzina, zasięg, bateria) ginęły na jasnym tle. Teraz na jasnych ekranach właściciela i masażysty są ciemne, a u klienta dalej zależą od wybranych kolorów.
 - **Dolny pasek z przyciskiem** („+ Sprzedaj karnet”, „Zapisz”) ma pełne tło. Wcześniej prześwitywał przez nie tekst z listy.

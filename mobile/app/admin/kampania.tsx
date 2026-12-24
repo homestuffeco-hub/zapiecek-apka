@@ -82,7 +82,7 @@ function CampaignForm() {
     try { await deleteCampaign(c.id!); router.back(); } catch (e) { notify('Nie udało się', (e as Error).message); }
   });
 
-  if (!loaded) return <View style={[as.screen, as.content]}><Text style={as.hint}>Wczytuję…</Text></View>;
+  if (!loaded) return <View style={[as.screen, as.content]}><Stack.Screen options={{ title: 'Kampania', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} /><Text style={as.hint}>Wczytuję…</Text></View>;
   return (
     <View style={as.screen}>
       <Stack.Screen options={{ title: c.id ? 'Kampania' : 'Nowa kampania', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
