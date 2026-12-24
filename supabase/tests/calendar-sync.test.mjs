@@ -149,4 +149,164 @@ await t('busyFrom i explain — przypadki brzegowe', async () => {
   assert.match(explain(401, {}), /klucz konta usługi/);
 });
 
+// ===== Limit Google (24.12.2026: siedem wpisów weszło, ósmy dostał 403 „Rate Limit Exceeded”) =====
+// Udawany kalendarz: `answer(call, n)` decyduje o odpowiedzi; zegar jest sztuczny, więc czekanie nie trwa.
+const limit = (reason = 'rateLimitExceeded', message = 'Rate Limit Exceeded', code = 403) =>
+  ({ status: code, body: { error: { errors: [{ domain: 'usageLimits', reason, message }], code, message } } });
+const noRight = { status: 403, body: { error: { errors: [{ domain: 'calendar', reason: 'requiredAccessLevel', message: 'You need to have writer access to this calendar.' }],
+  code: 403, message: 'You need to have writer access to this calendar.' } } };
+const OK = { status: 200, body: {} };
+function lab(answer) {
+  const calls = [], waits = [], busy = {}, peak = {};
+  let time = 0;
+  const clock = { now: () => time, sleep: async (ms) => { waits.push(ms); time += ms; await null; } };
+  const f = async (url, init = {}) => {
+    if (String(url).includes('oauth2.googleapis.com/token')) return new Response(JSON.stringify({ access_token: 'TOKEN' }), { status: 200 });
+    const cal = decodeURIComponent(String(url).split('/calendars/')[1].split('/')[0]);
+    calls.push({ cal, method: init.method, url: String(url), at: time });
+    busy[cal] = (busy[cal] ?? 0) + 1; peak[cal] = Math.max(peak[cal] ?? 0, busy[cal]);
+    await new Promise((r) => setImmediate(r));
+    time += 100; busy[cal]--;
+    const r = answer({ cal, method: init.method, url: String(url) }, calls.length);
+    return new Response(JSON.stringify(r.body), { status: r.status });
+  };
+  const run = async (body) => (await handle(req(body), env, f, clock)).json();
+  return { run, calls, waits, peak, took: () => time };
+}
+const many = (n, calendarId = 'pawel@gmail.com') => Array.from({ length: n }, (_, i) => ({ ...up, calendarId, eventId: `kb${i}`, ref: `r${i}` }));
+// Co zrobi baza z wynikiem (calendar_apply_response, 0032): stan kalendarza po całej paczce.
+const statusAfter = (results, cal, before) => results.filter((r) => r.calendarId === cal)
+  .reduce((_s, r) => (r.ok ? 'ok' : [403, 404].includes(r.code) ? 'no_access' : 'error'), before);
+
+await t('chwilowy limit (403 i 429) → ponowienie z rosnącym odstępem i wpis wchodzi', async () => {
+  for (const l of [limit(), limit('userRateLimitExceeded', 'User Rate Limit Exceeded'), limit('rateLimitExceeded', 'Rate Limit Exceeded', 429),
+    { status: 403, body: { error: { code: 403, message: 'Rate Limit Exceeded' } } }, { status: 429, body: null }]) {
+    const g = lab((_c, n) => (n <= 2 ? l : OK));
+    const out = await g.run({ ops: [up] });
+    assert.equal(out.results[0].ok, true, JSON.stringify(l));
+    assert.equal(g.calls.length, 3);
+    assert.ok(g.waits[0] >= 1000 && g.waits[0] <= 2000 && g.waits[1] >= 2000 && g.waits[1] <= 3000, `odstępy: ${g.waits}`);
+  }
+});
+await t('limit nie ustępuje → „później”, bez adresu kalendarza, więc baza nie zmieni jego stanu', async () => {
+  const g = lab((_c, n) => (n <= 7 ? OK : limit()));
+  const out = await g.run({ ops: many(25) });
+  assert.equal(out.results.length, 25, 'każde zadanie ma wynik — bez niego baza uznałaby je za wykonane');
+  assert.equal(out.results.filter((r) => r.ok).length, 7);
+  const later = out.results.filter((r) => !r.ok);
+  assert.ok(later.every((r) => r.code === 429 && !r.calendarId && r.kind === 'booking' && r.ref && !/prawa zapisu|dostęp/.test(r.error)), JSON.stringify(later[0]));
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'pending'), 'ok');
+  assert.equal(g.calls.length, 7 + 4, 'po nieudanych ponowieniach nie dobijamy się resztą paczki');
+});
+await t('sam limit w całej paczce: „Działa” zostaje „Działa”', async () => {
+  const out = await lab(() => limit()).run({ ops: many(3) });
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'ok'), 'ok');
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'pending'), 'pending');
+});
+await t('403 bez prawa zapisu zostaje jak było: bez ponawiania, z adresem i podpowiedzią', async () => {
+  for (const body of [noRight, { status: 403, body: { error: { message: 'Forbidden' } } },
+    limit('accessNotConfigured', 'Google Calendar API has not been used in project 1 before or it is disabled.')]) {
+    const g = lab(() => body);
+    const out = await g.run({ ops: [up] });
+    assert.equal(g.calls.length, 1);
+    assert.deepEqual([out.results[0].ok, out.results[0].code, out.results[0].calendarId], [false, 403, 'pawel@gmail.com']);
+    assert.match(out.results[0].error, /Robot nie ma prawa zapisu/);
+    assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'ok'), 'no_access');
+  }
+});
+await t('dłuższy limit użycia (quotaExceeded): bez dobijania się, spokojny opis zamiast „brak dostępu”', async () => {
+  const g = lab(() => limit('quotaExceeded', 'Calendar usage limits exceeded.'));
+  const out = await g.run({ ops: many(5) });
+  assert.equal(g.calls.length, 1);
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'ok'), 'error');
+  const shown = out.results.find((r) => r.calendarId);
+  assert.match(shown.error, /limit użycia.*Ponowimy sami/);
+});
+await t('jeden zły wpis nie nadpisuje „ok” po udanych z tej samej paczki, a „już usunięte” (404) nie udaje dostępu', async () => {
+  const bad = { status: 400, body: { error: { message: 'Bad Request' } } };
+  let out = await lab((c) => (c.url.endsWith('/kb4') ? bad : OK)).run({ ops: many(5) });
+  assert.deepEqual(out.results.filter((r) => !r.ok).map((r) => r.ref), ['r4']);
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'pending'), 'ok');
+  out = await lab(() => ({ status: 404, body: {} })).run({ ops: [up, { op: 'delete', calendarId: 'pawel@gmail.com', eventId: 'kx', kind: 'booking', ref: 'r9' }] });
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'ok'), 'no_access');
+});
+await t('do jednego kalendarza zapisujemy po kolei, z przerwą', async () => {
+  const g = lab(() => OK);
+  const out = await g.run({ ops: [...many(10), ...many(10, 'ania@gmail.com')] });
+  assert.ok(out.results.every((r) => r.ok));
+  assert.deepEqual(g.peak, { 'pawel@gmail.com': 1, 'ania@gmail.com': 1 });
+  assert.ok(g.waits.length >= 18, 'przerwa przed każdym następnym zapisem');
+});
+await t('limit w jednym kalendarzu nie wstrzymuje drugiego', async () => {
+  const out = await lab((c) => (c.cal === 'pawel@gmail.com' ? limit() : OK)).run({ ops: [...many(5), ...many(5, 'ania@gmail.com')] });
+  assert.equal(out.results.filter((r) => r.ok && r.calendarId === 'ania@gmail.com').length, 5);
+});
+await t('paczka większa niż próg (60): reszta wraca jako „później”, nic nie ginie', async () => {
+  const g = lab(() => OK);
+  const out = await g.run({ ops: many(75) });
+  assert.equal(out.results.length, 75);
+  assert.equal(new Set(out.results.map((r) => r.ref)).size, 75);
+  assert.equal(out.results.filter((r) => r.ok).length, 60);
+  assert.ok(out.results.filter((r) => !r.ok).every((r) => !r.calendarId && r.error));
+});
+await t('twardy limit czasu: ciągłe hamowanie kończy się przed 60 s, na które czeka baza', async () => {
+  let n = 0;
+  const g = lab(() => (++n % 3 ? limit() : OK)); // co trzecia próba wchodzi
+  const out = await g.run({ ops: many(60) });
+  assert.ok(g.took() <= 45_000, `trwało ${g.took()} ms`);
+  assert.equal(out.results.length, 60);
+  assert.ok(out.results.some((r) => r.ok) && out.results.some((r) => !r.ok));
+  assert.equal(statusAfter(out.results, 'pawel@gmail.com', 'ok'), 'ok');
+});
+await t('Google milczy → przerywamy po czasie, reszta „później”', async () => {
+  const alive = setInterval(() => {}, 1000);
+  const f = (url, init = {}) => (String(url).includes('/token')
+    ? Promise.resolve(new Response(JSON.stringify({ access_token: 'TOKEN' }), { status: 200 }))
+    : new Promise((_res, rej) => init.signal?.addEventListener('abort', () => rej(init.signal.reason))));
+  const started = Date.now();
+  const work = handle(req({ ops: many(4) }), env, f, { budgetMs: 3300 }).then((r) => r.json());
+  const out = await Promise.race([work, new Promise((r) => setTimeout(() => r(null), 6000))]);
+  clearInterval(alive);
+  assert.ok(out, 'funkcja wisi');
+  assert.ok(Date.now() - started < 5000);
+  assert.equal(out.results.length, 4);
+  assert.ok(out.results.every((r) => !r.ok && !r.calendarId));
+});
+await t('limit przy odczycie zajętych godzin: ponowienie, a gdy nie ustąpi — stan i blokady bez zmian', async () => {
+  const pull = { targetId: 't1', calendarId: 'ania@gmail.com', from: '2026-12-10T00:00:00Z', to: '2026-12-20T00:00:00Z' };
+  let out = await lab((_c, n) => (n === 1 ? limit() : { status: 200, body: { items: [] } })).run({ pulls: [pull] });
+  assert.deepEqual([out.pulls[0].ok, out.pulls[0].targetId], [true, 't1']);
+  out = await lab(() => limit()).run({ pulls: [pull] });
+  assert.equal(out.pulls[0].ok, false);
+  assert.ok(!out.pulls[0].targetId, 'bez targetId baza nie zmieni stanu');
+  out = await lab(() => noRight).run({ pulls: [pull] });
+  assert.deepEqual([out.pulls[0].code, out.pulls[0].targetId], [403, 't1']);
+});
+
+// ===== Masażysta dał robotowi samo prawo do odczytu =====
+// Co zrobi baza z odczytami (calendar_apply_response, 0032): po kolei, o stanie decyduje ostatni wynik.
+const pullStatus = (pulls, before) => pulls.filter((p) => p.targetId === 't1')
+  .reduce((_s, p) => (p.ok ? 'ok' : [403, 404].includes(p.code) ? 'no_access' : 'error'), before);
+const readAs = (role) => (c) => (c.method !== 'GET' ? (/reader/i.test(role) ? noRight : OK) : { status: 200, body: {
+  ...(role && c.url.includes('accessRole') ? { accessRole: role } : {}),
+  items: [{ status: 'confirmed', start: { dateTime: '2026-12-11T10:00:00Z' }, end: { dateTime: '2026-12-11T11:00:00Z' } }] } });
+const pullT1 = { targetId: 't1', calendarId: 'ania@gmail.com', from: '2026-12-10T00:00:00Z', to: '2026-12-20T00:00:00Z' };
+await t('samo prawo do odczytu: zajęte godziny wchodzą, a stan mówi o braku prawa zapisu', async () => {
+  for (const role of ['reader', 'freeBusyReader']) {
+    for (const ops of [[], [{ ...up, calendarId: 'ania@gmail.com' }]]) { // sam odczyt oraz odczyt z zapisem
+      const out = await lab(readAs(role)).run({ ops, pulls: [pullT1] });
+      assert.equal(out.pulls.filter((p) => p.ok && p.busy.length === 1).length, 1, 'zajęte godziny nadal blokują rezerwacje');
+      assert.equal(pullStatus(out.pulls, 'ok'), 'no_access', role);
+      assert.match(out.pulls.at(-1).error, /Robot nie ma prawa zapisu/);
+    }
+  }
+});
+await t('prawo zapisu (także bez wglądu w prywatne) albo brak informacji o prawie → „Działa”, bez straszenia', async () => {
+  for (const role of ['writer', 'owner', 'writerWithoutPrivateAccess', '']) {
+    const out = await lab(readAs(role)).run({ pulls: [pullT1] });
+    assert.equal(out.pulls.length, 1);
+    assert.equal(pullStatus(out.pulls, 'no_access'), 'ok', `po naprawie uprawnień „brak dostępu” znika sam (${role})`);
+  }
+});
+
 console.log(`${ok}/${ok} OK`);
