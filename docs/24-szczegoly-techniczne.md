@@ -2,7 +2,7 @@
 
 To pełny tekst dawnego `CLAUDE.md`, przeniesiony 23.12.2026 słowo w słowo. Główna instrukcja jest teraz krótka, a tu zostają opisy funkcji, tabel, ekranów i historia wgrań.
 
-**Gdy coś się kłóci, ważniejszy jest `CLAUDE.md`, potem kod i żywa baza.** Ten tekst opisuje stan z dnia przy danym wpisie. Nieaktualne są między innymi: bony (`v13`, `v15`: od 24.12.2026 nie ma ich w aplikacji ani na stronie, zostały w bazie) i adres strony `bony-i-karnety/` (teraz `karnety/`), „Płatności online: NIE w pierwszej wersji” (są w kodzie, `docs/22-platnosci-online.md`), „sauna i wydarzenia jeszcze przykładowe”, „Logowanie bez haseł”, „WhatsApp” jako droga logowania, zapasowa bramka SMSAPI.pl, wymiana klucza Firebase jako zadanie, zmiany w żywej bazie „rób sam” (teraz tylko po zgodzie) i commity po angielsku (teraz po polsku).
+**Gdy coś się kłóci, ważniejszy jest `CLAUDE.md`, potem kod i żywa baza.** Ten tekst opisuje stan z dnia przy danym wpisie. Nieaktualne są między innymi: bony i Dukaty (`v13`, `v15`, `v16`: od 24.12.2026 nie ma ich w aplikacji ani na stronie, zostały w bazie) i adres strony `bony-i-karnety/` (teraz `karnety/`), „Płatności online: NIE w pierwszej wersji” (są w kodzie, `docs/22-platnosci-online.md`), „sauna i wydarzenia jeszcze przykładowe”, „Logowanie bez haseł”, „WhatsApp” jako droga logowania, zapasowa bramka SMSAPI.pl, wymiana klucza Firebase jako zadanie, zmiany w żywej bazie „rób sam” (teraz tylko po zgodzie) i commity po angielsku (teraz po polsku).
 
 **Jak tu szukać:** wiersze są bardzo długie, więc nie czytaj całości. Szukaj po nazwie funkcji, tabeli, pliku albo migracji i wycinaj fragment, na przykład wzorem `.{0,300}book_promotion.{0,600}`.
 

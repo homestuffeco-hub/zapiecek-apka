@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Ostatnie wzmianki o Dukatach (gałąź `bez-bonow`, nieopublikowane)
+
+- W aplikacji 1.2 nie było już nic do usunięcia. Na stronie zostały trzy zdania „nie ma już programu lojalnościowego” w nowościach regulaminu, polityki i zasad karnetów. Teraz mówią ogólnie o zapisach, których już nie ma.
+- **Zostaje celowo:** polityka prywatności i strona o usuwaniu danych wymieniają „kod polecający” i „historię punktów”, bo takie wpisy są jeszcze w bazie. Znikną razem z nimi.
+- Instrukcja właściciela nie opisuje już programu lojalnościowego. Test `store-rules.test.mjs` pilnuje też strony.
+- **Baza bez zmian.**
+
 ## 24.12.2026: Bony wycięte z aplikacji i strony (gałąź `bez-bonow`, nieopublikowane)
 
 - **Po co:** Google dwa razy odrzucił aplikację. Wersja do sklepu ma być prosta, a bony wrócą, gdy Google zatwierdzi aplikację (decyzja budującego z 24.12.2026).

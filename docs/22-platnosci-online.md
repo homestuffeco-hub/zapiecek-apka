@@ -174,7 +174,6 @@ To przegląd przepisów zrobiony przez Claude, nie opinia prawnika.
 - co z karnetem po terminie ważności: przepada czy da się go przedłużyć albo rozliczyć;
 - kto sprzedaje masaże masażystów: firma czy masażysta we własnym imieniu (od tego zależą paragony, umowy i regulamin);
 - zgody na promocje włączone z góry: prawo chce, żeby klient włączył je sam, a kara może być wysoka (Prawo komunikacji elektronicznej, art. 398, 400 i 446). Nie blokuje to PayU, ale dotyczy aplikacji już dziś;
-- czy po zwrocie pieniędzy oddawać też rabat z Dukatów użyty przy zakupie;
 - powiedzieć o umowie z PayU drugiej osobie z zarządu.
 
 **Pytania do księgowej:**

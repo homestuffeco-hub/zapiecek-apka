@@ -33,6 +33,10 @@ const repo = join(root, '..');
 const web = [...readdirSync(join(repo, 'site'), { recursive: true }).map((f) => `site/${f.replaceAll('\\', '/')}`).filter((f) => /\.(html|css|js|json|xml|txt|webmanifest|svg)$/.test(f)), 'tools/site-download.mjs']
   .map((f) => [f, readFileSync(join(repo, f), 'utf8')]);
 t('bez bonów na stronie www', () => { assert.ok(web.length > 13 && web.some(([f]) => f === 'site/karnety/index.html'), String(web.length)); assert.deepEqual(voucherHits(web), []); });
+// „Kod polecający” i „historia punktów” zostają w polityce prywatności i usuwaniu danych, dopóki takie wpisy są w bazie.
+t('bez dukatów i programu lojalnościowego na stronie www', () => {
+  assert.deepEqual(web.flatMap(([f, text]) => text.split('\n').flatMap((l, i) => (/dukat|pieczątk|lojalno/i.test(l) ? [`${f}:${i + 1}: ${l.trim().slice(0, 100)}`] : []))), []);
+});
 t('stary adres zasad prowadzi do karnetów', () => {
   const [, old] = web.find(([f]) => f === 'site/bony-i-karnety/index.html');
   assert.match(old, /http-equiv="refresh" content="0; url=\/karnety\/"/); assert.match(old, /location\.replace\('\/karnety\/'/); assert.ok(old.length < 5000, String(old.length));
