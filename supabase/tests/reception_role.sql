@@ -76,7 +76,7 @@ create function pg_temp.opened(p_uid text, p_client text) returns text language 
 -- to samo bez trzech funkcji, w których każdy widzi własne imię, e-mail albo portfel
 create function pg_temp.opened_desk(p_uid text, p_client text) returns text language sql as $$
   select string_agg(x, ' ' order by x) from unnest(string_to_array(pg_temp.opened(p_uid, p_client), ' ')) x where x not in ('app_forum', 'app_me', 'app_my_wallet') $$;
-\set OPEN 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_sell_pass admin_sell_voucher admin_session_guests admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda desk_client desk_events therapist_add_visit'
+\set OPEN 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_package_part admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_sell_pass admin_sell_voucher admin_session_guests admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda desk_client desk_events therapist_add_visit'
 set role authenticated;
 
 -- ===== 1. Zanim ktoś dostanie rolę: nie da się jej wziąć samemu =====
@@ -131,7 +131,7 @@ select pg_temp.check((select string_agg(x, ' ' order by x) = 'admin_report admin
 set test.uid = :'OWNER';
 select admin_save_desk(jsonb_build_object('id', :'REC', 'phones', false, 'undo', false, 'reports', false)) as x \gset
 -- każda funkcja z „desk” w treści jest na liście (druga kontrola: po kodzie, nie po odpowiedzi)
-select pg_temp.check((select string_agg(p.proname, ' ' order by p.proname) = 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_report admin_sell_pass admin_sell_voucher admin_session_guests admin_settle_booking admin_undo_pass_use admin_undo_voucher_redemption admin_unsettle_booking admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda booking_package_info cancel_booking claim_voucher desk_client desk_events visit_cancel_until'
+select pg_temp.check((select string_agg(p.proname, ' ' order by p.proname) = 'admin_accept_inquiry admin_add_guest admin_add_rental admin_cancel_package_part admin_cancel_rental admin_edit_booking admin_edit_massage admin_edit_rental admin_find_clients admin_find_voucher admin_inquiries admin_mark_pass_paid admin_mark_voucher_paid admin_move_evening_booking admin_pass admin_pass_offers admin_pass_overview admin_passes admin_redeem_voucher admin_rental_messages admin_rental_settings admin_report admin_sell_pass admin_sell_voucher admin_session_guests admin_settle_booking admin_undo_pass_use admin_undo_voucher_redemption admin_unsettle_booking admin_update_inquiry admin_use_pass admin_voucher admin_voucher_offers admin_voucher_overview admin_vouchers app_day_agenda booking_package_info booking_remarks cancel_booking claim_voucher desk_client desk_events set_staff_note visit_cancel_until'
   from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute') and p.prosrc ~ '(assert_desk|desk_can|desk_over_booking)\('), 'dostęp dla recepcji ma w kodzie tylko lista funkcji');
 select pg_temp.check((select bool_and(not has_function_privilege('anon', p.oid, 'execute')) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
   ('admin_desk', 'admin_invite_desk', 'admin_save_desk', 'admin_revoke_desk', 'admin_cancel_desk_invite', 'admin_change_log', 'desk_client', 'desk_events')), 'nowe funkcje niedostępne bez logowania');
@@ -228,8 +228,8 @@ select x->>'note' as hidden from jsonb_array_elements(app_day_agenda(:'d3')->'ma
 select admin_edit_booking(:'b2', jsonb_build_object('forName', 'Gość Poprawiony', 'note', :'hidden')) as x \gset
 select pg_temp.check((t_b(:'b2')).notes = 'mama: 600 700 844' and (t_b(:'b2')).booked_for_name = 'Gość Poprawiony', 'odesłana zasłonięta notatka zostawia prawdziwą');
 select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b2', jsonb_build_object('note', :'hidden' || ' oraz tata')), 'ukryty telefon', 'dopisek do zasłoniętej notatki: jasny komunikat, nic nie ginie');
-select admin_edit_booking(:'b2', '{"note": "nowa notatka"}') as x \gset
-select pg_temp.check((t_b(:'b2')).notes = 'nowa notatka', 'nową notatkę recepcja wpisze');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"note": "nowa notatka"}'')', :'b2'), 'ukryty telefon', 'inny tekst nie skasuje zasłoniętego numeru (0096)');
+select pg_temp.check((t_b(:'b2')).notes = 'mama: 600 700 844', 'numer dalej jest w notatce');
 set test.uid = :'OWNER';
 select admin_save_desk(jsonb_build_object('id', :'REC', 'phones', true)) as x \gset
 set test.uid = :'REC';
@@ -429,8 +429,7 @@ select admin_edit_booking(:'g2b', '{"seats": 1}') as x \gset
 select pg_temp.check((select string_agg(action, ' ' order by id) = 'created seats seats' from t_log(:'g2b') where action <> 'used'), 'zwykłej rezerwacji zmienia liczbę osób, zostaje ślad');
 -- wizyta, która się skończyła: przeniesiona w przyszłość dałaby się odwołać i bon by wrócił
 select pg_temp.expect_error(format('select admin_edit_booking(%L, %L)', :'b3', jsonb_build_object('start', pg_temp.at(:'d5'::date, '16:00'))), 'już się odbyła', 'zakończonej wizyty nie przeniesie');
-select admin_edit_booking(:'b3', '{"note": "zapomniany szalik"}') as x \gset
-select pg_temp.check((t_b(:'b3')).notes = 'zapomniany szalik', 'notatkę do niej dopisze');
+select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"note": "zapomniany szalik"}'')', :'b3'), 'już się odbyła', 'notatki do niej też nie dopisze (0096)');
 select t_over(:'ev') as x \gset
 select pg_temp.expect_error(format('select admin_edit_booking(%L, ''{"seats": 1}'')', :'g1b'), 'już się odbyła', 'po wydarzeniu nie zmieni liczby osób');
 select admin_settle_booking(:'g1b', 160, 'card') as x \gset
