@@ -25,7 +25,6 @@ const shortcuts = [
   { label: 'Masaż', to: '/masaz' },
   { label: 'Sauna', to: '/o-saunie' },
   { label: 'Karnety', to: '/karnety' },
-  { label: 'Bony 🎁', to: '/bony' },
   { label: 'Forum 💬', to: '/lawka' },
 ] as const;
 

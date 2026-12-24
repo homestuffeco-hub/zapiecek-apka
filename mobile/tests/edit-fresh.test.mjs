@@ -6,7 +6,7 @@ import { asked, check, count, db, done, open, press, routes, sent, signInOwner, 
 
 const ANIA = { id: 't1', name: 'Ania', bio: 'Stary opis', external: false, active: true, allServices: true, serviceIds: [], color: '#B5712E', hours: { 1: ['09:00', '17:00'] },
   accountEmail: 'ania@example.com', about: 'Rano', photo: 'providers/t1/a.jpg', cover: null, prices: {}, texts: {}, selfManage: false, profileBg: 'app', gallery: [], certificates: [], specialties: [], languages: ['pl'] };
-const POST = { id: 'p1', kind: 'promo', title: 'Rano', body: 'Treść rano', ctaLabel: null, ctaTarget: '/bony', state: 'live', showUntil: '2027-01-31' };
+const POST = { id: 'p1', kind: 'promo', title: 'Rano', body: 'Treść rano', ctaLabel: null, ctaTarget: '/karnety', state: 'live', showUntil: '2027-01-31' };
 const ARTICLE = { id: 'a1', title: 'Rano', topic: 'Sauna', body: 'Treść rano', published: true };
 const TYPE = { id: 'r1', name: 'Joga', short: 'krótko', description: 'Opis rano', minutes: 90, price: 80, health: false, visible: true, events: 0, upcoming: 0, photos: ['site/a.jpg'] };
 const catalog = (t) => ({ categories: [], services: [{ id: 's1', categoryId: null, name: 'Masaż', short: '', description: '', visible: true, archived: false, variants: [{ id: 'v1', minutes: 60, price: 200 }] },
@@ -69,7 +69,7 @@ await check('artykuł i wpis, formularz: idzie tylko ruszone pole, reszta świe�
   type(view, 'Tytuł', 'Wpisany tutaj');
   db.answers.admin_posts = [{ ...POST, body: 'Nowa treść', showUntil: '2027-02-28' }];
   await press(view, 'Zapisz');
-  assert.deepEqual(sent('admin_save_post')?.p, { id: 'p1', kind: 'promo', title: 'Wpisany tutaj', body: 'Nowa treść', ctaTarget: '/bony', published: true, showUntil: '2027-02-28' });
+  assert.deepEqual(sent('admin_save_post')?.p, { id: 'p1', kind: 'promo', title: 'Wpisany tutaj', body: 'Nowa treść', ctaTarget: '/karnety', published: true, showUntil: '2027-02-28' });
 });
 await check('rodzaje wydarzeń, „Ukryj”: opis i zdjęcia zmienione w międzyczasie zostają', async () => {
   const view = await start('rodzaje-wydarzen');

@@ -1,4 +1,4 @@
-// Pliki do wysłania (PDF bonu, lista klientów) nie zostają w telefonie: znikają chwilę po wysłaniu, a resztki przy starcie aplikacji.
+// Pliki do wysłania (lista klientów, a ze starszych wersji także PDF) nie zostają w telefonie: znikają chwilę po wysłaniu, a resztki przy starcie aplikacji.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/shared-files.test.mjs
 import assert from 'node:assert/strict';
 import { forgetFile, isSharedCsv, sweepShared } from '../src/shared-files.ts';
@@ -23,10 +23,10 @@ await check('zajęty albo nieistniejący plik nie wywraca aplikacji ani nie zatr
 });
 await check('po wysłaniu plik znika dopiero po chwili, bo druga aplikacja może go jeszcze czytać', async () => {
   const gone = [];
-  forgetFile(file('bon.pdf', gone), 30);
+  forgetFile(file('stary.pdf', gone), 30);
   assert.deepEqual(gone, []);
   await new Promise((r) => setTimeout(r, 60));
-  assert.deepEqual(gone, ['bon.pdf']);
+  assert.deepEqual(gone, ['stary.pdf']);
   forgetFile(file('zajety.pdf', gone, true), 1); await new Promise((r) => setTimeout(r, 20)); // bez wyjątku
 });
 console.log(failed ? `${failed} FAIL` : 'WSZYSTKO OK');

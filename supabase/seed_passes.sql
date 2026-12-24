@@ -1,4 +1,4 @@
--- Karnety startowe Sauny Zapiecek — WYGENEROWANE z mobile/src/voucher-seed.ts (nie edytuj ręcznie).
+-- Karnety startowe Sauny Zapiecek — WYGENEROWANE z mobile/src/pass-seed.ts (nie edytuj ręcznie).
 -- Widoczne w sklepie z karnetami. Właściciel zmienia je w Panelu → Karnety.
 begin;
 insert into pass_offers (id, location_id, title, description, service_id, variant_id, entries, price, valid_months, sort) values

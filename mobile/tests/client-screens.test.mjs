@@ -109,7 +109,7 @@ await check('masaż i wydarzenie: „Odwołaj” do 3 godzin przed, potem zdanie
   assert.deepEqual([row(await konto(visit('a', 4))), row(await konto(visit('a', 2))), row(await konto(visit('a', 4, event))), row(await konto(visit('a', 2, event)))],
     [[true, false], [false, true], [true, false], [false, true]]);
   const evening = { kind: 'sauna', start: iso(-1), end: iso(5) };
-  assert.deepEqual([row(await konto(visit('a', 0, evening))), row(await konto(visit('a', 0, { ...evening, voucher: { number: 1, kind: 'amount', amount: 50 } })))], [[true, false], [false, true]], 'trwający wieczór: nieopłacony i z bonem');
+  assert.deepEqual([row(await konto(visit('a', 0, evening))), row(await konto(visit('a', 0, { ...evening, pass: { number: 1, title: 'Karnet', entries: 1 } })))], [[true, false], [false, true]], 'trwający wieczór: nieopłacony i z karnetem');
 });
 await check('rozliczona wizyta: bez „Odwołaj” i bez zdania o terminie', async () => {
   assert.deepEqual([...row(await konto(visit('a', 24, { settled: true }))), text(show(Konto)).includes('Rozliczona')], [false, false, true]);
@@ -117,13 +117,6 @@ await check('rozliczona wizyta: bez „Odwołaj” i bez zdania o terminie', asy
 await check('pakiet z wydarzeniem: przy obu częściach liczy się wcześniejsza', async () => {
   const start = iso(48), s = await konto(visit('m', 0, { start, end: iso(49), package: true, packageMain: true }), visit('w', 2, { kind: 'wydarzenie', package: true, packageMassageStart: start }));
   assert.deepEqual([!!button(s, 'Odwołaj'), text(s).split(LATE).length - 1], [false, 2]);
-});
-await check('po terminie odwołania można jeszcze zapłacić bonem, ale nie da się go już wycofać', async () => {
-  db.answers.app_my_vouchers = [{ id: 'v1', number: 1, title: 'Bon', kind: 'amount', value: 200, balance: 200, state: 'active', validUntil: '2099-01-01' }];
-  await ses.retry(); await idle();
-  const label = (s, part) => all(s, 'Pressable').some((p) => text(p).includes(part));
-  assert.deepEqual([label(await konto(visit('a', 2)), 'Zapłać bonem'), label(await konto(visit('a', 2, { voucher: { number: 1, kind: 'amount', amount: 150 } })), 'Nie płać bonem'),
-    label(await konto(visit('a', 4, { voucher: { number: 1, kind: 'amount', amount: 150 } })), 'Nie płać bonem')], [true, false, true]);
 });
 
 // ---------- klawiatura ----------

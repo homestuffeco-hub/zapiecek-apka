@@ -1,4 +1,4 @@
-// Numer zapisu (0090): sprzedaż, zamówienie, odbicie wejścia i realizacja bonu idą do bazy z numerem nadanym przez telefon.
+// Numer zapisu (0090): sprzedaż, zamówienie i odbicie wejścia idą do bazy z numerem nadanym przez telefon.
 // Gdy sieć padnie w trakcie, nie wiadomo, czy baza zdążyła zapisać. Ponowienie z tym samym numerem niczego nie powtórzy.
 import { ApiError } from './backend';
 
@@ -16,7 +16,7 @@ export const failTitle = (e: unknown, title = 'Nie udało się') => ((e as ApiEr
  * Jeden na otwarty formularz: `const [once] = useState(newSaver)`, potem `once(dane, (requestId) => zapis(…, requestId))`.
  * Te same dane po błędzie = ten sam numer. Zmienione dane albo udany zapis = nowy numer (następna taka sama sprzedaż to nowa sprzedaż).
  *
- * `check`: gdzie historia oddaje numery (karnet, bon), po zerwanej sieci od razu ją czytamy. Numer w niej jest = zapis doszedł, null = nie wiadomo.
+ * `check`: gdzie historia oddaje numery (karnet), po zerwanej sieci od razu ją czytamy. Numer w niej jest = zapis doszedł, null = nie wiadomo.
  * `seen`: numery z historii, którą widać na ekranie. Zapis, który już widać, jest załatwiony, więc następne dotknięcie to nowe wejście.
  */
 type Known<T> = { check?: (requestId: string) => Promise<T | null>; seen?: (string | null | undefined)[] };

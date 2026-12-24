@@ -8,22 +8,21 @@ import { parseBookingForm, type BookingForm } from './booking-form';
 import { readBootJson, writeBootJson } from './boot-store';
 
 // ===== Funkcje (przełączniki) =====
-export type FeatureKey = 'wydarzenia' | 'wynajem' | 'blog' | 'forum' | 'bony' | 'karnety' | 'promocje';
+export type FeatureKey = 'wydarzenia' | 'wynajem' | 'blog' | 'forum' | 'karnety' | 'promocje';
 export type Features = Record<FeatureKey, boolean>;
 export const FEATURE_LIST: { key: FeatureKey; label: string; hint: string }[] = [
   { key: 'wydarzenia', label: 'Wydarzenia saunowe', hint: 'Zakładka Wydarzenia, karta na Start i bilety. W Panelu: Wydarzenia i Rodzaje wydarzeń.' },
   { key: 'wynajem', label: 'Sauna na wyłączność', hint: 'Zakładka Wynajem, karta na Start, kalkulator i prośby o wynajem. W Panelu: cennik wynajmu.' },
   { key: 'blog', label: 'Blog (wiedza)', hint: 'Zakładka Blog z artykułami. W Panelu: Blog — wiedza.' },
   { key: 'forum', label: 'Forum', hint: 'Rozmowy gości: karta w Blogu i skrót na Start. W Panelu: Forum.' },
-  { key: 'bony', label: 'Bony podarunkowe', hint: 'Sklep z bonami, Moje bony, skrót na Start. W Panelu: Bony.' },
   { key: 'karnety', label: 'Karnety', hint: 'Sklep z karnetami, Moje karnety, skrót na Start. W Panelu: Karnety.' },
   { key: 'promocje', label: 'Promocje', hint: 'Karty promocji na Start i rezerwacja pakietów. W Panelu: Promocje.' },
 ];
-export const FEATURE_DEFAULTS: Features = { wydarzenia: true, wynajem: true, blog: true, forum: true, bony: true, karnety: true, promocje: true };
+export const FEATURE_DEFAULTS: Features = { wydarzenia: true, wynajem: true, blog: true, forum: true, karnety: true, promocje: true };
 
 // Która funkcja odpowiada za ekran pod tym adresem (null = zawsze dostępny). Używane przy skrótach, kafelkach i kartach.
 const ROUTE_FEATURES: [RegExp, FeatureKey][] = [
-  [/wydarze|goscie/, 'wydarzenia'], [/wynajem|wylacznosc/, 'wynajem'], [/\/bon|moje-bony/, 'bony'], [/karnet/, 'karnety'],
+  [/wydarze|goscie/, 'wydarzenia'], [/wynajem|wylacznosc/, 'wynajem'], [/karnet/, 'karnety'],
   [/lawka|forum/, 'forum'], [/wiedza|artykul|blog/, 'blog'], [/promocj/, 'promocje'],
 ];
 export function featureForRoute(to: string): FeatureKey | null {
@@ -77,14 +76,9 @@ export const TEXTS: TextDef[] = [
 ];
 export const TEXT_DEFAULTS: Record<string, string> = Object.fromEntries(TEXTS.map((t) => [t.key, t.def]));
 
-// ===== Dokumenty: wygląd PDF bonu i regulamin karnetów (W11) =====
-export type Documents = { voucherLogoOn: boolean; voucherHeadline: string; voucherFooter: string; voucherAccent: string; passRules: string };
-export const DOCUMENTS_DEFAULTS: Documents = {
-  voucherLogoOn: true, voucherHeadline: 'BON PODARUNKOWY',
-  voucherFooter: 'ul. Podgórna 11, 16-010 Studzianki · termin zarezerwujesz w aplikacji albo telefonicznie',
-  voucherAccent: '#9A5F24', passRules: '',
-};
-const HEX = /^#[0-9A-Fa-f]{6}$/;
+// ===== Dokumenty: regulamin karnetów (W11) =====
+export type Documents = { passRules: string };
+export const DOCUMENTS_DEFAULTS: Documents = { passRules: '' };
 
 // ===== Stan =====
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
@@ -93,14 +87,8 @@ const MEDIA = /^site\/[A-Za-z0-9_/.-]{1,200}\.(jpe?g|png|webp)$/;
 const media = (v: unknown): string | null => (typeof v === 'string' && MEDIA.test(v) && !v.includes('..') ? v : null);
 
 export function parseDocuments(raw: unknown): Partial<Documents> {
-  const d = obj(raw);
-  const out: Partial<Documents> = {};
-  if (typeof d.voucherLogoOn === 'boolean') out.voucherLogoOn = d.voucherLogoOn;
-  const h = str(d.voucherHeadline, 40); if (h) out.voucherHeadline = h;
-  const f = str(d.voucherFooter, 200); if (f) out.voucherFooter = f;
-  if (typeof d.voucherAccent === 'string' && HEX.test(d.voucherAccent)) out.voucherAccent = d.voucherAccent.toUpperCase();
-  const r = str(d.passRules, 2000); if (r) out.passRules = r;
-  return out;
+  const r = str(obj(raw).passRules, 2000);
+  return r ? { passRules: r } : {};
 }
 
 /** To, co trzyma baza (tylko zmiany właściciela), po odsianiu śmieci; formularz od razu nałożony na domyślne. */

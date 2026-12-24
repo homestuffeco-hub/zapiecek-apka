@@ -56,7 +56,7 @@ assert.equal(times(freeSlots({ day, serviceId: 'x', durationMin: 60, rooms, ther
 const rules = readRules({ breakMin: 30, stepMin: 30, leadMin: 120, cancelHours: 24, breaks: [{ therapistId: 'a', variantId: null, minutes: 45 }, { therapistId: 'a', variantId: 'v', minutes: 0 }] });
 assert.deepEqual([breakFor(rules, 'a', 'v'), breakFor(rules, 'a', 'x'), breakFor(rules, 'b', 'v')], [0, 45, 30]); ok('24 zabieg → osoba → ogólna; zero też jest ustawieniem');
 assert.deepEqual(readRules(undefined), OLD_RULES); assert.equal(readRules({ stepMin: 0 }).stepMin, 30); ok('25 stara baza: dotychczasowe zachowanie; krok 0 nie zawiesi listy');
-assert.equal(cancelText(rules), 'Bezpłatnie odwołasz do 24 godzin przed. Później wpłata, bon lub wejście z karnetu przepada.'); assert.equal(cancelText({ ...rules, cancelHours: null }), ''); ok('26 odwołanie: liczba właściciela albo nic');
+assert.equal(cancelText(rules), 'Bezpłatnie odwołasz do 24 godzin przed. Później wpłata lub wejście z karnetu przepada.'); assert.equal(cancelText({ ...rules, cancelHours: null }), ''); ok('26 odwołanie: liczba właściciela albo nic');
 assert.equal(nextAfter('12:00', 90, 30), '14:00'); ok('27 przykład przy ustawieniach');
 const dayBusy = [visit(t(12), t(13))];
 assert.deepEqual([missingBreak(dayBusy, 'st', t(13), t(14), 30), missingBreak(dayBusy, 'st', t(11), t(12), 30), missingBreak(dayBusy, 'st', t(13, 30), t(14, 30), 30), missingBreak(dayBusy, 'st', t(12), t(13), 30, t(12)), missingBreak(dayBusy, 'go', t(13), t(14), 30)],

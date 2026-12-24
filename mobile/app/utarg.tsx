@@ -47,8 +47,7 @@ export default function MyRevenueScreen() {
                 <Text style={{ fontSize: 28, fontWeight: '800', color: A.text }}>{zl(rev.total)}</Text>
                 <Text style={as.hint}>{rev.count} {plural(rev.count, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')} (kwoty zapłacone na miejscu)</Text>
                 <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
-                <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
-                <Text style={as.hint}>Sprzedane bony: Twoja część (bez części za saunę)</Text>
+                <Text style={as.hint}>Sprzedane karnety: {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
                 {rev.unsettled ? (
                   <Pressable accessibilityRole="button" onPress={() => router.push('/plan')}>
                     <Text style={{ color: A.danger, fontWeight: '700' }}>⚠️ {rev.unsettled} {plural(rev.unsettled, 'wizyta po terminie nierozliczona', 'wizyty po terminie nierozliczone', 'wizyt po terminie nierozliczonych')} — otwórz Plan dnia i dotknij „Rozlicz”</Text>

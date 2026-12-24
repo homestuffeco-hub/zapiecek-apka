@@ -9,7 +9,7 @@ import { dayLabel, dayOf } from '@/src/slots';
 import { notify } from '@/src/ui';
 
 // Panel → Godziny pracy sauny (uwagi Pawła nr 40–42): zwykły tydzień wpisywany ręcznie, każdy dzień miesiąca osobno,
-// a niżej cena, limit i opis wejścia, z których korzystają promocje, bony i karnety.
+// a niżej cena, limit i opis wejścia, z których korzystają promocje i karnety.
 const TITLE = 'Godziny pracy sauny';
 // Kolejność dni jak w polskim kalendarzu; klucz jak w bazie/JS (0 = niedziela).
 const WEEK: [string, string][] = [['1', 'Poniedziałek'], ['2', 'Wtorek'], ['3', 'Środa'], ['4', 'Czwartek'], ['5', 'Piątek'], ['6', 'Sobota'], ['0', 'Niedziela']];
@@ -129,7 +129,7 @@ function DayRow({ e }: { e: Evening }) {
   );
 }
 
-// Cena, limit i opis wejścia: potrzebne promocjom, bonom i karnetom; pojedynczych wejść klienci nie kupują od 17.12.2026.
+// Cena, limit i opis wejścia: potrzebne promocjom i karnetom; pojedynczych wejść klienci nie kupują od 17.12.2026.
 function EntryCard({ sauna }: { sauna: Sauna }) {
   const [form, setForm] = useState({ price: sauna.price == null ? '' : String(sauna.price), capacity: sauna.capacity, description: sauna.description });
   const [saving, setSaving] = useState(false);
@@ -148,9 +148,9 @@ function EntryCard({ sauna }: { sauna: Sauna }) {
   };
   return (
     <>
-      <Text accessibilityRole="header" style={[as.h2, { marginTop: 8 }]}>Wejście w promocjach, bonach i karnetach</Text>
+      <Text accessibilityRole="header" style={[as.h2, { marginTop: 8 }]}>Wejście w promocjach i karnetach</Text>
       <Card>
-        <Field label="Cena za osobę (zł)" hint="Podpowiada cenę bonu i karnetu na saunę. Puste = bez podpowiedzi." value={form.price} keyboardType="decimal-pad" placeholder="np. 79"
+        <Field label="Cena za osobę (zł)" hint="Podpowiada cenę karnetu na saunę. Puste = bez podpowiedzi." value={form.price} keyboardType="decimal-pad" placeholder="np. 79"
           onChangeText={(t) => setForm((f) => ({ ...f, price: t.replace(/[^\d.,]/g, '') }))} />
         <Row right={<Stepper label="Limit osób" value={form.capacity} step={1} min={1} max={500} format={(v) => `${v} os.`} onChange={(capacity) => setForm((f) => ({ ...f, capacity }))} />}>
           <Label hint="Ile osób naraz w saunie">Limit osób</Label>

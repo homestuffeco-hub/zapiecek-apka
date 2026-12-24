@@ -33,7 +33,7 @@ export async function addVisit(v: NewVisit, allowOutside = false): Promise<strin
   await refresh();
   return id;
 }
-/** `byClient`: to klient zrezygnował, więc po terminie bon albo wejście z karnetu nie wraca (0088). Bez tego odwołujemy my. */
+/** `byClient`: to klient zrezygnował, więc po terminie wejście z karnetu nie wraca (0088). Bez tego odwołujemy my. */
 /** `keepOther`: odwołujemy jedną część pakietu, druga zostaje do decyzji klienta (0095; tylko właściciel). */
 export async function cancelVisit(id: string, tell: VisitTell = {}, byClient = false, keepOther = false) {
   noDemo();

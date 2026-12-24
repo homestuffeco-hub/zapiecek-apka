@@ -31,7 +31,7 @@ export const deskMay = (s: { isOwner: boolean; desk: DeskRights | null }, what: 
 
 export const RIGHTS: { key: DeskRight; label: string; hint: string }[] = [
   { key: 'phones', label: 'Widzi telefony klientów', hint: 'Także adresy e-mail. Bez tego baza ich nie poda, nawet w notatkach.' },
-  { key: 'undo', label: 'Może cofać rozliczenia', hint: 'Także użycie bonu i wejścia z karnetu.' },
+  { key: 'undo', label: 'Może cofać rozliczenia', hint: 'Także wejścia z karnetu.' },
   { key: 'reports', label: 'Widzi raporty', hint: 'Utarg, sprzedaż i zarobki.' },
 ];
 
@@ -128,11 +128,10 @@ export async function cancelDeskInvite(email: string): Promise<DeskData> {
   return demoCopy();
 }
 
-// ===== A client at the desk: who it is, visits, passes and vouchers that can be used =====
+// ===== A client at the desk: who it is, visits and passes that can be used =====
 export type DeskVisit = { id: string; kind: string; title: string; start: Date | null; status: string; settled: boolean; therapist: string | null; seats: number | null };
 export type DeskPass = { id: string; number: number; title: string; entries: number; left: number; validUntil: string | null; pending: boolean };
-export type DeskVoucher = { id: string; number: number; title: string; balance: number | null; validUntil: string | null; pending: boolean };
-export type DeskClient = { id: string; name: string; phone: string | null; email: string | null; visits: DeskVisit[]; passes: DeskPass[]; vouchers: DeskVoucher[] };
+export type DeskClient = { id: string; name: string; phone: string | null; email: string | null; visits: DeskVisit[]; passes: DeskPass[] };
 
 export function parseClient(raw: unknown): DeskClient {
   const r = obj(raw);
@@ -144,8 +143,6 @@ export function parseClient(raw: unknown): DeskClient {
     })),
     passes: rows(r.passes).map((p) => ({ id: String(p.id ?? ''), number: num(p.number) ?? 0, title: str(p.title) ?? 'Karnet', entries: num(p.entries) ?? 0,
       left: num(p.left) ?? 0, validUntil: str(p.validUntil), pending: p.status === 'pending' })),
-    vouchers: rows(r.vouchers).map((v) => ({ id: String(v.id ?? ''), number: num(v.number) ?? 0, title: str(v.title) ?? 'Bon',
-      balance: v.kind === 'amount' ? num(v.balance) : null, validUntil: str(v.validUntil), pending: v.status === 'pending' })),
   };
 }
 
@@ -164,7 +161,7 @@ export async function loadDeskClient(id: string): Promise<DeskClient> {
   return parseClient({ id, name: 'Ala Nowak (przykład)', phone: '600 700 800', email: 'ala@example.com',
     visits: [{ id: 'dv1', kind: 'masaz', title: 'Masaż relaksacyjny, 60 min', start: at(2, 15), status: 'confirmed', settled: false, therapist: 'Ania' },
       { id: 'dv2', kind: 'wydarzenie', title: 'Wieczór saunowy', start: at(-9, 18), status: 'confirmed', settled: true, seats: 2 }],
-    passes: [{ id: 'dp1', number: 12, title: 'Karnet na masaż', entries: 5, left: 3, status: 'active' }], vouchers: [] });
+    passes: [{ id: 'dp1', number: 12, title: 'Karnet na masaż', entries: 5, left: 3, status: 'active' }] });
 }
 
 // ===== Events for the list of guests =====

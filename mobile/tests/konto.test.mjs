@@ -14,7 +14,7 @@ Object.assign(db.answers, {
 });
 const ses = await import('../src/session.ts');
 const { loadMyRentals } = await import('../src/rental.ts');
-const { loadMyVouchers } = await import('../src/vouchers.ts');
+const { loadMyPasses } = await import('../src/passes.ts');
 const { default: Konto } = await import('../app/(tabs)/konto.tsx');
 const screen = () => { buttons.clear(); return renderToStaticMarkup(createElement(Konto)); };
 const has = (html, ...texts) => texts.map((t) => html.includes(t));
@@ -51,11 +51,11 @@ await check('nieznany stan wizyt nie wygląda jak „Nie masz zaplanowanych wizy
   db.answers.app_my_bookings = []; await ses.retry(); await idle();
   assert.deepEqual(has(screen(), 'Brak połączenia', 'Nie masz zaplanowanych wizyt'), [false, true]);
 });
-await check('pytanie przed „Usuń konto” uprzedza, że bon albo karnet nie wróci, tylko gdy naprawdę nie wróci', async () => {
+await check('pytanie przed „Usuń konto” uprzedza, że wejście z karnetu nie wróci, tylko gdy naprawdę nie wróci', async () => {
   const PLAIN = 'Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. Tej operacji nie da się cofnąć.';
-  const LOST = PLAIN.replace('odwołane. ', 'odwołane. Bon albo wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ');
+  const LOST = PLAIN.replace('odwołane. ', 'odwołane. Wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ');
   const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
-  const voucher = { number: 1003, title: 'Bon', kind: 'service', amount: null }, pass = { number: 7, title: 'Karnet', entries: 1 };
+  const pass = { number: 7, title: 'Karnet', entries: 1 };
   const ask = async (more, rules = { cancelHours: 3, cancelEnforce: true }) => {
     db.answers.app_my_bookings = [more].flat().map((x, i) => ({ ...visit(`d${i}`), start: at(1), end: at(2), ...x }));
     db.answers.app_availability = { busy: [], shifts: [], rules };
@@ -66,15 +66,15 @@ await check('pytanie przed „Usuń konto” uprzedza, że bon albo karnet nie w
   // wynajmy jeszcze się wczytują: okno mówi, że nie sprawdziło, zamiast milczeć
   assert.match(await ask([]), /Nie udało się teraz sprawdzić/);
   await loadMyRentals(true);
-  assert.deepEqual([await ask({ voucher }), await ask({ pass }), await ask([{ start: at(50), end: at(51), pass }, { voucher }])], [LOST, LOST, LOST]);
+  assert.deepEqual([await ask({ pass }), await ask([{ start: at(50), end: at(51) }, { pass }])], [LOST, LOST]);
   // bez wizyt; bez takiej zapłaty; przed terminem; dłuższy termin z bazy; rozliczona; już się zaczęła; właściciel nie pilnuje terminu
-  assert.deepEqual([await ask([]), await ask({}), await ask({ voucher, start: at(5), end: at(6) }), await ask({ voucher, cancelUntil: at(0.5) }),
-    await ask({ voucher, settled: true }), await ask({ voucher, start: at(-1), end: at(1) }), await ask({ voucher }, { cancelHours: 3, cancelEnforce: false })], Array(7).fill(PLAIN));
-  // bon wydany na wizytę, którą usunięcie konta odwoła przed terminem, wróci: klient ma zapisać kod; po terminie nie wróci
-  db.answers.app_my_vouchers = [{ id: 'v1', number: 1003, state: 'used', kind: 'service', title: 'Bon', value: 0 }];
-  await loadMyVouchers(true);
-  assert.deepEqual([(await ask({ voucher, start: at(50), end: at(51) })).includes('Bon nr 1003'), (await ask({ voucher })).includes('Bon nr 1003')], [true, false]);
-  delete db.answers.app_my_vouchers; db.answers.app_my_bookings = []; await ses.retry(); await idle();
+  assert.deepEqual([await ask([]), await ask({}), await ask({ pass, start: at(5), end: at(6) }), await ask({ pass, cancelUntil: at(0.5) }),
+    await ask({ pass, settled: true }), await ask({ pass, start: at(-1), end: at(1) }), await ask({ pass }, { cancelHours: 3, cancelEnforce: false })], Array(7).fill(PLAIN));
+  // ostatnie wejście wydane na wizytę, którą usunięcie konta odwoła przed terminem, wróci: klient ma zapisać numer; po terminie nie wróci
+  db.answers.app_my_passes = [{ id: 'k1', number: 7, state: 'used', title: 'Karnet', serviceId: 's1', entries: 5, left: 0 }];
+  await loadMyPasses(true);
+  assert.deepEqual([(await ask({ pass, start: at(50), end: at(51) })).includes('Karnet nr 7 (zostało 1 wejście)'), (await ask({ pass })).includes('Karnet nr 7')], [true, false]);
+  delete db.answers.app_my_passes; db.answers.app_my_bookings = []; await ses.retry(); await idle();
 });
 await check('„Usuń konto”: telefon zapomina logowanie i pokazuje ekran logowania', async () => {
   assert.match(globalThis.__STORE__.get('zapiecek.login.v1'), /Ala/);
@@ -83,8 +83,8 @@ await check('„Usuń konto”: telefon zapomina logowanie i pokazuje ekran logo
   assert.deepEqual([alerts.map((a) => a.title), globalThis.__STORE__.has('zapiecek.login.v1')], [['Konto usunięte'], false]);
   assert.deepEqual(has(screen(), 'EKRAN LOGOWANIA', 'Brak połączenia', 'Ala'), [true, false, false]);
 });
-await check('po zalogowaniu gościa pusta lista bonów nie udaje sprawdzonej, gdy bony się nie wczytały', async () => {
-  await loadMyRentals(false); signIn('u3'); db.answers.app_me = { ...db.answers.app_me, id: 'u3' }; db.fail = new Set(['app_my_vouchers']);
+await check('po zalogowaniu gościa pusta lista karnetów nie udaje sprawdzonej, gdy karnety się nie wczytały', async () => {
+  await loadMyRentals(false); signIn('u3'); db.answers.app_me = { ...db.answers.app_me, id: 'u3' }; db.fail = new Set(['app_my_passes']);
   auth.listener('SIGNED_IN'); await idle(); db.fail = new Set(); await loadMyRentals(true);
   const ask = () => { screen(); asks.length = 0; buttons.get('Usuń konto')(); return asks[0].message; };
   assert.match(ask(), /Nie udało się teraz sprawdzić/);

@@ -1,22 +1,23 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { A, act, AdminSwitch, as, Btn, Card, Field, ModeBadge, OwnerGate, BottomBar } from '@/src/admin-ui';
+import { A, act, AdminSwitch, as, Btn, Card, Field, ModeBadge, OwnerGate, BottomBar, ToggleRow } from '@/src/admin-ui';
 import { saveConfig, useSavedConfig } from '@/src/app-config';
-import { entriesText, passAdmin, saving, usePasses } from '@/src/passes';
+import { entriesText, passAdmin, saving, usePasses, type PassSettings } from '@/src/passes';
 import { notify } from '@/src/ui';
 import { money, TIME_OFF } from '@/src/shop';
 
 // Karnety w ofercie: co klient może kupić. Przełącznik chowa karnet, strzałki zmieniają kolejność.
+// Niżej: czy klient zamawia karnet w aplikacji i na jakie konto robi przelew.
 // Od 0071 także regulamin karnetu (ustawienia aplikacji, documents.passRules) — klient widzi go w sklepie z karnetami.
 export default function PassOffersScreen() {
   return <OwnerGate title="Karnety w ofercie"><PassOffers /></OwnerGate>;
 }
 
 function PassOffers() {
-  const { adminOffers } = usePasses();
+  const { adminOffers, settings } = usePasses();
   const [error, setError] = useState<string | null>(null);
-  useFocusEffect(useCallback(() => { passAdmin.offers().catch((e) => setError((e as Error).message)); }, []));
+  useFocusEffect(useCallback(() => { Promise.all([passAdmin.offers(), passAdmin.settings()]).then(() => setError(null), (e) => setError((e as Error).message)); }, []));
   const edit = (id: string) => router.push({ pathname: '/admin/karnet-rodzaj', params: { id } });
   // regulamin karnetu: puste = klient nie widzi regulaminu
   const { saved } = useSavedConfig();
@@ -34,6 +35,23 @@ function PassOffers() {
       notify('Nie udało się zapisać', (e as Error).message);
     } finally {
       setBusy(false);
+    }
+  };
+  // zamawianie i przelew; d = tylko pola zmienione na tym ekranie i jeszcze niezapisane
+  const [d, setD] = useState<Partial<PassSettings>>({});
+  const [payBusy, setPayBusy] = useState(false);
+  const pay = settings ? { ...settings, ...d } : null, payOff = payBusy || !Object.keys(d).length;
+  const savePay = async () => {
+    setPayBusy(true);
+    try {
+      await passAdmin.saveSettings({ ...d, ...(d.transferName === undefined ? {} : { transferName: d.transferName?.trim() || null }),
+        ...(d.transferAccount === undefined ? {} : { transferAccount: d.transferAccount?.trim() || null }) });
+      setD({});
+      notify('Zapisano', 'Klienci od razu widzą nowe ustawienia.');
+    } catch (e) {
+      notify('Nie udało się zapisać', (e as Error).message);
+    } finally {
+      setPayBusy(false);
     }
   };
 
@@ -64,6 +82,17 @@ function PassOffers() {
             </Card>
           );
         })}
+        {pay ? (
+          <Card>
+            <Text style={as.h2}>Zamawianie i przelew</Text>
+            <ToggleRow label="Zamawianie w aplikacji" hint="Wyłącz, gdy karnety sprzedajesz tylko na miejscu" value={pay.onlineOrders} onChange={(onlineOrders) => setD((cur) => ({ ...cur, onlineOrders }))} />
+            <Field label="Odbiorca przelewu" value={pay.transferName ?? ''} max={120} placeholder="np. Sauna Zapiecek Paweł Kowalski" placeholderTextColor={A.muted}
+              onChangeText={(transferName) => setD((cur) => ({ ...cur, transferName }))} />
+            <Field label="Numer konta" hint="26 cyfr — sprawdzimy, czy nie ma literówki. Bez numeru klienci płacą tylko na miejscu." value={pay.transferAccount ?? ''}
+              keyboardType="number-pad" placeholder="PL00 0000 0000 0000 0000 0000 0000" placeholderTextColor={A.muted} onChangeText={(transferAccount) => setD((cur) => ({ ...cur, transferAccount }))} />
+            <Btn label={payBusy ? 'Zapisuję…' : 'Zapisz zamawianie i przelew'} kind="secondary" disabled={payOff} onPress={payOff ? undefined : savePay} />
+          </Card>
+        ) : null}
         <Card>
           <Text style={as.h2}>Regulamin karnetu</Text>
           <Field label="Treść" hint="Klient rozwija go w sklepie z karnetami. Puste = bez regulaminu." value={rulesDraft} max={2000} multiline

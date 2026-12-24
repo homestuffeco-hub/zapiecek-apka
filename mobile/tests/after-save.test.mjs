@@ -5,7 +5,7 @@ import { check, count, db, done, NO_NETWORK } from './live-client.mjs';
 
 const backend = await import('../src/backend.ts');
 await backend.initBackend();
-const av = await import('../src/availability.ts'), sa = await import('../src/sauna.ts'), vo = await import('../src/vouchers.ts');
+const av = await import('../src/availability.ts'), sa = await import('../src/sauna.ts');
 const pa = await import('../src/passes.ts'), ca = await import('../src/catalog.ts'), re = await import('../src/rental.ts');
 const { getRentalState } = re;
 
@@ -15,29 +15,29 @@ const evening = (date, more = {}) => ({ date, sessionId: `s-${date}`, start: `${
 const event = (id, h, more = {}) => ({ id, typeId: 'n', type: 'Noc saunowa', title: `Wydarzenie ${id}`, start: iso(h), end: iso(h + 3), capacity: 10, taken: 2, left: 8, price: 100, status: 'open', photos: ['site/a.jpg'], hideSeats: false, ...more });
 const service = (id, categoryId, more = {}) => ({ id, categoryId, name: `Masaż ${id}`, short: '', description: '', visible: true, variants: [{ id: `v-${id}`, minutes: 60, price: 150 }], ...more });
 const therapist = (id, more = {}) => ({ id, name: `Osoba ${id}`, bio: '', external: false, active: true, allServices: false, serviceIds: ['m1'], color: '#111111', ...more });
-const offer = (id, more = {}) => ({ id, kind: 'amount', title: `Oferta ${id}`, description: '', price: 100, people: 1, validMonths: 6, visible: true, ...more });
+const offer = (id, more = {}) => ({ id, title: `Oferta ${id}`, description: '', price: 100, people: 1, validMonths: 6, visible: true, ...more });
 Object.assign(db.answers, {
   app_me: { id: 'u-t1', role: 'client', fullName: 'Ania', therapistId: 't1' },
   app_availability: { busy: [{ roomId: 'r1', therapistId: 't1', start: iso(1), end: iso(2), breakMin: 15 }], shifts: [{ id: 'z1', therapistId: 't1', start: iso(0), end: iso(8) }],
     rules: { breakMin: 15, stepMin: 30, leadMin: 60, cancelHours: null, breaks: [{ therapistId: 't1', variantId: null, minutes: 10 }], therapists: [] } },
   app_sauna_evenings: { serviceId: 'sauna', name: 'Wieczór', price: 79, capacity: 23, hours: { 1: ['17:00', '23:00'] }, evenings: [evening(day), evening('2027-03-02', { status: 'closed', start: null, end: null, taken: 0, left: 23 })] },
   app_events: ({ p_all }) => ({ types: [{ id: 'n', name: 'Noc saunowa' }], events: [event('e1', 24), event('e2', 48, { waiting: 1, meWaiting: true }), ...(p_all ? [event('old', -48, { status: 'past' })] : [])] }),
-  app_my_vouchers: [{ id: 'v1', number: 1, title: 'Bon', value: 100, state: 'pending' }], app_my_passes: [{ id: 'k1', number: 1, title: 'Karnet', state: 'pending' }],
-  admin_voucher_offers: { offers: [offer('o1'), offer('o2')], settings: { minAmount: 50 } }, app_voucher_shop: { offers: [], settings: {} },
+  app_my_passes: [{ id: 'k1', number: 1, title: 'Karnet', state: 'pending' }],
+  admin_voucher_offers: { offers: [], settings: { onlineOrders: true, transferName: null, transferAccount: null } },
   admin_pass_offers: [offer('o1', { serviceId: 'm1', entries: 5 }), offer('o2', { serviceId: 'm1', entries: 5 })], app_pass_shop: { offers: [], settings: {} },
   app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }, { id: 'c2', name: 'Twarz', sort: 1 }], services: [service('m1', 'c1'), service('m2', 'c1')], therapists: [therapist('t1'), therapist('t2')], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_my_rentals: [{ id: 'w1', status: 'new', packages: [] }], app_rental: { packages: [], busy: [] },
-  shift_add: 'z2', book_appointment: 'b1', book_sauna_evening: 'b2', book_session: 'b3', claim_voucher: { ok: true, voucher: { id: 'v2', number: 2, title: 'Prezent', state: 'active' } },
+  shift_add: 'z2', book_appointment: 'b1', book_sauna_evening: 'b2', book_session: 'b3',
   admin_save_event: ({ p }) => p.id ?? 'e3', admin_duplicate_event: 'e4', admin_remove_event: ({ p_id }) => (p_id === 'e1' ? { deleted: true, cancelledBookings: 0 } : { deleted: false, cancelledBookings: 2 }),
-  admin_hide_old_events: 1, admin_copy_week_prices: 4, admin_save_sauna_settings: { keptWithGuests: 1 }, admin_save_voucher_offer: ({ p }) => p.id ?? 'o3', admin_save_pass_offer: ({ p }) => p.id ?? 'o3',
-  admin_delete_voucher_offer: 'deleted', admin_delete_pass_offer: 'archived', admin_save_service: ({ p }) => (p.id.startsWith('m') ? p.id : 'm3'), admin_duplicate_service: 'm4', admin_save_category: ({ p }) => p.id ?? 'c3',
+  admin_hide_old_events: 1, admin_copy_week_prices: 4, admin_save_sauna_settings: { keptWithGuests: 1 }, admin_save_pass_offer: ({ p }) => p.id ?? 'o3',
+  admin_delete_pass_offer: 'archived', admin_save_service: ({ p }) => (p.id.startsWith('m') ? p.id : 'm3'), admin_duplicate_service: 'm4', admin_save_category: ({ p }) => p.id ?? 'c3',
   admin_save_therapist: ({ p }) => (p.id.startsWith('t') ? p.id : 't3'), admin_delete_therapist: ({ p_id }) => (p_id === 't1' ? 'deactivated' : 'deleted'), admin_link_therapist_account: 'linked',
   therapist_save_service: 'm5', therapist_service_action: 'hide', admin_save_rental_settings: ({ p }) => ({ ...p, packages: p.packages.map((x, i) => ({ ...x, key: x.key || `nowy-${i}` })) }),
 });
-const READS = ['app_availability', 'app_sauna_evenings', 'app_events', 'app_my_vouchers', 'app_my_passes', 'admin_voucher_offers', 'app_voucher_shop', 'admin_pass_offers', 'app_pass_shop', 'app_catalog', 'app_my_rentals', 'app_rental', 'admin_rental_settings'];
+const READS = ['app_availability', 'app_sauna_evenings', 'app_events', 'app_my_passes', 'admin_voucher_offers', 'admin_pass_offers', 'app_pass_shop', 'app_catalog', 'app_my_rentals', 'app_rental', 'admin_rental_settings'];
 const stale = [];
 backend.setOnStale?.((m) => stale.push(m));
-const fresh = () => Promise.all([av.reloadAvailability(), sa.reloadSauna(), sa.reloadEvents(), sa.reloadOwnerEvents(), vo.loadMyVouchers(true), vo.voucherAdmin.offers(), pa.loadMyPasses(true), pa.passAdmin.offers(), ca.reloadCatalog(true), re.loadMyRentals(true)]);
+const fresh = () => Promise.all([av.reloadAvailability(), sa.reloadSauna(), sa.reloadEvents(), sa.reloadOwnerEvents(), pa.loadMyPasses(true), pa.passAdmin.offers(), pa.passAdmin.settings(), ca.reloadCatalog(true), re.loadMyRentals(true)]);
 await backend.fetchMe();
 
 /** Zapis `fn` udany, każdy odczyt bez sieci: brak błędu, zapis poszedł raz, sesja wie, że dane są stare, `see` sprawdza ekran. */
@@ -96,17 +96,11 @@ await saved('odwołane wydarzenie', 'admin_remove_event', () => sa.saunaAdmin.re
 await saved('wydarzenie zdjęte z listy', 'admin_hide_event', () => sa.hideEvent('old'), () => assert.equal(ev('old'), undefined));
 await saved('minione wydarzenia zdjęte z listy', 'admin_hide_old_events', () => sa.hideOldEvents(), (n) => { assert.equal(n, 1); assert.equal(ev('old'), undefined); });
 
-// ---------- bony i karnety ----------
-const V = () => vo.getVoucherState(), P = () => pa.getPassState();
-await saved('anulowanie zamówienia bonu', 'cancel_my_voucher_order', () => vo.cancelMyOrder('v1'), () => assert.equal(V().mine[0].state, 'cancelled'));
-await saved('dodanie otrzymanego bonu', 'claim_voucher', () => vo.claimVoucher('ZAP-K7M2-9QX4'), (v) => { assert.equal(v.id, 'v2'); assert.deepEqual(V().mine.map((x) => x.id), ['v2', 'v1']); });
+// ---------- karnety ----------
+const P = () => pa.getPassState();
 await saved('anulowanie zamówienia karnetu', 'cancel_my_pass_order', () => pa.cancelMyPassOrder('k1'), () => assert.equal(P().mine[0].state, 'cancelled'));
-const vDraft = { kind: 'service', title: ' Relaks ', description: '', price: '120,50', serviceId: 'm1', variantId: 'v-m1', people: 1, validMonths: null, visible: true, evening: undefined };
-await saved('nowy bon w ofercie', 'admin_save_voucher_offer', () => vo.voucherAdmin.saveOffer(vDraft), (id) => { const o = V().adminOffers.find((x) => x.id === id); assert.deepEqual([o.title, o.price, o.service, o.minutes, o.validMonths], ['Relaks', 120.5, 'Masaż m1', 60, 6]); });
-await saved('bon w ofercie ukryty', 'admin_set_voucher_offer_visible', () => vo.voucherAdmin.setOfferVisible('o1', false), () => assert.equal(V().adminOffers[0].visible, false));
-await saved('bon w ofercie przesunięty', 'admin_move_voucher_offer', () => vo.voucherAdmin.moveOffer('o1', 1), () => assert.deepEqual(V().adminOffers.map((o) => o.id), ['o2', 'o1']));
-await saved('bon w ofercie usunięty', 'admin_delete_voucher_offer', () => vo.voucherAdmin.deleteOffer('o1'), (r) => { assert.equal(r, 'deleted'); assert.deepEqual(V().adminOffers.map((o) => o.id), ['o2']); });
-await saved('ustawienia bonów', 'admin_save_voucher_settings', () => vo.voucherAdmin.saveSettings({ minAmount: 100 }), () => assert.equal(V().settings.minAmount, 100));
+const ACCOUNT = { onlineOrders: false, transferName: 'Sauna', transferAccount: '61 1090 1014 0000 0712 1981 2874' };
+await saved('karnety: zamawianie i konto do przelewów', 'admin_save_voucher_settings', () => pa.passAdmin.saveSettings(ACCOUNT), () => assert.deepEqual(P().settings, ACCOUNT));
 const pDraft = { title: 'Karnet 5', description: '', serviceId: 'm1', variantId: 'v-m1', entries: 5, price: '600', validMonths: 3, visible: true };
 await saved('nowy karnet w ofercie', 'admin_save_pass_offer', () => pa.passAdmin.saveOffer(pDraft), (id) => { const o = P().adminOffers.find((x) => x.id === id); assert.deepEqual([o.title, o.price, o.kind, o.service, o.minutes, o.entries], ['Karnet 5', 600, 'massage', 'Masaż m1', 60, 5]); });
 await saved('karnet w ofercie ukryty', 'admin_set_pass_offer_visible', () => pa.passAdmin.setOfferVisible('o1', false), () => assert.equal(P().adminOffers[0].visible, false));

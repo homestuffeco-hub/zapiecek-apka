@@ -1,4 +1,4 @@
-// Ekrany klienta bez internetu (próba z 23.12.2026): start bez zasięgu nie może mówić „Nie ma takiego bonu” ani „Wkrótce nowe wydarzenia”.
+// Ekrany klienta bez internetu (próba z 23.12.2026): start bez zasięgu nie może mówić „Nie ma takiego karnetu” ani „Wkrótce nowe wydarzenia”.
 // „Nie ma” wolno napisać dopiero po odpowiedzi bazy, a przy braku sieci ma być powód i działający przycisk „Spróbuj ponownie”.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/offline-screens.test.mjs
 import assert from 'node:assert/strict';
@@ -14,8 +14,6 @@ const DATA = {
   app_events: { types: [{ id: 't1', name: 'Noc saunowa' }], events: [{ id: 'e1', typeId: 't1', type: 'Noc saunowa', title: 'Noc Kupały', description: '', start: day(3, 18), end: day(3, 23), capacity: 20, price: 80, taken: 0, left: 20, mine: 0, waiting: 0, status: 'open', photos: [], meWaiting: false }] },
   app_promotions: [{ id: 'p1', title: 'Zimowy pakiet', description: 'Masaż taniej', price: 199, active: true, status: 'active', left: 5, withMassage: false, withEvening: false, photos: [] }],
   app_posts: [{ id: 'w1', kind: 'news', title: 'Nowy cennik', body: 'Od jutra', state: 'live' }], app_articles: [{ id: 'a1', title: 'Jak saunować', topic: 'Sauna', body: 'Powoli.', published: true }],
-  app_voucher_shop: { offers: [{ id: 'o1', title: 'Bon 100 zł', kind: 'amount', price: 100, value: 100, validMonths: 6, visible: true }], settings: { customAmount: true, minAmount: 50, maxAmount: 2000, validMonths: 6 } },
-  app_my_vouchers: [{ id: 'v1', number: 1001, kind: 'amount', title: 'Bon od Basi', value: 100, balance: 100, state: 'active', validUntil: '2099-01-01', redemptions: [], code: 'ZAP-1111-2222' }],
   app_pass_shop: { offers: [{ id: 'k1', title: 'Karnet na 5 nocy', serviceId: 't1', kind: 'event', entries: 5, price: 350, validMonths: 3, visible: true }], settings: {} },
   app_my_passes: [{ id: 'm1', number: 7, title: 'Karnet Ali', serviceId: 't1', kind: 'event', entries: 5, left: 3, state: 'active', validUntil: '2099-01-01', uses: [] }],
   app_my_inbox: { unread: 1, items: [{ id: 5, title: 'Do zobaczenia jutro', body: 'Noc Kupały o 18:00', route: '/', routeId: null, kind: 'info', createdAt: day(0, 1), read: false }] },
@@ -31,12 +29,8 @@ const SCREENS = [
   ['aktualnosc', { id: 'w1' }, 'Nowy cennik', 'już nie ma'],
   ['artykul', { id: 'a1' }, 'Powoli.', 'już nie ma'],
   ['masazysta', { id: 'ania' }, 'Masuje od lat', 'nie przyjmuje'],
-  ['bony', {}, 'Bon od Basi', 'Bony pojawią się'],
   ['karnety', {}, 'Karnet Ali', 'Karnety pojawią się'],
-  ['bon', { id: 'v1' }, 'ZAP-1111-2222', 'Nie ma takiego'],
   ['karnet', { id: 'm1' }, 'Karnet Ali', 'Nie ma takiego'],
-  ['bon-zamow', { offer: 'o1' }, 'Bon 100 zł', 'nie ma już w ofercie'],
-  ['bon-zamow', { offer: 'kwota' }, 'Bon na wybraną kwotę', 'Kwota od'],
   ['lawka', {}, 'Pierwszy raz', 'Jeszcze nic tu nie ma'],
   ['lawka-temat', { id: 'q1' }, 'Jak długo?', 'już nie ma'],
 ];
@@ -53,21 +47,19 @@ for (const [name, lie] of [['wiadomosci', 'Na razie pusto'], ['powiadomienia', '
   assert.deepEqual([has(view, FAILED, NO_NETWORK, lie, 'Przejdź do konta'), !!button(view(), AGAIN)], [[true, true, false, false], true]);
 });
 await check('po powrocie zasięgu „Spróbuj ponownie” na jednym ekranie wczytuje dane na wszystkich', async () => {
-  const view = await open('bon', { id: 'v1' });
+  const view = await open('karnet', { id: 'm1' });
   db.offline = false; await press(view, AGAIN);
-  assert.deepEqual(has(view, 'ZAP-1111-2222', FAILED), [true, false]);
+  assert.deepEqual(has(view, 'Karnet Ali', FAILED), [true, false]);
   const seen = [];
   for (const [name, params, good] of SCREENS) seen.push([name, ...has(await open(name, params), good, FAILED)]);
   assert.deepEqual(seen, SCREENS.map(([name]) => [name, true, false]));
 });
 
 // ---------- konto jest, a jednej odpowiedzi brakuje: session.ts jej nie zgłasza, więc ekran musi sam ----------
-const { clearMyVouchers } = await import('../src/vouchers.ts'), { clearMyPasses } = await import('../src/passes.ts');
+const { clearMyPasses } = await import('../src/passes.ts');
 const { clearForum } = await import('../src/forum.ts');
 const { clearSauna } = await import('../src/sauna.ts'), { clearContent } = await import('../src/content.ts'), { clearCatalog } = await import('../src/catalog.ts');
 for (const [name, params, good, lie, fn, clear] of [
-  ['bon', { id: 'v1' }, 'ZAP-1111-2222', 'Nie ma takiego', 'app_my_vouchers', clearMyVouchers],
-  ['bony', {}, 'Bon od Basi', 'Bony pojawią się', 'app_my_vouchers', clearMyVouchers],
   ['karnet', { id: 'm1' }, 'Karnet Ali', 'Nie ma takiego', 'app_my_passes', clearMyPasses],
   ['karnety', {}, 'Karnet Ali', 'Karnety pojawią się', 'app_my_passes', clearMyPasses],
   ['lawka', {}, 'Pierwszy raz', 'Jeszcze nic tu nie ma', 'app_forum_topics', clearForum],
@@ -87,20 +79,21 @@ await check('skrzynka: bez odpowiedzi bazy nie mówi „Na razie pusto”, a pus
   const view = await open('wiadomosci'), before = has(view, FAILED, 'Na razie pusto');
   db.fail = new Set(); await press(view, AGAIN);
   const after = has(view, 'Do zobaczenia jutro', FAILED);
-  db.answers.app_my_inbox = { unread: 3, items: [
+  db.answers.app_my_inbox = { unread: 4, items: [
     { id: 7, title: 'Stara', body: 'O programie, którego już nie ma', route: '/portfel', routeId: null, kind: 'info', createdAt: day(0, 1), read: false },
+    { id: 9, title: 'Stara 2', body: 'O ekranie, którego już nie ma', route: '/bony', routeId: null, kind: 'info', createdAt: day(0, 1), read: false },
     { id: 8, title: 'Nowa', body: 'Zapraszamy', route: '/', routeId: null, kind: 'info', createdAt: day(0, 1), read: false }] };
   { const push = await import('../src/push.ts'); await push.reloadInbox(true); assert.deepEqual([push.getInbox().items.map((x) => x.title), push.getInbox().unread], [['Nowa'], 2]); }
   db.answers.app_my_inbox = { unread: 0, items: [] };
   assert.deepEqual([before, after, has(await open('wiadomosci'), 'Na razie pusto', FAILED)], [[true, false], [true, false], [true, false]]);
 });
 await check('druga nieudana próba dalej pokazuje powód i przycisk, a w trakcie przycisk czeka', async () => {
-  clearMyVouchers(); db.fail = new Set(['app_my_vouchers']);
-  const view = await open('bon', { id: 'v1' }), go = hold('app_my_vouchers');
+  clearMyPasses(); db.fail = new Set(['app_my_passes']);
+  const view = await open('karnet', { id: 'm1' }), go = hold('app_my_passes');
   button(view(), AGAIN).props.onPress(); await sleep(30);
   const during = button(view(), 'Wczytuję…')?.props.disabled;
   go(); await idle(); view();
-  assert.deepEqual([during, has(view, FAILED), !!button(view(), AGAIN), count('app_my_vouchers')], [true, [true], true, 1]);
+  assert.deepEqual([during, has(view, FAILED), !!button(view(), AGAIN), count('app_my_passes')], [true, [true], true, 1]);
   db.fail = new Set();
 });
 
@@ -108,15 +101,14 @@ await check('druga nieudana próba dalej pokazuje powód i przycisk, a w trakcie
 await check('baza odpowiedziała, a rzeczy nie ma: ekran mówi to wprost, bez „Spróbuj ponownie”', async () => {
   await retry(); await idle();
   const said = [];
-  for (const [name, params, truth] of [['bon', { id: 'x' }, 'Nie ma takiego bonu.'], ['karnet', { id: 'x' }, 'Nie ma takiego karnetu.'], ['promocja', { id: 'x' }, 'Ta promocja nie jest już dostępna.'],
-    ['aktualnosc', { id: 'x' }, 'Tego wpisu już nie ma.'], ['artykul', { id: 'x' }, 'Tego artykułu już nie ma.'], ['masazysta', { id: 'x' }, 'Ten masażysta teraz nie przyjmuje.'],
-    ['bon-zamow', { offer: 'x' }, 'Tego bonu nie ma już w ofercie.']]) said.push([name, ...has(await open(name, params), truth, FAILED)]);
+  for (const [name, params, truth] of [['karnet', { id: 'x' }, 'Nie ma takiego karnetu.'], ['promocja', { id: 'x' }, 'Ta promocja nie jest już dostępna.'],
+    ['aktualnosc', { id: 'x' }, 'Tego wpisu już nie ma.'], ['artykul', { id: 'x' }, 'Tego artykułu już nie ma.'], ['masazysta', { id: 'x' }, 'Ten masażysta teraz nie przyjmuje.']]) said.push([name, ...has(await open(name, params), truth, FAILED)]);
   assert.deepEqual(said, said.map(([name]) => [name, true, false]));
 });
-await check('puste listy: wydarzenia, artykuły, bony i karnety mówią „wkrótce”', async () => {
-  Object.assign(db.answers, { app_events: { types: [], events: [] }, app_articles: [], app_voucher_shop: { offers: [], settings: { customAmount: false } }, app_pass_shop: { offers: [], settings: {} } });
+await check('puste listy: wydarzenia, artykuły i karnety mówią „wkrótce”', async () => {
+  Object.assign(db.answers, { app_events: { types: [], events: [] }, app_articles: [], app_pass_shop: { offers: [], settings: {} } });
   await retry(); await idle();
-  assert.deepEqual([has(await open('(tabs)/wydarzenia'), 'Wkrótce nowe wydarzenia.'), has(await open('(tabs)/wiedza'), 'Wkrótce pierwsze artykuły.'), has(await open('bony'), 'Bony pojawią się tu wkrótce.'), has(await open('karnety'), 'Karnety pojawią się tu wkrótce.')], [[true], [true], [true], [true]]);
+  assert.deepEqual([has(await open('(tabs)/wydarzenia'), 'Wkrótce nowe wydarzenia.'), has(await open('(tabs)/wiedza'), 'Wkrótce pierwsze artykuły.'), has(await open('karnety'), 'Karnety pojawią się tu wkrótce.')], [[true], [true], [true]]);
   Object.assign(db.answers, DATA); await retry(); await idle();
 });
 await check('nowy artykuł z powiadomienia: listy w telefonie jeszcze go nie mają, a ekran go wczytuje', async () => {

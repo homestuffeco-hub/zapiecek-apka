@@ -9,9 +9,9 @@ import { confirmAsk, notify } from '@/src/ui';
 
 const MODES: [PayMode, string][] = [['off', 'Wyłączone'], ['test', 'Tylko dla mnie (próba)'], ['on', 'Dla wszystkich']];
 const ABOUT: Record<PayMode, string> = {
-  off: 'Klienci płacą za bony i karnety jak dotąd: na miejscu albo przelewem.',
-  test: '„Zapłać teraz” widzisz tylko Ty na swoim koncie. Kup bon jak klient i sprawdź całą drogę.',
-  on: 'Każdy klient może od razu zapłacić BLIK-iem, Google Pay albo kartą. Bon lub karnet uruchamia się sam.',
+  off: 'Klienci płacą za karnety jak dotąd: na miejscu albo przelewem.',
+  test: '„Zapłać teraz” widzisz tylko Ty na swoim koncie. Kup karnet jak klient i sprawdź całą drogę.',
+  on: 'Każdy klient może od razu zapłacić BLIK-iem, Google Pay albo kartą. Karnet uruchamia się sam.',
 };
 // Obaj operatorzy robią to samo i każdy ma własną umowę; wystarczy jeden.
 const TITLE: Record<OperatorId, string> = { payu: 'PayU: BLIK, Google Pay, karta', p24: 'Przelewy24: BLIK, Google Pay, karta' };
@@ -67,14 +67,14 @@ function AdminPayments() {
     const other = everyone.find((x) => x !== id);
     if (!other || m === 'on') return ABOUT[m];
     return m === 'off' ? `Klienci płacą przez ${providerName(other)}.`
-      : `${providerName(id)} widzisz tylko Ty, a klienci płacą przez ${providerName(other)}. Kup bon jak klient i przy „Płatność obsłuży” wybierz ${providerName(id)}.`;
+      : `${providerName(id)} widzisz tylko Ty, a klienci płacą przez ${providerName(other)}. Kup karnet jak klient i przy „Płatność obsłuży” wybierz ${providerName(id)}.`;
   };
   const choose = (id: OperatorId, m: PayMode) => {
     if (m === settings[id]) return;
     const block = modeBlock(id, m, server && server[id], mode);
     if (block) return notify('Jeszcze nie można włączyć', block);
     const other = everyone.find((x) => x !== id); // drugi operator, który klientom zostaje
-    if (m === 'on') confirmAsk('Włączyć dla wszystkich?', (other ? `Klienci będą wybierać między ${providerName(other)} a ${providerName(id)}.` : 'Klienci od razu zobaczą „Zapłać teraz” przy bonach i karnetach.') + ` Pieniądze trafią na konto w ${providerName(id)}.` + (server && server.mail !== 'ok' ? ' Uwaga: poczta aplikacji nie działa, więc po każdej wpłacie trzeba samemu wysłać klientowi e-mail z potwierdzeniem zakupu.' : ''), 'Włącz płatności', () => save({ [id]: m }, ABOUT.on));
+    if (m === 'on') confirmAsk('Włączyć dla wszystkich?', (other ? `Klienci będą wybierać między ${providerName(other)} a ${providerName(id)}.` : 'Klienci od razu zobaczą „Zapłać teraz” przy karnetach.') + ` Pieniądze trafią na konto w ${providerName(id)}.` + (server && server.mail !== 'ok' ? ' Uwaga: poczta aplikacji nie działa, więc po każdej wpłacie trzeba samemu wysłać klientowi e-mail z potwierdzeniem zakupu.' : ''), 'Włącz płatności', () => save({ [id]: m }, ABOUT.on));
     else if (settings[id] === 'on') confirmAsk('Wyłączyć klientom?', (other ? `Będą płacić przez ${providerName(other)}.` : 'Nie zobaczą już „Zapłać teraz”.') + ' Rozpoczęte płatności dokończą się normalnie.', 'Wyłącz klientom', () => save({ [id]: m }, about(id, m)));
     else save({ [id]: m }, about(id, m));
   };
@@ -127,7 +127,7 @@ function AdminPayments() {
             <PaymentLine x={x} title={x.label} />
           </Pressable>
         )) : <Card><Text style={as.hint}>{review.length ? 'Poza wpłatami do wyjaśnienia nie ma innych.' : 'Jeszcze nikt nie zapłacił online. Wpłaty pojawią się tutaj same.'}</Text></Card>}
-        <Text style={as.hint}>Zwrot za opłacony bon albo karnet: otwórz go, anuluj, a wpłata pojawi się na górze w „Do wyjaśnienia”.</Text>
+        <Text style={as.hint}>Zwrot za opłacony karnet: otwórz go, anuluj, a wpłata pojawi się na górze w „Do wyjaśnienia”.</Text>
       </ScrollView>
     </View>
   );

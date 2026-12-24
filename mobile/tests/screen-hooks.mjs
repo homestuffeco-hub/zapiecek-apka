@@ -13,8 +13,8 @@ const STUBS = {
   'expo-router': `export const Stack = { Screen: 'Header' }; export const useLocalSearchParams = () => globalThis.__PARAMS__; export const useFocusEffect = () => {}; export const usePreventRemove = () => {};
     export const router = { push: (to) => { globalThis.__ROUTES__.push(to); } };`,
 };
-// druk i udostępnianie bonu (src/voucher-ui.tsx): w testach ekranów nic nie robią
-Object.assign(STUBS, { 'expo-asset': 'export const Asset = {};', 'expo-print': 'export default {};', 'expo-sharing': 'export default {};' });
+// udostępnianie pliku (lista klientów): w testach ekranów nic nie robi
+Object.assign(STUBS, { 'expo-sharing': 'export default {};' });
 const KEEP = ['./login-ui', './appearance']; // atrapy z live-hooks.mjs wystarczą
 
 export async function resolve(specifier, context, next) {

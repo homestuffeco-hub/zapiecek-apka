@@ -8,6 +8,16 @@ const p = await import('../src/passes.ts');
 const { isoDate } = await import('../src/slots.ts');
 const ok = (n) => console.log('OK', n);
 const st = () => p.getPassState();
+
+// zamawianie i konto do przelewów (Panel → Karnety w ofercie)
+await p.passAdmin.settings(); await p.loadPassShop();
+assert.deepEqual([st().settings.onlineOrders, st().orderable, st().transfer], [true, true, true]);
+await assert.rejects(p.passAdmin.saveSettings({ transferAccount: '61 1090' }), /26 cyfr/);
+await p.passAdmin.saveSettings({ transferAccount: null });
+assert.deepEqual([st().settings.transferAccount, st().settings.transferName, st().transfer, st().orderable], [null, 'Sauna Zapiecek', false, true]);
+await p.passAdmin.saveSettings({ onlineOrders: false, transferAccount: '61109010140000071219812874' });
+assert.deepEqual([st().settings.transferAccount, st().transfer, st().orderable], ['PL61 1090 1014 0000 0712 1981 2874', true, false]);
+await p.passAdmin.saveSettings({ onlineOrders: true }); console.log('OK 0 zamawianie i konto do przelewów: tylko podane pola, sklep widzi zmianę');
 const today = isoDate(new Date());
 
 assert.equal(p.entriesText(1), '1 wejście'); assert.equal(p.entriesText(3), '3 wejścia'); assert.equal(p.entriesText(5), '5 wejść');

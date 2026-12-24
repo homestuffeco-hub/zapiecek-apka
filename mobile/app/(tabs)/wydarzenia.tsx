@@ -15,7 +15,6 @@ import { needAccount } from '@/src/need-account';
 import { plural } from '@/src/plural';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { CoverImage, PhotoGallery } from '@/src/photo-gallery';
-import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { earlyPassOk } from '@/src/early-use';
 import { leftText as passLeft, loadMyPasses } from '@/src/passes';
 import { nearestClosure, useClosures } from '@/src/closures';
@@ -97,7 +96,6 @@ function EventsBody() {
       setOpenId(null); setSeats(1);
       notifyBooked('Masz bilet', `${e.title}\n${timeRange(e.start, e.end)} · ${bilety(n)}${!usePass && e.price != null ? ` · ${formatPrice(e.price * n)}` : ''}\n\nRezerwację znajdziesz w zakładce Konto. ${usePass
         ? `Opłacone karnetem — na karnecie ${passLeft(usePass.left - n)}.` : 'Płatność na miejscu.'}`, [bookingId]);
-      if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: e.typeId, seats: n, day: isoDate(e.start) });
     } catch (err) {
       // baza odpowiada „Wolnych miejsc: 3.” — przy ukrytej liczbie klient jej nie zobaczy
       if (e.hideSeats && /Wolnych miejsc/.test((err as Error).message)) tooMany();

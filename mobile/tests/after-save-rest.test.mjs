@@ -70,10 +70,10 @@ await saved('masażysta: kopia promocji', 'therapist_promotion_action', () => pr
 
 // ---------- aktualności i wiedza ----------
 const K = () => co.getContentState(), ids = (list) => K()[list].map((x) => x.id).join(' ');
-const wpis = { kind: 'promo', title: ' Święta ', body: ' Krócej ', ctaTarget: '/bony', published: true, showUntil: null };
+const wpis = { kind: 'promo', title: ' Święta ', body: ' Krócej ', ctaTarget: '/karnety', published: true, showUntil: null };
 await saved('nowy wpis jest na górze w Panelu i u klienta', 'admin_save_post', () => co.contentAdmin.savePost(wpis), (id) => {
   assert.deepEqual([id, ids('adminPosts'), ids('posts')], ['a4', 'a4 a1 a2 a3', 'a4 a1 a2']);
-  assert.deepEqual([K().posts[0].title, K().posts[0].body, K().posts[0].ctaLabel, K().posts[0].state], ['Święta', 'Krócej', 'Kup bon', 'live']);
+  assert.deepEqual([K().posts[0].title, K().posts[0].body, K().posts[0].ctaLabel, K().posts[0].state], ['Święta', 'Krócej', 'Kup karnet', 'live']);
 });
 await saved('wpis cofnięty do szkicu znika u klienta', 'admin_save_post', () => co.contentAdmin.savePost({ ...wpis, id: 'a1', published: false }), () => assert.deepEqual([ids('adminPosts'), ids('posts'), K().adminPosts[0].state], ['a1 a2 a3', 'a2', 'draft']));
 await saved('usunięty wpis', 'admin_delete_post', () => co.contentAdmin.deletePost('a2'), () => assert.deepEqual([ids('adminPosts'), ids('posts')], ['a1 a3', 'a1']));
@@ -130,16 +130,14 @@ await check('gdy sieć działa, liczą się dane z bazy i nie ma fałszywego ala
   await co.contentAdmin.savePost(wpis); await ow.deleteTask('t1'); await pu.markRead(); await pr.promoAdmin.remove('p1');
   assert.deepEqual([ids('posts'), tasks().length, pu.getInbox().unread, promos().length, stale.length], ['a1 a2', 2, 2, 3, 0]);
 });
-// ---------- karnety, bony i wynajem ----------
-READS.push('app_pass_shop', 'app_voucher_shop', 'app_my_rentals');
-const pa = await import('../src/passes.ts'), vo = await import('../src/vouchers.ts'), re = await import('../src/rental.ts');
-Object.assign(db.answers, { app_pass_shop: { offers: [], settings: {} }, app_voucher_shop: { offers: [], settings: {} }, app_my_rentals: [], app_rental: { settings: {}, busy: [] },
+// ---------- karnety i wynajem ----------
+READS.push('app_pass_shop', 'app_my_rentals');
+const pa = await import('../src/passes.ts'), re = await import('../src/rental.ts');
+Object.assign(db.answers, { app_pass_shop: { offers: [], settings: {} }, app_my_rentals: [], app_rental: { settings: {}, busy: [] },
   therapist_save_pass_offer: 'o1', therapist_pass_offer_action: 'archived',
-  therapist_save_voucher_offer: 'v1', therapist_voucher_offer_action: 'hidden', submit_private_sauna: { total: 240 } });
+  submit_private_sauna: { total: 240 } });
 await saved('masażysta: karnet w ofercie', 'therapist_save_pass_offer', () => pa.saveTherapistPassOffer({}), (id) => assert.equal(id, 'o1'));
 await saved('masażysta: usunięty karnet z oferty', 'therapist_pass_offer_action', () => pa.therapistPassOfferAction('o1', 'delete'), (r) => assert.equal(r, 'archived'));
-await saved('masażysta: bon w ofercie', 'therapist_save_voucher_offer', () => vo.therapistVouchers.saveOffer(undefined, {}), (id) => assert.equal(id, 'v1'));
-await saved('masażysta: ukryty bon', 'therapist_voucher_offer_action', () => vo.therapistVouchers.offerAction(undefined, 'v1', 'hide'), (r) => assert.equal(r, 'hidden'));
 const prosba = () => re.submitRental({ email: '', message: '', packages: [], people: 4, whisks: 0 });
 signIn('u1');
 await saved('prośba o saunę na wyłączność', 'submit_private_sauna', prosba, (r) => assert.deepEqual([r.total, count('app_my_rentals')], [240, 1]));

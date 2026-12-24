@@ -1,4 +1,4 @@
-// Pliki, które aplikacja tworzy tylko po to, żeby je wysłać: PDF bonu (kod, imiona, życzenia) i lista klientów właściciela.
+// Pliki, które aplikacja tworzy tylko po to, żeby je wysłać: lista klientów właściciela, a w starszych wersjach także pliki PDF.
 // Znikają minutę po powrocie z okna wysyłania, a resztki (np. po zamknięciu aplikacji) przy następnym starcie.
 import { Platform } from 'react-native';
 
@@ -12,7 +12,7 @@ export const isSharedCsv = (name: string): boolean => /^klienci-zapiecek-[\d-]+\
 /** Po wysłaniu: skasuj plik za chwilę. */
 export function forgetFile(file: Gone, after = LATER_MS): void { setTimeout(() => drop(file), after); }
 
-/** `print` = folder, do którego expo-print zapisuje PDF-y; `cache` = pamięć podręczna aplikacji. */
+/** `print` = folder, do którego starsze wersje (expo-print) zapisywały PDF-y z danymi osób; `cache` = pamięć podręczna aplikacji. */
 export function sweepShared({ print, cache }: { print: Gone; cache: { exists: boolean; list: () => Entry[] } }): void {
   drop(print);
   let files: Entry[] = [];

@@ -1,4 +1,4 @@
-// Baza zapisała, a odpowiedź zginęła w sieci: prośba o wynajem, zapłata bonem, oddanie zapłaty, odwołanie wizyty.
+// Baza zapisała, a odpowiedź zginęła w sieci: prośba o wynajem, odwołanie wizyty.
 // Prawdziwe ekrany Wynajem, Zapytanie i Konto. Nowe rezerwacje sprawdza tests/unsure-booking.test.mjs.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/lost-reply.test.mjs
 import assert from 'node:assert/strict';
@@ -16,15 +16,10 @@ const quiet = () => { lost.clear(); db.fail = new Set(); db.offline = false; for
 
 const { DEFAULT_RENTAL, startOf } = await import('../src/rental.ts');
 const VISIT = { id: 'b1', kind: 'masaz', status: 'confirmed', service: 'Klasyczny', minutes: 60, serviceId: 'm1', variantId: 'v1', therapist: 'Darek', therapistId: 'darek', seats: 1, price: 150, due: 150, start: day(2, 12), end: day(2, 13) };
-const EVENING = { id: 'b2', kind: 'sauna', status: 'confirmed', service: 'Wieczór', seats: 1, price: 0, start: day(2, 17), end: day(2, 22), package: true, packageMassageStart: VISIT.start };
-let visits = [], balance = 170, rentals = [], who = 'u1';
-const patch = (more) => { visits = visits.map((v) => (v.id === 'b1' ? { ...v, ...more } : v)); };
+let visits = [], rentals = [], who = 'u1';
 const person = () => ({ id: who, email: `${who}@example.com`, fullName: who === 'u1' ? 'Ala Nowak' : 'Basia Lis', role: 'client', therapistId: null, methods: ['google'] });
 await signInOwner({
   app_me: person, app_my_bookings: () => visits,
-  app_my_vouchers: () => [{ id: 'vo1', number: 1003, kind: 'amount', title: 'Bon 170 zł', value: 170, balance, people: 1, state: balance ? 'active' : 'used', validUntil: day(90, 12).slice(0, 10), mine: 'received', redemptions: [] }],
-  pay_booking_with_voucher: () => { patch({ voucher: { number: 1003, kind: 'amount', title: 'Bon 170 zł', amount: 120 }, due: 30 }); balance = 50; return { paid: 120, toPay: 30 }; },
-  unpay_booking_voucher: () => { patch({ voucher: null, due: 150 }); balance = 170; return null; },
   cancel_booking: () => { visits = []; return null; },
   app_rental: { ...DEFAULT_RENTAL, busy: [] }, app_my_rentals: () => rentals.filter((r) => r.who === who),
   submit_private_sauna: ({ p }) => {
@@ -58,19 +53,16 @@ await check('wynajem: listy próśb nie było przed wysłaniem, więc taka sama 
   assert.deepEqual([r.got, valueOf(r.view, 'Telefon')], [[['Brak połączenia', UNSURE_RENT]], '600100200']);
 });
 
-// ---------- zapłata, oddanie zapłaty i odwołanie w Koncie ----------
-const PAID_V = { voucher: { number: 1003, kind: 'amount', title: 'Bon 170 zł', amount: 120 }, due: 30 };
+// ---------- odwołanie w Koncie ----------
 const FLOWS = [
-  { name: 'zapłata bonem', fn: 'pay_booking_with_voucher', button: '🎁 Zapłać bonem (170 zł)', ok: ['Opłacone bonem 🎁', 'Z bonu: 120 zł. Resztę (30 zł) zapłacisz na miejscu.'], fail: 'Nie udało się zapłacić bonem', unsure: 'Nie wiemy, czy bon został użyty. Rezerwacja jest zapisana, a zapłatę sprawdzisz w Koncie.', gone: '🎁 Zapłać bonem (170 zł)' },
-  { name: 'oddanie bonu', paid: PAID_V, fn: 'unpay_booking_voucher', button: 'Nie płać bonem — bon wraca', ok: ['Bon wrócił na konto', undefined], fail: 'Nie udało się', unsure: 'Nie wiemy, czy bon wrócił. Sprawdź w Koncie, gdy wróci internet.', gone: 'Nie płać bonem — bon wraca' },
   { name: 'odwołanie wizyty', fn: 'cancel_booking', button: 'Odwołaj', ok: ['Odwołano', 'Termin jest znowu wolny.'], fail: 'Nie udało się odwołać', unsure: 'Nie wiemy, czy odwołanie się zapisało. Sprawdź w Koncie, gdy wróci internet.', gone: 'Odwołaj' },
 ];
-const PAY = FLOWS[0], CANCEL = FLOWS[2];
+const CANCEL = FLOWS[0];
 const { retry } = await import('../src/session.ts');
 const labels = (view) => all(view(), 'Pressable').map((p) => p.props.accessibilityLabel ?? text(p));
 /** Konto z jedną wizytą; dotyka przycisku i „tak”, a `setup` psuje sieć tuż przed wysłaniem. */
 async function run(f, setup) {
-  quiet(); visits = [{ ...VISIT, ...f.paid }]; balance = f.paid?.voucher ? 50 : 170;
+  quiet(); visits = [{ ...VISIT }];
   await retry(); await idle();
   const view = await open('(tabs)/konto');
   await press(view, f.button);
@@ -91,7 +83,7 @@ for (const f of FLOWS) {
     const { got, view } = await run(f, () => { db.fail = new Set([f.fn]); });
     assert.deepEqual([got.length, got[0][0], got[0][1].startsWith(NO_NETWORK), labels(view).includes(f.gone)], [1, f.fail, true, true]);
   });
-  await check(`${f.name}: nie da się ustalić (także bez sieci od początku): „Nie wiemy”, bez „zapłacisz na miejscu”`, async () => {
+  await check(`${f.name}: nie da się ustalić (także bez sieci od początku): „Nie wiemy”`, async () => {
     const { got, view } = await run(f, () => { lost.add(f.fn); db.fail = new Set(['app_my_bookings']); });
     assert.deepEqual([got, labels(view).includes('Spróbuj ponownie')], [[['Brak połączenia', f.unsure]], true]); // Konto wie, że lista jest nieaktualna
     assert.deepEqual((await run(f, () => { db.offline = true; })).got, [['Brak połączenia', f.unsure]]);
@@ -101,7 +93,7 @@ for (const f of FLOWS) {
     assert.deepEqual([got.length, got[0][0], got[0][1].startsWith('Tak się nie da.'), count('app_my_bookings') > 0], [1, f.fail, true, true]);
   });
   await check(`${f.name}: drugie dotknięcie niczego nie wysyła, a „Nie” i koniec zapisu włączają przyciski`, async () => {
-    quiet(); visits = [{ ...VISIT, ...f.paid }]; balance = f.paid?.voucher ? 50 : 170;
+    quiet(); visits = [{ ...VISIT }];
     await retry(); await idle();
     const view = await open('(tabs)/konto'), mine = () => all(view(), 'Pressable').filter((p) => FLOWS.some((x) => x.button === text(p)));
     const tap = button(view(), f.button).props.onPress; tap(); tap(); // oba, zanim ekran zdążył się narysować
@@ -114,16 +106,6 @@ for (const f of FLOWS) {
     assert.deepEqual([count(f.fn), mine().some((p) => p.props.disabled), text(view()).includes('Chwileczkę…')], [1, false, false]);
   });
 }
-await check('odmowa, bo wizytę opłacił już drugi telefon: ekran mówi, ile zostało, a przycisk znika', async () => {
-  const PASS = { pass: { number: 5, title: 'Karnet', entries: 1 }, due: 0 };
-  for (const [f, more, left] of [[PAY, PAID_V, 'Na miejscu zostaje 30 zł.'], [PAY, PASS, 'Na miejscu nic nie płacisz.']]) {
-    const { got, view } = await run(f, () => { refuse[f.fn] = 'Ta wizyta jest już opłacona.'; patch(more); });
-    assert.deepEqual([got, labels(view).includes(f.gone)], [[['Zapłata jest już zapisana', left]], false]);
-  }
-});
-await check('odmowa, a listy nie da się wczytać: sam powód, bez zgadywania o zapłacie', async () => {
-  assert.deepEqual((await run(PAY, () => { refuse[PAY.fn] = 'Tak się nie da.'; db.fail = new Set(['app_my_bookings']); })).got, [[PAY.fail, 'Tak się nie da.']]);
-});
 await check('odmowa odwołania, bo rezerwacji już nie ma: „jest już odwołana”', async () => {
   const { got, view } = await run(CANCEL, () => { refuse.cancel_booking = 'Nie ma takiej rezerwacji.'; visits = []; });
   assert.deepEqual([got, labels(view).includes('Odwołaj')], [[['Ta rezerwacja jest już odwołana', undefined]], false]);
@@ -136,27 +118,6 @@ await check('w trakcie odwołania zalogował się ktoś inny: jego pusta lista n
   go(); await idle(); const got = said(); quiet();
   who = 'u1'; signIn('u1'); auth.listener('SIGNED_IN'); await idle();
   assert.deepEqual(got, [['Brak połączenia', CANCEL.unsure]]);
-});
-await check('„zapłacisz na miejscu” zostaje tam, gdzie zapłaty na pewno nie ma', async () => {
-  assert.match((await run(PAY, () => { refuse[PAY.fn] = 'Tak się nie da.'; })).got[0][1], /zapłacisz na miejscu/);
-  assert.match((await run(PAY, () => { db.fail = new Set([PAY.fn]); })).got[0][1], /zapłacisz na miejscu/);
-});
-await check('bon na masaż z sauną: po zgubionej odpowiedzi też widać, że wieczór jest zapisany', async () => {
-  const pay = db.answers.pay_booking_with_voucher;
-  db.answers.pay_booking_with_voucher = () => { visits = [{ ...VISIT, package: true, packageMain: true, packageMassageStart: VISIT.start, voucher: { number: 1003, kind: 'service', title: 'Bon', amount: null }, due: 0 }, EVENING]; return { paid: null, toPay: 0, evening: 'b2' }; };
-  try {
-    const plain = await run(PAY, () => {}), again = await run(PAY, () => lost.add('pay_booking_with_voucher'));
-    assert.deepEqual(plain.got, [['Opłacone bonem 🎁', 'Na miejscu nic nie płacisz. Wieczór w saunie tego dnia też jest zapisany.']]);
-    assert.deepEqual(again.got, plain.got);
-  } finally { db.answers.pay_booking_with_voucher = pay; }
-});
-await check('zapłata zaraz po rezerwacji (Masaż, Wydarzenia) mówi to samo co w Koncie', async () => {
-  const { offerVoucherAfterBooking } = await import('../src/voucher-pay.ts');
-  quiet(); visits = [{ ...VISIT }]; balance = 170; alerts.length = 0;
-  assert.equal(await offerVoucherAfterBooking('b1', { serviceId: 'm1', variantId: 'v1', seats: 1, day: day(2, 12).slice(0, 10), therapistId: 'darek' }), true);
-  const yes = asked().buttons[1]; alerts.length = 0; lost.add('pay_booking_with_voucher');
-  yes.onPress(); await idle(); quiet();
-  assert.deepEqual(said(), [PAY.ok]);
 });
 
 // ---------- sauna na wyłączność ----------

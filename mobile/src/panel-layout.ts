@@ -19,7 +19,6 @@ export type PanelTile = { group: GroupId; label: string; sub: string; to: string
 /** Liczby, które ekran Panelu już ma z bazy. */
 export type PanelCounts = {
   services: number; therapists: number; categories: number; breakMin: number; newInquiries: number;
-  vouchers: { pending: number; active: number } | null;
   passes: { pending: number; active: number } | null;
   sauna: { price: number | null; capacity: number } | null;
   events: number; posts: number; articles: number;
@@ -30,13 +29,12 @@ const count = (n: number, one: string, few: string, many: string) => `${n} ${plu
 
 /** Wszystkie kafelki Panelu właściciela, każdy z grupą. Podpisy krótkie: przy dużej czcionce mieszczą się w 2 liniach. */
 export function ownerTiles(c: PanelCounts): PanelTile[] {
-  const vo = c.vouchers, po = c.passes, sauna = c.sauna;
+  const po = c.passes, sauna = c.sauna;
   return [
     { group: 'dzis', label: 'Plan dnia', sub: 'masaże, sauna, zadania', to: '/plan' },
     { group: 'dzis', label: 'Powiadomienia', sub: 'wiadomości i automaty', to: '/admin/push' },
     { group: 'dzis', label: 'Teksty wiadomości', sub: 'przypomnienia, potwierdzenia', to: '/admin/teksty-automatow' },
     { group: 'dzis', label: 'Zapytania o wynajem', sub: c.newInquiries ? count(c.newInquiries, 'nowe', 'nowe', 'nowych') : 'sauna i cały obiekt', to: '/admin/zapytania', alert: c.newInquiries },
-    { group: 'dzis', label: 'Bony 🎁', sub: vo?.pending ? `${vo.pending} do opłacenia` : vo ? `${count(vo.active, 'aktywny', 'aktywne', 'aktywnych')} · sprawdź kod` : 'sprzedaj, sprawdź kod', to: '/admin/bony', alert: vo?.pending ?? 0 },
     { group: 'dzis', label: 'Karnety 🎟️', sub: po?.pending ? `${po.pending} do opłacenia` : po ? `${count(po.active, 'aktywny', 'aktywne', 'aktywnych')} · odbij wejście` : 'sprzedaj, odbij wejście', to: '/admin/karnety', alert: po?.pending ?? 0 },
     { group: 'dzis', label: 'Płatności online', sub: c.payments ? `${count(c.payments, 'wpłata', 'wpłaty', 'wpłat')} do wyjaśnienia` : 'BLIK, karta, zwroty', to: '/admin/platnosci', alert: c.payments ?? 0 },
 
@@ -77,13 +75,13 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
 }
 
 /** Kafelki roli Recepcja / Menedżer (0094): tylko to, co baza jej otwiera. Raporty dopiero po włączeniu przełącznika. */
-export function deskTiles(c: Pick<PanelCounts, 'newInquiries' | 'vouchers' | 'passes'>, rights: { reports: boolean }): PanelTile[] {
+export function deskTiles(c: Pick<PanelCounts, 'newInquiries' | 'passes'>, rights: { reports: boolean }): PanelTile[] {
   const same = ownerTiles({ ...c, services: 0, therapists: 0, categories: 0, breakMin: 0, sauna: null, events: 0, posts: 0, articles: 0, payments: null });
   const tile = (to: string, sub?: string): PanelTile => { const x = same.find((t) => t.to === to)!; return { ...x, group: 'dzis', sub: sub ?? x.sub }; };
   return [
     tile('/plan', 'masaże, sauna, rozliczenia'),
-    { group: 'dzis', label: 'Znajdź klienta', sub: 'wizyty, karnety i bony', to: '/admin/znajdz-klienta' },
-    tile('/admin/zapytania'), tile('/admin/bony'), tile('/admin/karnety'),
+    { group: 'dzis', label: 'Znajdź klienta', sub: 'wizyty i karnety', to: '/admin/znajdz-klienta' },
+    tile('/admin/zapytania'), tile('/admin/karnety'),
     { group: 'dzis', label: 'Goście wydarzeń', sub: 'lista gości, dopisz osobę', to: '/admin/goscie' },
     ...(rights.reports ? [tile('/admin/raporty')] : []),
   ];

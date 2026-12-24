@@ -1,6 +1,6 @@
-// Płatności online za bony i karnety (migracja 0087, funkcja serwerowa `payments`).
+// Płatności online za karnety (migracja 0087, funkcja serwerowa `payments`).
 // Telefon nigdy sam nie uznaje niczego za opłacone: otwiera stronę operatora, a po powrocie pyta serwer.
-// Ten plik nie importuje vouchers.ts ani passes.ts (to one importują jego); tryb przykładowy sięga do nich przez registerDemoItem.
+// Ten plik nie importuje passes.ts (to on importuje jego); tryb przykładowy sięga do karnetów przez registerDemoItem.
 import * as WebBrowser from 'expo-web-browser';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
@@ -9,7 +9,7 @@ import { DOCS_VERSION } from './config';
 import { plural } from './plural';
 import type { Raw } from './sauna';
 
-export type PayKind = 'voucher' | 'pass';
+export type PayKind = 'pass'; // za co klient płaci; baza i serwer dostają to słowo przy każdej płatności
 export type PayMethod = 'blik' | 'gpay' | 'card' | 'any';
 export type PayChoice = 'onsite' | 'transfer' | 'online'; // zapisane przy zamówieniu
 export type PayWay = PayMethod | 'onsite' | 'transfer';   // to, co wybiera klient
@@ -34,7 +34,6 @@ export const isOnline = (w: PayWay): w is PayMethod => w !== 'onsite' && w !== '
 
 const num = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 const str = (v: unknown) => (v == null || v === '' ? null : String(v));
-const kindOf = (v: unknown): PayKind => (v === 'pass' ? 'pass' : 'voucher');
 const methodOf = (v: unknown): PayMethod => METHODS.find((x) => x.key === v)?.key ?? 'any';
 const STATUSES = ['new', 'started', 'paid', 'cancelled', 'failed'] as const;
 // Nieznane słowo z nowszej bazy = dalej pytamy; nigdy „opłacone”.
@@ -43,7 +42,7 @@ const statusOf = (v: unknown): Payment['status'] => STATUSES.find((x) => x === v
 export function parsePayment(r: Raw | null | undefined): Payment | null {
   if (!r || !str(r.id)) return null;
   return {
-    id: String(r.id), kind: kindOf(r.kind), itemId: str(r.itemId), provider: String(r.provider ?? ''), method: methodOf(r.method), amount: num(r.amount),
+    id: String(r.id), kind: 'pass', itemId: str(r.itemId), provider: String(r.provider ?? ''), method: methodOf(r.method), amount: num(r.amount),
     status: statusOf(r.status), problem: r.problem === true, waiting: r.waiting === true, createdAt: String(r.createdAt ?? ''),
   };
 }
@@ -164,8 +163,8 @@ export type AdminPayment = {
   method: PayMethod; status: Payment['status']; opStatus: string | null; sandbox: boolean; externalId: string | null; error: string | null;
   problem: string | null; resolvedAt: string | null; resolvedNote: string | null;
   refundStatus: RefundStatus | null; refundAmount: number | null; refundError: string | null; refundAt: string | null; refundStuck: boolean;
-  createdAt: string; paidAt: string | null; itemStatus: string | null; // itemStatus = stan bonu albo karnetu
-  balance: number | null; entries: number | null; left: number | null; // niewykorzystane: złote (bon na kwotę, karnet) i wejścia
+  createdAt: string; paidAt: string | null; itemStatus: string | null; // itemStatus = stan karnetu
+  balance: number | null; entries: number | null; left: number | null; // niewykorzystane: złote i wejścia
   receipt: 'sent' | 'waiting' | 'failed' | null; receiptError: string | null; // e-mail z potwierdzeniem zakupu
 };
 export type MailState = 'ok' | 'none' | 'rejected' | 'down';
@@ -176,7 +175,7 @@ type Admin = { settings: PaySettings; review: AdminPayment[]; recent: AdminPayme
 
 const refundOf = (v: unknown) => (['requested', 'pending', 'done', 'failed'] as const).find((x) => x === v) ?? null;
 export const parseAdminPayment = (r: Raw): AdminPayment => ({
-  id: String(r.id), kind: kindOf(r.kind), itemId: str(r.itemId), label: String(r.label ?? ''), provider: String(r.provider ?? ''),
+  id: String(r.id), kind: 'pass', itemId: str(r.itemId), label: String(r.label ?? ''), provider: String(r.provider ?? ''),
   client: str(r.client), clientPhone: str(r.clientPhone), amount: num(r.amount) ?? 0, method: methodOf(r.method), status: statusOf(r.status),
   opStatus: str(r.opStatus), sandbox: r.sandbox === true, externalId: str(r.externalId), error: str(r.error), problem: str(r.problem),
   resolvedAt: str(r.resolvedAt), resolvedNote: str(r.resolvedNote), refundStatus: refundOf(r.refundStatus), refundAmount: num(r.refundAmount),
@@ -195,19 +194,18 @@ const modeOf = (v: unknown): PayMode => (v === 'on' || v === 'test' ? v : 'off')
 export const parseSettings = (r: Raw | null | undefined): PaySettings => ({ payu: modeOf(r?.payu), p24: modeOf(r?.p24), expireHours: num(r?.expireHours) ?? 48 });
 
 const zl = (n: number) => `${n.toLocaleString('pl-PL', Number.isInteger(n) ? undefined : { minimumFractionDigits: 2 })} zł`;
-const thing = (x: { kind: PayKind }) => (x.kind === 'pass' ? 'karnet' : 'bon');
 /** Dlaczego wpłata czeka na decyzję właściciela. */
 export function problemText(x: AdminPayment): string {
   if ((x.problem === 'activation' || x.problem === 'amount') && (x.itemStatus === 'active' || x.itemStatus === 'used')) {
-    return `Ten ${thing(x)} jest już opłacony i ważny. Jeśli opłaciła go ta wpłata, wybierz „Załatwione inaczej”. Oddaj pieniądze tylko wtedy, gdy klient zapłacił drugi raz.`;
+    return 'Ten karnet jest już opłacony i ważny. Jeśli opłaciła go ta wpłata, wybierz „Załatwione inaczej”. Oddaj pieniądze tylko wtedy, gdy klient zapłacił drugi raz.';
   }
   switch (x.problem) {
     case 'double': return 'Klient zapłacił, ale to zamówienie było już opłacone. Zwykle oddaje się tę wpłatę.';
-    case 'cancelled': return `Wpłata przyszła po anulowaniu zamówienia. Oddaj pieniądze albo sprzedaj klientowi ${thing(x)} jeszcze raz.`;
+    case 'cancelled': return 'Wpłata przyszła po anulowaniu zamówienia. Oddaj pieniądze albo sprzedaj klientowi karnet jeszcze raz.';
     case 'missing': return 'Nie ma już zamówienia, za które przyszła wpłata. Oddaj pieniądze albo skontaktuj się z klientem.';
     case 'amount': return `Przyszła inna kwota niż w zamówieniu. Sprawdź ją w panelu ${providerName(x.provider)}.`;
-    case 'activation': return `Pieniądze są, ale ${thing(x)} się nie uruchomił. Oznacz go jako opłacony albo oddaj pieniądze.`;
-    case 'item_cancelled': return `Ten ${thing(x)} anulowano po zapłaceniu online. Zdecyduj, czy oddać pieniądze.`;
+    case 'activation': return 'Pieniądze są, ale karnet się nie uruchomił. Oznacz go jako opłacony albo oddaj pieniądze.';
+    case 'item_cancelled': return 'Ten karnet anulowano po zapłaceniu online. Zdecyduj, czy oddać pieniądze.';
     default: return 'Ta wpłata wymaga sprawdzenia. Skontaktuj się z klientem.';
   }
 }
@@ -230,7 +228,7 @@ export function receiptState(x: AdminPayment): { text: string; bad: boolean; aga
   if (x.receipt === 'failed') return { text: `Potwierdzenie zakupu nie wyszło: ${x.receiptError ?? 'nie wiemy dlaczego.'} Wyślij je klientowi ze swojej poczty.`, bad: true, again: true };
   return null;
 }
-/** Jak klient chciał zapłacić za zamówienie (listy bonów i karnetów w Panelu). */
+/** Jak klient chciał zapłacić za zamówienie (lista karnetów w Panelu). */
 export const choiceText = (c: PayChoice | null | undefined) => (c === 'transfer' ? 'przelew' : c === 'online' ? 'płatność online' : 'płatność na miejscu');
 /** Dlaczego nie można jeszcze włączyć danego trybu; null = można. Klient nie może dostać przycisku, który nie zadziała. */
 export function modeBlock(id: OperatorId, mode: PayMode, op: OperatorState | null, app: Mode = 'live'): string | null {
@@ -247,11 +245,11 @@ export function modeBlock(id: OperatorId, mode: PayMode, op: OperatorState | nul
 export const keysRejected = (id: OperatorId) => `${providerName(id)} nie przyjmuje kluczy wpisanych na serwerze.${id === 'p24' ? ' Powodem może być też puste pole „Adres IP” w panelu Przelewy24.' : ''}`;
 /** Proponowana kwota zwrotu: po anulowaniu to, czego klient jeszcze nie wykorzystał; null = wykorzystał wszystko, kwotę wpisuje właściciel. */
 export const refundHint = (x: AdminPayment) => (x.problem !== 'item_cancelled' || x.balance == null ? x.amount : x.balance > 0 ? Math.min(x.balance, x.amount) : null);
-/** Ile klient już wykorzystał z anulowanego bonu albo karnetu; null = nic (albo nie ma to znaczenia). */
+/** Ile klient już wykorzystał z anulowanego karnetu; null = nic (albo nie ma to znaczenia). */
 export function usedText(x: AdminPayment): string | null {
   if (x.problem !== 'item_cancelled' || x.balance == null || x.balance >= x.amount) return null;
-  if (x.balance <= 0) return `Klient wykorzystał ten ${thing(x)} w całości.`;
-  if (x.kind === 'voucher' || x.entries == null || x.left == null) return `Na bonie zostało ${zl(x.balance)}.`;
+  if (x.balance <= 0) return 'Klient wykorzystał ten karnet w całości.';
+  if (x.entries == null || x.left == null) return `Na karnecie zostało ${zl(x.balance)}.`;
   return `Wykorzystano ${x.entries - x.left} z ${x.entries} wejść. Pozostałe są warte ${zl(x.balance)}.`;
 }
 export function parseRefund(text: string, max: number): { amount: number; error?: undefined } | { amount?: undefined; error: string } {
@@ -289,7 +287,7 @@ export const paymentAdmin = {
     set({ waiting: n });
     return n;
   },
-  /** Wpłaty online za jeden bon albo karnet. */
+  /** Wpłaty online za jeden karnet. */
   async forItem(itemId: string): Promise<AdminPayment[]> {
     if (getMode() === 'demo') return demoPays().filter((x) => x.itemId === itemId && (x.status === 'started' || x.status === 'paid')).map((x) => ({ ...x }));
     // baza sprzed 0087 nie zna tej funkcji: wpłat online po prostu nie ma
@@ -356,13 +354,13 @@ function demoPays(): AdminPayment[] {
   if (!demoList) {
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     demoList = [
-      demoPay({ label: 'Bon podarunkowy nr 1042', amount: 200, method: 'blik', client: 'Ola Kowalska', clientPhone: '600 500 600', problem: 'double', createdAt: ago(5), paidAt: ago(5) }),
-      demoPay({ kind: 'pass', label: 'Karnet nr 533', amount: 316, method: 'card', client: 'Marek Nowak', clientPhone: '600 300 400', problem: 'cancelled', createdAt: ago(20), paidAt: ago(20) }),
-      demoPay({ label: 'Bon podarunkowy nr 1039', amount: 170, method: 'gpay', client: 'Ewa Lis', createdAt: ago(30), paidAt: ago(30), receipt: 'sent' }),
-      demoPay({ kind: 'pass', label: 'Karnet nr 528', amount: 765, method: 'blik', client: 'Ala Nowak', createdAt: ago(75), paidAt: ago(75) }),
+      demoPay({ label: 'Karnet nr 541', amount: 316, method: 'blik', client: 'Ola Kowalska', clientPhone: '600 500 600', problem: 'double', createdAt: ago(5), paidAt: ago(5) }),
+      demoPay({ label: 'Karnet nr 533', amount: 316, method: 'card', client: 'Marek Nowak', clientPhone: '600 300 400', problem: 'cancelled', createdAt: ago(20), paidAt: ago(20) }),
+      demoPay({ label: 'Karnet nr 530', amount: 765, method: 'gpay', client: 'Ewa Lis', createdAt: ago(30), paidAt: ago(30), receipt: 'sent' }),
+      demoPay({ label: 'Karnet nr 528', amount: 765, method: 'blik', client: 'Ala Nowak', createdAt: ago(75), paidAt: ago(75) }),
     ];
   }
-  // jak wyzwalacz w bazie: opłacony online i potem anulowany bon albo karnet trafia do wyjaśnienia
+  // jak wyzwalacz w bazie: opłacony online i potem anulowany karnet trafia do wyjaśnienia
   for (const x of demoList) if (x.status === 'paid' && !x.problem && !x.refundStatus && x.itemId && demoItems[x.kind]?.(x.itemId)?.status === 'cancelled') x.problem = 'item_cancelled';
   return demoList;
 }
@@ -404,7 +402,7 @@ function demoCheck(id: string): Payment {
   }
   return demoPublic(x);
 }
-/** Płatność w toku przy bonie albo karnecie (w bazie: klucz `payment`). */
+/** Płatność w toku przy karnecie (w bazie: klucz `payment`). */
 export function demoWaiting(itemId: string): Payment | null {
   const x = demoPays().find((p) => p.itemId === itemId && p.status === 'started' && (demoChecks.get(p.id) ?? 0) > 0);
   return x ? demoPublic(x) : null;

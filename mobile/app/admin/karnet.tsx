@@ -73,7 +73,7 @@ function AdminPass() {
     return r;
   }, (r) => ['Odbite', r ? `Na karnecie ${leftText(r.left)}.` : undefined]);
   const n = Math.min(entries, Math.max(1, p.left));
-  const future = futureVisitsText(p.futureVisits, 'karnet'), refund = passRefund(p);
+  const future = futureVisitsText(p.futureVisits), refund = passRefund(p);
   const base = p.validUntil && p.validUntil > isoDate(new Date()) ? p.validUntil : isoDate(new Date());
   const extend = (m: number) => {
     const d = addMonths(base, m);

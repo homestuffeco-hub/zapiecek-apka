@@ -204,7 +204,7 @@ function ClientFlagsCards({ id }: { id: string }) {
         else if (on && w?.warnedAt && w.warnedAt !== notice?.warnedAt) notify('Klient dostał ostrzeżenie', 'Kolejna nieobecność zablokuje mu rezerwacje online.');
       } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(null); }
     };
-    if (on) confirmAsk('Zaznaczyć nieobecność?', `${b.title}. Karnet ani bon nie wraca sam. Żeby go oddać, cofnij nieobecność i odwołaj rezerwację.`, 'Zaznacz nieobecność', () => { void go(); });
+    if (on) confirmAsk('Zaznaczyć nieobecność?', `${b.title}. Karnet nie wraca sam. Żeby go oddać, cofnij nieobecność i odwołaj rezerwację.`, 'Zaznacz nieobecność', () => { void go(); });
     else confirmAsk('Cofnąć nieobecność?', `${b.title}.${f.blocked ? ' Blokada zostanie, zdejmiesz ją osobno.' : ' Rezerwacja znów będzie aktywna.'}`, 'Cofnij nieobecność', () => { void go(); });
   };
 

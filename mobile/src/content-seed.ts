@@ -86,7 +86,7 @@ Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) najpóźnie
 
 export const seedPosts: SeedPost[] = [
   {
-    key: 'p-voucher',
+    key: 'p-masaz-sauna',
     kind: 'promo',
     title: 'Masaż + wieczór w saunie we dwoje',
     body: 'Prezent, który naprawdę cieszy. Zarezerwuj masaż i zostań na wieczór w saunie — basen, ognisko, domki.',

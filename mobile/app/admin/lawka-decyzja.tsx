@@ -38,7 +38,7 @@ function Decision() {
         <Text accessibilityRole="header" style={as.h1}>{title}{q.author ? `: ${q.author}` : ''}</Text>
         {q.text ? <Card><Text style={as.body} numberOfLines={6}>{q.text}</Text></Card> : null}
         <Text style={as.hint}>
-          {ban ? 'Ta osoba nie napisze nic na forum, a jej wpis zostanie ukryty. Czytać może dalej, a rezerwacje, bony i karnety działają jak dotąd.' : 'Wpis zniknie z forum. Autor dalej będzie go widział u siebie.'}
+          {ban ? 'Ta osoba nie napisze nic na forum, a jej wpis zostanie ukryty. Czytać może dalej, a rezerwacje i karnety działają jak dotąd.' : 'Wpis zniknie z forum. Autor dalej będzie go widział u siebie.'}
           {' '}Autor dostanie w aplikacji wiadomość z powodem i informacją, jak się odwołać.
         </Text>
         <Card>

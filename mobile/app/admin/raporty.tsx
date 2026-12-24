@@ -1,4 +1,4 @@
-// Panel → Raporty (0079): takings, days, clients, therapists' occupancy, promotions, vouchers and passes, rentals in a chosen range.
+// Panel → Raporty (0079): takings, days, clients, therapists' occupancy, promotions, passes, rentals in a chosen range.
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
@@ -127,8 +127,7 @@ function OccupancyItem({ o }: { o: OccupancyRow }) {
 }
 
 function ReportCards({ r }: { r: Report }) {
-  const { clients: c, vouchers: v, passes: p, rentals, byTherapists: t } = r;
-  const theirs = [t.vouchers > 0 ? `bony ${money(t.vouchers)}` : '', t.passes > 0 ? `karnety ${money(t.passes)}` : ''].filter(Boolean).join(' · ');
+  const { clients: c, passes: p, rentals, byTherapists: t } = r;
   return (
     <>
       <RevenueSection r={r} />
@@ -155,11 +154,9 @@ function ReportCards({ r }: { r: Report }) {
           ))
           : <Text style={as.body}>Żadna promocja nie miała rezerwacji w tym okresie.</Text>}
       </Section>
-      <Section title="Bony i karnety" hint="wg daty zapłaty i użycia">
-        <Text style={as.body}>Bony sprzedane: {v.sold} ({money(v.soldValue)}) · wykorzystane: {v.redeemed} ({money(v.redeemedValue)})</Text>
-        <Text style={as.body}>Karnety sprzedane: {p.sold} ({money(p.soldValue)}) · wejścia: {p.used} (≈ {money(p.usedValue)})</Text>
-        {theirs ? <Text style={as.hint}>W tym sprzedaż masażystów: {theirs}</Text> : null}
-        {t.sauna > 0 ? <Text style={as.hint}>W tym za saunę z bonów masażystów: {money(t.sauna)}</Text> : null}
+      <Section title="Karnety" hint="wg daty zapłaty i użycia">
+        <Text style={as.body}>Sprzedane: {p.sold} ({money(p.soldValue)}) · wejścia: {p.used} (≈ {money(p.usedValue)})</Text>
+        {t.passes > 0 ? <Text style={as.hint}>W tym sprzedaż masażystów: {money(t.passes)}</Text> : null}
       </Section>
       <Section title="Wynajmy na wyłączność" hint="wg terminu wynajmu">
         <Text style={as.body}>{rentals.count} {plural(rentals.count, 'wynajem', 'wynajmy', 'wynajmów')} · {money(rentals.total)}</Text>

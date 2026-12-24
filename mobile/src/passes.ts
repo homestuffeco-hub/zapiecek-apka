@@ -44,6 +44,8 @@ export type PassOfferDraft = {
 export type PassSale = { offerId: string | null; clientId: string | null; holderName: string; holderPhone: string; note: string; paid: boolean; paidWith: PaidWith };
 export type ClientHit = { id: string; name: string; email: string | null; phone: string | null };
 export type PassFilter = 'all' | PassState;
+/** Jak klient zamawia i płaci: wyłączone zamawianie = sprzedaż tylko na miejscu, bez numeru konta = bez przelewu. */
+export type PassSettings = { onlineOrders: boolean; transferName: string | null; transferAccount: string | null };
 
 export const PASS_STATE: Record<PassState, string> = {
   pending: 'Czeka na płatność', active: 'Aktywny', expired: 'Wygasł', used: 'Wykorzystany', cancelled: 'Anulowany',
@@ -100,8 +102,8 @@ export const atTherapist = (p: { therapist: string | null }) => (p.therapist ? `
 
 // ---------- stan ----------
 type State = { offers: PassOffer[]; shopLoaded: boolean; orderable: boolean; transfer: boolean; payOnline: string[]; payHours: number | null; mine: Pass[]; mineLoaded: boolean;
-  adminOffers: PassOffer[]; list: Pass[]; overview: PassOverview | null };
-let state: State = { offers: [], shopLoaded: false, orderable: true, transfer: false, payOnline: [], payHours: null, mine: [], mineLoaded: false, adminOffers: [], list: [], overview: null };
+  adminOffers: PassOffer[]; settings: PassSettings | null; list: Pass[]; overview: PassOverview | null };
+let state: State = { offers: [], shopLoaded: false, orderable: true, transfer: false, payOnline: [], payHours: null, mine: [], mineLoaded: false, adminOffers: [], settings: null, list: [], overview: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -109,9 +111,9 @@ export const usePasses = () => useSyncExternalStore(subscribe, () => state, () =
 export const getPassState = () => state;
 let asked = 0, shown = 0; // spóźniona odpowiedź nie cofa nowszej listy ani nie pokazuje karnetów osoby, która się wylogowała
 export function clearMyPasses() { shown = ++asked; set({ mine: [], mineLoaded: false }); }
-let person = 0; // jak w vouchers.ts
+let person = 0; // spóźniona odpowiedź poprzedniej osoby nie wraca na listy Panelu
 /** Listy Panelu (nazwiska, telefony) znikają przy zmianie osoby i uprawnień recepcji (session.ts). */
-export function clearAdminPasses() { person++; set({ adminOffers: [], list: [], overview: null }); }
+export function clearAdminPasses() { person++; set({ adminOffers: [], settings: null, list: [], overview: null }); }
 const isDemo = () => getMode() === 'demo';
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -143,9 +145,11 @@ export const parsePass = (r: Raw): Pass => {
   };
 };
 
+const parseSettings = (r: Raw | null | undefined): PassSettings => ({ onlineOrders: r?.onlineOrders !== false, transferName: str(r?.transferName), transferAccount: str(r?.transferAccount) });
+
 // ---------- klient ----------
 export async function loadPassShop() {
-  if (isDemo()) { set({ offers: demoOffers().filter((o) => o.visible), shopLoaded: true, orderable: true, transfer: true, ...demoShopPay() }); return; }
+  if (isDemo()) { set({ offers: demoOffers().filter((o) => o.visible), shopLoaded: true, orderable: demoSettings.onlineOrders, transfer: !!demoSettings.transferAccount, ...demoShopPay() }); return; }
   const r = await call<Raw>('app_pass_shop');
   const s = (r?.settings as Raw) ?? {};
   set({ offers: ((r?.offers as Raw[]) ?? []).map(parsePassOffer), shopLoaded: true, orderable: s.onlineOrders !== false, transfer: !!s.transfer,
@@ -223,6 +227,22 @@ function offerFrom(d: PassOfferDraft, id: string): PassOffer {
 }
 const refreshOffers = () => refreshed(passAdmin.offers(), loadPassShop());
 export const passAdmin = {
+  // Baza trzyma te ustawienia od początku pod dawną nazwą (0015), a sklep z karnetami czyta je stamtąd (app_pass_shop).
+  async settings() {
+    if (isDemo()) { set({ settings: { ...demoSettings } }); return; }
+    const who = person;
+    const r = await call<Raw>('admin_voucher_offers');
+    if (who === person) set({ settings: parseSettings(r?.settings as Raw) });
+  },
+  /** Tylko podane pola; reszta w bazie zostaje, nawet gdy ktoś zmienił ją w międzyczasie. */
+  async saveSettings(p: Partial<PassSettings>) {
+    if (isDemo()) Object.assign(demoSettings, p, p.transferAccount === undefined ? {} : { transferAccount: demoAccount(p.transferAccount) });
+    else {
+      await call('admin_save_voucher_settings', { p });
+      if (state.settings) set({ settings: { ...state.settings, ...p } });
+    }
+    await refreshed(passAdmin.settings(), loadPassShop());
+  },
   async offers() {
     if (isDemo()) { set({ adminOffers: [...demoOffers()] }); return; }
     const who = person;
@@ -417,6 +437,15 @@ export async function therapistMarkPassPaid(id: string, paidWith: PaidWith): Pro
 }
 
 // ---------- tryb przykładowy ----------
+const demoSettings: PassSettings = { onlineOrders: true, transferName: 'Sauna Zapiecek', transferAccount: 'PL61 1090 1014 0000 0712 1981 2874' };
+/** Numer konta tak, jak zapisuje go baza: „PL61 1090 …”; pusty = null. */
+function demoAccount(text: string | null): string | null {
+  const acc = (text ?? '').toUpperCase().replace(/[\s-]/g, '');
+  if (!acc) return null;
+  const full = /^\d{26}$/.test(acc) ? `PL${acc}` : acc;
+  if (!/^PL\d{26}$/.test(full)) throw new ApiError('Numer konta: 26 cyfr (polski rachunek bankowy).');
+  return `PL${full.slice(2, 4)} ${full.slice(4).replace(/(\d{4})(?=\d)/g, '$1 ')}`;
+}
 type DemoPass = Omit<Pass, 'state' | 'left'> & { status: 'pending' | 'active' | 'used' | 'cancelled'; offerId: string | null };
 let demoSeq = 501;
 let demoUse = 1;
@@ -461,8 +490,8 @@ function demoPasses(): DemoPass[] {
       uses: [{ id: demoUse++, entries: 2, at: new Date().toISOString(), undone: false, bookingId: null, note: 'Wieczór dla 2 osób', visit: null }] })];
   }
   for (const p of demoList) {
-    p.transfer = p.status === 'pending' && p.payChoice === 'transfer'
-      ? { name: 'Sauna Zapiecek', account: 'PL61 1090 1014 0000 0712 1981 2874', title: `Karnet nr ${p.number}`, amount: p.price } : null;
+    p.transfer = p.status === 'pending' && p.payChoice === 'transfer' && demoSettings.transferAccount
+      ? { name: demoSettings.transferName ?? '', account: demoSettings.transferAccount, title: `Karnet nr ${p.number}`, amount: p.price } : null;
   }
   return demoList;
 }

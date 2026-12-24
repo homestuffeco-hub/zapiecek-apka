@@ -17,20 +17,18 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const SCREENS = readdirSync(new URL('../app/admin/', import.meta.url)).filter((f) => f.endsWith('.tsx')).map((f) => f.slice(0, -4)).sort();
 const source = (f) => readFileSync(new URL(`../app/admin/${f}.tsx`, import.meta.url), 'utf8');
 // ekrany, z których korzysta recepcja; każdy nowy ekran Panelu jest poza tą listą, czyli tylko dla właściciela
-const OPEN = ['bon', 'bon-nowy', 'bony', 'goscie', 'karnet', 'karnet-nowy', 'karnety', 'raporty', 'rezerwacja', 'wynajem-nowy', 'zapytania', 'zapytanie', 'znajdz-klienta'].sort();
+const OPEN = ['goscie', 'karnet', 'karnet-nowy', 'karnety', 'raporty', 'rezerwacja', 'wynajem-nowy', 'zapytania', 'zapytanie', 'znajdz-klienta'].sort();
 const CLOSED = 'poza rolą Recepcja / Menedżer';
 
 const person = (desk, more = {}) => ({ id: 'u1', email: 'u1@example.com', fullName: 'Kasia', role: 'client', therapistId: null, methods: ['google'], desk, ...more });
 const NONE = { phones: false, undo: false, reports: false };
 const inquiry = { id: 'q1', status: 'accepted', kind: 'sauna', name: 'Ola Wynajem', phone: null, email: null, hasAccount: true, people: 4, price: 540, quote: 540, packages: [], whisks: 0, ownerNote: null,
   start: new Date(Date.now() + 86_400_000).toISOString(), end: new Date(Date.now() + 97_200_000).toISOString(), createdAt: new Date().toISOString(), byOwner: false };
-const voucher = { id: 'v1', number: 7, kind: 'amount', title: 'Bon 300 zł', value: 300, balance: 300, state: 'active', code: '••••-9QX4', codeHidden: true, validUntil: '2030-01-01', createdAt: '2026-12-01T10:00:00Z',
-  redemptions: [{ id: 5, amount: 50, at: '2026-12-02T10:00:00Z', undone: false }] };
 const pass = { id: 'k1', number: 3, title: 'Karnet 5', serviceId: 's1', entries: 5, left: 4, price: 600, state: 'active', validUntil: '2030-01-01', createdAt: '2026-12-01T10:00:00Z', holderName: 'Filip',
   uses: [{ id: 9, entries: 1, at: '2026-12-02T10:00:00Z', undone: false }] };
-await signInOwner({ app_me: person(NONE), admin_inquiries: [inquiry], admin_vouchers: [voucher], admin_voucher: voucher, admin_passes: [pass], admin_pass: pass,
-  admin_voucher_overview: { pending: 1, active: 2, expiringSoon: 0 }, admin_pass_overview: { pending: 0, active: 1, entriesLeft: 4, expiringSoon: 0 },
-  admin_voucher_offers: { offers: [], settings: { minAmount: 50, maxAmount: 2000 } }, admin_pass_offers: { offers: [] }, admin_find_clients: [], admin_rental_settings: { packages: [] }, desk_events: [],
+await signInOwner({ app_me: person(NONE), admin_inquiries: [inquiry], admin_passes: [pass], admin_pass: pass,
+  admin_pass_overview: { pending: 0, active: 1, entriesLeft: 4, expiringSoon: 0 },
+  admin_voucher_offers: { offers: [], settings: {} }, admin_pass_offers: { offers: [] }, admin_find_clients: [], admin_rental_settings: { packages: [] }, desk_events: [],
   admin_rental_messages: null });
 const ses = await import('../src/session.ts');
 const asRole = async (me) => { db.answers.app_me = me; await ses.retry(); await idle(); close(); };
@@ -56,12 +54,12 @@ await check('raporty: zamknięte bez przełącznika, otwarte z przełącznikiem'
   await asRole(person(NONE));
   assert.ok(!now.includes(CLOSED));
 });
-await check('raporty: udział masażystów w bonach i karnetach oraz droga do nierozliczonych wizyt', async () => {
+await check('raporty: udział masażystów w karnetach oraz droga do nierozliczonych wizyt', async () => {
   await asRole(person({ ...NONE, reports: true }));
-  db.answers.admin_report = { revenue: { total: 0, count: 0, byMethod: {}, byKind: {}, unsettled: 2, vouchersSoldTherapists: 120, vouchersSaunaFromTherapists: 50, passesSoldTherapists: 0 } };
+  db.answers.admin_report = { revenue: { total: 0, count: 0, byMethod: {}, byKind: {}, unsettled: 2, passesSoldTherapists: 120 } };
   const s = await open('admin/raporty'), all = words(s).replaceAll('\u00A0', ' ');
   delete db.answers.admin_report; await asRole(person(NONE));
-  assert.deepEqual(['W tym sprzedaż masażystów: bony 120 zł', 'W tym za saunę z bonów masażystów: 50 zł', 'Nierozliczone wizyty: 2. Otwórz Plan dnia'].map((x) => all.includes(x)), [true, true, true], all.slice(0, 1500));
+  assert.deepEqual(['W tym sprzedaż masażystów: 120 zł', 'Nierozliczone wizyty: 2. Otwórz Plan dnia'].map((x) => all.includes(x)), [true, true], all.slice(0, 1500));
 });
 await check('raporty: utarg za dziś, który przyszedł za późno, nie staje pod „Ten miesiąc”, a bez sieci nie zostaje stara kwota', async () => {
   await asRole(person({ ...NONE, reports: true }));
@@ -80,7 +78,7 @@ await check('raporty: utarg za dziś, który przyszedł za późno, nie staje po
 });
 for (const f of OPEN.filter((x) => x !== 'raporty')) {
   await check(`/admin/${f} otwiera się recepcji`, async () => {
-    const view = await open(`admin/${f}`, { id: f === 'karnet' ? 'k1' : f === 'zapytanie' ? 'q1' : f === 'bon' ? 'v1' : undefined, bookingId: 'b1', kind: 'massage' });
+    const view = await open(`admin/${f}`, { id: f === 'karnet' ? 'k1' : f === 'zapytanie' ? 'q1' : undefined, bookingId: 'b1', kind: 'massage' });
     assert.ok(!words(view).includes(CLOSED), words(view).slice(0, 160));
   });
 }
@@ -90,11 +88,6 @@ await check('klient bez roli: te same ekrany są zamknięte jak dotąd', async (
   await asRole(person(NONE));
 });
 
-await check('bon: kod zakryty, bez wysyłki, poprawek, ważności, zwrotu i cofania', async () => {
-  const t = words(await open('admin/bon', { id: 'v1' }));
-  for (const no of ['Wyślij', 'Drukuj', 'Przedłuż', 'Popraw imiona', 'Anuluj bon', 'Zwrot pieniędzy', 'Cofnij', 'Historia zmian']) assert.ok(!t.includes(no), no);
-  assert.ok(t.includes('Wykorzystaj') && t.includes('Cały kod widzi'));
-});
 await check('karnet: wejście można odbić, reszta u właściciela; cofanie wraca z przełącznikiem', async () => {
   const t = words(await open('admin/karnet', { id: 'k1' }));
   assert.ok(t.includes('Odbij wejście'));
@@ -106,25 +99,13 @@ await check('karnet: wejście można odbić, reszta u właściciela; cofanie wra
   await asRole(person(NONE));
   assert.deepEqual([without, withIt], [false, true]);
 });
-await check('bony i karnety: kwoty sprzedaży tylko z przełącznikiem raportów, oferta tylko u właściciela', async () => {
-  for (const f of ['bony', 'karnety']) {
-    const t = words(await open(`admin/${f}`));
-    assert.ok(!t.includes('w tym miesiącu') && !/w ofercie|Oferta/.test(t), f);
-  }
+await check('karnety: kwoty sprzedaży tylko z przełącznikiem raportów, oferta tylko u właściciela', async () => {
+  const before = words(await open('admin/karnety'));
+  assert.ok(!before.includes('w tym miesiącu') && !/w ofercie|Oferta/.test(before));
   await asRole(person({ ...NONE, reports: true }));
-  const t = words(await open('admin/bony'));
+  const t = words(await open('admin/karnety'));
   await asRole(person(NONE));
   assert.ok(t.includes('sprzedanych w tym miesiącu'));
-});
-await check('sprzedaż bonu: tylko kwota, bez własnej nazwy, usługi i ważności', async () => {
-  db.answers.admin_sell_voucher = voucher;
-  const view = await open('admin/bon-nowy');
-  await press(view, 'Na dowolną kwotę');
-  assert.ok(!/Na usługę|Nazwa \(opcjonalnie\)/.test(words(view)));
-  type(view, 'Kwota bonu (zł)', '200');
-  await press(view, 'Sprzedaj · 200 zł');
-  const p = sent('admin_sell_voucher').p;
-  assert.ok(!p.validMonths && !p.title && !p.providerId, JSON.stringify(p));
 });
 await check('wynajem: recepcja nie widzi pól ceny i notatki, a zmiana nie wysyła ceny ani telefonu', async () => {
   const view = await open('admin/zapytanie', { id: 'q1' });
@@ -173,15 +154,15 @@ await check('rozliczenie: recepcja nie wpisuje kwoty, wysyła dokładnie to, co 
   assert.ok(own, 'masażysta przy swoich wizytach wpisuje kwotę jak dotąd');
 });
 await check('dane klientów znikają z pamięci: inna osoba na telefonie i wyłączony przełącznik', async () => {
-  const ow = await import('../src/owner.ts'), vo = await import('../src/vouchers.ts'), pa = await import('../src/passes.ts');
-  const fill = async () => { db.answers.admin_inquiries = [inquiry]; await ow.reloadInquiries(); await vo.voucherAdmin.list('all', ''); await vo.voucherAdmin.overview(); await pa.passAdmin.list('all', ''); };
-  const kept = () => [ow.getOwnerState().inquiries.length, vo.getVoucherState().list.length, vo.getVoucherState().overview ? 1 : 0, pa.getPassState().list.length];
+  const ow = await import('../src/owner.ts'), pa = await import('../src/passes.ts');
+  const fill = async () => { db.answers.admin_inquiries = [inquiry]; await ow.reloadInquiries(); await pa.passAdmin.list('all', ''); await pa.passAdmin.overview(); };
+  const kept = () => [ow.getOwnerState().inquiries.length, pa.getPassState().list.length, pa.getPassState().overview ? 1 : 0];
   await asRole(person({ ...NONE, phones: true })); await fill();
-  assert.deepEqual(kept(), [1, 1, 1, 1]);
+  assert.deepEqual(kept(), [1, 1, 1]);
   db.answers.app_me = person(NONE); await ses.refreshRole();
-  assert.deepEqual(kept(), [0, 0, 0, 0], 'po wyłączeniu telefonów');
+  assert.deepEqual(kept(), [0, 0, 0], 'po wyłączeniu telefonów');
   await fill(); await ses.refreshRole();
-  assert.deepEqual(kept(), [1, 1, 1, 1], 'bez zmiany uprawnień listy zostają');
+  assert.deepEqual(kept(), [1, 1, 1], 'bez zmiany uprawnień listy zostają');
   const late = ow.reloadInquiries(); ow.clearOwner(); await late;
   assert.equal(ow.getOwnerState().inquiries.length, 0, 'spóźniona odpowiedź nie wraca na listę');
 });

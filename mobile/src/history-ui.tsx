@@ -1,4 +1,4 @@
-// „Historia zmian ›” under one booking, voucher, pass or rental (0094). Only the owner reads the history, so nobody else sees the button.
+// „Historia zmian ›” under one booking, pass or rental (0094). Only the owner reads the history, so nobody else sees the button.
 import { router } from 'expo-router';
 import { Btn } from './admin-ui';
 import type { HistoryKind } from './history';

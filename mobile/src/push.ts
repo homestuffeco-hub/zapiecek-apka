@@ -11,7 +11,7 @@ export type Campaign = {
   recipients: number; pushed: number; delivered: number; inbox: number; failed: number; read: number;
 };
 export type Reach = { total: number; push: number; inbox: number; noApp: number; cap: number; pushOff: number; optedOut: number };
-export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'voucher_expiry' | 'pass_expiry'
+export type AutomationKey = 'reminder_24h' | 'reminder_2h' | 'waitlist' | 'last_minute' | 'nudge' | 'pass_expiry'
   | 'booking_confirm' | 'staff_massage' | 'staff_sauna' | 'staff_event' | 'staff_therapist';
 export type Overview = {
   devices: number; people: number; accounts: number;
@@ -26,11 +26,11 @@ export const TOPIC_LABELS: Record<CampaignTopic, string> = {
 export const ROUTES: { route: string; label: string }[] = [
   { route: '/', label: 'Start' }, { route: '/masaz', label: 'Masaż' },
   { route: '/wydarzenia', label: 'Wydarzenia' }, { route: '/wiedza', label: 'Wiedza' }, { route: '/zapytanie', label: 'Wynajem' },
-  { route: '/bony', label: 'Bony podarunkowe' }, { route: '/karnety', label: 'Karnety' },
+  { route: '/karnety', label: 'Karnety' },
 ];
 // Wiadomość sprzed aktualizacji może prowadzić do ekranu, którego aplikacja już nie ma: powiadomienie otwiera wtedy Konto,
 // a skrzynka jej nie pokazuje, bo mówi o rzeczy, której klient nie znajdzie.
-const GONE = ['/portfel'];
+const GONE = ['/portfel', '/bony', '/admin/bony', '/moje-bony'];
 export const messageRoute = (route: string): string => (GONE.includes(route) ? '/konto' : route);
 export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] = [
   { key: 'booking_confirm', label: 'Potwierdzenie rezerwacji', hint: 'Od razu po rezerwacji; domyślnie wyłączone' },
@@ -38,7 +38,6 @@ export const AUTOMATIONS: { key: AutomationKey; label: string; hint: string }[] 
   { key: 'reminder_2h', label: 'Przypomnienie 2 godziny przed masażem', hint: '„Zjedz coś lekkiego i przyjdź 10 minut wcześniej”' },
   { key: 'waitlist', label: 'Zwolniło się miejsce', hint: 'Do osób z listy oczekujących' },
   { key: 'nudge', label: '„Dawno Cię nie było”', hint: 'Raz w tygodniu do osób, które dawno nie przyszły' },
-  { key: 'voucher_expiry', label: 'Bon wkrótce wygasa', hint: '30 i 7 dni przed końcem ważności bonu' },
   { key: 'pass_expiry', label: 'Karnet wkrótce wygasa', hint: '14 i 3 dni przed końcem, gdy zostały wejścia' },
 ];
 // Powiadomienia właściciela o rezerwacjach (0022). Masażyści mają osobny przełącznik (0050).
@@ -65,8 +64,6 @@ export const TEMPLATES: { key: string; label: string; topic: CampaignTopic; rout
     body: 'W tym tygodniu masaż + wieczór w saunie w lepszej cenie. Zarezerwuj, zanim miejsca znikną.' },
   { key: 'nudge', label: 'Dawno Cię nie było', topic: 'nudges', route: '/wydarzenia', audience: 'lapsed:30', title: 'Dawno Cię nie było 🌿',
     body: 'Tydzień w biegu? Wpadnij na wydarzenie saunowe albo masaż — odpoczynek też jest w planie dnia. Czekamy na Ciebie!' },
-  { key: 'vouchers', label: 'Bony na prezent', topic: 'promotions', route: '/bony', title: 'Prezent, który się pamięta 🎁',
-    body: 'Bon na masaż albo wydarzenie saunowe — zamówisz go w aplikacji i wyślesz z telefonu. Idealny pod choinkę!' },
   { key: 'custom', label: 'Własna', topic: 'events', route: '/', title: '', body: '' },
 ];
 
@@ -202,7 +199,7 @@ const demoOverview: Overview = {
   devices: 97, people: 92, accounts: 131,
   automations: {
     reminder_24h: { enabled: true, params: {} }, reminder_2h: { enabled: true, params: {} }, waitlist: { enabled: true, params: {} },
-    last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} }, voucher_expiry: { enabled: true, params: {} },
+    last_minute: { enabled: true, params: {} }, nudge: { enabled: true, params: {} },
     pass_expiry: { enabled: true, params: {} }, booking_confirm: { enabled: false, params: {} },
     staff_massage: { enabled: true, params: {} }, staff_sauna: { enabled: true, params: {} }, staff_event: { enabled: true, params: {} },
     staff_therapist: { enabled: true, params: {} },

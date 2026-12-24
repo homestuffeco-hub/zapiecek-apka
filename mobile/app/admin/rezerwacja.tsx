@@ -137,7 +137,7 @@ function EditBooking() {
 
   const cancel = async () => {
     if (!p.bookingId) return;
-    // pakiet z promocji albo z bonu: gdy odwołujemy my, druga część zostaje do decyzji klienta (0095), więc zawsze pytamy, kto odwołuje
+    // pakiet: gdy odwołujemy my, druga część zostaje do decyzji klienta (0095), więc zawsze pytamy, kto odwołuje
     let pack: Awaited<ReturnType<typeof saunaAdmin.packageInfo>>;
     try { pack = await saunaAdmin.packageInfo(p.bookingId); } catch (e) { return notify('Nie udało się', (e as Error).message); } // bez tego nie wiemy, czy druga część ma zostać
     const info = !hasAccount ? 'Ten klient nie ma konta, więc zadzwoń do niego.' : tell || !owner ? 'Klient od razu dostanie wiadomość.' : 'Klient NIE dostanie wiadomości.';
@@ -161,7 +161,7 @@ function EditBooking() {
   const noShow = () => {
     if (!p.bookingId) return;
     // the mark is taken back on the client's card, which a guest without an account does not have
-    const info = hasAccount ? 'Karnet ani bon nie wraca sam. Żeby go oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
+    const info = hasAccount ? 'Karnet nie wraca sam. Żeby go oddać, cofnij nieobecność w karcie klienta i odwołaj rezerwację.'
       : 'Ten klient nie ma konta, więc nieobecności nie cofniesz w aplikacji.';
     confirmAsk('Zaznaczyć nieobecność?', `Rezerwacja zniknie z listy. ${info}`, 'Zaznacz nieobecność', async () => {
       setBusy(true); setMarking(true);

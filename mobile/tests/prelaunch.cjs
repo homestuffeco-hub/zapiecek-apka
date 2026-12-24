@@ -22,13 +22,13 @@ const srv = http.createServer((q, r) => {
   r.end(fs.readFileSync(p));
 }).listen(8791);
 
-const ROUTES = ['/', '/rezerwuj', '/wydarzenia', '/wiedza', '/konto', '/masaz', '/sauna', '/zapytanie', '/bony', '/bon-zamow', '/karnety',
+const ROUTES = ['/', '/rezerwuj', '/wydarzenia', '/wiedza', '/konto', '/masaz', '/sauna', '/zapytanie', '/karnety',
   '/powiadomienia', '/wiadomosci', '/grafik', '/plan', '/ceny-dni', '/ceny-dni?id=t-ania', '/panel', '/admin/masaze', '/admin/masaz?id=new', '/admin/masazysci', '/admin/masazysta?id=new', '/admin/wlasciciele',
   '/admin/kategorie', '/admin/sauna', '/admin/wydarzenia', '/admin/wydarzenie', '/admin/zapytania', '/admin/aktualnosci', '/admin/wpis',
-  '/admin/wiedza', '/admin/artykul', '/admin/push', '/admin/push-nowa', '/admin/bony', '/admin/bon-nowy', '/admin/bony-oferta', '/admin/bon-rodzaj',
+  '/admin/wiedza', '/admin/artykul', '/admin/push', '/admin/push-nowa',
   '/admin/karnety', '/admin/karnet-nowy', '/admin/karnety-oferta', '/admin/karnet-rodzaj',
   '/admin/teksty-automatow', '/moje-wiadomosci', '/admin/klienci', '/admin/klient?id=k-ala',
-  '/admin/raporty', '/admin/zasoby', '/moje-bony', '/moje-bony?id=t-ania'];
+  '/admin/raporty', '/admin/zasoby', '/moje-karnety', '/moje-karnety?id=t-ania'];
 const ALL_DEVICES = { small: ['maly-telefon-360', devices['Galaxy S8']], pixel: ['pixel-7', devices['Pixel 7']], tablet: ['tablet', devices['Galaxy Tab S4']] };
 const DEVICES = (process.env.DEVICES || 'small,pixel,tablet').split(',').map((k) => ALL_DEVICES[k]).filter(Boolean);
 const CLICKS = Number(process.env.ROBOT_CLICKS ?? 15);

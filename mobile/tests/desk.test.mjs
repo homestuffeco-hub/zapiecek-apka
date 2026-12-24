@@ -72,10 +72,9 @@ await t('stan wizyty na karcie klienta', () => {
   assert.deepEqual([s('confirmed', false, after), s('confirmed', false, before), s('confirmed', true, before), s('cancelled', false, after), s('no_show', false, before), s('pending', false, after)],
     ['umówiona', 'nierozliczona', 'rozliczona', 'odwołana', 'nieobecność', 'czeka na potwierdzenie']);
 });
-await t('klient z bazy: ukryty telefon to brak telefonu, bon na usługę nie ma kwoty', () => {
-  const c = D.parseClient({ id: 'c', name: 'Ala', phone: null, visits: [{ id: 'b', status: 'confirmed' }], passes: [{ id: 'p', number: 3, entries: 5, left: 2, status: 'active' }],
-    vouchers: [{ id: 'v', number: 4, kind: 'service', balance: 100, status: 'pending' }] });
-  assert.deepEqual([c.phone, c.email, c.visits[0].start, c.passes[0].left, c.vouchers[0].balance, c.vouchers[0].pending], [null, null, null, 2, null, true]);
+await t('klient z bazy: ukryty telefon to brak telefonu, a karnet mówi, czy czeka na płatność', () => {
+  const c = D.parseClient({ id: 'c', name: 'Ala', phone: null, visits: [{ id: 'b', status: 'confirmed' }], passes: [{ id: 'p', number: 3, entries: 5, left: 2, status: 'active' }, { id: 'k', number: 4, status: 'pending' }] });
+  assert.deepEqual([c.phone, c.email, c.visits[0].start, c.passes[0].left, c.passes.map((x) => x.pending)], [null, null, null, 2, [false, true]]);
   assert.deepEqual(D.parseClient(null).visits, []);
 });
 await t('wydarzenia: bez terminu pomijane, miejsca po polsku', () => {
@@ -85,15 +84,15 @@ await t('wydarzenia: bez terminu pomijane, miejsca po polsku', () => {
   assert.equal(D.seatsText({ taken: 0, capacity: 1, waiting: 0 }), '0 z 1 miejsca');
 });
 
-const counts = { newInquiries: 2, vouchers: { pending: 1, active: 12 }, passes: { pending: 0, active: 4 } };
+const counts = { newInquiries: 2, passes: { pending: 0, active: 4 } };
 await t('kafelki roli: tylko dozwolone, raporty z przełącznikiem', () => {
   const to = (reports) => deskTiles(counts, { reports }).map((x) => x.to);
-  assert.deepEqual(to(false), ['/plan', '/admin/znajdz-klienta', '/admin/zapytania', '/admin/bony', '/admin/karnety', '/admin/goscie']);
+  assert.deepEqual(to(false), ['/plan', '/admin/znajdz-klienta', '/admin/zapytania', '/admin/karnety', '/admin/goscie']);
   assert.deepEqual(to(true), [...to(false), '/admin/raporty']);
   const tiles = deskTiles(counts, { reports: true });
   assert.ok(tiles.every((x) => x.group === 'dzis' && x.sub.length <= 28), 'jedna grupa, krótkie podpisy');
   assert.equal(tiles.find((x) => x.to === '/admin/zapytania').sub, '2 nowe');
-  assert.equal(deskTiles({ newInquiries: 0, vouchers: null, passes: null }, { reports: true }).length, tiles.length, 'bez danych kafelki i tak są');
+  assert.equal(deskTiles({ newInquiries: 0, passes: null }, { reports: true }).length, tiles.length, 'bez danych kafelki i tak są');
 });
 await t('wyłączona funkcja chowa też kafelek recepcji', () => {
   const off = { wydarzenia: false, wynajem: false };
@@ -108,11 +107,11 @@ await t('kafelek właściciela prowadzi do ekranu roli', () => {
 const say = (action, detail = {}, kind = 'booking') => H.changeText({ action, detail, kind });
 await t('historia: każda czynność po polsku', () => {
   assert.equal(say('created'), 'Nowa rezerwacja');
-  assert.equal(say('created', { amount: 250, with: 'cash' }, 'voucher'), 'Sprzedaż: 250 zł · gotówka');
+  assert.equal(say('created', { amount: 250, with: 'cash' }, 'pass'), 'Sprzedaż: 250 zł · gotówka');
   assert.equal(say('created', { amount: 600, unpaid: true }, 'pass'), 'Nowy karnet, do opłacenia: 600 zł');
   assert.equal(say('created', {}, 'rental'), 'Nowe zapytanie albo wynajem');
   assert.equal(say('cancelled'), 'Odwołanie');
-  assert.equal(say('cancelled', {}, 'voucher'), 'Anulowanie');
+  assert.equal(say('cancelled', {}, 'pass'), 'Anulowanie');
   assert.equal(say('settled', { amount: 170.5, with: 'card' }), 'Rozliczenie: 170,50 zł · karta');
   assert.equal(say('unsettled', { amount: 170 }), 'Cofnięte rozliczenie: 170 zł');
   assert.equal(say('edited', { fields: ['name', 'phone', 'nowe'] }), 'Poprawka: imię, telefon, nowe');
@@ -122,8 +121,8 @@ await t('historia: każda czynność po polsku', () => {
   assert.equal(say('seats', { seatsFrom: 2, seatsTo: 4 }), 'Liczba osób: 2 → 4');
   assert.equal(say('extended', { dayFrom: '2027-01-10', dayTo: '2027-02-10' }, 'pass'), 'Zmiana ważności: do 10.02.2027');
   assert.equal(say('used', { entries: 2 }, 'pass'), 'Użycie: 2 wejścia');
-  assert.equal(say('undone', { amount: 50 }, 'voucher'), 'Cofnięte użycie: 50 zł');
-  assert.equal(say('used', {}, 'voucher'), 'Użycie');
+  assert.equal(say('undone', { entries: 1 }, 'pass'), 'Cofnięte użycie: 1 wejście');
+  assert.equal(say('used', {}, 'pass'), 'Użycie');
   assert.equal(say('czegos_takiego_nie_znam'), 'Zmiana stanu');
   assert.match(say('moved', { from: '2027-01-10T14:00:00Z', to: '2027-01-11T15:00:00Z', therapistFrom: 'Ania', therapistTo: 'Darek' }), /^Zmiana: .+ → .+ · Ania → Darek$/);
   assert.equal(say('moved', { from: 'śmieci', to: null }), 'Zmiana');
@@ -136,10 +135,10 @@ await t('historia: kto, co i strony', async () => {
   assert.equal(H.whoText({ who: 'Kasia Lis', role: 'desk' }), 'Kasia Lis (recepcja)');
   assert.equal(H.whoText({ who: null, role: 'client' }), 'klient');
   assert.equal(H.whoText({ who: null, role: 'system' }), 'automat');
-  assert.equal(H.itemText({ kind: 'voucher', title: null, start: null }), 'Bon');
-  assert.deepEqual(H.parseHistory([{ id: '7', role: 'ktoś', kind: 'coś', detail: 'x' }]).map((e) => [e.id, e.role, e.kind, e.detail]), [[7, 'system', 'booking', {}]]);
+  assert.equal(H.itemText({ kind: 'pass', title: null, start: null }), 'Karnet');
+  assert.deepEqual(H.parseHistory([{ id: '7', role: 'ktoś', detail: 'x' }, { id: '8', role: 'owner', kind: 'coś' }]).map((e) => [e.id, e.role, e.kind, e.detail]), [[7, 'system', 'booking', {}]], 'zmiany rzeczy, których aplikacja nie ma, są pomijane');
   assert.equal((await H.loadHistory({})).length, 3);
   assert.equal((await H.loadHistory({ before: 1 })).length, 0);
-  assert.ok((await H.loadHistory({ item: { kind: 'voucher', id: 'x' } })).every((e) => e.kind === 'voucher'));
+  assert.ok((await H.loadHistory({ item: { kind: 'pass', id: 'x' } })).every((e) => e.kind === 'pass'));
 });
 console.log(`${ok} ok`);

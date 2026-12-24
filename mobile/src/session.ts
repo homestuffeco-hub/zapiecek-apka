@@ -16,7 +16,6 @@ import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 import { dropStalePush, registerForPush } from './notifications';
 import { reloadInbox } from './push';
 import { loadMySettings } from './settings';
-import { clearAdminVouchers, clearMyVouchers, loadMyVouchers, loadShop } from './vouchers';
 import { clearAdminPasses, clearMyPasses, loadMyPasses, loadPassShop } from './passes';
 import { clearOwner } from './owner';
 import { clearForum } from './forum';
@@ -26,11 +25,10 @@ export type MyBooking = {
   id: string; status: string; kind: 'masaz' | 'sauna' | 'wydarzenie'; service: string | null; minutes: number | null;
   seats: number | null; price: number | null; // wieczór i wydarzenie: cena za osobę × seats
   therapist: string | null; room: string | null; start: string | null; end: string | null;
-  therapistId?: string | null; // 0026: kto robi masaż (bon masażysty działa tylko u niego)
+  therapistId?: string | null; // 0026: kto robi masaż (karnet masażysty działa tylko u niego)
   pass?: { number: number; title: string; entries: number } | null; // opłacone karnetem (app_my_bookings → booking_pass)
-  voucher?: { number: number; title: string; kind: 'amount' | 'service'; amount: number | null } | null; // opłacone bonem (0020)
   serviceId?: string | null; variantId?: string | null;
-  due?: number | null; // do zapłaty na miejscu (cena − bon; karnet = 0; null = cena nieustalona)
+  due?: number | null; // do zapłaty na miejscu (karnet = 0; null = cena nieustalona)
   promotion?: string | null; // zarezerwowane w promocji (0049)
   package?: boolean; packageMain?: boolean; // pakiet masaż + wieczór: druga część aktualna; cała cena jest przy części głównej
   partLeft?: boolean; // 0095: drugą część tego pakietu odwołaliśmy my; tę klient zostawia albo odwołuje bez kosztów i bez terminu
@@ -84,11 +82,10 @@ async function loadBookings(): Promise<MyBooking[]> {
 const loadMine = (mine: boolean) => Promise.all([
   loadMySettings(mine).catch(() => {}),
   reloadInbox(mine).catch(() => {}),
-  loadMyVouchers(mine).catch(() => {}),
   loadMyPasses(mine).catch(() => {}),
 ]);
 // Listy Panelu z danymi klientów: przy zmianie konta i po zmianie uprawnień recepcji (0094).
-function clearPanel() { clearOwner(); clearAdminVouchers(); clearAdminPasses(); }
+function clearPanel() { clearOwner(); clearAdminPasses(); }
 // Dane jednej osoby znikają od razu: po wylogowaniu i przy zmianie konta, zanim baza cokolwiek odpowie.
 function clearPerson() {
   loadMySettings(false).catch(() => {}); reloadInbox(false).catch(() => {});
@@ -129,7 +126,7 @@ async function loadAll(n: number) {
     if (seen !== userId) {
       const left = seen !== null;
       seen = userId;
-      clearForum(); clearMyVouchers(); clearMyPasses(); clearPanel(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
+      clearForum(); clearMyPasses(); clearPanel(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
       if (left) {
         clearPerson();
         set({ me: null, isOwner: ownerFor(mode, null), desk: null, bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });
@@ -152,7 +149,7 @@ async function loadAll(n: number) {
     }
     const isOwner = ownerFor(mode, me);
     setCatalogScope(isOwner);
-    // konto pokazujemy od razu; ustawienia, skrzynka, bony i karnety dochodzą równolegle (wcześniej po kolei, 4 × czekanie)
+    // konto pokazujemy od razu; ustawienia, skrzynka i karnety dochodzą równolegle (wcześniej po kolei, 4 × czekanie)
     set({ mode, me, signedIn: !!me, isOwner, desk: deskFor(mode, me), bookings, error });
     // pamięć logowania na tym telefonie + ostrzeżenie „to nowe konto” (src/login-memory.ts)
     if (mode === 'live') afterLogin(me).catch(() => {});
@@ -167,7 +164,7 @@ async function loadAll(n: number) {
     return;
   }
   try {
-    await Promise.all([reloadCatalog(state.isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), reloadPromotions().catch(() => {}), loadShop().catch(() => {}), loadPassShop().catch(() => {})]);
+    await Promise.all([reloadCatalog(state.isOwner), reloadAvailability(), reloadSauna(), reloadEvents(), reloadContent(), reloadPromotions().catch(() => {}), loadPassShop().catch(() => {})]);
     if (late()) return;
     lastFresh = Date.now();
     set({ ready: true, mode: getMode(), error }); // udany katalog nie kasuje błędu konta: bez niego nie byłoby „Spróbuj ponownie”

@@ -133,7 +133,7 @@ await check('odmowa bazy (termin zajęty) przechodzi bez zmian', async () => {
 });
 
 // ---------- zasada odwołania przy wydarzeniu ----------
-const LOST = 'Później wpłata, bon lub wejście z karnetu przepada.';
+const LOST = 'Później wpłata lub wejście z karnetu przepada.';
 const opened = async (patch) => {
   db.answers.app_availability.rules = { ...rules, ...patch }; await reloadAvailability();
   close(); globalThis.__PARAMS__ = {}; await press(Wydarzenia, 'Zarezerwuj bilet');
@@ -156,7 +156,7 @@ await check('wydarzenie: zasady się nie wczytały, więc nie pokazujemy domyśl
 });
 
 // ---------- zasada odwołania przed zapisem na promocję ----------
-const RULE = 'Bezpłatnie odwołasz do 24 godzin przed. Później wpłata, bon lub wejście z karnetu przepada.', FIRST = 'Liczy się wcześniejsza część pakietu.';
+const RULE = 'Bezpłatnie odwołasz do 24 godzin przed. Później wpłata lub wejście z karnetu przepada.', FIRST = 'Liczy się wcześniejsza część pakietu.';
 const promoSays = async (id) => {
   db.answers.app_availability.rules = rules; db.fail = new Set(); globalThis.__PARAMS__ = { id }; await ses.retry(); await idle(); close(); show(Promocja); await idle();
   const seen = text(show(Promocja)); return [seen.includes(RULE), seen.includes(FIRST)];
