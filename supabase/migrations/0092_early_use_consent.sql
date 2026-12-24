@@ -24,6 +24,7 @@ end $f$;
 -- 0090 changes the same two functions by their text, so it has to come first.
 do $$ begin
   if to_regprocedure('public.item_refund_info(uuid, numeric)') is null then raise exception 'Najpierw wgraj 0088, 0089 i 0090, dopiero potem 0092.'; end if;
+  if to_regprocedure('public.confirm_early_use(uuid)') is not null then raise exception 'Migracja 0092 jest już wgrana.'; end if;
 end $$;
 -- Both locks at once and without waiting in the queue, like in 0090.
 do $$ begin
@@ -32,8 +33,9 @@ do $$ begin
   end loop;
   raise exception 'Baza jest zajęta. Spróbuj wgrać tę część jeszcze raz.';
 end $$;
-alter table vouchers add column early_consent_at timestamptz;
-alter table passes add column early_consent_at timestamptz;
+-- "if not exists": after a rollback a column with recorded answers stays (rollback/0092_cofnij.sql).
+alter table vouchers add column if not exists early_consent_at timestamptz;
+alter table passes add column if not exists early_consent_at timestamptz;
 
 -- A Saturday, a Sunday or a statutory holiday in Poland (act of 18.01.1951; Christmas Eve since 2025). A new holiday has to be added here.
 -- Easter by Gauss's rule, correct for 1900-2099. Easter itself and Pentecost are Sundays, so only Easter Monday and Corpus Christi are counted from it.

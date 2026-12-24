@@ -13,7 +13,7 @@ Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez nieg
 - **Gdy ostatni dzień wypada w sobotę, niedzielę albo święto,** czas na zwrot trwa do najbliższego dnia roboczego. Tak liczy kodeks cywilny i tak liczy baza.
 - **Właściciel:** Panel → bon lub karnet pokazuje, kiedy klient potwierdził.
 - **Czego nie obejmuje:** wizyty, którą właściciel sam dopisze albo rozliczy w recepcji, oraz bonu i karnetu sprzedanego przez telefon i wpisanego w Panelu (kupujący też ma wtedy 14 dni, ale baza nie odróżnia go od kupującego na miejscu). Tam trzeba zapytać klienta osobiście.
-- **Baza `0092_early_use_consent.sql`:** data `early_consent_at` przy bonie i karnecie, funkcja `confirm_early_use`, w danych dla klienta `earlyUntil` (do kiedy pytać), dla właściciela `earlyAt`. Święta, także Wielkanoc i Boże Ciało, liczy sama (`is_day_off`). 0088–0090 są już na żywo, więc można wgrywać. Stara aplikacja działa dalej, tylko nie pyta.
+- **Baza `0092_early_use_consent.sql`:** data `early_consent_at` przy bonie i karnecie, funkcja `confirm_early_use`, w danych dla klienta `earlyUntil` (do kiedy pytać), dla właściciela `earlyAt`. Święta, także Wielkanoc i Boże Ciało, liczy sama (`is_day_off`). 0088–0090 są już na żywo, więc można wgrywać. Stara aplikacja działa dalej, tylko nie pyta. Cofnięcie: `supabase/rollback/0092_cofnij.sql`; zapisanych potwierdzeń nie kasuje. Wgranie i cofnięcie 0092 i 0093, w obu kolejnościach, wypróbowane 24.12 na lokalnej bazie w stanie takim jak żywa: zgodne co do znaku.
 - **Polityka prywatności** wymienia tę datę wśród zapisywanych danych. Strona jeszcze nieopublikowana.
 ## 24.12.2026, 09:12 — Nowe ekrany i czytelny Panel na telefonach
 
