@@ -14,6 +14,7 @@ import { CrashReportsCard } from '@/src/crash-card';
 import { LoginScreen, NamePrompt } from '@/src/login-ui';
 import { unregisterPush } from '@/src/notifications';
 import { pushSummary, useMySettings } from '@/src/settings';
+import { addToCalendar, CALENDAR_NOTE, rentalTerm, visitTerm, type Term } from '@/src/calendar-link';
 import { formatPrice } from '@/src/catalog';
 import { cancelUntil, canCancelNow, otherPart } from '@/src/massage-rules';
 import { plural } from '@/src/plural';
@@ -83,6 +84,9 @@ function Remarks({ r, onGone }: { r: MyRemark; onGone: (id: string) => void }) {
     </View>
   );
 }
+
+const AddToCalendar = ({ term }: { term: Term | null }) => (term
+  ? <Button label="📅 Dodaj do kalendarza" variant="ghost" style={{ marginVertical: 6 }} onPress={() => addToCalendar(term)} /> : null); // odstęp od „Odwołaj”, żeby nie trafić w nie palcem
 
 function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: MyBooking | null; remark?: MyRemark; onRemarkGone: (id: string) => void }) {
   const start = b.start ? new Date(b.start) : null;
@@ -160,6 +164,7 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
       </View>
       {canCancel || over || b.settled ? null
         : <View><Text style={st.muted}>{other?.settled ? 'Część tego pakietu jest już rozliczona.' : 'Termin bezpłatnego odwołania minął.'} Zadzwoń do nas.</Text><CallUs /></View>}
+      <AddToCalendar term={visitTerm(b, now)} />
       {canPay && !b.pass && !b.voucher && voucher ? (
         <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost" disabled={busy}
           onPress={hold(() => askPayWithVoucher(b.id, voucher, free))} />
@@ -200,6 +205,7 @@ function RentalRow({ r }: { r: MyRental }) {
       <Text style={[st.body, { fontWeight: '700' }]}>{r.items.map((i) => i.name).join(' + ') || 'Sauna'}{r.people ? ` · ${r.people} ${plural(r.people, 'osoba', 'osoby', 'osób')}` : ''}</Text>
       <Text style={st.muted}>{r.start ? formatDateTime(r.start) : ''}{r.end ? `–${formatTime(r.end)}` : ''}{price == null ? '' : ` · ${formatPrice(price)}, płatność na miejscu`}</Text>
       <Text style={[st.body, { fontWeight: '700', color: r.status === 'accepted' ? C.accent : r.status === 'rejected' || r.status === 'cancelled' ? C.danger : C.text }]}>{r.status === 'accepted' ? '✓ ' : ''}{rentalLabel(r)}</Text>
+      <AddToCalendar term={rentalTerm(r)} />
       {canWithdraw(r) ? <Button label="Wycofaj prośbę" variant="ghost" disabled={busy} onPress={withdraw} />
         : canRemove(r) ? <Button label="Usuń" variant="ghost" disabled={busy} onPress={remove} />
         : r.status === 'accepted' ? <CallUs label="Odwołanie: zadzwoń" otherwise="Odwołanie: zadzwoń" /> : null}
@@ -315,6 +321,7 @@ export default function AccountScreen() {
             <Text style={st.label}>Moje wizyty</Text>
             {s.bookings.map((b) => <BookingRow key={b.id} b={b} other={otherPart(b, s.bookings)} remark={remarks.find((r) => r.bookingId === b.id)} onRemarkGone={remarkGone} />)}
             {rentals.map((r) => <RentalRow key={r.id} r={r} />)}
+            {s.bookings.some((b) => visitTerm(b)) || rentals.some((r) => rentalTerm(r)) ? <Text style={st.muted}>{CALENDAR_NOTE}</Text> : null}
             {rentalsError ? (
               <>
                 <Text style={st.muted}>Nie udało się wczytać Twoich wynajmów.</Text>

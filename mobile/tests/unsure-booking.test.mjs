@@ -92,8 +92,37 @@ for (const f of FLOWS) {
   await check(`${f.name}: gdy sieć działa, zwykły sukces bez sprawdzania`, async () => {
     const got = await run(f, { after: [f.mine], fail: [] });
     assert.equal(got[0]?.[0], f.ok);
+    assert.equal(alerts[0].buttons?.[0].text, 'Dodaj do kalendarza', 'okienko ma przycisk kalendarza');
+  });
+  await check(`${f.name}: stara wizyta o tej samej porze: przycisk kalendarza dotyczy tylko nowej`, async () => {
+    const old = { ...f.mine, id: 'stara', promotion: null, end: new Date(Date.parse(f.mine.end) + 1_800_000).toISOString() };
+    const buttons = async (after, fail = []) => { const got = await run(f, { before: [old], after, fail }); assert.equal(got[0]?.[0], f.ok); return alerts[0].buttons; };
+    assert.equal(await buttons([old, { ...f.mine, status: 'pending' }]), undefined, 'nowa czeka na potwierdzenie');
+    assert.equal(await buttons([old]), undefined, 'nowej nie ma jeszcze na liście');
+    assert.equal(await buttons([old, f.mine], ['app_my_bookings']), undefined, 'lista się nie odświeżyła');
+    for (const fail of [[], [f.fn]]) { // numer z odpowiedzi bazy, a po zerwanej sieci z listy wizyt
+      const b = await buttons([old, f.mine], fail);
+      assert.equal(b?.[0].text, 'Dodaj do kalendarza');
+      globalThis.__ROUTES__.length = 0; b[0].onPress();
+      assert.equal(new URL(globalThis.__ROUTES__[0]).searchParams.get('dates').split('/')[1], f.mine.end.replace(/[-:]|\.\d+/g, ''), 'wpis ma koniec nowej wizyty');
+    }
   });
 }
+await check('pakiet z dwóch części: okienko prowadzi do Konta, także po zerwanej sieci', async () => {
+  const before = [db.answers.app_promotions, db.answers.book_promotion];
+  db.answers.app_promotions = [promo('oba', { serviceId: 'm1', variantId: 'v1', serviceName: 'Klasyczny', minutes: 60, eventMode: 'any' })];
+  db.answers.book_promotion = { bookingId: 'b1', eveningBookingId: 'b2', price: 199 };
+  const part = { promotion: 'Promocja oba', package: true, packageMassageStart: TEN };
+  const parts = [visit({ ...part, kind: 'masaz', packageMain: true, start: TEN, end: day(1, 11) }), visit({ ...part, id: 'b2', kind: 'wydarzenie', price: 0, start: NIGHT, end: event.end })];
+  const f = { Screen: Promocja, id: 'oba', fn: 'book_promotion', open: ['Noc z ogniem', 'DZIEŃ', '10:00'], send: 'Rezerwuję' };
+  try {
+    for (const fail of [[], [f.fn]]) {
+      const got = await run(f, { after: parts, fail });
+      assert.match(got[0][1], /Cena: 199[^]*Oba terminy dodasz do kalendarza w Koncie/);
+      assert.equal(alerts[0].buttons[0].text, 'Otwórz Konto');
+    }
+  } finally { [db.answers.app_promotions, db.answers.book_promotion] = before; }
+});
 await check('odmowa bazy (termin zajęty) przechodzi bez zmian', async () => {
   const { sureBooking, failTitle } = await import('../src/sure-booking.ts');
   const { ApiError } = await import('../src/backend.ts');

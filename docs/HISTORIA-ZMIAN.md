@@ -3,6 +3,20 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: przycisk „Dodaj do kalendarza” dla klienta (w kodzie, jeszcze nie na żywo)
+
+Klient może wpisać swój termin do własnego kalendarza. Przycisk otwiera Kalendarz Google z gotowym wpisem, a klient sam go zapisuje.
+
+- **Gdzie:** Konto → Moje wizyty, przy każdej potwierdzonej wizycie, która jest dopiero przed nami. Pakiet ma osobny przycisk przy każdej części, bo mają różne godziny. Wynajem ma go dopiero po zatwierdzeniu. Na telefonie przycisk jest też w okienku po rezerwacji masażu, wydarzenia i promocji. Przy pakiecie z dwóch części okienko prowadzi do Konta.
+- **Co jest we wpisie:** samo „Masaż” bez rodzaju (albo nazwa wydarzenia, „Wieczór w saunie”, „Wynajem na wyłączność”), nazwa i adres sauny, początek i koniec oraz zdanie „Zmiany i odwołanie w aplikacji Sauna Zapiecek”. Nie ma imion, telefonu, ceny, uwag ani niczego o zdrowiu.
+- **Godziny** zgadzają się także po zmianie czasu i na telefonie ustawionym na inny kraj.
+- **Ważne dla klienta:** wpis nie zmieni się sam po odwołaniu albo zmianie terminu. Mówi o tym zdanie pod wizytami i w okienku.
+- **Bez przycisku:** wizyty minione, odwołane i czekające na potwierdzenie.
+- **Czego nie ma:** plik .ics i kalendarz Apple. Do tego trzeba biblioteki w telefonie i nowej wersji aplikacji.
+- **Okienko po rezerwacji** (poprawka po przeglądzie) szuka nowej wizyty po jej numerze. Wcześniej, gdy klient miał już inną wizytę o tej samej porze, przycisk mógł otworzyć tę starą.
+- **Polityka prywatności:** nowe dwa zdania o tym, co dostaje Google po dotknięciu przycisku. Strona nieopublikowana, data „Obowiązuje od” bez zmian.
+- **Do wgrania za zgodą:** ekrany z następną aktualizacją telefonów, polityka razem z publikacją strony. Baza bez zmian.
+
 ## 24.12.2026: Kalendarz masażysty, „Działa” tylko z prawem zapisu (w kodzie, funkcja jeszcze niewdrożona)
 
 Gdy masażysta dał robotowi samo prawo do odczytu, aplikacja przez większość czasu pokazywała „Działa”, choć jego wizyty nie trafiały do Google. Udany odczyt zajętych godzin, co kilka minut, zakrywał błąd zapisu.
