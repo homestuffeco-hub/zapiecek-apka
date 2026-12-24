@@ -169,7 +169,7 @@ function Breaks({ owner, myId }: { owner: boolean; myId: string | null }) {
               </View>
             </Card>
             <Card>
-              <Label hint="Po dłuższym zabiegu możesz potrzebować więcej czasu. Puste = jak po każdym masażu">Po wybranym zabiegu</Label>
+              <Label hint="Po dłuższym masażu możesz potrzebować więcej czasu. Puste = jak po każdym masażu">Po wybranym masażu</Label>
               {!treatments.length ? <Text style={as.hint}>{owner ? 'Ta osoba nie ma jeszcze masaży w ofercie.' : 'Nie masz jeszcze masaży w ofercie.'}</Text> : null}
               {treatments.map(({ s, variants }) => variants.map((v) => {
                 const text = breakText(t.id, v.id), rest = text === '' ? personBreak : Number(text);

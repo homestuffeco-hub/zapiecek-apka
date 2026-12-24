@@ -2,6 +2,7 @@
 // Źródło dla bazy (tools/gen-content-seed.ts → supabase/seed_content.sql) i dla trybu przykładowego.
 // Właściciel zmienia je potem sam w Panelu → Wiedza / Aktualności.
 // Bez zdania, że to nie porada lekarska: aplikacja sama dopisuje je pod każdym artykułem (disclaimer.ts).
+// Bez list chorób i objawów i bez obietnic: pilnuje tego tests/store-rules.test.mjs. Klucze zostają, bo z nich powstają numery w bazie.
 
 export type SeedArticle = { key: string; title: string; topic: string; body: string };
 export type SeedPost = { key: string; kind: 'news' | 'promo' | 'event'; title: string; body: string; ctaTarget: string | null; published: boolean };
@@ -15,10 +16,10 @@ export const seedArticles: SeedArticle[] = [
 Przed pierwszym wejściem weź ciepły prysznic i dokładnie się osusz — sucha skóra szybciej zaczyna się pocić. W saunie siadaj albo kładź się na ręczniku tak, żeby całe ciało (także stopy) było na nim.
 
 2. Krótko na start
-Pierwsze wejście: 8–12 minut. Im wyżej siedzisz, tym goręcej. Gdy poczujesz dyskomfort, zawroty głowy albo kołatanie serca — wyjdź od razu. W saunie nie ma rekordów do bicia.
+Pierwsze wejście: 8–12 minut. Im wyżej siedzisz, tym goręcej. Gdy poczujesz się nieswojo, wyjdź od razu. W saunie nie ma rekordów do bicia.
 
 3. Schładzanie stopniowo
-Po saunie najpierw chwila na świeżym powietrzu, potem zimny prysznic albo basen. Polewaj się od stóp i dłoni w stronę serca. Jeśli nie masz wprawy, nie wskakuj do zimnej wody od razu po wyjściu.
+Po saunie najpierw chwila na świeżym powietrzu, potem zimny prysznic albo basen. Zacznij od stóp i dłoni. Jeśli nie masz wprawy, nie wskakuj do zimnej wody od razu po wyjściu.
 
 4. Odpoczynek i woda
 Odpoczywaj co najmniej tyle, ile trwał seans — leżak, koc, ciepła herbata. Pij wodę między wejściami. Alkohol i sauna to złe połączenie.
@@ -28,29 +29,17 @@ Najlepiej 2–3 wejścia z odpoczynkiem pomiędzy. Nie saunuj na pełny żołąd
   },
   {
     key: 'a-przeciwwskazania',
-    title: 'Kiedy nie korzystać z sauny',
+    title: 'Bezpiecznie w saunie',
     topic: 'Bezpieczeństwo',
-    body: `Sauna jest bezpieczna dla większości zdrowych dorosłych, ale są sytuacje, w których trzeba z niej zrezygnować albo najpierw zapytać lekarza.
+    body: `Sauna to odpoczynek, nie zawody. Kilka prostych zasad wystarczy.
 
-Nie korzystaj z sauny, gdy:
-• masz gorączkę albo ostrą infekcję,
-• piłeś alkohol,
-• masz świeży uraz, stłuczenie, oparzenie słoneczne albo stan zapalny skóry,
-• źle się czujesz — masz zawroty głowy, osłabienie, nudności.
+• Nie wchodź z gorączką ani po alkoholu.
+• Na pierwszy raz usiądź niżej i wejdź na krótko.
+• Gdy źle się poczujesz, od razu wyjdź i daj znać obsłudze.
+• Dzieci wchodzą na krótko i zawsze z dorosłym.
+• Między wejściami odpocznij i napij się wody.
 
-Zapytaj lekarza przed sauną, jeśli:
-• chorujesz na serce albo masz nieustabilizowane ciśnienie (za wysokie lub za niskie),
-• niedawno przeszedłeś zawał, udar albo operację,
-• masz zakrzepicę, mocno nasilone żylaki albo zaburzenia krzepnięcia,
-• jesteś w ciąży,
-• chorujesz na padaczkę, cukrzycę z dużymi wahaniami cukru, choroby nerek albo jesteś w trakcie leczenia onkologicznego,
-• przyjmujesz leki, które wpływają na ciśnienie lub tętno.
-
-Dzieci mogą korzystać z sauny krócej, w niższej temperaturze i zawsze pod opieką dorosłego.
-
-Jeśli w trakcie seansu poczujesz się źle — wyjdź, usiądź, schładzaj się powoli i daj znać obsłudze.
-
-W razie wątpliwości porozmawiaj z lekarzem.`,
+Przy chorobie, ciąży, lekach albo wątpliwościach najpierw zapytaj lekarza.`,
   },
   {
     key: 'a-ceremonia',
@@ -75,10 +64,10 @@ W Zapiecku ceremonie odbywają się podczas nocy saunowych i wydarzeń — termi
     topic: 'Masaże',
     body: `• Przyjdź 10 minut wcześniej — spokojnie się przebierzesz i odetchniesz.
 • Nie jedz ciężkiego posiłku na 1,5–2 godziny przed masażem.
-• Zanim masaż się zacznie, powiedz masażyście na miejscu o wszystkim, co może mieć znaczenie, np. o urazie, ciąży albo alergii na olejki. W aplikacji nie wpisuj informacji o zdrowiu.
+• Zanim masaż się zacznie, powiedz masażyście na miejscu o wszystkim, co może mieć znaczenie. W aplikacji nie wpisuj informacji o zdrowiu.
 • W trakcie mów, jeśli ucisk jest za mocny albo za słaby. To Twój czas.
 • Po masażu wypij wodę i nie planuj od razu wysiłku.
-• Łączysz masaż z sauną? Najlepiej najpierw sauna, potem masaż — rozgrzane mięśnie lepiej się rozluźniają.
+• Łączysz masaż z sauną? Najlepiej najpierw sauna, potem masaż: po cieple łatwiej się odprężyć.
 
 Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) najpóźniej 3 godziny przed. Później zadzwoń do nas.`,
   },

@@ -82,7 +82,7 @@ function TherapistPanel({ name, wholeDay }: { name: string; wholeDay: boolean })
   const items = [
     { label: 'Mój plan dnia', sub: 'moi klienci: zmień, odwołaj albo wpisz wizytę', to: '/plan' },
     { label: 'Mój grafik', sub: 'otwórz albo zamknij godziny pracy', to: '/grafik' },
-    { label: 'Moje przerwy', sub: 'ile czasu potrzebujesz po masażu, także po wybranym zabiegu', to: '/przerwy' },
+    { label: 'Moje przerwy', sub: 'ile czasu potrzebujesz po masażu, także po wybranym', to: '/przerwy' },
     { label: 'Moje wolne i limity', sub: 'urlop i dni wolne, własne wyprzedzenie, najwyżej ile wizyt dziennie', to: '/wolne' },
     { label: 'Moi klienci', sub: 'stali klienci i notatki', to: '/moi-klienci' },
     { label: 'Moje wiadomości do klientów', sub: 'potwierdzenia i przypomnienia', to: '/moje-wiadomosci' },

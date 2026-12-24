@@ -19,7 +19,7 @@ export const PUSH_TOPICS: { key: PushTopic; label: string; hint: string }[] = [
   { key: 'last_minute', label: '⏰ Wolne miejsca dziś', hint: 'Gdy na dzisiejsze wydarzenie zostały jeszcze miejsca' },
   { key: 'promotions', label: '🎁 Promocje i okazje', hint: 'Lepsze ceny i pakiety' },
   { key: 'recaps', label: '📸 Zdjęcia i filmy z wieczorów', hint: 'Dla lubiących pooglądać' },
-  { key: 'articles', label: '📖 Artykuły i porady', hint: 'Dla lubiących poczytać' },
+  { key: 'articles', label: '📖 Artykuły na blogu', hint: 'Dla lubiących poczytać' },
   { key: 'nudges', label: '🌿 Przypomnienie o odpoczynku', hint: 'Gdy dawno Cię u nas nie było' },
 ];
 export const FREQUENCIES: { cap: number | null; label: string }[] = [
