@@ -24,7 +24,7 @@ export const FEATURE_DEFAULTS: Features = { wydarzenia: true, wynajem: true, blo
 
 // Która funkcja odpowiada za ekran pod tym adresem (null = zawsze dostępny). Używane przy skrótach, kafelkach i kartach.
 const ROUTE_FEATURES: [RegExp, FeatureKey][] = [
-  [/wydarze/, 'wydarzenia'], [/wynajem|wylacznosc/, 'wynajem'], [/\/bon|moje-bony/, 'bony'], [/karnet/, 'karnety'],
+  [/wydarze|goscie/, 'wydarzenia'], [/wynajem|wylacznosc/, 'wynajem'], [/\/bon|moje-bony/, 'bony'], [/karnet/, 'karnety'],
   [/portfel|lojalnosc|dukaty|kampania/, 'dukaty'], [/lawka|forum/, 'forum'], [/wiedza|artykul|blog/, 'blog'], [/promocj/, 'promocje'],
 ];
 export function featureForRoute(to: string): FeatureKey | null {

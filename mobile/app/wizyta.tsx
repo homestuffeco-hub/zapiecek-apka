@@ -1,5 +1,5 @@
 // Wizyta prowadzona przez masażystę (0061). Bez bookingId: nowy klient z telefonu. Z bookingId: zmiana terminu, masażu, ceny i odwołanie.
-// Właściciel otwiera nową wizytę z planu dnia i wybiera, u kogo.
+// Właściciel i recepcja (0094) otwierają nową wizytę z planu dnia i wybierają, u kogo. Recepcja: cena z cennika i tylko godziny z grafiku.
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -28,13 +28,14 @@ export default function VisitScreen() {
   useFocusEffect(useCallback(() => { refreshIfStale(); }, [])); // the price counted here is saved with the visit, so it needs fresh price rules
   const header = <Stack.Screen options={{ title: p.bookingId ? 'Zmień wizytę' : 'Wpisz klienta', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
   const mine = cat.therapists.find((t) => t.id === s.me?.therapistId);
-  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !mine ? 'Wizyty zmieniają masażyści i właściciel. Zaloguj się swoim kontem.'
-    : !s.isOwner && mine?.selfManage === false ? 'Samodzielna zmiana wizyt jest teraz wyłączona — napisz do właściciela Zapiecka.' : null;
+  const desk = !!s.desk && !p.bookingId; // cudzą wizytę recepcja zmienia w /admin/rezerwacja
+  const problem = !s.ready ? 'Wczytuję…' : accountMissing(s) ? 'Brak połączenia. Nie udało się wczytać Twojego konta.' : !s.isOwner && !desk && !mine ? 'Wizyty zmieniają masażyści i właściciel. Zaloguj się swoim kontem.'
+    : !s.isOwner && !desk && mine?.selfManage === false ? 'Samodzielna zmiana wizyt jest teraz wyłączona — napisz do właściciela Zapiecka.' : null;
   if (problem) return <View style={[as.screen, as.content]}>{header}<Card><Text style={as.body}>{problem}</Text></Card></View>;
-  return <View style={as.screen}>{header}<VisitForm p={p} owner={s.isOwner} myId={s.me?.therapistId ?? null} /></View>;
+  return <View style={as.screen}>{header}<VisitForm p={p} owner={s.isOwner} desk={desk} myId={s.me?.therapistId ?? null} /></View>;
 }
 
-function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | null }) {
+function VisitForm({ p, owner, desk, myId }: { p: P; owner: boolean; desk: boolean; myId: string | null }) {
   const cat = useCatalog();
   const DAYS = useDays(DAYS_AHEAD);
   const isNew = !p.bookingId;
@@ -42,6 +43,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   const staff = cat.therapists.filter((t) => t.active);
   const [therapistId, setTherapistId] = useState<string | null>(p.therapistId ?? myId ?? null);
   const t = staff.find((x) => x.id === therapistId) ?? null;
+  const listOnly = desk && therapistId !== myId; // cudza wizyta wpisywana przez recepcję: cena z cennika i godzina z grafiku
   const [name, setName] = useState(p.name ?? '');
   const [phone, setPhone] = useState(p.phone ?? '');
   const [note, setNote] = useState(p.note ?? '');
@@ -83,7 +85,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
   // Without a chosen massage the visit keeps its price: moving it to another day changes nothing (same as in the database).
   const hm = parseTime(time), dayDate = dayOf(day).date;
   const at = hm ? new Date(dayDate.getFullYear(), dayDate.getMonth(), dayDate.getDate(), hm.h, hm.m) : null;
-  const auto = !ownPrice && !priceLocked && !!service && !!variant;
+  const auto = (listOnly || !ownPrice) && !priceLocked && !!service && !!variant;
   const base = variant ? priceFor(t, variant) : null;
   const listPrice = service && variant && at ? priceForAt(t, service, variant, at, cat.priceRules) : base;
   const price = auto ? (listPrice == null ? '' : String(listPrice)) : typedPrice;
@@ -93,7 +95,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
     setBusy(true);
     try { await fn(outside); notify(ok[0], ok[1]); router.back(); }
     catch (e) {
-      if (isOutsideSchedule(e) && !outside) confirmAsk('Grafik jest wtedy zamknięty', `${(e as Error).message}\n\nZapisać mimo to? Wizyta będzie poza godzinami pracy.`, 'Zapisz mimo to', () => run(fn, ok, true));
+      if (isOutsideSchedule(e) && !outside && !listOnly) confirmAsk('Grafik jest wtedy zamknięty', `${(e as Error).message}\n\nZapisać mimo to? Wizyta będzie poza godzinami pracy.`, 'Zapisz mimo to', () => run(fn, ok, true));
       else notify('Nie udało się zapisać', (e as Error).message);
     } finally { setBusy(false); }
   };
@@ -111,8 +113,8 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
       if (!t) return notify('Wybierz masażystę');
       if (!service || !variant) return notify('Wybierz masaż i czas');
       if (name.trim().length < 2) return notify('Wpisz imię klienta');
-      const add = () => void run((outside) => addVisit({ therapistId: owner ? t.id : undefined, serviceId: service.id, variantId: variant.id, start, resourceId: room, name: name.trim(), phone: phone.trim(), note: note.trim(),
-        ...(cost == null ? {} : { price: cost }) }, outside), ['Wizyta zapisana', `${name.trim()} · ${formatDateTime(start)}`]);
+      const add = () => void run((outside) => addVisit({ therapistId: owner || listOnly ? t.id : undefined, serviceId: service.id, variantId: variant.id, start, resourceId: room, name: name.trim(), phone: phone.trim(), note: note.trim(),
+        ...(cost == null || listOnly ? {} : { price: cost }) }, outside), ['Wizyta zapisana', `${name.trim()} · ${formatDateTime(start)}`]);
       return gap ? confirmAsk('Bez pełnej przerwy', `${gapText}\n\nZapisać mimo to?`, 'Zapisz mimo to', add) : add();
     }
     const oldPrice = p.price ? Number(p.price) : null;
@@ -143,7 +145,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
       {p.what ? <Text style={as.hint}>{p.what}</Text> : null}
       {locked ? <Card><Text style={as.body}>Ta wizyta jest w pakiecie z sauną. Termin, masaż, cenę i odwołanie załatwia właściciel Zapiecka. Tutaj poprawisz imię i notatkę.</Text></Card> : null}
 
-      {isNew && owner ? (
+      {isNew && (owner || desk) ? (
         <Card>
           <Label>U kogo</Label>
           <View style={as.wrap}>{staff.map((x) => <Pill key={x.id} label={x.name} selected={therapistId === x.id} onPress={() => { setTherapistId(x.id); setServiceId(null); setVariantId(null); }} />)}</View>
@@ -169,6 +171,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
               </>
             ) : null}
             {priceLocked ? <Text style={as.hint}>Cena jest z promocji Zapiecka, zmienia ją właściciel.</Text>
+              : listOnly ? (variant ? <Text style={as.body}>Cena z cennika: {listPrice == null ? 'do ustalenia z właścicielem' : formatPrice(listPrice)}</Text> : null)
               : <Field label="Cena tej wizyty (zł)" hint="Z cennika, możesz wpisać inną" value={price} onChangeText={(x) => { setOwnPrice(true); setTypedPrice(x.replace(/[^\d.,]/g, '')); }} keyboardType="decimal-pad" max={8} />}
             {rule ? <Text style={as.hint}>Cena z regułą: {rule.name}</Text> : null}
           </Card>
@@ -191,7 +194,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
             <Field label="Godzina" value={time} onChangeText={setTime} placeholder="np. 14:30" keyboardType="numbers-and-punctuation" max={5} />
             {minutes && avail ? (
               <>
-                <Label hint={slots.length ? undefined : 'Możesz wpisać godzinę ręcznie, także poza grafikiem'}>{slots.length ? `Wolne: ${dayLabel(dayOf(day))}` : `${dayLabel(dayOf(day))}: brak wolnych godzin w grafiku`}</Label>
+                <Label hint={slots.length ? undefined : listOnly ? 'Wybierz inny dzień. Wizytę poza grafikiem wpisze właściciel.' : 'Możesz wpisać godzinę ręcznie, także poza grafikiem'}>{slots.length ? `Wolne: ${dayLabel(dayOf(day))}` : `${dayLabel(dayOf(day))}: brak wolnych godzin w grafiku`}</Label>
                 <View style={as.wrap}>{slots.map((x) => <Pill key={x.time} label={x.time} selected={time === x.time} onPress={() => setTime(x.time)} />)}</View>
               </>
             ) : null}

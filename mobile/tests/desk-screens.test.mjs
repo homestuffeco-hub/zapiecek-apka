@@ -1,0 +1,159 @@
+// node --experimental-strip-types --import ./tests/register.mjs tests/desk-screens.test.mjs
+// Recepcja / Menedżer (0094) na prawdziwych ekranach i sztucznej bazie: zamknięte adresy, schowane części właściciela,
+// ceny i ukryty telefon nie wychodzą z ekranu, a rola odebrana w trakcie pracy zamyka Panel.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { all, button, check, close, db, done, idle, open, press, sent, show, signInOwner, text, type, yes } from './panel.mjs';
+
+// kilka ekranów bierze z telefonu i z src/ rzeczy, których wspólne atrapy nie mają
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(name, context, next) {
+  const r = await next(name, context);
+  const more = name === 'react-native' ? " export const FlatList = 'FlatList', Keyboard = { dismiss() {} }, LayoutAnimation = null;"
+    : /[/]appearance$/.test(name) ? ' export const saveOwnerTheme = async () => {}, saveMyTheme = async () => {}, setPreview = () => {}, getAppearance = () => ({ mine: null });' : '';
+  return more && r.url.startsWith('data:') ? { ...r, url: r.url + encodeURIComponent(more) } : r;
+}`));
+
+const SCREENS = readdirSync(new URL('../app/admin/', import.meta.url)).filter((f) => f.endsWith('.tsx')).map((f) => f.slice(0, -4)).sort();
+const source = (f) => readFileSync(new URL(`../app/admin/${f}.tsx`, import.meta.url), 'utf8');
+// ekrany, z których korzysta recepcja; każdy nowy ekran Panelu jest poza tą listą, czyli tylko dla właściciela
+const OPEN = ['bon', 'bon-nowy', 'bony', 'goscie', 'karnet', 'karnet-nowy', 'karnety', 'raporty', 'rezerwacja', 'wynajem-nowy', 'zapytania', 'zapytanie', 'znajdz-klienta'].sort();
+const CLOSED = 'poza rolą Recepcja / Menedżer';
+
+const person = (desk, more = {}) => ({ id: 'u1', email: 'u1@example.com', fullName: 'Kasia', role: 'client', therapistId: null, methods: ['google'], desk, ...more });
+const NONE = { phones: false, undo: false, reports: false };
+const inquiry = { id: 'q1', status: 'accepted', kind: 'sauna', name: 'Ola Wynajem', phone: null, email: null, hasAccount: true, people: 4, price: 540, quote: 540, packages: [], whisks: 0, ownerNote: null,
+  start: new Date(Date.now() + 86_400_000).toISOString(), end: new Date(Date.now() + 97_200_000).toISOString(), createdAt: new Date().toISOString(), byOwner: false };
+const voucher = { id: 'v1', number: 7, kind: 'amount', title: 'Bon 300 zł', value: 300, balance: 300, state: 'active', code: '••••-9QX4', codeHidden: true, validUntil: '2030-01-01', createdAt: '2026-12-01T10:00:00Z',
+  redemptions: [{ id: 5, amount: 50, at: '2026-12-02T10:00:00Z', undone: false }] };
+const pass = { id: 'k1', number: 3, title: 'Karnet 5', serviceId: 's1', entries: 5, left: 4, price: 600, state: 'active', validUntil: '2030-01-01', createdAt: '2026-12-01T10:00:00Z', holderName: 'Filip',
+  uses: [{ id: 9, entries: 1, at: '2026-12-02T10:00:00Z', undone: false }] };
+await signInOwner({ app_me: person(NONE), admin_inquiries: [inquiry], admin_vouchers: [voucher], admin_voucher: voucher, admin_passes: [pass], admin_pass: pass,
+  admin_voucher_overview: { pending: 1, active: 2, expiringSoon: 0 }, admin_pass_overview: { pending: 0, active: 1, entriesLeft: 4, expiringSoon: 0 },
+  admin_voucher_offers: { offers: [], settings: { minAmount: 50, maxAmount: 2000 } }, admin_pass_offers: { offers: [] }, admin_find_clients: [], admin_rental_settings: { packages: [] }, desk_events: [],
+  admin_rental_messages: null });
+const ses = await import('../src/session.ts');
+const asRole = async (me) => { db.answers.app_me = me; await ses.retry(); await idle(); close(); };
+const words = (view) => text(view());
+
+await check('lista ekranów recepcji w kodzie jest taka jak tutaj, reszta Panelu ma bramkę właściciela', () => {
+  assert.deepEqual(SCREENS.filter((f) => /<DeskGate/.test(source(f))), OPEN);
+  assert.deepEqual(SCREENS.filter((f) => !/<DeskGate|<OwnerGate/.test(source(f))), ['rozlicz'], 'rozlicz ma własne sprawdzenie (także masażysta)');
+  for (const f of SCREENS) if (f !== 'rozlicz') assert.match(source(f), /export default function \w+\(\) \{\s*return <(Desk|Owner)Gate title=/, `${f}: bramka obejmuje cały ekran`);
+});
+for (const f of SCREENS.filter((x) => !OPEN.includes(x) && x !== 'rozlicz')) {
+  await check(`adres wpisany wprost: /admin/${f} jest zamknięty i o nic nie pyta bazy`, async () => {
+    const before = db.calls.length;
+    const view = await open(`admin/${f}`, { id: 'x' });
+    assert.ok(words(view).includes(CLOSED), words(view).slice(0, 160));
+    assert.deepEqual(db.calls.slice(before).filter((c) => /^admin_/.test(c.fn)), []);
+  });
+}
+await check('raporty: zamknięte bez przełącznika, otwarte z przełącznikiem', async () => {
+  assert.ok(words(await open('admin/raporty')).includes(CLOSED));
+  await asRole(person({ ...NONE, reports: true }));
+  const now = words(await open('admin/raporty'));
+  await asRole(person(NONE));
+  assert.ok(!now.includes(CLOSED));
+});
+for (const f of OPEN.filter((x) => x !== 'raporty')) {
+  await check(`/admin/${f} otwiera się recepcji`, async () => {
+    const view = await open(`admin/${f}`, { id: f === 'karnet' ? 'k1' : f === 'zapytanie' ? 'q1' : f === 'bon' ? 'v1' : undefined, bookingId: 'b1', kind: 'massage' });
+    assert.ok(!words(view).includes(CLOSED), words(view).slice(0, 160));
+  });
+}
+await check('klient bez roli: te same ekrany są zamknięte jak dotąd', async () => {
+  await asRole(person(undefined));
+  for (const f of OPEN) assert.ok(words(await open(`admin/${f}`)).includes('nie ma uprawnień właściciela'), f);
+  await asRole(person(NONE));
+});
+
+await check('bon: kod zakryty, bez wysyłki, poprawek, ważności, zwrotu i cofania', async () => {
+  const t = words(await open('admin/bon', { id: 'v1' }));
+  for (const no of ['Wyślij', 'Drukuj', 'Przedłuż', 'Popraw imiona', 'Anuluj bon', 'Zwrot pieniędzy', 'Cofnij', 'Historia zmian']) assert.ok(!t.includes(no), no);
+  assert.ok(t.includes('Wykorzystaj') && t.includes('Cały kod widzi'));
+});
+await check('karnet: wejście można odbić, reszta u właściciela; cofanie wraca z przełącznikiem', async () => {
+  const t = words(await open('admin/karnet', { id: 'k1' }));
+  assert.ok(t.includes('Odbij wejście'));
+  for (const no of ['Przedłuż', 'Popraw imię', 'Anuluj karnet', 'Zwrot pieniędzy', 'Historia zmian']) assert.ok(!t.includes(no), no);
+  const undo = async () => !!button((await open('admin/karnet', { id: 'k1' }))(), 'Cofnij');
+  const without = await undo();
+  await asRole(person({ ...NONE, undo: true }));
+  const withIt = await undo();
+  await asRole(person(NONE));
+  assert.deepEqual([without, withIt], [false, true]);
+});
+await check('bony i karnety: kwoty sprzedaży tylko z przełącznikiem raportów, oferta tylko u właściciela', async () => {
+  for (const f of ['bony', 'karnety']) {
+    const t = words(await open(`admin/${f}`));
+    assert.ok(!t.includes('w tym miesiącu') && !/w ofercie|Oferta/.test(t), f);
+  }
+  await asRole(person({ ...NONE, reports: true }));
+  const t = words(await open('admin/bony'));
+  await asRole(person(NONE));
+  assert.ok(t.includes('sprzedanych w tym miesiącu'));
+});
+await check('sprzedaż bonu: tylko kwota, bez własnej nazwy, usługi i ważności', async () => {
+  db.answers.admin_sell_voucher = voucher;
+  const view = await open('admin/bon-nowy');
+  await press(view, 'Na dowolną kwotę');
+  assert.ok(!/Na usługę|Nazwa \(opcjonalnie\)/.test(words(view)));
+  type(view, 'Kwota bonu (zł)', '200');
+  await press(view, 'Sprzedaj · 200 zł');
+  const p = sent('admin_sell_voucher').p;
+  assert.ok(!p.validMonths && !p.title && !p.providerId, JSON.stringify(p));
+});
+await check('wynajem: recepcja nie widzi pól ceny i notatki, a zmiana nie wysyła ceny ani telefonu', async () => {
+  const view = await open('admin/zapytanie', { id: 'q1' });
+  const t = words(view);
+  for (const no of ['Cena oferty', 'Zapisz notatkę', 'Usuń zapytanie', 'Zmień stałe teksty']) assert.ok(!t.includes(no), no);
+  await press(view, 'Zmień wynajem');
+  assert.ok(!all(view(), 'TextInput').some((x) => /Cena|Telefon/.test(x.props.accessibilityLabel ?? '')));
+  type(view, 'Liczba osób', '6');
+  await press(view, 'Zapisz zmiany'); await yes(view);
+  assert.deepEqual(Object.keys(sent('admin_edit_rental').p).filter((k) => ['price', 'phone'].includes(k)), []);
+  assert.equal(sent('admin_edit_rental').p.people, 6);
+});
+await check('przyjęcie prośby: bez ceny od recepcji', async () => {
+  db.answers.admin_inquiries = [{ ...inquiry, status: 'new' }];
+  const { reloadInquiries } = await import('../src/owner.ts'); await reloadInquiries();
+  const view = await open('admin/zapytanie', { id: 'q1' });
+  const b = all(view(), 'Pressable').find((x) => /^Zablokuj: /.test(text(x)));
+  b.props.onPress(); await yes(view);
+  const args = sent('admin_accept_inquiry');
+  assert.ok(args && (args.p_price ?? null) === null, JSON.stringify(args));
+});
+await check('odwołanie masażu przez recepcję idzie zwykłym odwołaniem, nie funkcją masażysty', async () => {
+  const view = await open('admin/rezerwacja', { bookingId: 'b1', kind: 'massage', start: new Date(Date.now() + 172_800_000).toISOString(), therapistId: 'ania', name: 'Ola', service: 'Masaż', price: '170' });
+  const t = words(view);
+  assert.ok(!t.includes('Cena tej wizyty') && !t.includes('Nieobecność') && !t.includes('Powód dla klienta'));
+  await press(view, 'Odwołaj tę wizytę'); await yes(view);
+  assert.ok(sent('cancel_booking'));
+  assert.equal(sent('therapist_cancel_visit'), undefined);
+});
+await check('Panel: kafelki roli; po odebraniu roli znikają od razu przy wejściu', async () => {
+  const Panel = async () => words(await open('(tabs)/panel'));
+  let t = await Panel();
+  assert.ok(t.includes('Panel recepcji') && t.includes('Znajdź klienta') && t.includes('Goście wydarzeń'));
+  for (const no of ['Raporty', 'Masaże', 'Promocje', 'Współwłaściciele', 'Kalendarz Google', 'Wygląd']) assert.ok(!t.includes(no), no);
+  db.answers.app_me = person(null); await ses.refreshRole(); await idle();
+  assert.equal(ses.getSessionState().desk, null);
+  t = await Panel();
+  assert.ok(t.includes('nie ma dostępu do panelu') && !t.includes('Znajdź klienta'));
+});
+await check('odświeżenie roli bez sieci niczego nie zmienia, a nowe przełączniki wchodzą od razu', async () => {
+  await asRole(person(NONE));
+  db.fail = new Set(['app_me']); await ses.refreshRole();
+  const offline = ses.getSessionState().desk;
+  db.fail = new Set(); db.answers.app_me = person({ ...NONE, phones: true }); await ses.refreshRole();
+  assert.deepEqual([offline, ses.getSessionState().desk.phones], [NONE, true]);
+});
+await check('masażysta z rolą recepcji: ma oba panele', async () => {
+  db.answers.app_catalog = { categories: [], services: [], therapists: [{ id: 'ania', name: 'Ania', active: true, allServices: true, serviceIds: [] }], rooms: [] };
+  await asRole(person(NONE, { therapistId: 'ania' }));
+  const t = words(await open('(tabs)/panel'));
+  assert.ok(t.includes('Panel recepcji') && t.includes('Moja praca masażysty'));
+});
+close();
+done();

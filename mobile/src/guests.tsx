@@ -9,6 +9,7 @@ import { askCancel } from './cancel-ask';
 import { guestCancelNote, osob } from './event-people';
 import { plural } from './plural';
 import { saunaAdmin, useSauna, type Guest, type GuestList } from './sauna';
+import { useSession } from './session';
 import { failTitle } from './sure-booking';
 import { notify } from './ui';
 import { settleParams, settleSummary } from './loyalty';
@@ -19,6 +20,7 @@ import { packageCancelText } from './vouchers';
 export function GuestsCard({ sessionId, day, left, canAdd, version, label, start, end }: {
   sessionId: string | null; day: string | null; left: number; canAdd: boolean; version?: unknown; label?: string; start?: Date | null; end?: Date | null;
 }) {
+  const { isOwner } = useSession();
   const { sauna } = useSauna();
   const { rules } = useAvailability();
   const evening = day ? sauna?.evenings.find((e) => e.date === day) : null;
@@ -81,7 +83,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
               <Text style={[as.body, { fontWeight: '700' }]}>{g.name} · {osob(g.seats)}</Text>
               <Text style={as.hint}>
                 {[g.bookedBy ? `rezerwuje: ${g.bookedBy}` : null, g.phone ? `tel. ${g.phone}` : null, g.email, g.note,
-                  g.source === 'admin' ? 'dopisany przez Ciebie' : 'z aplikacji'].filter(Boolean).join(' · ')}
+                  g.source === 'admin' ? 'dopisany przez obsługę' : 'z aplikacji'].filter(Boolean).join(' · ')}
               </Text>
               {g.settle ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -97,7 +99,8 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
                 <Btn label="Zmień" kind="link" onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: g.bookingId,
                   kind: day ? 'evening' : 'event', name: g.name, note: g.note ?? '', seats: String(g.seats), what: `${label ?? 'Sauna / wydarzenie'} · ${osob(g.seats)}`,
                   start: startsAt?.toISOString() ?? '', walkIn: g.settle && !g.settle.clientId ? '1' : '0' } })} />
-                <Btn label="Odwołaj" kind="link" onPress={() => cancel(g)} />
+                {/* po końcu odwołuje tylko właściciel (0094), więc recepcja nie dostaje przycisku, który i tak odmówi */}
+                {isOwner || !endsAt || +endsAt > Date.now() ? <Btn label="Odwołaj" kind="link" onPress={() => cancel(g)} /> : null}
               </View>
             )}
           </View>
@@ -122,7 +125,7 @@ export function GuestsCard({ sessionId, day, left, canAdd, version, label, start
             <Label hint={`Wolnych miejsc: ${left}`}>Liczba osób</Label>
           </Row>
           <Btn label={saving ? 'Zapisuję…' : 'Dopisz gościa'} onPress={add} disabled={saving || left < 1} />
-          {left < 1 ? <Text style={as.hint}>Brak wolnych miejsc — zwiększ limit, żeby dopisać kolejną osobę.</Text> : null}
+          {left < 1 ? <Text style={as.hint}>{isOwner ? 'Brak wolnych miejsc — zwiększ limit, żeby dopisać kolejną osobę.' : 'Brak wolnych miejsc. Limit zmienia właściciel.'}</Text> : null}
         </Card>
       ) : null}
     </>

@@ -27,7 +27,7 @@ Object.assign(db.answers, { app_me: me('admin'), app_my_bookings: [], app_my_wal
   app_availability: { busy: [], shifts: [], rules: { breakMin: 10, stepMin: 30, leadMin: 120, cancelHours: 3 } } });
 // ekran → zdanie dla kogoś naprawdę niezalogowanego
 const SCREENS = [['bramka właściciela', Brama, 'Zaloguj się kontem właściciela'], ['Panel', Panel, 'logują się w zakładce Konto'], ['Plan dnia', Plan, 'Zaloguj się swoim kontem'],
-  ['Mój grafik', Grafik, 'Zaloguj się kontem masażysty'], ['Rozlicz wizytę', Rozlicz, 'Rozliczać wizyty mogą właściciel i masażyści']];
+  ['Mój grafik', Grafik, 'Zaloguj się kontem masażysty'], ['Rozlicz wizytę', Rozlicz, 'Rozliczać wizyty mogą właściciel, recepcja i masażyści']];
 const says = (Screen, ...what) => { const t = text(show(Screen)); return what.map((w) => t.includes(w)); };
 const reload = async () => { await ses.retry(); await idle(); close(); };
 
@@ -62,7 +62,7 @@ db.offline = false;
 // ---------- konto wczytane ----------
 await check('konto klienta: nadal brak uprawnień, bez „Brak połączenia”', async () => {
   db.answers.app_me = me('client'); await reload();
-  for (const [Screen, what] of [[Brama, 'To konto nie ma uprawnień właściciela'], [Panel, 'To konto nie ma dostępu do panelu'], [Plan, 'Plan dnia widzą właściciel i masażyści'],
+  for (const [Screen, what] of [[Brama, 'To konto nie ma uprawnień właściciela'], [Panel, 'To konto nie ma dostępu do panelu'], [Plan, 'Plan dnia widzą właściciel, recepcja i masażyści'],
     [Grafik, 'To konto nie jest jeszcze powiązane z masażystą'], [Rozlicz, 'Rozliczać wizyty mogą']]) {
     close(); assert.deepEqual(says(Screen, what, 'Brak połączenia'), [true, false]);
   }

@@ -10,6 +10,7 @@ import { tickClock } from './clock';
 import { clearCatalog, refreshCatalog, reloadCatalog, setCatalogScope } from './catalog';
 import { clearAvailability, reloadAvailability } from './availability';
 import { clearContent, reloadContent } from './content';
+import { deskFor, type DeskRights } from './desk';
 import { reloadPromotions } from './promotions';
 import { clearSauna, reloadEvents, reloadSauna } from './sauna';
 import { dropStalePush, registerForPush } from './notifications';
@@ -49,6 +50,7 @@ export type SessionState = {
   me: Me | null;
   signedIn: boolean; // w telefonie jest zapisane logowanie; bez sieci konto (me) może być jeszcze niewczytane — to nie jest wylogowanie
   isOwner: boolean; // może zarządzać ofertą i grafikiem wszystkich
+  desk: DeskRights | null; // rola Recepcja / Menedżer (0094) z przełącznikami od właściciela; null = bez tej roli
   bookings: MyBooking[];
   error: string | null;
   person: number; // rośnie, gdy ktoś się wylogował: klucz ekranów z formularzem. Zalogowanie gościa go nie zmienia, więc jego szkic zostaje
@@ -56,7 +58,7 @@ export type SessionState = {
 
 // isOwner na starcie = false: zanim baza powie, kim jest użytkownik, nikt nie widzi przycisków właściciela
 // (wcześniej przez 1–3 s po uruchomieniu każdy klient widział „Panel właściciela”, „Grafik”, „Plan dnia”).
-let state: SessionState = { ready: false, mode: 'demo', me: null, signedIn: false, isOwner: false, bookings: [], error: null, person: 0 };
+let state: SessionState = { ready: false, mode: 'demo', me: null, signedIn: false, isOwner: false, desk: null, bookings: [], error: null, person: 0 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<SessionState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -129,7 +131,7 @@ async function loadAll(n: number) {
       clearForum(); clearMyVouchers(); clearMyPasses(); clearWallet(); // także po zalogowaniu gościa: jego puste listy nie znaczą, że ta osoba nic nie ma
       if (left) {
         clearPerson();
-        set({ me: null, isOwner: ownerFor(mode, null), bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });
+        set({ me: null, isOwner: ownerFor(mode, null), desk: null, bookings: [], signedIn: !!userId, error: null, person: state.person + 1 });
       }
     }
     if (userId) me = await fetchMe();
@@ -150,7 +152,7 @@ async function loadAll(n: number) {
     const isOwner = ownerFor(mode, me);
     setCatalogScope(isOwner);
     // konto pokazujemy od razu; ustawienia, skrzynka, bony i karnety dochodzą równolegle (wcześniej po kolei, 4 × czekanie)
-    set({ mode, me, signedIn: !!me, isOwner, bookings, error });
+    set({ mode, me, signedIn: !!me, isOwner, desk: deskFor(mode, me), bookings, error });
     // pamięć logowania na tym telefonie + ostrzeżenie „to nowe konto” (src/login-memory.ts)
     if (mode === 'live') afterLogin(me).catch(() => {});
     if (me) registerForPush().then((t) => { if (t) loadMySettings(true).catch(() => {}); }).catch(() => {});
@@ -171,6 +173,18 @@ async function loadAll(n: number) {
   } catch (e) {
     if (!late()) set({ ready: true, mode: getMode(), error: error ?? errText(e) });
   }
+}
+
+/** Właściciel może w każdej chwili dać albo odebrać rolę recepcji (0094) i zmienić jej przełączniki: Panel i jego ekrany pytają o to
+ *  przy wejściu. Baza i tak odmawia od razu; to tylko chowa kafelki. Bez sieci zostaje, co było. */
+export async function refreshRole() {
+  const id = state.me?.id, n = attempt;
+  if (!id || state.mode !== 'live' || state.isOwner) return;
+  let me: Me | null;
+  try { me = await fetchMe(); } catch { return; }
+  if (!me || n !== attempt || state.me?.id !== id) return;
+  if (ownerFor('live', me)) return load(); // został właścicielem: inny katalog i inne ekrany
+  if (JSON.stringify([me.desk ?? null, me.therapistId]) !== JSON.stringify([state.me.desk ?? null, state.me.therapistId])) set({ me, desk: deskFor('live', me) });
 }
 
 let started = false;

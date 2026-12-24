@@ -1,9 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, Field, Label, ModeBadge, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
 import { entriesText, PAID_WITH, passAdmin, usePasses, type ClientHit } from '@/src/passes';
 import { failTitle, newSaver } from '@/src/request-id';
+import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 import { money, type PaidWith } from '@/src/vouchers';
 
@@ -11,12 +13,14 @@ const METHODS: PaidWith[] = ['cash', 'card', 'blik', 'transfer', 'other'];
 
 // Sprzedaż karnetu w recepcji: na konto klienta z aplikacji (wtedy płaci nim przy rezerwacji) albo na imię i telefon.
 export default function SellPassScreen() {
-  return <OwnerGate title="Sprzedaj karnet"><SellPass /></OwnerGate>;
+  return <DeskGate title="Sprzedaj karnet"><SellPass /></DeskGate>;
 }
 
 function SellPass() {
+  const s = useSession(), phones = deskMay(s, 'phones');
   const { adminOffers } = usePasses();
-  useEffect(() => { passAdmin.offers().catch(() => {}); }, []);
+  const [offersError, setOffersError] = useState<string | null>(null);
+  useEffect(() => { passAdmin.offers().catch((e) => setOffersError((e as Error).message)); }, []);
   const offers = adminOffers.filter((o) => o.visible);
   const [offerId, setOfferId] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -58,7 +62,8 @@ function SellPass() {
           <View style={as.wrap}>
             {offers.map((o) => <Pill key={o.id} label={`${o.title} · ${money(o.price)}`} selected={offerId === o.id} onPress={() => setOfferId(o.id)} />)}
           </View>
-          {!offers.length ? <Text style={as.hint}>Brak karnetów w ofercie — dodaj je w Panel → Karnety → Karnety w ofercie.</Text> : null}
+          {offersError ? <Text style={{ color: A.danger }}>Nie udało się wczytać oferty: {offersError}</Text>
+            : !offers.length ? <Text style={as.hint}>{s.isOwner ? 'Brak karnetów w ofercie — dodaj je w Panel → Karnety → Karnety w ofercie.' : 'Brak karnetów w ofercie. Dodaje je właściciel.'}</Text> : null}
           {offer ? <Text style={as.hint}>{entriesText(offer.entries)} · ważny {offer.validMonths} mies. od dnia płatności</Text> : null}
         </Card>
 
@@ -75,7 +80,7 @@ function SellPass() {
           ) : (
             <>
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <TextInput value={q} onChangeText={setQ} placeholder="Klient z aplikacji: imię, e-mail, telefon" placeholderTextColor="#A99A8C"
+                <TextInput value={q} onChangeText={setQ} placeholder={phones ? 'Klient z aplikacji: imię, e-mail, telefon' : 'Klient z aplikacji: imię i nazwisko'} placeholderTextColor="#A99A8C"
                   style={[as.input, { flex: 1 }]} accessibilityLabel="Szukaj klienta" onSubmitEditing={find} returnKeyType="search" />
                 <Btn label="Szukaj" kind="secondary" onPress={find} />
               </View>
@@ -96,7 +101,7 @@ function SellPass() {
         <Card>
           <ToggleRow label="Klient już zapłacił" hint={paid ? 'Karnet od razu aktywny' : 'Karnet czeka na płatność'} value={paid} onChange={setPaid} />
           {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
-          <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
+          <Field label={s.isOwner ? 'Notatka (tylko dla Ciebie)' : 'Notatka (dla Ciebie i właściciela)'} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>

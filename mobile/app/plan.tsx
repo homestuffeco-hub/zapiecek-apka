@@ -1,4 +1,4 @@
-import { router, Stack, useFocusEffect } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, ModeBadge, NoConnection } from '@/src/admin-ui';
@@ -6,14 +6,14 @@ import { loadAgenda, setTaskDone, type Agenda } from '@/src/owner';
 import { plural } from '@/src/plural';
 import { eveningStatusLabel, hoursText } from '@/src/sauna';
 import { useCatalog } from '@/src/catalog';
-import { accountMissing, useSession } from '@/src/session';
+import { accountMissing, refreshRole, useSession } from '@/src/session';
 import { useDays } from '@/src/clock';
 import { dayLabel, dayOf, isoDate, nextDays, timeRange } from '@/src/slots';
 import { notify } from '@/src/ui';
 import { settleParams, settleSummary, zl } from '@/src/loyalty';
 
 // Plan dnia: wszystko w jednym miejscu. Właściciel — masaże, sauna, wydarzenia, wynajem, dyżury, zadania;
-// masażysta — swoje masaże (z uwagami klientów) i swoje dyżury.
+// masażysta — swoje masaże (z uwagami klientów) i swoje dyżury; recepcja (0094) — cały dzień bez zadań, utarg z przełącznikiem.
 const osob = (n: number) => `${n} ${plural(n, 'osoba', 'osoby', 'osób')}`;
 const title = <Stack.Screen options={{ title: 'Plan dnia', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />;
 
@@ -21,13 +21,13 @@ export default function DayPlanScreen() {
   const s = useSession();
   if (!s.ready) return <View style={[as.screen, as.content]}>{title}<Text style={as.hint}>Wczytuję…</Text></View>;
   if (!s.isOwner && accountMissing(s)) return <View style={[as.screen, as.content]}>{title}<NoConnection /></View>;
-  if (!s.isOwner && !s.me?.therapistId) {
+  if (!s.isOwner && !s.me?.therapistId && !s.desk) {
     return (
       <View style={[as.screen, as.content]}>
         {title}
         <Card>
           <Text style={as.h2}>Plan dnia</Text>
-          <Text style={as.body}>Plan dnia widzą właściciel i masażyści. Zaloguj się swoim kontem.</Text>
+          <Text style={as.body}>Plan dnia widzą właściciel, recepcja i masażyści. Zaloguj się swoim kontem.</Text>
           <Btn label="Przejdź do konta" onPress={() => router.push('/konto')} />
         </Card>
       </View>
@@ -48,15 +48,18 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 function DayPlan() {
   const session = useSession();
   const me = useCatalog().therapists.find((t) => t.id === session.me?.therapistId) ?? null;
-  const canVisits = session.isOwner || (!!me && me.selfManage !== false); // „Sam zarządza swoją ofertą” (0058, 0061)
-  const DAYS = useDays(14);
-  const [day, setDay] = useState(isoDate(new Date()));
+  const selfVisits = !!me && me.selfManage !== false; // „Sam zarządza swoją ofertą” (0058, 0061)
+  const canVisits = session.isOwner || !!session.desk || selfVisits;
+  const asked = useLocalSearchParams<{ day?: string }>().day; // z karty klienta: dzień jego wizyty
+  const [day, setDay] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : isoDate(new Date()));
+  const next = useDays(14);
+  const DAYS = next.some((d) => isoDate(d.date) === day) ? next : [...next, dayOf(day)];
   const [agenda, setAgenda] = useState<Agenda | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   // powrót z „Rozlicz wizytę” — odśwież plan (pierwsze wejście ładuje useEffect niżej)
   const seen = useRef(false);
-  useFocusEffect(useCallback(() => { if (seen.current) setVersion((v) => v + 1); seen.current = true; }, []));
+  useFocusEffect(useCallback(() => { refreshRole(); if (seen.current) setVersion((v) => v + 1); seen.current = true; }, []));
   useEffect(() => {
     let alive = true;
     setAgenda(null); setError(null);
@@ -65,6 +68,7 @@ function DayPlan() {
   }, [day, version]);
 
   const a = agenda;
+  const own = (m: { therapistId: string }) => !session.isOwner && !!session.me?.therapistId && m.therapistId === session.me.therapistId;
   const ev = a?.sauna && a.sauna.status !== 'closed' ? a.sauna : null;
   const summary = a ? [
     `${a.massages.length} ${plural(a.massages.length, 'masaż', 'masaże', 'masaży')}`,
@@ -95,7 +99,7 @@ function DayPlan() {
         <Text style={as.h1}>{dayLabel(dayOf(day))}</Text>
         {a ? <Text style={as.hint}>{summary}</Text> : null}
         {a?.revenue && a.revenue.count ? (
-          <Pressable accessibilityRole="button" onPress={() => router.push('/admin/lojalnosc')}>
+          <Pressable accessibilityRole={session.isOwner ? 'button' : undefined} disabled={!session.isOwner} onPress={() => router.push('/admin/lojalnosc')}>
             <Text style={[as.body, { color: A.ok, fontWeight: '700' }]}>Utarg dnia: {zl(a.revenue.total)} · gotówka {zl(a.revenue.cash)} · karta/BLIK {zl(a.revenue.card)}</Text>
           </Pressable>
         ) : null}
@@ -123,13 +127,14 @@ function DayPlan() {
                         what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist}`, price: m.price, pass: m.pass, s: m.settle! }) })} />
                   </View>
                 ) : null}
-                {a.owner && !m.settle?.settled ? (
+                {/* swoją wizytę masażysta zmienia po swojemu (także cenę), nawet gdy ma też rolę recepcji */}
+                {a.owner && !own(m) && !m.settle?.settled ? (
                   <Btn kind="link" label="Zmień termin / dane" style={{ alignSelf: 'flex-start' }}
                     onPress={() => router.push({ pathname: '/admin/rezerwacja', params: { bookingId: m.bookingId, kind: 'massage', name: m.client,
                       note: m.note ?? '', start: m.start.toISOString(), therapistId: m.therapistId, service: m.service ?? '', price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0',
                       what: `${m.service ?? 'Masaż'}${m.minutes ? ` ${m.minutes} min` : ''} · ${timeRange(m.start, m.end)} · ${m.therapist} · ${m.room}` } })} />
                 ) : null}
-                {!a.owner && canVisits && !m.settle?.settled ? (
+                {(own(m) ? selfVisits : !a.owner && canVisits) && !m.settle?.settled ? (
                   <Btn kind="link" label={m.locked === 'package' ? 'Popraw dane' : 'Zmień / odwołaj wizytę'} style={{ alignSelf: 'flex-start' }}
                     onPress={() => router.push({ pathname: '/wizyta', params: { bookingId: m.bookingId, name: m.client, phone: m.phone ?? '', note: m.note ?? '', start: m.start.toISOString(),
                       therapistId: m.therapistId, service: m.service ?? '', minutes: m.minutes == null ? '' : String(m.minutes), price: m.price == null ? '' : String(m.price), walkIn: m.walkIn ? '1' : '0', locked: m.locked ?? '',
@@ -148,10 +153,10 @@ function DayPlan() {
 
         {a?.owner && ev ? (
           <Section label="Sauna">
-            <Pressable accessibilityRole="button" accessibilityLabel="Sauna tego dnia: godziny i goście" onPress={() => router.push({ pathname: '/admin/wieczor', params: { date: day } })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={session.isOwner ? 'Sauna tego dnia: godziny i goście' : 'Sauna tego dnia: goście'} onPress={() => router.push(session.isOwner ? { pathname: '/admin/wieczor', params: { date: day } } : { pathname: '/admin/goscie', params: { date: day } })}>
               <Card style={{ gap: 4 }}>
                 <Text style={[as.body, { fontWeight: '800' }]}>{hoursText(ev)} · {osob(ev.taken)} z {ev.capacity}</Text>
-                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · dotknij, żeby zmienić godziny</Text>
+                <Text style={as.hint}>{eveningStatusLabel(ev)}{ev.waiting ? ` · czeka ${ev.waiting}` : ''} · {session.isOwner ? 'dotknij, żeby zmienić godziny' : 'dotknij, żeby zobaczyć gości'}</Text>
               </Card>
             </Pressable>
           </Section>
@@ -160,7 +165,7 @@ function DayPlan() {
         {a?.owner && a.events.length ? (
           <Section label="Wydarzenia">
             {a.events.map((e) => (
-              <Pressable key={e.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/admin/wydarzenie', params: { id: e.id } })}>
+              <Pressable key={e.id} accessibilityRole="button" onPress={() => router.push({ pathname: session.isOwner ? '/admin/wydarzenie' : '/admin/goscie', params: { id: e.id } })}>
                 <Card style={{ gap: 4 }}>
                   <Text style={[as.body, { fontWeight: '800' }]}>{timeRange(e.start, e.end)} · {e.title}</Text>
                   <Text style={as.hint}>{e.type} · sprzedane {e.taken} z {e.capacity}</Text>

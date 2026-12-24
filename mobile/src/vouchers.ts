@@ -40,6 +40,7 @@ export type Voucher = {
   payChoice: PayChoice | null; paidWith: PaidWith | null; paidAt: string | null; createdAt: string;
   cancelReason: string | null; source: 'app' | 'admin' | 'reward';
   buyerName: string | null; buyerPhone: string | null; buyerEmail: string | null; buyerAccount: boolean; holderName: string | null; note: string | null;
+  codeHidden?: boolean; // 0094: recepcja widzi tylko końcówkę kodu bonu, którego nie sprzedała
   redemptions: Redemption[]; mine: 'bought' | 'received' | 'both' | null; transfer: Transfer | null;
   payment: Payment | null; // płatność online w toku (operator czeka np. na bank)
   therapistId: string | null; therapist: string | null;
@@ -183,7 +184,7 @@ export const parseVoucher = (r: Raw): Voucher => {
     id: String(r.id), number: Number(r.number ?? 0), kind: r.kind === 'service' ? 'service' : 'amount', title: String(r.title ?? ''),
     description: str(r.description), value: Number(r.value ?? 0), balance: num(r.balance), people: Number(r.people ?? 1),
     serviceId: str(r.serviceId), variantId: str(r.variantId),
-    state: (r.state as VoucherState) ?? 'pending', code: str(r.code), validUntil: str(r.validUntil), validMonths: Number(r.validMonths ?? 6),
+    state: (r.state as VoucherState) ?? 'pending', code: str(r.code), codeHidden: r.codeHidden === true, validUntil: str(r.validUntil), validMonths: Number(r.validMonths ?? 6),
     recipientName: str(r.recipientName), fromName: str(r.fromName), message: str(r.message),
     payChoice: (str(r.payChoice) as Voucher['payChoice']) ?? null, paidWith: (str(r.paidWith) as PaidWith | null) ?? null, paidAt: str(r.paidAt),
     createdAt: String(r.createdAt ?? ''), cancelReason: str(r.cancelReason), source: r.source === 'app' || r.source === 'reward' ? r.source : 'admin',

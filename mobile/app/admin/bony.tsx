@@ -1,18 +1,21 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, ModeBadge, Pill, BottomBar } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
 import { choiceText } from '@/src/payments';
+import { useSession } from '@/src/session';
 import { notify } from '@/src/ui';
 import { StateBadge } from '@/src/voucher-ui';
 import { FILTERS, money, plDate, useVouchers, voucherAdmin, voucherAt, voucherWorth, type Voucher, type VoucherFilter } from '@/src/vouchers';
 
 // Bony podarunkowe: podsumowanie, sprawdzenie kodu w recepcji, lista z filtrami, sprzedaż.
 export default function AdminVouchersScreen() {
-  return <OwnerGate title="Bony podarunkowe"><AdminVouchers /></OwnerGate>;
+  return <DeskGate title="Bony podarunkowe"><AdminVouchers /></DeskGate>;
 }
 
 function AdminVouchers() {
+  const s = useSession(), sums = deskMay(s, 'reports'); // recepcja bez przełącznika „raporty” nie widzi sum (baza ich nie poda)
   const { list, overview } = useVouchers();
   const [filter, setFilter] = useState<VoucherFilter>('active');
   const [whose, setWhose] = useState<string>('all'); // 'all' | 'zapiecek' | therapist id
@@ -47,15 +50,17 @@ function AdminVouchers() {
       <Stack.Screen options={{ title: 'Bony podarunkowe', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
-        <Btn label="Oferta bonów i ustawienia (ważność, konto do przelewu) ›" kind="link" onPress={() => router.push('/admin/bony-oferta')} style={{ alignSelf: 'flex-start' }} />
+        {s.isOwner ? <Btn label="Oferta bonów i ustawienia (ważność, konto do przelewu) ›" kind="link" onPress={() => router.push('/admin/bony-oferta')} style={{ alignSelf: 'flex-start' }} /> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Stat n={String(o?.pending ?? '–')} l="do opłacenia" warn={!!o?.pending} onPress={() => setFilter('pending')} />
-          <Stat n={String(o?.active ?? '–')} l={`aktywnych · ${money(o?.activeValue ?? 0)}`} onPress={() => setFilter('active')} />
+          <Stat n={String(o?.active ?? '–')} l={sums ? `aktywnych · ${money(o?.activeValue ?? 0)}` : 'aktywnych'} onPress={() => setFilter('active')} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Stat n={String(o?.soldMonth ?? '–')} l={`sprzedanych w tym miesiącu · ${money(o?.soldMonthValue ?? 0)}`} />
-          <Stat n={money(o?.redeemedMonthValue ?? 0) || '0 zł'} l="wykorzystanych w tym miesiącu" />
-        </View>
+        {sums ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat n={String(o?.soldMonth ?? '–')} l={`sprzedanych w tym miesiącu · ${money(o?.soldMonthValue ?? 0)}`} />
+            <Stat n={money(o?.redeemedMonthValue ?? 0) || '0 zł'} l="wykorzystanych w tym miesiącu" />
+          </View>
+        ) : null}
         {o?.expiringSoon ? <Text style={[as.hint, { color: A.danger }]}>{o.expiringSoon} {o.expiringSoon === 1 ? 'bon traci' : 'bony tracą'} ważność w ciągu 30 dni — klienci dostaną przypomnienie.</Text> : null}
 
         <Card>
@@ -69,7 +74,7 @@ function AdminVouchers() {
           {FILTERS.map((f) => <Pill key={f.key} label={f.label} selected={filter === f.key} onPress={() => setFilter(f.key)} />)}
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <TextInput value={search} onChangeText={setSearch} placeholder="Szukaj: imię, telefon, numer, kod" placeholderTextColor="#A99A8C"
+          <TextInput value={search} onChangeText={setSearch} placeholder={s.isOwner ? 'Szukaj: imię, telefon, numer, kod' : deskMay(s, 'phones') ? 'Imię, telefon, numer, koniec kodu' : 'Szukaj: imię, numer, koniec kodu'} placeholderTextColor="#A99A8C"
             style={[as.input, { flex: 1 }]} accessibilityLabel="Szukaj bonu" onSubmitEditing={() => reload(filter, search)} returnKeyType="search" />
           <Btn label="Szukaj" kind="secondary" onPress={() => reload(filter, search)} />
         </View>

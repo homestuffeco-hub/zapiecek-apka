@@ -1,18 +1,21 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { A, as, Btn, Card, ModeBadge, OwnerGate, Pill, BottomBar } from '@/src/admin-ui';
+import { A, as, Btn, Card, DeskGate, ModeBadge, Pill, BottomBar } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
 import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { choiceText } from '@/src/payments';
 import { leftText, passAdmin, PASS_FILTERS, usePasses, type Pass, type PassFilter } from '@/src/passes';
+import { useSession } from '@/src/session';
 import { money, plDate } from '@/src/vouchers';
 
 // Karnety: podsumowanie, szukanie klienta w recepcji („odbij wejście”), lista z filtrami, sprzedaż.
 export default function AdminPassesScreen() {
-  return <OwnerGate title="Karnety"><AdminPasses /></OwnerGate>;
+  return <DeskGate title="Karnety"><AdminPasses /></DeskGate>;
 }
 
 function AdminPasses() {
+  const s = useSession(), sums = deskMay(s, 'reports'); // recepcja bez przełącznika „raporty” nie widzi sum (baza ich nie poda)
   const { list, overview: o } = usePasses();
   const [filter, setFilter] = useState<PassFilter>('active');
   const [search, setSearch] = useState('');
@@ -29,21 +32,23 @@ function AdminPasses() {
       <Stack.Screen options={{ title: 'Karnety', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
         <ModeBadge />
-        <Btn label="Karnety w ofercie (ceny, liczba wejść, ważność) ›" kind="link" onPress={() => router.push('/admin/karnety-oferta')} style={{ alignSelf: 'flex-start' }} />
+        {s.isOwner ? <Btn label="Karnety w ofercie (ceny, liczba wejść, ważność) ›" kind="link" onPress={() => router.push('/admin/karnety-oferta')} style={{ alignSelf: 'flex-start' }} /> : null}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Stat n={String(o?.pending ?? '–')} l="do opłacenia" warn={!!o?.pending} onPress={() => setFilter('pending')} />
           <Stat n={String(o?.active ?? '–')} l={`aktywnych · ${o?.entriesLeft ?? 0} wejść do wykorzystania`} onPress={() => setFilter('active')} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Stat n={String(o?.soldMonth ?? '–')} l={`sprzedanych w tym miesiącu · ${money(o?.soldMonthValue ?? 0)}`} />
-          <Stat n={String(o?.usedMonth ?? '–')} l="wejść wykorzystanych w tym miesiącu" />
-        </View>
+        {sums ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat n={String(o?.soldMonth ?? '–')} l={`sprzedanych w tym miesiącu · ${money(o?.soldMonthValue ?? 0)}`} />
+            <Stat n={String(o?.usedMonth ?? '–')} l="wejść wykorzystanych w tym miesiącu" />
+          </View>
+        ) : null}
         {o?.expiringSoon ? <Text style={[as.hint, { color: A.danger }]}>{o.expiringSoon} {o.expiringSoon === 1 ? 'karnet traci' : 'karnety tracą'} ważność w ciągu 2 tygodni — klienci dostaną przypomnienie.</Text> : null}
 
         <Card>
           <Text style={as.h2}>Klient z karnetem w recepcji</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput value={search} onChangeText={setSearch} placeholder="Imię, telefon albo numer karnetu" placeholderTextColor="#A99A8C"
+            <TextInput value={search} onChangeText={setSearch} placeholder={deskMay(s, 'phones') ? 'Imię, telefon albo numer karnetu' : 'Imię albo numer karnetu'} placeholderTextColor="#A99A8C"
               style={[as.input, { flex: 1 }]} accessibilityLabel="Szukaj karnetu" onSubmitEditing={() => reload(filter, search)} returnKeyType="search" />
             <Btn label="Szukaj" kind="secondary" onPress={() => reload(filter, search)} />
           </View>

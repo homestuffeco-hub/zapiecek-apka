@@ -36,8 +36,8 @@ import { clearWallet, dukaty, useWallet, visitsLeft, zl } from '@/src/loyalty';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
 const input = { minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.text, backgroundColor: C.surface, fontSize: 16 } as const;
-const roleLabel = (role?: string, therapist?: string | null) =>
-  role === 'admin' ? 'Właściciel' : therapist ? 'Masażysta' : 'Klient';
+const roleLabel = (role: string, therapist: string | null, desk: boolean) =>
+  role === 'admin' ? 'Właściciel' : [desk ? 'Recepcja / Menedżer' : null, therapist ? 'Masażysta' : null].filter(Boolean).join(' · ') || 'Klient';
 
 // Ustaw / zmień hasło (także konto z Google/Facebooka albo z kodu e-mail może dodać hasło).
 function PasswordChange() {
@@ -205,7 +205,8 @@ export default function AccountScreen() {
   const cfg = useConfig();
   const f = cfg.features;
   const T = (key: string) => textOf(cfg, key);
-  const canSchedule = s.isOwner || !!s.me?.therapistId;
+  const canSchedule = s.isOwner || !!s.me?.therapistId || !!s.desk;
+  const panelName = s.isOwner ? 'Panel właściciela' : s.desk ? 'Panel recepcji' : 'Panel masażysty';
   const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); clearWallet(); await signOut(); };
   const { mine, mineLoaded: vouchersLoaded } = useVouchers();
   const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
@@ -251,7 +252,7 @@ export default function AccountScreen() {
         {live && s.me && !s.me.fullName ? <NamePrompt /> : null}
         {live && s.me ? (
           <Card>
-            <Text style={st.label}>{roleLabel(s.me.role, s.me.therapistId)}</Text>
+            <Text style={st.label}>{roleLabel(s.me.role, s.me.therapistId, !!s.desk)}</Text>
             <Text style={st.h2}>{s.me.fullName || s.me.email || s.me.phone}</Text>
             {s.me.fullName && (s.me.email || s.me.phone) ? <Text style={st.muted}>{s.me.email ?? s.me.phone}</Text> : null}
             {s.me.role === 'admin' ? <Text style={st.muted}>Masz dostęp do panelu właściciela.</Text> : null}
@@ -269,11 +270,11 @@ export default function AccountScreen() {
         ) : null}
 
         {canSchedule ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={s.isOwner ? 'Otwórz panel właściciela' : 'Otwórz panel masażysty'} onPress={() => router.push('/panel')}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Otwórz: ${panelName}`} onPress={() => router.push('/panel')}>
             <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[st.h2, { color: C.onAccent }]}>{s.isOwner ? 'Panel właściciela' : 'Panel masażysty'}</Text>
-                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : 'Mój plan dnia i mój grafik'}</Text>
+                <Text style={[st.h2, { color: C.onAccent }]}>{panelName}</Text>
+                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, dukaty' : s.desk ? 'Plan dnia, klienci, bony, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
               </View>
               <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: 18 }}>›</Text>
             </Card>

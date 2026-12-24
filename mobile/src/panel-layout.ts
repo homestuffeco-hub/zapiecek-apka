@@ -73,6 +73,20 @@ export function ownerTiles(c: PanelCounts): PanelTile[] {
     { group: 'tresci', label: 'Teksty aplikacji', sub: 'zakładki, powitanie, napisy', to: '/admin/teksty' },
     { group: 'tresci', label: 'Funkcje aplikacji', sub: 'włącz albo wyłącz części', to: '/admin/funkcje' },
     { group: 'tresci', label: 'Współwłaściciele', sub: 'zaproś, odbierz dostęp', to: '/admin/wlasciciele' },
+    { group: 'tresci', label: 'Recepcja / Menedżer', sub: 'kto pomaga i co może', to: '/admin/recepcja' },
+  ];
+}
+
+/** Kafelki roli Recepcja / Menedżer (0094): tylko to, co baza jej otwiera. Raporty dopiero po włączeniu przełącznika. */
+export function deskTiles(c: Pick<PanelCounts, 'newInquiries' | 'vouchers' | 'passes'>, rights: { reports: boolean }): PanelTile[] {
+  const same = ownerTiles({ ...c, services: 0, therapists: 0, categories: 0, breakMin: 0, sauna: null, events: 0, posts: 0, articles: 0, payments: null });
+  const tile = (to: string, sub?: string): PanelTile => { const x = same.find((t) => t.to === to)!; return { ...x, group: 'dzis', sub: sub ?? x.sub }; };
+  return [
+    tile('/plan', 'masaże, sauna, rozliczenia'),
+    { group: 'dzis', label: 'Znajdź klienta', sub: 'wizyty, karnety i bony', to: '/admin/znajdz-klienta' },
+    tile('/admin/zapytania'), tile('/admin/bony'), tile('/admin/karnety'),
+    { group: 'dzis', label: 'Goście wydarzeń', sub: 'lista gości, dopisz osobę', to: '/admin/goscie' },
+    ...(rights.reports ? [tile('/admin/raporty')] : []),
   ];
 }
 

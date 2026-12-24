@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { A, as, Btn, Card, Field, ModeBadge, NoConnection, Pill } from '@/src/admin-ui';
+import { deskMay } from '@/src/desk';
 import { accountMissing, useSession } from '@/src/session';
 import { dukaty, METHOD_LABEL, METHODS, mult, settleBooking, unsettleBooking, zl, type PayMethod } from '@/src/loyalty';
 import { moneyFromText } from '@/src/number-text';
@@ -11,21 +12,21 @@ import { confirmAsk, notify } from '@/src/ui';
 
 type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; dukaty?: string; sa?: string; sm?: string; client?: string };
 
-// Właściciel — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
+// Właściciel i recepcja (0094) — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
 export default function SettleScreen() {
   const s = useSession();
-  if (s.isOwner || s.me?.therapistId) return <Settle />;
+  if (s.isOwner || s.me?.therapistId || s.desk) return <Settle canUndo={deskMay(s, 'undo') || !!s.me?.therapistId} />;
   return (
     <View style={[as.screen, as.content]}>
       <Stack.Screen options={{ title: 'Rozlicz wizytę', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       {s.ready && accountMissing(s) ? <NoConnection />
-        : <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel i masażyści.' : 'Wczytuję…'}</Text></Card>}
+        : <Card><Text style={as.body}>{s.ready ? 'Rozliczać wizyty mogą właściciel, recepcja i masażyści.' : 'Wczytuję…'}</Text></Card>}
     </View>
   );
 }
 
-
-function Settle() {
+// canUndo: właściciel, recepcja z przełącznikiem „Może cofać rozliczenia” i masażysta przy swoich wizytach
+function Settle({ canUndo }: { canUndo: boolean }) {
   const p = useLocalSearchParams<Params>();
   const due = p.due != null && p.due !== '' ? Number(p.due) : null;
   const settled = p.sa != null && p.sa !== '';
@@ -84,7 +85,8 @@ function Settle() {
           <Card>
             <Text style={[as.h2, { color: A.ok }]}>Rozliczona ✓</Text>
             <Text style={as.body}>{zl(Number(p.sa))}{p.sm ? ` · ${METHOD_LABEL[p.sm as PayMethod] ?? p.sm}` : ''}</Text>
-            <Btn label="Cofnij rozliczenie" kind="danger" onPress={undo} />
+            {/* baza i tak pyta o przełącznik i o to, czyja to wizyta */}
+            {canUndo ? <Btn label="Cofnij rozliczenie" kind="danger" onPress={undo} /> : <Text style={as.hint}>Pomyłka? Rozliczenie cofnie właściciel.</Text>}
           </Card>
         ) : (
           <Card>
