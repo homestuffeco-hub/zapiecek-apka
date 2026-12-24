@@ -3,6 +3,14 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Strona dopasowana do wersji bez Dukatów i bez pytań o zdrowie (gałąź `sklep-dokumenty`, nieopublikowana)
+
+- **Po co:** Google porównuje stronę, formularze i aplikację. Strona ma mówić to samo co wersja do sklepu.
+- **Dukaty:** program jest zawieszony. Zebrane punkty zostają zapisane, a zakończenie na stałe ogłosimy 30 dni wcześniej (regulamin, punkt 11). Polityka mówi, jakie dane z programu nadal trzymamy.
+- **Zdrowie:** aplikacja o nie nie pyta. O przeciwwskazaniach rozmawiamy na miejscu albo przez telefon. Polityka uczciwie opisuje starsze uwagi i starszą wersję aplikacji.
+- **Zmienione strony:** polityka prywatności, regulamin, bony i karnety, pobierz, reklamacje, usuwanie danych, zasady forum.
+- **Data do wpisania:** na sześciu stronach jest `[[DATA]]`. Dzień wybiera budujący. Tę samą datę trzeba wpisać w `DOCS_VERSION` w `mobile/src/config.ts`, zanim powstanie plik do sklepu. Do tego czasu test `payments.test.mjs` celowo pada.
+
 ## 24.12.2026, 16:18: Baza 0092–0096 wgrana na żywo
 
 - **Co działa od teraz, bez aktualizacji telefonów:** kto wyłączył „Wiadomości od Zapiecka”, nie dostanie promocji. W powiadomieniach o wizycie jest samo „Masaż”, bez nazwy zabiegu. Uwagi klienta są osobno od notatek obsługi i kasują się same 30 dni po wizycie. Gdy odwołamy wydarzenie z pakietu, masaż zostaje, a klient dostaje wiadomość. Zanim aplikacja sama zablokuje komuś rezerwacje, wyśle ostrzeżenie.
