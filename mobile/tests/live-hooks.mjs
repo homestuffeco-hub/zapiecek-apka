@@ -20,7 +20,7 @@ const STUBS = {
   'expo-image-manipulator': 'export const ImageManipulator = {}; export const SaveFormat = {};',
   'expo-image-picker': NOTHING, 'expo-updates': NOTHING, 'expo-observe': NOTHING,
   './ui': `export const notify = (title, message) => { globalThis.__ALERTS__.push({ title, message }); }; export const confirmAsk = (title, message, yes, onYes, onNo) => { globalThis.__ASKS__.push({ title, message, onYes, onNo }); };
-    export const st = {}; export const Card = ${BOX}, PrivacyLink = () => null, LegalLinks = () => null; export const Button = ({ label, onPress }) => { globalThis.__BUTTONS__.set(label, onPress); return "[" + label + "]"; }; export const TextLink = Button;`,
+    export const st = {}; export const Card = ${BOX}, PrivacyLink = () => null, LegalLinks = () => null, PasswordInput = () => null; export const Button = ({ label, onPress }) => { globalThis.__BUTTONS__.set(label, onPress); return "[" + label + "]"; }; export const TextLink = Button;`,
   './login-ui': 'export const LoginScreen = () => "EKRAN LOGOWANIA", NamePrompt = () => null;',
   './crash-card': 'export const CrashReportsCard = () => null;',
   './theme': 'export const C = {}; export const isHex = () => true; export const PALETTES = [];',
