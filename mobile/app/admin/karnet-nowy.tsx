@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { A, as, Btn, Card, Field, Label, ModeBadge, OwnerGate, Pill, ToggleRow, BottomBar } from '@/src/admin-ui';
 import { entriesText, PAID_WITH, passAdmin, usePasses, type ClientHit } from '@/src/passes';
 import { failTitle, newSaver } from '@/src/request-id';
+import { HEALTH_HINT } from '@/src/remarks';
 import { notify } from '@/src/ui';
 import { money, type PaidWith } from '@/src/vouchers';
 
@@ -96,7 +97,7 @@ function SellPass() {
         <Card>
           <ToggleRow label="Klient już zapłacił" hint={paid ? 'Karnet od razu aktywny' : 'Karnet czeka na płatność'} value={paid} onChange={setPaid} />
           {paid ? <View style={as.wrap}>{METHODS.map((x) => <Pill key={x} label={PAID_WITH[x]} selected={paidWith === x} onPress={() => setPaidWith(x)} />)}</View> : null}
-          <Field label="Notatka (tylko dla Ciebie)" value={note} onChangeText={setNote} max={500} />
+          <Field label="Notatka (tylko dla Ciebie)" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} />
         </Card>
       </ScrollView>
       <BottomBar>

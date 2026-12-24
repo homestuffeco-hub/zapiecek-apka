@@ -22,7 +22,11 @@ else await t('teksty domyślne = blok JSON w migracji', () => {
   assert.ok(block, 'brak znaczników AUTOMATION_TEXT_DEFAULTS_BEGIN / _END');
   const json = block[1].match(/'(\s*\{[\s\S]*\}\s*)'\s*::\s*jsonb/);
   assert.ok(json, "brak literału '…'::jsonb między znacznikami");
-  const db = JSON.parse(json[1].replaceAll("''", "'"));
+  // 0095 poprawia kilka słów w tej samej funkcji
+  const later = fs.readFileSync(new URL('./0095_documents_gaps.sql', file), 'utf8');
+  const patches = [...later.matchAll(/patch\('automation_text_defaults\(\)', \$x\$(.*?)\$x\$, \$x\$(.*?)\$x\$\)/gs)];
+  assert.equal(patches.length, 2);
+  const db = JSON.parse(patches.reduce((text, [, old, now]) => text.replace(old, () => now), json[1]).replaceAll("''", "'"));
   assert.deepStrictEqual(db, D);
   assert.deepStrictEqual(Object.keys(db.texts), Object.keys(D.texts), 'kolejność tekstów');
 });
@@ -47,7 +51,7 @@ await t('podgląd bez klamer i podwójnych spacji', () => {
     assert.doesNotMatch(p, /[{}]| {2}/, p);
   }
   assert.equal(previewText(item('reminder_2h').body, item('reminder_2h')),
-    'Masaż relaksacyjny o 14:00, prowadzi Ania. Zjedz coś lekkiego i przyjdź 10 minut wcześniej 🙂');
+    'Masaż o 14:00, prowadzi Ania. Zjedz coś lekkiego i przyjdź 10 minut wcześniej 🙂');
 });
 await t('{zostalo} w podglądzie bonu, karnetu i wolnych miejsc znaczy co innego', () => {
   assert.match(previewText('{bon}{zostalo}', item('voucher_waiting')), /^Bon na 200 zł \(zostało 120 zł\)$/);

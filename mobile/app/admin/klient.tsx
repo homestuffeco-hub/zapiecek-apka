@@ -13,6 +13,7 @@ import { StampDots } from '@/src/loyalty-ui';
 import { formatDateTime, formatTime } from '@/src/slots';
 import { moneyFromText } from '@/src/number-text';
 import { updateClient } from '@/src/owner';
+import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
 
 export default function ClientWalletScreen() {
@@ -276,7 +277,7 @@ function ClientFlagsCards({ id }: { id: string }) {
       {error ? <Card><Text style={[as.body, { color: A.danger }]}>{error}</Text><Btn label="Spróbuj ponownie" kind="secondary" onPress={load} /></Card> : null}
       <Card>
         <Text style={as.h2}>Notatka i etykiety</Text>
-        <Field label="Notatka właściciela" hint="Klient jej nie zobaczy." value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
+        <Field label="Notatka właściciela" hint={`Klient jej nie zobaczy w aplikacji. ${HEALTH_HINT}`} value={noteText} max={CLIENT_NOTE_MAX} multiline onChangeText={setNote} placeholder="np. woli popołudnia" />
         <Btn label={busy === 'note' ? 'Zapisuję…' : 'Zapisz notatkę'} kind="secondary" disabled={!!busy || noteText === f.note || noteText.length > CLIENT_NOTE_MAX} onPress={saveNote} />
         <Label hint="Dotknij etykiety, żeby ją usunąć.">Etykiety{f.labels.length ? ` (${f.labels.length}/${MAX_LABELS})` : ''}</Label>
         <View style={[as.wrap, busy && BUSY]}>

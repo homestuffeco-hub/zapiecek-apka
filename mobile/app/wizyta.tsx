@@ -11,6 +11,7 @@ import { useDays } from '@/src/clock';
 import { breakFor, missingBreak } from '@/src/massage-rules';
 import { moneyFromText } from '@/src/number-text';
 import { pickRule } from '@/src/price-rules';
+import { HEALTH_HINT } from '@/src/remarks';
 import { ClientRemarks } from '@/src/remarks-ui';
 import { accountMissing, refreshIfStale, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatDateTime, formatTime, freeSlots, isoDate } from '@/src/slots';
@@ -155,7 +156,7 @@ function VisitForm({ p, owner, myId }: { p: P; owner: boolean; myId: string | nu
         <Field label="Imię i nazwisko" value={name} onChangeText={setName} max={80} placeholder="np. Anna Kowalska" />
         {hasAccount ? (p.phone ? <Text style={as.hint}>Telefon z konta klienta: {p.phone}</Text> : null) : <Field label="Telefon" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="np. 600 100 200" />}
         {p.bookingId ? <ClientRemarks bookingId={p.bookingId} note={p.clientRemarks ?? ''} /> : null}
-        <Field label="Notatka" value={note} onChangeText={setNote} max={500} multiline />
+        <Field label="Notatka" hint={HEALTH_HINT} value={note} onChangeText={setNote} max={500} multiline />
       </Card>
 
       {locked ? null : (

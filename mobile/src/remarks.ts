@@ -3,6 +3,9 @@
 import { call, getMode } from './backend';
 import type { Raw } from './sauna';
 
+/** Podpowiedź przy każdej notatce obsługi o kliencie. */
+export const HEALTH_HINT = 'Nie wpisuj informacji o zdrowiu bez zgody klienta.';
+
 export type MyRemark = { bookingId: string; start: Date | null; note: string };
 export type Split = { clientNote: string | null; staffNote: string | null };
 

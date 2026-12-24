@@ -3,6 +3,7 @@
 -- 2. Remarks for the visit: the client can remove them, they are erased 30 days after the visit, the staff's notes are kept apart.
 -- 3. Package: when we cancel one part, the other one stays; the client chooses, the staff gets a task to ask.
 -- 4. Blocked online bookings: a warning first, and the reason sent to the client.
+-- 5. Health: the name of a massage stays in the app, messages and Google Calendar say just "Masaż".
 --
 -- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
 --
@@ -501,3 +502,29 @@ revoke all on function admin_client_notice(uuid), admin_warn_client(uuid, text),
 grant execute on function admin_client_notice(uuid), admin_warn_client(uuid, text), admin_block_client(uuid, text) to authenticated;
 revoke all on function client_contact_text(), client_no_show_text(int), client_send_warning(uuid, text), bookings_warn_no_show(), client_flags_block(), client_flags_tell(),
   client_reason_checked(uuid, text) from public, anon, authenticated;
+
+-- =====================================================================
+-- 5. The name of a massage may tell something about health ("Masaż dla kobiet w ciąży"), so it stays inside the app
+-- Every personal message goes through push_personal, so the name is hidden there, once for all texts (also the ones edited by the owner, vouchers and passes).
+-- Forum messages quote a public topic and stay as they are. Mass messages (push_fanout) are written by the owner and are not about anyone's visit.
+create or replace function massage_names_hidden(p_text text) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare v_names text;
+begin
+  -- the longest name first: one name may be the beginning of another
+  select string_agg(regexp_replace(btrim(name), '([^[:alnum:][:space:]])', '\\\1', 'g'), '|' order by length(name) desc) into v_names
+    from services where category = 'masaz' and length(btrim(name)) >= 4 and lower(btrim(name)) <> 'masaż';
+  return case when v_names is null then p_text else regexp_replace(p_text, '(' || v_names || ')', 'Masaż', 'gi') end;
+end;
+$$;
+revoke all on function massage_names_hidden(text) from public, anon, authenticated;
+
+select pg_temp.patch('push_personal(uuid, text, text, text, text, text)', $x$select p_user, p_kind, p_title, p_body, p_route, p_dedupe,$x$,
+  $x$select p_user, p_kind, case when p_route ~ '^/(admin/)?lawka' then p_title else massage_names_hidden(p_title) end,
+         case when p_route ~ '^/(admin/)?lawka' then p_body else massage_names_hidden(p_body) end, p_route, p_dedupe,$x$);
+select pg_temp.patch('calendar_desired(text, uuid)', $x$v_title := coalesce(booking_title(p_ref), 'Masaż');$x$, $x$v_title := 'Masaż';$x$);
+-- the examples next to the texts in the Panel say the same
+select pg_temp.patch('automation_text_defaults()', $x$"masaz": {"label": "Masaż", "sample": "Masaż relaksacyjny"}$x$, $x$"masaz": {"label": "Masaż (bez nazwy zabiegu)", "sample": "Masaż"}$x$);
+select pg_temp.patch('automation_text_defaults()', $x$"sample": " (Masaż relaksacyjny)"}$x$, $x$"sample": " (Masaż)"}$x$);
+-- entries already in Google get the short title too (the queue sends only what has changed)
+select calendar_enqueue('booking', e.ref) from (select distinct ref from calendar_events where kind = 'booking') e;

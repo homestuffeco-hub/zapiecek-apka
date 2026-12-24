@@ -139,7 +139,7 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
     data: { label: 'Data', sample: '23.12.2026' },
     godzina: { label: 'Godzina', sample: '14:00' },
     godziny: { label: 'Godziny wieczoru', sample: '17:00–23:00' },
-    masaz: { label: 'Masaż', sample: 'Masaż relaksacyjny' },
+    masaz: { label: 'Masaż (bez nazwy zabiegu)', sample: 'Masaż' }, // 0095: the name of a massage may tell something about health
     masazysta: { label: 'Masażysta', sample: 'Ania' },
     prowadzi: { label: 'Kto prowadzi (z przecinkiem)', sample: ', prowadzi Ania' },
     wydarzenie: { label: 'Wydarzenie', sample: 'Noc saunowa' },
@@ -150,7 +150,7 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
     wygasa: { label: 'Kiedy bon wygasa', sample: 'Bon wygasa za 3 dni' },
     traci: { label: 'Kiedy karnet traci ważność', sample: 'Karnet traci ważność za 2 dni' },
     czeka: { label: 'Ile wejść czeka', sample: 'Na karnecie czekają 3 wejścia' },
-    usluga: { label: 'Usługa w nawiasie', sample: ' (Masaż relaksacyjny)' },
+    usluga: { label: 'Usługa w nawiasie', sample: ' (Masaż)' },
     dukaty: { label: 'Dukaty', sample: '120 dukatów' },
     kwota: { label: 'Wartość w złotych', sample: '12 zł' },
     szczegoly: { label: 'Szczegóły wizyty', sample: 'Masaż, 23.12, 14:00, Ania. Zmienione: godzina.' },

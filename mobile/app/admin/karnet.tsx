@@ -10,6 +10,7 @@ import { futureVisitsText, passRefund } from '@/src/refund-text';
 import type { ApiError } from '@/src/backend';
 import { failTitle, newSaver } from '@/src/request-id';
 import { formatDateTime, isoDate } from '@/src/slots';
+import { HEALTH_HINT } from '@/src/remarks';
 import { confirmAsk, notify } from '@/src/ui';
 import { addMonths, earlyLine, money, plDate, type PaidWith } from '@/src/vouchers';
 
@@ -147,7 +148,7 @@ function AdminPass() {
             <>
               <Field label="Imię i nazwisko" value={edit.holderName} max={80} onChangeText={(t) => setEdit({ ...edit, holderName: t })} />
               <Field label="Telefon" value={edit.holderPhone} max={30} keyboardType="phone-pad" onChangeText={(t) => setEdit({ ...edit, holderPhone: t })} />
-              <Field label="Notatka (tylko dla Ciebie)" value={edit.note} max={500} multiline onChangeText={(t) => setEdit({ ...edit, note: t })} />
+              <Field label="Notatka (tylko dla Ciebie)" hint={HEALTH_HINT} value={edit.note} max={500} multiline onChangeText={(t) => setEdit({ ...edit, note: t })} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Btn label="Anuluj" kind="secondary" style={{ flex: 1 }} onPress={() => setEdit(null)} />
                 <Btn label="Zapisz" style={{ flex: 1 }} onPress={busy ? undefined : () => run(async () => {
