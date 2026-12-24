@@ -4,6 +4,7 @@
 -- 3. Package: when we cancel one part, the other one stays; the client chooses, the staff gets a task to ask.
 -- 4. Blocked online bookings: a warning first, and the reason sent to the client.
 -- 5. Health: the name of a massage stays in the app, messages and Google Calendar say just "Masaż".
+-- 6. Promotions: the lowest price of the last 30 days next to the reduced one.
 --
 -- Old apps work without an update. Undo: supabase/rollback/0095_cofnij.sql.
 --
@@ -528,3 +529,38 @@ select pg_temp.patch('automation_text_defaults()', $x$"masaz": {"label": "Masaż
 select pg_temp.patch('automation_text_defaults()', $x$"sample": " (Masaż relaksacyjny)"}$x$, $x$"sample": " (Masaż)"}$x$);
 -- entries already in Google get the short title too (the queue sends only what has changed)
 select calendar_enqueue('booking', e.ref) from (select distinct ref from calendar_events where kind = 'booking') e;
+
+-- =====================================================================
+-- 6. Promotions: the lowest price of the last 30 days, shown next to the reduced one
+-- The database keeps no history of prices, so it cannot count this number honestly: the person who sets the promotion types it.
+-- {"": 170} for one price, {"1 osoba": 170, "Para": 300} for a promotion with several prices (the key is the label of the option).
+alter table promotions add column if not exists lowest_prices jsonb not null default '{}'::jsonb;
+
+create or replace function set_promotion_lowest(p_id uuid, p_prices jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  pr promotions;
+  r record;
+  v_price numeric;
+  v_out jsonb := '{}'::jsonb;
+begin
+  select * into pr from promotions where id = p_id and location_id = current_location() and archived_at is null for update;
+  if not found or not (is_owner() or coalesce(pr.provider_id = my_provider_id(), false)) then raise exception 'Nie ma takiej promocji.'; end if;
+  if jsonb_typeof(coalesce(p_prices, '{}'::jsonb)) <> 'object' then raise exception 'Nie ma takiego wariantu ceny.'; end if;
+  for r in select key, value from jsonb_each(coalesce(p_prices, '{}'::jsonb)) loop
+    continue when r.value = 'null'::jsonb;
+    if (jsonb_array_length(pr.options) = 0) <> (r.key = '')
+       or (r.key <> '' and not exists (select 1 from jsonb_array_elements(pr.options) o where o->>'label' = r.key)) then
+      raise exception 'Nie ma takiego wariantu ceny.';
+    end if;
+    v_price := case when jsonb_typeof(r.value) = 'number' then round((r.value)::numeric, 2) end;
+    if v_price is null or v_price <= 0 or v_price > 10000 then raise exception 'Najniższa cena z 30 dni: od 0,01 do 10 000 zł.'; end if;
+    v_out := v_out || jsonb_build_object(r.key, trim_scale(v_price));
+  end loop;
+  update promotions set lowest_prices = v_out, updated_at = now() where id = p_id;
+  return v_out;
+end;
+$$;
+revoke all on function set_promotion_lowest(uuid, jsonb) from public, anon;
+grant execute on function set_promotion_lowest(uuid, jsonb) to authenticated;
+select pg_temp.patch('promotion_json(promotions)', $x$'massageTiming', pr.massage_timing, 'options', pr.options,$x$, $x$'massageTiming', pr.massage_timing, 'options', pr.options, 'lowest', pr.lowest_prices,$x$);

@@ -85,6 +85,7 @@ export function ServiceForm({ s, set, isNew, onBusy, upload, children }: {
           <Pill label="Brak" selected={!s.badge} onPress={() => set({ badge: null })} />
           {BADGES.map((b) => <Pill key={b.id} label={b.label} selected={s.badge === b.id} onPress={() => set({ badge: b.id })} />)}
         </View>
+        {s.badge === 'promo' ? <Text style={as.hint}>Obniżasz cenę? Dodaj promocję w zakładce Promocje: tam wpiszesz najniższą cenę z 30 dni, którą trzeba pokazać klientowi.</Text> : null}
         <ToggleRow label="Widoczny dla klientów" hint="Wyłącz, żeby schować masaż bez usuwania (np. sezonowy)" value={s.visible !== false} onChange={(v) => set({ visible: v })} />
       </Card>
     </>

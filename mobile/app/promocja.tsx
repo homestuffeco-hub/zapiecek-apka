@@ -15,7 +15,7 @@ import { needAccount } from '@/src/need-account';
 import { NotHere, useStartLoad } from '@/src/no-connection';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { promoContents, promoPrice } from '@/src/promo-ui';
-import { bookPromotion, eveningDaysNeeded, massageDayAllowed, massageFits, periodText, promoEvents, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
+import { bookPromotion, eveningDaysNeeded, lowestText, massageDayAllowed, massageFits, periodText, promoEvents, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
 import { eventDuring, fetchEvenings, reloadEvents, reloadSauna, seatsNote, useSauna, type Evening } from '@/src/sauna';
 import { refreshBookings, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatTime, freeSlots, isoDate, timeRange, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
@@ -256,6 +256,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
           <Text style={[st.body, { fontWeight: '700' }]}>{promoContents(promo)}</Text>
           {promo.body ? <Text style={st.muted}>{promo.body}</Text> : null}
           <Text style={[st.h2, { color: C.text }]}>{promoPrice(promo)}</Text>
+          {lowestText(promo) ? <Text style={st.muted}>{lowestText(promo)}</Text> : null}
           {period || promo.left != null ? <Text style={st.muted}>{[period, promo.left != null ? `zostało ${promo.left}` : null].filter(Boolean).join(' · ')}</Text> : null}
         </Card>
 
