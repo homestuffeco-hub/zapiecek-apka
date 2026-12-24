@@ -74,7 +74,8 @@ Te skille mają pierwszeństwo przed ogólnymi skillami Expo, React Native i Sup
 - Sauna to nie tury, tylko cały wieczór. Od 17.12.2026 klient nie kupuje pojedynczych wieczorów: są wydarzenia, wynajem na wyłączność i wieczór jako część promocji.
 - Zasady wynajmu: `0085_rental_rules.sql` i uwagi 44–47 w `feedback_Pawel.md`. Nowszą uwagę Pawła stosuj przed starszą.
 - Masaż i wydarzenie klient odwołuje najpóźniej 3 godziny przed (decyzja z 23.12.2026). Czego aplikacja jeszcze tu nie robi, mówi `0_SPIS.md`, punkty 7a i 7b.
-- **Masażysta to „mały kraj”:** własny profil, cennik, karnety, bony, promocje i osobne dukaty. Właściciel może wejść wszędzie.
+- **Masażysta to „mały kraj”:** własny profil, cennik, karnety, bony i promocje. Właściciel może wejść wszędzie.
+- **Dukatów nie ma, aplikacja nie pyta o zdrowie** (decyzja budującego, 24.12.2026, po dwóch odrzuceniach w Google Play). Nie dodawaj ekranów z punktami ani pytań o choroby, ciążę czy przeciwwskazania. O zdrowiu masażysta rozmawia z klientem na miejscu. Teksty bez obietnic leczenia. Pilnują tego `mobile/tests/store-rules.test.mjs` i migracja `0097`.
 - Logowanie: jeden ekran dla wszystkich. Klient widzi Facebook, Google i e-mail; telefon jest ukryty (`settings.login.hidden`). Dostęp właściciela tylko z zaproszenia (`owner_invites`) i tylko przez Google lub Facebook.
 - Powiadomienia push są głównym kanałem, bez nocnych wysyłek. SMS tylko transakcyjny. Kody SMS do logowania wysyła wyłącznie telefon Pawła, bez płatnej usługi.
 - Zgody na promocje są domyślnie włączone. To otwarta sprawa prawna w `0_SPIS.md`: nie zmieniaj bez decyzji budującego.

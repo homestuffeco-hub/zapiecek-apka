@@ -29,7 +29,7 @@ export default function MyCalendarScreen() {
         <Text style={as.h1}>Mój kalendarz Google</Text>
         <Text style={as.hint}>
           Twoje masaże z aplikacji same pojawią się w Twoim Kalendarzu Google (z imieniem i telefonem klienta). A gdy w kalendarzu
-          masz coś zajętego — np. lekarza albo urlop — klienci nie zarezerwują Cię w tym czasie. Treści Twoich wydarzeń nikt nie widzi,
+          masz coś zajętego — np. urlop albo wyjazd — klienci nie zarezerwują Cię w tym czasie. Treści Twoich wydarzeń nikt nie widzi,
           aplikacja bierze tylko godziny. Wydarzenia oznaczone w Google jako „Dostępny” nie blokują godzin.
         </Text>
         {error ? <Text style={{ color: A.danger }}>{error}</Text> : null}
