@@ -109,23 +109,23 @@ await check('link się nie otworzył: komunikat mówi, co wpisać ręcznie', asy
 });
 
 // ---------- okienko po rezerwacji ----------
-const booked = async (bookings, starts) => { await konto(bookings); alerts.length = routes.length = 0; notifyBooked('Zarezerwowano', 'Treść', starts.map((s) => new Date(s))); return alerts[0]; };
+const booked = async (bookings, ids) => { await konto(bookings); alerts.length = routes.length = 0; notifyBooked('Zarezerwowano', 'Treść', ids); return alerts[0]; };
 const labels = (a) => a.buttons?.map((b) => b.text);
 await check('po rezerwacji: okienko ma „Dodaj do kalendarza” i „OK”, a wpis dotyczy tej rezerwacji', async () => {
   const other = visit({ id: 'b0', start: at(24), end: at(25) }), mine = visit();
-  const a = await booked([other, mine], [mine.start]);
+  const a = await booked([other, mine], [mine.id]);
   assert.deepEqual([a.title, a.message, labels(a)], ['Zarezerwowano', `Treść\n\n${NOTE}`, ['Dodaj do kalendarza', 'OK']]);
   a.buttons[0].onPress();
   assert.equal(new URL(routes[0]).searchParams.get('dates').slice(0, 13), mine.start.replace(/[-:]/g, '').slice(0, 13));
 });
 await check('po rezerwacji pakietu: okienko prowadzi do Konta, gdzie każda część ma swój przycisk', async () => {
-  const a = await booked(PACK, PACK.map((b) => b.start));
+  const a = await booked(PACK, PACK.map((b) => b.id));
   assert.deepEqual([labels(a), a.message], [['Otwórz Konto', 'OK'], 'Treść\n\nOba terminy dodasz do kalendarza w Koncie, w „Moich wizytach”.']);
   a.buttons[0].onPress();
   assert.deepEqual(routes, ['/konto']);
 });
 await check('po rezerwacji, która czeka na potwierdzenie albo nie doszła do listy: zwykłe okienko', async () => {
   const waiting = visit({ status: 'pending' });
-  for (const a of [await booked([waiting], [waiting.start]), await booked([], [at(48)])]) assert.deepEqual([a.title, a.message, a.buttons], ['Zarezerwowano', 'Treść', undefined]);
+  for (const a of [await booked([waiting], [waiting.id]), await booked([], ['b1'])]) assert.deepEqual([a.title, a.message, a.buttons], ['Zarezerwowano', 'Treść', undefined]);
 });
 done();

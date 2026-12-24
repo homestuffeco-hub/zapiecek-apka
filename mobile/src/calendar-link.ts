@@ -9,7 +9,6 @@ import { ADDRESS } from './config';
 import type { MyRental } from './rental';
 import { getSessionState, type MyBooking } from './session';
 import { formatDateTime, formatTime } from './slots';
-import { startsAt } from './sure-booking';
 import { notify } from './ui';
 
 export type Term = { title: string; start: Date; end: Date };
@@ -42,10 +41,11 @@ export function addToCalendar(t: Term) {
     `Wpisz ten termin samodzielnie: ${t.title}, ${formatDateTime(t.start)}–${formatTime(t.end)}.`));
 }
 
-/** Okienko po udanej rezerwacji. Terminy bierze ze świeżej listy wizyt, więc wizyta czekająca na potwierdzenie nie dostaje przycisku.
+/** Okienko po udanej rezerwacji. Wizyty szuka na świeżej liście po numerze, bo o tej samej porze klient może mieć też starszą.
+ *  Nowej nie ma na liście albo czeka na potwierdzenie = zwykłe okienko bez przycisku.
  *  Pakiet ma dwa terminy, a okienko znika po pierwszym dotknięciu, dlatego prowadzi do Konta: tam każda część ma swój przycisk. */
-export function notifyBooked(title: string, message: string, starts: (Date | null | undefined)[]) {
-  const terms = getSessionState().bookings.filter((b) => starts.some((s) => startsAt(b, s))).flatMap((b) => visitTerm(b) ?? []);
+export function notifyBooked(title: string, message: string, ids: (string | null | undefined)[]) {
+  const terms = getSessionState().bookings.filter((b) => ids.includes(b.id)).flatMap((b) => visitTerm(b) ?? []);
   if (!terms.length) return notify(title, message);
   if (terms.length === 1) return notify(title, message, { label: 'Dodaj do kalendarza', note: CALENDAR_NOTE, onPress: () => addToCalendar(terms[0]) });
   notify(title, message, { label: 'Otwórz Konto', note: 'Oba terminy dodasz do kalendarza w Koncie, w „Moich wizytach”.', onPress: () => router.push('/konto') });

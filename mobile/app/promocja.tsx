@@ -10,7 +10,7 @@ import { refreshed } from '@/src/backend';
 import { notifyBooked } from '@/src/calendar-link';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
 import { useDays, useToday } from '@/src/clock';
-import { cancelText, DAYS_FETCHED, daysShown, pickedWho, tooLate } from '@/src/massage-rules';
+import { cancelText, DAYS_FETCHED, daysShown, otherPart, pickedWho, tooLate } from '@/src/massage-rules';
 import { MonthCalendar } from '@/src/month-calendar';
 import { needAccount } from '@/src/need-account';
 import { NotHere, useStartLoad } from '@/src/no-connection';
@@ -18,7 +18,7 @@ import { PhotoGallery } from '@/src/photo-gallery';
 import { promoContents, promoPrice } from '@/src/promo-ui';
 import { bookPromotion, eveningDaysNeeded, lowestText, massageDayAllowed, massageFits, periodText, promoEvents, reloadPromotions, usePromotions, type Promotion } from '@/src/promotions';
 import { eventDuring, fetchEvenings, reloadEvents, reloadSauna, seatsNote, useSauna, type Evening } from '@/src/sauna';
-import { refreshBookings, useSession } from '@/src/session';
+import { getSessionState, refreshBookings, useSession } from '@/src/session';
 import { dayLabel, dayOf, formatTime, freeSlots, isoDate, timeRange, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
 import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { C } from '@/src/theme';
@@ -157,11 +157,12 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
     onHold(promo); // po udanej rezerwacji zostaje do wyjścia na Start
     try {
       // po zerwanej sieci (sureBooking) bierzemy cenę z ekranu: rezerwację z inną baza by odrzuciła
-      const paid = await sureBooking(async () => Number((await bookPromotion({ promoId: promo.id, roomId: slot?.roomId ?? null, therapistId: slot?.therapistId ?? null, start: slot?.start ?? null,
-        eveningDate: evening?.date ?? null, eventId: event?.id ?? null, option: needOption ? optionIdx : null, price })).price),
-        (b) => b.promotion === promo.title && startsAt(b, (slot ?? event ?? evening)?.start), () => price);
+      const booked = await sureBooking(() => bookPromotion({ promoId: promo.id, roomId: slot?.roomId ?? null, therapistId: slot?.therapistId ?? null, start: slot?.start ?? null,
+        eveningDate: evening?.date ?? null, eventId: event?.id ?? null, option: needOption ? optionIdx : null, price }),
+        (b) => b.promotion === promo.title && startsAt(b, (slot ?? event ?? evening)?.start),
+        (b) => ({ bookingId: b.id, eveningBookingId: otherPart(b, getSessionState().bookings)?.id ?? null, price }));
       await Promise.all([refreshBookings(), refreshed(reloadSauna(), reloadEvents(), reloadAvailability())]);
-      notifyBooked('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(paid)}, płatność na miejscu.`, [slot?.start, event?.start, evening?.start]);
+      notifyBooked('Zarezerwowano', `${promo.title}\n${slot && day ? `${dayLabel(day)}, ${slot.time} · ${therapist?.name ?? ''} · ${room?.name ?? ''}\n` : ''}${evening ? `Wieczór w saunie: ${dayLabel(dayOf(evening.date))}, ${timeRange(evening.start!, evening.end!)}\n` : ''}${event ? `${event.title}: ${dayLabel(dayOf(isoDate(event.start)))}, ${timeRange(event.start, event.end)}\n` : ''}Cena: ${formatPrice(Number(booked.price))}, płatność na miejscu.`, [booked.bookingId, booked.eveningBookingId]);
       router.replace('/');
     } catch (e) {
       onHold(null);

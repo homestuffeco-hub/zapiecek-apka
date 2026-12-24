@@ -13,7 +13,9 @@ Klient może wpisać swój termin do własnego kalendarza. Przycisk otwiera Kale
 - **Ważne dla klienta:** wpis nie zmieni się sam po odwołaniu albo zmianie terminu. Mówi o tym zdanie pod wizytami i w okienku.
 - **Bez przycisku:** wizyty minione, odwołane i czekające na potwierdzenie.
 - **Czego nie ma:** plik .ics i kalendarz Apple. Do tego trzeba biblioteki w telefonie i nowej wersji aplikacji.
-- **Do wgrania za zgodą:** ekrany z następną aktualizacją telefonów. Baza bez zmian.
+- **Okienko po rezerwacji** (poprawka po przeglądzie) szuka nowej wizyty po jej numerze. Wcześniej, gdy klient miał już inną wizytę o tej samej porze, przycisk mógł otworzyć tę starą.
+- **Polityka prywatności:** nowe dwa zdania o tym, co dostaje Google po dotknięciu przycisku. Strona nieopublikowana, data „Obowiązuje od” bez zmian.
+- **Do wgrania za zgodą:** ekrany z następną aktualizacją telefonów, polityka razem z publikacją strony. Baza bez zmian.
 
 ## 24.12.2026: Kalendarz Google, nowe kroki udostępniania (w kodzie, jeszcze nie na żywo)
 

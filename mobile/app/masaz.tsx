@@ -224,7 +224,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
       setNote('');
       setAnswers({});
       notifyBooked(noteSaved ? 'Zarezerwowano' : 'Zarezerwowano, ale bez uwag', `${noteSaved ? '' : 'Masażysta nie dostał Twoich uwag. Wyślij je ponownie przyciskiem na dole ekranu albo zadzwoń do nas.\n\n'}${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
-        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`, [slot.start]);
+        ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`, [bookingId]);
       if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date), therapistId: slot.therapistId });
     } catch (e) {
       notify(failTitle(e), (e as Error).message);
