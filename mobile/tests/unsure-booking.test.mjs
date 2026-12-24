@@ -42,7 +42,7 @@ const visit = (more) => ({ id: 'b1', status: 'confirmed', seats: 1, price: 150, 
 const FLOWS = [
   { name: 'Masaż', Screen: Masaz, fn: 'book_appointment', open: ['Godzina 10:00'], send: 'Rezerwuję', ok: 'Zarezerwowano',
     mine: visit({ kind: 'masaz', serviceId: 'm1', therapistId: 'darek', start: TEN, end: day(1, 11) }), other: { start: day(1, 12) } },
-  { name: 'Wydarzenie', Screen: Wydarzenia, fn: 'book_session', open: ['Zarezerwuj bilet'], send: 'Potwierdź', ok: 'Masz bilet',
+  { name: 'Wydarzenie', Screen: Wydarzenia, fn: 'book_session', open: ['Zarezerwuj bilet'], send: 'Rezerwuję', ok: 'Masz bilet',
     mine: visit({ kind: 'wydarzenie', serviceId: 't1', start: NIGHT, end: event.end }), other: { seats: 2 } },
   { name: 'Promocja z masażem', Screen: Promocja, id: 'masaz', fn: 'book_promotion', open: ['DZIEŃ', '10:00'], send: 'Rezerwuję', ok: 'Zarezerwowano', price: '199',
     mine: visit({ kind: 'masaz', promotion: 'Promocja masaz', therapistId: 'darek', start: TEN, end: day(1, 11) }), other: { promotion: null } },

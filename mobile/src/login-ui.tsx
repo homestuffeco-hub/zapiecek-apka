@@ -81,6 +81,7 @@ export function LoginScreen() {
         );
       })}
       <Text style={st.muted}>{loginHint(shown)}</Text>
+      <Text style={st.muted}>Telefon zapamięta logowanie, dopóki się nie wylogujesz (Konto → Wyloguj).</Text>
       <Text style={st.muted}>Zanim założysz konto, zobacz, jakie dane zbieramy i po co:</Text>
       <PrivacyLink />
     </Card>

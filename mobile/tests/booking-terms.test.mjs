@@ -1,0 +1,76 @@
+// Co klient widzi przed rezerwacją (regulamin, punkty 5, 6, 9 i 13): przycisk z obowiązkiem zapłaty, brak 14 dni, zabiegi z prądem, cena do ustalenia.
+// Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/booking-terms.test.mjs
+import assert from 'node:assert/strict';
+import { alerts, all, button, check, close, count, db, done, idle, show, signIn, text } from './screen.mjs';
+
+const { bookLabel, DEVICE_HEALTH, FIXED_DATE, NO_PRICE_YET, usesDevice } = await import('../src/booking-terms.ts');
+
+// ---------- same teksty ----------
+await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient naprawdę będzie płacił', () => {
+  assert.deepEqual([bookLabel({ price: 160 }), bookLabel({}), bookLabel({ price: null }), bookLabel({ price: 0 }), bookLabel({ price: 160, pass: true })],
+    ['Rezerwuję z obowiązkiem zapłaty · 160 zł', 'Rezerwuję z obowiązkiem zapłaty', 'Rezerwuję', 'Rezerwuję', 'Rezerwuję · karnet']);
+});
+await check('zabiegi z prądem, impulsami i ultradźwiękami po nazwie z cennika; zwykły masaż nie', () => {
+  const yes = ['BEM całe ciało + REM', 'Kapsuła TIM + kark i barki', 'Pierwszy raz z REM', 'Plecy z nasadką ultradźwiękową', 'Twarz i szyja ultradźwiękami', 'Elektrostymulacja nóg', 'Zabieg impulsowy'];
+  const no = ['Klasyczny', 'Sesja w kapsule', 'Masaż premium', 'Remedium na stres', 'Bemowo', 'Masaż gorącymi kamieniami', 'Intymny relaks', ''];
+  assert.deepEqual([yes.filter((n) => !usesDevice(n)), no.filter((n) => usesDevice(n))], [[], []]);
+});
+
+// ---------- prawdziwe ekrany ----------
+const tomorrow = (h) => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+const service = (id, name) => ({ id, categoryId: 'c1', name, short: '', description: '', visible: true, variants: [{ id: `v-${id}`, minutes: 60, price: 150 }] });
+const event = (id, price) => ({ id, serviceId: 'noc', typeId: 'noc', type: 'Noc', title: `Wydarzenie ${id}`, description: '', start: tomorrow(18), end: tomorrow(22), capacity: 10, taken: 0, left: 10, price, status: 'open', photos: [], mine: 0 });
+Object.assign(db.answers, {
+  app_me: { id: 'u1', email: 'u1@example.com', fullName: 'Ala', role: 'client', therapistId: null, methods: ['google'] }, app_my_bookings: [], app_my_wallet: {},
+  app_catalog: { categories: [{ id: 'c1', name: 'Ciało', sort: 0 }], services: [service('m1', 'Klasyczny'), service('m2', 'Pierwszy raz z REM')],
+    therapists: [{ id: 'ania', name: 'Ania', bio: '', external: false, active: true, allServices: true, serviceIds: [], color: '#111111' }], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
+  app_availability: { busy: [], shifts: [{ id: 'z1', therapistId: 'ania', start: tomorrow(8), end: tomorrow(20) }] },
+  app_events: { types: [{ id: 'noc', name: 'Noc' }], events: [event('platne', 80), event('bezceny', null)] }, book_appointment: 'b1',
+  app_config: { bookingForm: { massageHealthOn: false, eventHealthOn: false, questions: [] } },
+});
+const ses = await import('../src/session.ts');
+const { syncConfig } = await import('../src/app-config.ts');
+const { default: Masaz } = await import('../app/masaz.tsx');
+const { default: Wydarzenia } = await import('../app/(tabs)/wydarzenia.tsx');
+signIn('u1'); await ses.bootstrap(); await idle(); await syncConfig();
+const has = (s, ...what) => what.map((w) => text(s).includes(w));
+const PAY = 'Rezerwuję z obowiązkiem zapłaty · 150 zł';
+const checkbox = (s, label) => all(s, 'Pressable').find((p) => p.props.accessibilityRole === 'checkbox' && p.props.accessibilityLabel === label);
+const open = async (id) => { globalThis.__PARAMS__ = { s: id }; close(); show(Masaz); await button(show(Masaz), 'Godzina 10:00').props.onPress(); return show(Masaz); };
+
+await check('zwykły masaż: przycisk z obowiązkiem zapłaty i zdanie o 14 dniach, bez pytania o rozrusznik', async () => {
+  const s = await open('m1');
+  assert.deepEqual([!!button(s, PAY), ...has(s, FIXED_DATE, DEVICE_HEALTH)], [true, true, false]);
+});
+await check('zabieg z REM: bez potwierdzenia nie ma rezerwacji, po zaznaczeniu jest', async () => {
+  await open('m2'); alerts.length = 0; db.calls = [];
+  await button(show(Masaz), PAY).props.onPress(); await idle();
+  assert.deepEqual([count('book_appointment'), alerts[0]?.title], [0, 'Ten zabieg nie jest dla każdego']);
+  checkbox(show(Masaz), DEVICE_HEALTH).props.onPress();
+  await button(show(Masaz), PAY).props.onPress(); await idle();
+  assert.equal(count('book_appointment'), 1);
+});
+await check('potwierdzenie z jednego zabiegu nie przechodzi na następny otwarty ekran', async () => {
+  const s = await open('m2');
+  assert.equal(checkbox(s, DEVICE_HEALTH).props.accessibilityState.checked, false);
+});
+await check('ekran masażu nie obiecuje listy oczekujących ani telefonu od masażysty', async () => {
+  const shifts = db.answers.app_availability.shifts;
+  db.answers.app_availability = { busy: [], shifts: [] }; await ses.retry(); await idle(); close();
+  const s = show(Masaz);
+  assert.deepEqual(has(s, 'zapisz się na listę', 'oddzwoni', 'Wybierz inny dzień'), [false, false, true]);
+  db.answers.app_availability = { busy: [], shifts }; await ses.retry(); await idle();
+});
+await check('wydarzenie bez ceny: „cena do ustalenia”, zwykły przycisk i zdanie, że to jeszcze nie wiąże', async () => {
+  close(); globalThis.__PARAMS__ = {};
+  const cards = show(Wydarzenia), opens = all(cards, 'Pressable').filter((p) => text(p) === 'Zarezerwuj bilet');
+  assert.deepEqual([opens.length, ...has(cards, '80 zł', 'cena do ustalenia')], [2, true, true]);
+  opens[0].props.onPress();
+  let s = show(Wydarzenia);
+  assert.deepEqual([!!button(s, 'Rezerwuję z obowiązkiem zapłaty · 80 zł'), ...has(s, FIXED_DATE, NO_PRICE_YET)], [true, true, false]);
+  button(s, 'Anuluj').props.onPress();
+  all(show(Wydarzenia), 'Pressable').filter((p) => text(p) === 'Zarezerwuj bilet')[1].props.onPress();
+  s = show(Wydarzenia);
+  assert.deepEqual([!!button(s, 'Rezerwuję'), ...has(s, NO_PRICE_YET)], [true, true]);
+});
+done();

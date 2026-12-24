@@ -5,6 +5,8 @@ import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
+import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
+import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
 import { CallUs } from '@/src/call-us';
 import { formatPrice, hasRulesFor, isBookable, isCatalogLoaded, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
 import { ServiceCard } from '@/src/components';
@@ -117,6 +119,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
+  const [deviceOk, setDeviceOk] = useState<string | null>(null); // zabieg z prądem, którego dotyczy potwierdzenie; inny zabieg = pytamy od nowa
   const [note, setNote] = useState('');
   // formularz od właściciela (0071): oświadczenie włączone albo nie, własna treść, dodatkowe pytania (odpowiedzi idą do uwag)
   const form = useConfig().bookingForm;
@@ -181,6 +184,10 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
     );
   }
 
+  const deviceAsk = usesDevice(service.name) && deviceOk !== service.id;
+  const usePass = payPass && pass ? pass : null;
+  const slotPrice = slot ? priceForAt(therapist, service, variant, slot.start, cat.priceRules) : undefined;
+
   // masażysta może mieć własny opis wspólnego masażu (0058)
   const about = serviceText(service, person);
 
@@ -194,14 +201,14 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
 
   const confirm = async () => {
     if (!slot) return notify('Wybierz godzinę');
-    if (form.massageHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości, opisz je w uwagach — masażysta oddzwoni.');
+    if (form.massageHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (deviceAsk) return notify(...DEVICE_MISSING);
     const missing = missingAnswer(questions, answers);
     if (missing) return notify(missing);
     if (tooLong) return notify('Uwagi są za długie', tooLong);
     if (needAccount('Żeby zarezerwować masaż, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     try {
-      const usePass = payPass && pass ? pass : null;
       const bookingId = await sureBooking(() => bookMassage({ serviceId: service.id, variantId: variant.id, roomId: slot.roomId, therapistId: slot.therapistId,
         start: slot.start, durationMin: variant.minutes, passId: usePass?.id ?? null }),
         (b) => b.kind === 'masaz' && startsAt(b, slot.start) && (!b.therapistId || b.therapistId === slot.therapistId), (b) => b.id);
@@ -299,7 +306,8 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
         ) : (
           <View style={st.card}>
             <Text style={st.body}>{person ? 'Ta osoba nie ma wolnych terminów tego dnia.' : 'Brak wolnych terminów tego dnia.'}</Text>
-            <Text style={st.muted}>Wybierz inny dzień albo zapisz się na listę — damy znać, gdy coś się zwolni.</Text>
+            <Text style={st.muted}>Wybierz inny dzień albo zadzwoń do nas.</Text>
+            <CallUs />
           </View>
         )}
 
@@ -314,6 +322,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
             <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
           </>
         ) : null}
+        {usesDevice(service.name) ? <DeviceCheck checked={!deviceAsk} onToggle={() => setDeviceOk(deviceAsk ? service.id : null)} /> : null}
         <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
           placeholderTextColor="#8A7B6E"
           style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
@@ -344,13 +353,14 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
             <Text style={st.label}>Podsumowanie</Text>
             <Text style={st.h2}>{service.name}</Text>
             <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {pass && payPass ? 'karnet' : formatPrice(priceForAt(therapist, service, variant, slot.start, cat.priceRules))}</Text>
+            <Text style={st.muted}>{therapist!.name} · {room!.name} · {usePass ? 'karnet' : formatPrice(slotPrice ?? null)}</Text>
           </View>
         ) : null}
 
         {unsent.map((x) => <UnsentNote key={x.bookingId} x={x} onSent={() => setUnsent((cur) => cur.filter((y) => y.bookingId !== x.bookingId))} />)}
-        <Text style={st.muted}>{pass && payPass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules, slot?.start)}</Text>
-        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || tooLong || saving ? { opacity: 0.5 } : undefined} />
+        <Text style={st.muted}>{usePass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {cancelText(rules, slot?.start)}</Text>
+        <BookingTerms noPrice={!usePass && slotPrice === null} />
+        <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: slotPrice, pass: !!usePass })} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || deviceAsk || tooLong || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

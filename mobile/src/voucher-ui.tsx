@@ -6,6 +6,7 @@ import * as Sharing from 'expo-sharing';
 import { Linking, Platform, Text, View } from 'react-native';
 import { getConfig } from './app-config';
 import { mediaUrl } from './media';
+import { forgetFile } from './shared-files';
 import { money, plDate, shareText, STATE_LABEL, voucherAtLine, type Voucher, type VoucherState } from './vouchers';
 
 const mono = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' });
@@ -168,8 +169,14 @@ export async function printVoucher(v: Voucher) {
 export async function shareVoucherPdf(v: Voucher) {
   if (Platform.OS === 'web') return printVoucher(v);
   const { uri } = await Print.printToFileAsync({ html: voucherHtml(v, await voucherLook()), width: 595, height: 842 });
-  if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Wyślij bon' });
-  else await Print.printAsync({ uri });
+  try {
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Wyślij bon' });
+    else await Print.printAsync({ uri });
+  } finally {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { File } = require('expo-file-system') as typeof import('expo-file-system');
+    forgetFile(new File(uri)); // na bonie jest kod i imiona: plik nie zostaje w telefonie
+  }
 }
 
 export function shareVoucherWhatsApp(v: Voucher) {

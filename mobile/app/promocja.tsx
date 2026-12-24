@@ -3,6 +3,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
+import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { formatPrice, offersVariant, roomsOf, therapistDoes, useCatalog, variantLabel } from '@/src/catalog';
@@ -71,6 +73,8 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
   const [time, setTime] = useState<string | null>(null);
   const [eveningDate, setEveningDate] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
+  const [deviceOk, setDeviceOk] = useState(false);
+  const deviceAsk = !!service && usesDevice(service.name);
   const [saving, setSaving] = useState(false);
   // wariant ceny (0057): jeden — wybrany od razu, kilka — klient wybiera
   const [optionIdx, setOptionIdx] = useState<number | null>(promo.options.length === 1 ? 0 : null);
@@ -146,6 +150,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
     if (withMassage && !slot) return notify('Wybierz godzinę masażu');
     if (needEvening && !evening) return notify('Wybierz wieczór w saunie');
     if (healthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (deviceAsk && !deviceOk) return notify(...DEVICE_MISSING);
     if (needAccount('Żeby zarezerwować promocję, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     onHold(promo); // po udanej rezerwacji zostaje do wyjścia na Start
@@ -263,10 +268,13 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
           </>
         ) : null}
 
+        {deviceAsk ? <DeviceCheck checked={deviceOk} onToggle={() => setDeviceOk(!deviceOk)} /> : null}
+
         <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
         {cancelNote ? <Text style={st.muted}>{cancelNote}</Text> : null}
-        <Button label={saving ? 'Rezerwuję…' : 'Rezerwuję'} onPress={saving ? undefined : confirm}
-          style={(healthOn && !healthOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
+        <BookingTerms />
+        <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: needOption && !option ? undefined : price })} onPress={saving ? undefined : confirm}
+          style={(healthOn && !healthOk) || (deviceAsk && !deviceOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
       </ScrollView>
     </View>
   );

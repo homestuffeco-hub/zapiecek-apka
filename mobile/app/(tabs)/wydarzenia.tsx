@@ -6,6 +6,8 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAvailability } from '@/src/availability';
 import { refreshed } from '@/src/backend';
+import { bookLabel } from '@/src/booking-terms';
+import { BookingTerms } from '@/src/booking-terms-ui';
 import { formatPrice } from '@/src/catalog';
 import { cancelText } from '@/src/massage-rules';
 import { needAccount } from '@/src/need-account';
@@ -157,7 +159,7 @@ function EventsBody() {
               {e.description ? <Text style={st.muted} numberOfLines={open ? undefined : 2}>{e.description}</Text> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <Text style={{ color: e.status === 'open' ? C.text : C.danger, fontWeight: '700', flex: 1 }}>{leftText(e)}</Text>
-                <Text style={{ color: C.text, fontWeight: '800' }}>{e.price != null ? formatPrice(e.price) : ''}</Text>
+                <Text style={{ color: C.text, fontWeight: '800' }}>{formatPrice(e.price ?? null)}</Text>
               </View>
               {e.mine > 0 ? <Text style={{ color: C.accent, fontWeight: '700' }}>Masz {bilety(e.mine)} — szczegóły w zakładce Konto.</Text> : null}
 
@@ -170,11 +172,10 @@ function EventsBody() {
                   {cfg.bookingForm.eventHealthOn ? <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
                   <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} start={e.start} />
                   {cancelRule ? <Text style={st.muted}>{cancelRule}</Text> : null}
-                  <View style={st.row}>
-                    <Button label="Anuluj" variant="ghost" style={{ flex: 1 }} onPress={() => { setOpenId(null); setSeats(1); }} />
-                    <Button label={saving ? 'Rezerwuję…' : `Potwierdź${evPass && payPass ? ' · karnet' : e.price != null ? ` · ${formatPrice(e.price * Math.min(seats, max))}` : ''}`}
-                      style={{ flex: 2, ...((cfg.bookingForm.eventHealthOn && !healthOk) || saving ? { opacity: 0.5 } : {}) }} onPress={saving ? undefined : () => book(e)} />
-                  </View>
+                  <BookingTerms noPrice={!(evPass && payPass) && e.price == null} />
+                  <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: e.price == null ? null : e.price * Math.min(seats, max), pass: !!(evPass && payPass) })}
+                    style={(cfg.bookingForm.eventHealthOn && !healthOk) || saving ? { opacity: 0.5 } : undefined} onPress={saving ? undefined : () => book(e)} />
+                  <Button label="Anuluj" variant="ghost" onPress={() => { setOpenId(null); setSeats(1); }} />
                 </View>
               ) : null}
               {e.status === 'full' && !e.meWaiting ? (

@@ -1,5 +1,5 @@
 import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { PRIVACY_URL } from './config';
+import { COOKIES_URL, PRIVACY_URL, RETURNS_URL, TERMS_URL } from './config';
 import { C, R, S } from './theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -42,8 +42,20 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
 }
 
 // Polityka prywatności (wymóg Google Play: link także w aplikacji).
-export function PrivacyLink() {
-  return <TextLink label="Polityka prywatności" onPress={() => { Linking.openURL(PRIVACY_URL).catch(() => notify('Nie udało się otworzyć strony', PRIVACY_URL)); }} />;
+export function DocLink({ label, url }: { label: string; url: string }) {
+  return <TextLink label={label} onPress={() => { Linking.openURL(url).catch(() => notify('Nie udało się otworzyć strony', url)); }} />;
+}
+export const PrivacyLink = () => <DocLink label="Polityka prywatności" url={PRIVACY_URL} />;
+// Wszystkie dokumenty ze strony, na dole Konta.
+export function LegalLinks() {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 18 }}>
+      <DocLink label="Regulamin" url={TERMS_URL} />
+      <PrivacyLink />
+      <DocLink label="Reklamacje i zwroty" url={RETURNS_URL} />
+      <DocLink label="Pliki cookies" url={COOKIES_URL} />
+    </View>
+  );
 }
 
 export function SectionTitle({ children }: { children: React.ReactNode }) {

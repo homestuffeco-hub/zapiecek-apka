@@ -3,6 +3,17 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 04:00 — Aplikacja mówi to samo co regulamin (gotowe na gałęzi, czeka na wysyłkę)
+
+- **Zabiegi z prądem, impulsami i ultradźwiękami** (BEM, REM, TIM, nasadka ultradźwiękowa): przed rezerwacją klient osobno potwierdza, że nie ma rozrusznika ani innego wszczepionego urządzenia, nie jest w ciąży, nie ma padaczki, zakrzepicy ani nowotworu. Bez tego nie zarezerwuje. Tak samo w promocjach z takim zabiegiem. Aplikacja poznaje je po nazwie z cennika, więc nowy taki zabieg też dostanie pytanie.
+- **Przycisk mówi wprost o zapłacie:** „Rezerwuję z obowiązkiem zapłaty · 160 zł”. Przy karnecie jest „Rezerwuję · karnet”, a gdy nic się nie płaci albo ceny jeszcze nie ma, samo „Rezerwuję”. Nad nim zdanie, że przy konkretnym dniu nie działa 14 dni na odstąpienie, i link do regulaminu.
+- **Wydarzenie bez ceny** ma napis „cena do ustalenia” zamiast pustego miejsca i wyjaśnienie, że rezerwacja wiąże dopiero po zgodzie na cenę.
+- **Usuwanie konta** najpierw ostrzega o tym, co klient naprawdę ma: karnet i bon (zapisz numer lub kod), dukaty, potwierdzony wynajem.
+- **Znikły obietnice bez pokrycia** przy masażu („zapisz się na listę”, „masażysta oddzwoni”); zamiast nich jest numer telefonu. Lista oczekujących przy wydarzeniach działa i zostaje.
+- **W Koncie** są linki do regulaminu, polityki prywatności, reklamacji i cookies, a przy logowaniu zdanie, że telefon je zapamięta.
+- **PDF bonu i lista klientów** znikają z telefonu około minuty po wysłaniu, a resztki przy następnym starcie. Strona o cookies ma już ten opis w kodzie; opublikować ją dopiero po aktualizacji telefonów.
+- Bez zmian w bazie. Do sprawdzenia na telefonie: wysłanie bonu w PDF przez WhatsApp i zapis listy klientów.
+
 ## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (gotowe, czeka na wysyłkę)
 
 - **Uwaga ze zrzutów budującego (02:50 i 02:51):** w Panelu białe ikonki telefonu (godzina, zasięg, bateria) ginęły na jasnym tle. Teraz na jasnych ekranach właściciela i masażysty są ciemne, a u klienta dalej zależą od wybranych kolorów.

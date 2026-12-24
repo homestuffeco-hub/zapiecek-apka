@@ -10,6 +10,7 @@ export const PRIVACY_URL = 'https://sauna-zapiecek.expo.app/polityka-prywatnosci
 export const TERMS_URL = 'https://sauna-zapiecek.expo.app/regulamin/';
 export const SHOP_RULES_URL = 'https://sauna-zapiecek.expo.app/bony-i-karnety/';
 export const RETURNS_URL = 'https://sauna-zapiecek.expo.app/reklamacje/';
+export const COOKIES_URL = 'https://sauna-zapiecek.expo.app/cookies/';
 /** Data wersji regulaminu i zasad bonów na stronie, którą klient akceptuje przy zapłacie. Nowa wersja na stronie = zmiana tutaj i OTA tego samego dnia. */
 export const DOCS_VERSION = '2026-12-24';
 // Nazwa connectora Supabase w claude.ai (dla podglądu).
