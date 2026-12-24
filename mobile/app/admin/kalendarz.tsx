@@ -65,6 +65,10 @@ function AdminCalendarView() {
         <Card>
           <Text style={as.h2}>Twój kalendarz</Text>
           <StatusLine target={data?.owner ?? null} />
+          <Text style={as.hint}>
+            Twój kalendarz jest tylko kopią z aplikacji: wpis dodany ręcznie w Google nie blokuje wynajmu ani masaży (blokują tylko
+            zajęte godziny z kalendarza masażysty).
+          </Text>
           <Field label="Adres kalendarza" hint="Twój Gmail albo identyfikator osobnego kalendarza"
             value={cal} onChangeText={setCal} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
             placeholder="np. saunazapiecek@gmail.com" />

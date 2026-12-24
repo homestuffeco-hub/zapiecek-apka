@@ -30,11 +30,14 @@ Po minucie w aplikacji (**Panel → Kalendarz Google**) pojawi się **adres robo
 
 ## Krok 2 — Paweł (1 minuta, na komputerze)
 
-1. **calendar.google.com** → koło zębate → **Ustawienia** → po lewej wybierz kalendarz.
+Nazwy przycisków według [pomocy Google](https://support.google.com/calendar/answer/37082?hl=pl), sprawdzone 24.12.2026.
+
+1. **calendar.google.com** → po lewej **Moje kalendarze** → trzy kropki przy swoim kalendarzu (**Więcej**) → **Ustawienia i udostępnianie**.
    - Najlepiej osobny kalendarz: po lewej **„+” przy „Inne kalendarze” → Utwórz nowy kalendarz** → nazwa „Sauna Zapiecek”.
      Łatwo go wtedy ukryć jednym kliknięciem, a prywatny kalendarz zostaje czysty.
-2. **Udostępnij określonym osobom lub grupom → + Dodaj osoby i grupy** → wklej adres robota →
-   uprawnienie **„Wprowadzanie zmian w wydarzeniach”** → **Wyślij**.
+2. Po lewej **Udostępnione dla → Dodaj osoby i grupy** → wklej adres robota → uprawnienie
+   **„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”** → **Wyślij**.
+   Nie wybieraj podobnego „Wprowadzaj zmiany (wyświetlaj wydarzenia prywatne jako wolne/zajęte)”.
 3. W aplikacji: **Panel → Kalendarz Google → Adres kalendarza**:
    - kalendarz główny = Gmail Pawła,
    - osobny kalendarz = **Ustawienia kalendarza → „Integracja kalendarza” → „Identyfikator kalendarza”** (kończy się na `@group.calendar.google.com`).
@@ -52,13 +55,14 @@ W aplikacji: **Panel → Mój kalendarz Google** → swój Gmail → **Zapisz**.
 | Stan w aplikacji | Co zrobić |
 |---|---|
 | „Robot Google jeszcze nie jest podłączony” | Krok 1 niezrobiony albo klucz źle wklejony (cała zawartość pliku, z klamrami `{ }`). |
-| „Brak dostępu — udostępnij go adresowi robota” | Kalendarz nie jest udostępniony robotowi albo adres kalendarza jest inny niż wpisany. |
-| „Robot nie ma prawa zapisu” | Przy udostępnianiu wybrano „Wyświetlanie” — zmień na **„Wprowadzanie zmian w wydarzeniach”**. |
+| „Brak dostępu do kalendarza — udostępnij go adresowi robota” | Kalendarz nie jest udostępniony robotowi (krok 2, punkty 1–2) albo adres kalendarza jest inny niż wpisany. |
+| „Robot nie ma prawa zapisu” | Przy udostępnianiu wybrano samo „Wyświetlanie…” — w **Udostępnione dla** zmień na **„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń”**. |
 | „Brak klucza Google w funkcji serwerowej” | Krok 1, punkt 4. |
 | Wpisy nie znikają po odłączeniu | Robot stracił dostęp wcześniej niż wpisy zostały usunięte — usuń je ręcznie (mają dopisek „Wpis z aplikacji Sauna Zapiecek”). |
 
 **Zmiany rób w aplikacji, nie w Google** — wizyta przesunięta w kalendarzu Google nie przesunie się w aplikacji (aplikacja i tak
-nadpisze ją przy następnej zmianie). Prywatne wydarzenia masażysty w Google są dla aplikacji tylko „zajętymi godzinami”.
+nadpisze ją przy następnej zmianie). Kalendarz Pawła jest tylko kopią z aplikacji: wpis dodany w nim ręcznie nie blokuje wynajmu
+ani masaży. Prywatne wydarzenia masażysty w Google są dla aplikacji tylko „zajętymi godzinami”.
 
 ## Technicznie (dla Claude)
 Migracja `0032_google_calendar.sql`, funkcja `supabase/functions/calendar-sync` (Edge Function, `verify_jwt = false`),

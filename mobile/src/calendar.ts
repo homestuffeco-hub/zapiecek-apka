@@ -124,16 +124,17 @@ export function statusText(t: CalTarget | null): { text: string; tone: 'ok' | 'w
 export function shareRobotEmail(email: string) {
   return Share.share({
     message: `Adres do udostępnienia kalendarza Google (Sauna Zapiecek):\n${email}\n\n` +
-      'Na komputerze: calendar.google.com → Ustawienia (koło zębate) → wybierz swój kalendarz → ' +
-      '„Udostępnij określonym osobom lub grupom” → „Dodaj osoby i grupy” → wklej adres → uprawnienie ' +
-      '„Wprowadzanie zmian w wydarzeniach” → Wyślij.',
+      'Na komputerze: calendar.google.com → po lewej „Moje kalendarze” → trzy kropki przy swoim kalendarzu → ' +
+      '„Ustawienia i udostępnianie” → po lewej „Udostępnione dla” → „Dodaj osoby i grupy” → wklej adres → uprawnienie ' +
+      '„Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń” → „Wyślij”.',
   });
 }
 
+/** Nazwy przycisków jak w pomocy Google (support.google.com/calendar/answer/37082?hl=pl, sprawdzone 24.12.2026). */
 export const SHARE_STEPS = [
   'Na komputerze wejdź na calendar.google.com (na telefonie ta opcja jest tylko w przeglądarce w „wersji na komputer”).',
-  'Kliknij koło zębate → „Ustawienia”, a po lewej wybierz swój kalendarz (zwykle Twoje imię i nazwisko).',
-  '„Udostępnij określonym osobom lub grupom” → „+ Dodaj osoby i grupy”.',
-  'Wklej adres robota (wyżej) i wybierz uprawnienie „Wprowadzanie zmian w wydarzeniach” → „Wyślij”.',
+  'Po lewej, w „Moje kalendarze”, znajdź swój kalendarz (zwykle Twoje imię i nazwisko). Kliknij przy nim trzy kropki („Więcej”) → „Ustawienia i udostępnianie”.',
+  'Po lewej kliknij „Udostępnione dla”, a potem „Dodaj osoby i grupy”.',
+  'Wklej adres robota (wyżej) i wybierz uprawnienie „Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń” (nie to z dopiskiem „wolne/zajęte”) → „Wyślij”.',
   'Tutaj wpisz adres swojego kalendarza (zwykle Twój Gmail) i zapisz. Po 1–2 minutach zobaczysz „Działa”.',
 ];

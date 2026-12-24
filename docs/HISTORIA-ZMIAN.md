@@ -3,6 +3,15 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: Kalendarz Google, nowe kroki udostępniania (w kodzie, jeszcze nie na żywo)
+
+Google zmieniło nazwy na ekranie udostępniania, więc nasza instrukcja prowadziła do przycisków, których już nie ma.
+
+- **Nowe kroki:** „Moje kalendarze” → trzy kropki przy swoim kalendarzu → „Ustawienia i udostępnianie” → „Udostępnione dla” → „Dodaj osoby i grupy” → adres robota → „Wprowadzanie zmian i wyświetlanie szczegółów wydarzeń” → „Wyślij”. Nazwy są z pomocy Google.
+- **Gdzie:** Panel → Kalendarz Google, „Mój kalendarz Google” u masażysty, wiadomość z adresem robota, `docs/13-kalendarz-google.md` i komunikaty błędów w funkcji `calendar-sync`.
+- **Nowe zdanie w Panelu:** kalendarz właściciela jest tylko kopią z aplikacji, a wpis dodany w nim ręcznie nie blokuje wynajmu ani masaży. Blokują tylko zajęte godziny z kalendarza masażysty.
+- **Do wgrania za zgodą:** ekrany z następną aktualizacją telefonów, komunikaty błędów po wdrożeniu funkcji `calendar-sync`. Kolejność dowolna, baza bez zmian. Bez wdrożenia funkcji komunikat błędu dalej podaje starą nazwę uprawnienia.
+
 ## 24.12.2026: recepcja razem z poprawkami do regulaminu (0096, w kodzie, jeszcze nie na żywo)
 
 Gałąź `recepcja-menedzer` ma teraz jedno i drugie: rolę „Recepcja / Menedżer” (0094) i zmiany z `braki-przed-oddaniem` (0095). Nowa migracja 0096 mówi, co z tych drugich wolno recepcji.
