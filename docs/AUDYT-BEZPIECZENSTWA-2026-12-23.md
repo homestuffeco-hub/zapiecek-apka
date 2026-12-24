@@ -452,4 +452,5 @@ Polecam zrobić B1–B5 razem z krokiem A, bo dotykają tych samych funkcji i ek
 - Zanim ruszy forum z klientami: n3-3 do n3-6.
 - Powiadomienia: va2-2, n1-2, n3-7 do n3-10, n2-11. Alarm o kopii bazy: e-2.
 - Porządek po usunięciu konta: f-3 do f-5, ve-1, c-3.
+- **Podwójna rezerwacja wydarzenia po zerwanej sieci** (dopisane 24.12.2026). Baza zapisała bilet, a połączenie padło, zanim telefon dostał odpowiedź. Przeglądarka wysyła wtedy to samo jeszcze raz i powstaje drugi bilet, bo baza nie rozpoznaje powtórki. Odtworzone w przeglądarce na lokalnej bazie, na telefonie z Androidem nie sprawdzone. Na żywo zero przypadków, testerów Google Play nie blokuje. Poprawka: jedna zmiana w bazie i jedna w aplikacji.
 - Reszta tabel „Drobne” i „Uwagi” przy okazji zmian w tych samych miejscach.
