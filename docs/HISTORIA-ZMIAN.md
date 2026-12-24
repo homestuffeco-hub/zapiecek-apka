@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 09:52 — Wersja 1.2.0: nowy plik do Google Play, z ekranami z 09:12
+
+- **Po co drugi plik:** poprzedni (numer 4, z 03:35) powstał przed nowymi ekranami. Ten ma dokładnie te same ekrany co telefony z wersją 1.1.0, a do tego pasek z przyciskami telefonu w kolorach aplikacji.
+- Plik AAB, wersja 1.2.0, numer 5, profil `production`, commit `6ce7453` (build `0ef2936d-0d28-44d5-8e8c-4a4559a592b6`). Kopia: `apk\zapiecek-1.2.0-5-2026-12-24-google-play.aab` w folderze nadrzędnym. Pełna bramka `--strict-deps` PASS przed budowaniem.
+- **Sprawdzone w samym pliku** tak jak poprzedni, wynik ten sam: API 36, bez identyfikatora reklamowego, aparatu, mikrofonu, lokalizacji i kontaktów, biblioteki gotowe na pamięć 16 KB, bez kluczy tajnych, kanał `store`, raporty o awariach bez zgody wyłączone, ten sam klucz podpisu. W porównaniu z numerem 4 zmienił się tylko kod ekranów, numer i podpis; nowe napisy są, a „zapisz się na listę” i „masażysta oddzwoni” zniknęły.
+- Wgrywa go budujący. Pliku z numerem 4 już nie używamy; gdyby był wgrany, numer 5 go zastąpi.
+
 ## 24.12.2026, 09:12 — Nowe ekrany i czytelny Panel na telefonach
 
 - **Co weszło:** dwa wpisy niżej z 24.12 (04:00 „Aplikacja mówi to samo co regulamin” i 02:55 „Panel: widoczna godzina i bateria”) oraz poprawki z niezależnego przeglądu zrobionego tuż przed wysyłką.
@@ -29,7 +36,7 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **PDF bonu i lista klientów** znikają z telefonu około minuty po wysłaniu, a resztki przy następnym starcie. Strona o cookies ma już ten opis w kodzie; opublikować ją dopiero po aktualizacji telefonów.
 - Bez zmian w bazie. Do sprawdzenia na telefonie: wysłanie bonu w PDF przez WhatsApp i zapis listy klientów.
 
-## 24.12.2026, 03:35 — Wersja 1.2.0: plik do Google Play gotowy i sprawdzony
+## 24.12.2026, 03:35 — Wersja 1.2.0: pierwszy plik do Google Play (zastąpiony nowszym z 09:52)
 
 - Plik AAB, wersja 1.2.0, numer 4, zbudowany w Expo profilem `production` z commita `dfed038` (build `88ccdfbc-c1b0-43ad-8b54-b07aa72fb75d`). Kopia: `apk\zapiecek-1.2.0-4-2026-12-24-google-play.aab` w folderze nadrzędnym.
 - **Sprawdzone w samym pliku:** cel Android 16 (API 36), bez identyfikatora reklamowego, bez rysowania po innych aplikacjach, bez aparatu, mikrofonu, lokalizacji i kontaktów, biblioteki gotowe na pamięć 16 KB, bez kluczy tajnych, własny kanał aktualizacji `store`, raporty o awariach wyłączone do czasu zgody klienta.
