@@ -27,7 +27,7 @@ autorzy bramki oznaczyli do usunięcia.
 
 ### A. Telefon Pawła (Android 6 lub nowszy, ok. 10 min)
 Programu **nie ma w Google Play**, instaluje się go z pliku ze strony autorów.
-1. Sprawdzić wersję: Ustawienia → Informacje o telefonie → Wersja Androida. Od Androida 15 dochodzą kroki 3 i 5.
+1. Sprawdzić wersję: Ustawienia → Informacje o telefonie → Wersja Androida. Od Androida 15 dochodzą kroki 3 i 5. Paweł ma Androida 16 (stan na 24.12.2026), więc oba go dotyczą.
 2. Na telefonie Pawła otworzyć https://github.com/capcom6/android-sms-gateway/releases/tag/v1.80.1 i pobrać **`app-release.apk`**
    (12,9 MB; nie `app-insecure`). Nowsze wydania 1.80.2 i 1.80.3 nie miały 23.12 pliku do pobrania, a 1.80.0 autorzy
    oznaczyli jako zepsute. Skrót SHA-256 tego pliku: `7e0c04a77947483eebc611b05a3607b598b3a685ba501e0110530db636dd3e74`.

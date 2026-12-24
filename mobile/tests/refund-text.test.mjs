@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { asked, button, check, count, db, done, open, press, signInOwner, text, yes } from './panel.mjs';
 
+process.env.TZ = 'Europe/Warsaw'; // godziny jak na polskim telefonie; serwer GitHuba liczy w UTC
+
 const RED = { id: 7, amount: 150, note: 'masaż', at: '2026-12-10T10:00:00Z', undone: false, bookingId: 'r1' };
 const VOUCHER = { id: 'b1', number: 1001, kind: 'amount', title: 'Bon 500 zł', value: 500, balance: 350, state: 'active', code: 'ZAP-AAAA-BBBB', validUntil: '2099-01-01', paidAt: '2026-12-01T10:00:00Z',
   paidWith: 'cash', createdAt: '2026-12-01T10:00:00Z', source: 'admin', redemptions: [RED], refundAmount: 350, futureVisits: 2, paidOnline: false };
