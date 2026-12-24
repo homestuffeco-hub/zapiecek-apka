@@ -219,7 +219,7 @@ function ProfileForm({ t, other }: { t: Therapist; other: boolean }) {
         </Card>
 
         <Card>
-          <Label hint="Np. masaż sportowy, drenaż limfatyczny — krótko, do 40 znaków.">Specjalizacje{form.specialties.length ? ` (${form.specialties.length}/${MAX_SPECIALTIES})` : ''}</Label>
+          <Label hint="Np. masaż sportowy, gorące kamienie — krótko, do 40 znaków.">Specjalizacje{form.specialties.length ? ` (${form.specialties.length}/${MAX_SPECIALTIES})` : ''}</Label>
           {form.specialties.length ? (
             <View style={as.wrap}>
               {form.specialties.map((x, i) => <SpecialtyPill key={`${x}-${i}`} label={x} onRemove={() => setForm((cur) => ({ ...cur, specialties: cur.specialties.filter((_, j) => j !== i) }))} />)}

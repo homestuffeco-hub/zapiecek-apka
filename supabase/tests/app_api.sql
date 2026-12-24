@@ -78,7 +78,7 @@ select admin_restore_service(md5('zapiecek:s-swieca')::uuid);
 select pg_temp.check((select archived_at is null and not active from services where id = md5('zapiecek:s-swieca')::uuid), 'przywrócony wraca jako ukryty');
 select admin_move_service(md5('zapiecek:s-aroma')::uuid, -1);
 select pg_temp.check(((select array_agg(name order by sort, name) from services
-  where category_id = md5('zapiecek:c-relaks')::uuid and archived_at is null))[1] = 'Masaż aromaterapeutyczny', 'przesunięcie w górę');
+  where category_id = md5('zapiecek:c-relaks')::uuid and archived_at is null))[1] = 'Masaż z olejkami zapachowymi', 'przesunięcie w górę');
 select admin_duplicate_service(md5('zapiecek:s-relaks')::uuid) as dup1 \gset
 select pg_temp.check((select name from services where id = :'dup1') = 'Masaż relaksacyjny (kopia)', 'duplikat z nową nazwą');
 select pg_temp.check((select not active and badge is null from services where id = :'dup1'), 'duplikat ukryty i bez oznaczenia');

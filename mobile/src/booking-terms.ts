@@ -13,12 +13,16 @@ export function bookLabel({ price, pass }: { price?: number | null; pass?: boole
 export const FIXED_DATE = 'Przy rezerwacji na konkretny dzień ustawowe 14 dni na odstąpienie od umowy nie działa. Zamiast niego obowiązują zasady odwołania.';
 export const NO_PRICE_YET = 'Cenę dopiero podamy. Rezerwacja zacznie Cię wiązać, gdy się na nią zgodzisz. Chcesz zrezygnować? Odwołaj w Koncie albo zadzwoń do nas.';
 
-// Zabiegi z prądem, impulsami lub ultradźwiękami rozpoznajemy po nazwie z cennika, więc nowy taki zabieg też dostanie pytanie.
+// Zabiegi z prądem, impulsami lub ultradźwiękami rozpoznajemy po nazwie z cennika. Nie są dla każdego, a aplikacja nie pyta o zdrowie,
+// więc takiego zabiegu nie da się zarezerwować samemu: umawia go obsługa przez telefon.
 const DEVICES = ['bem', 'rem', 'tim'], DEVICE = /ultradźwi|elektrostym|elektroter|impuls|prąd/;
 export function usesDevice(name: string): boolean {
   const n = name.toLowerCase();
   return DEVICE.test(n) || n.split(/[^0-9a-ząćęłńóśźż]+/).some((w) => DEVICES.includes(w));
 }
-export const DEVICE_HEALTH = 'Nie mam rozrusznika serca ani innego wszczepionego urządzenia elektronicznego, nie jestem w ciąży, nie mam padaczki, zakrzepicy ani choroby nowotworowej';
-export const DEVICE_IMPLANT = 'Masz metalowy implant lub endoprotezę? Najpierw zapytaj lekarza.';
-export const DEVICE_MISSING: [string, string] = ['Ten zabieg nie jest dla każdego', 'Zaznacz potwierdzenie nad przyciskiem. Jeśli coś z tej listy Cię dotyczy, nie rezerwuj tego zabiegu. Zapytaj lekarza, czy możesz przyjść na zwykły masaż, albo zadzwoń do nas.'];
+export const BY_PHONE = 'Ten zabieg umawiamy przez telefon';
+export const BY_PHONE_WHY = 'Zadzwoń, a sprawdzimy, czy jest dla Ciebie, i znajdziemy termin.';
+
+/** Klient nie zaznaczył, że zna zasady: tytuł i treść komunikatu. */
+export const RULES_MISSING: [string, string] = ['Potwierdź, że znasz zasady', 'Zaznacz zdanie nad przyciskiem rezerwacji. Masz wątpliwości, czy to dla Ciebie? Zadzwoń do nas.'];
+export const RULES_LINK = 'Przeczytaj zasady bezpieczeństwa';

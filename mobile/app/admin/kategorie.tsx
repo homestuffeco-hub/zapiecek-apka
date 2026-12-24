@@ -31,7 +31,7 @@ function AdminCategories() {
     <View style={as.screen}>
       <Stack.Screen options={{ title: 'Kategorie', headerStyle: { backgroundColor: A.bg }, headerTintColor: A.text }} />
       <ScrollView contentContainerStyle={as.content} keyboardShouldPersistTaps="handled">
-        <Text style={as.hint}>Kategorie grupują masaże u klienta (np. Relaks, Terapeutyczne). Kolejność tutaj = kolejność w aplikacji.</Text>
+        <Text style={as.hint}>Kategorie grupują masaże u klienta (np. Relaks, Sportowe). Kolejność tutaj = kolejność w aplikacji.</Text>
         {list.map((c, i) => (
           <Card key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
             {editing === c.id ? (

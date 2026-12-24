@@ -1,24 +1,24 @@
 // node --experimental-strip-types --import ./tests/register.mjs tests/booking-form.test.mjs
-// Formularz rezerwacji od właściciela (0071, edycja na maxa W8): oświadczenie, własne pytania, odpowiedzi w uwagach.
+// Formularz rezerwacji od właściciela (0071, edycja na maxa W8): potwierdzenie zasad, własne pytania, odpowiedzi w uwagach, żadnych pytań o zdrowie.
 import assert from 'node:assert/strict';
-import { BOOKING_FORM_DEFAULTS, MAX_QUESTIONS, answersText, cleanQuestions, missingAnswer, newQuestion, noteWithAnswers, parseBookingForm, parseQuestion, questionsFor } from '../src/booking-form.ts';
+import { asksHealth, BOOKING_FORM_DEFAULTS, MAX_QUESTIONS, answersText, cleanQuestions, missingAnswer, newQuestion, noteWithAnswers, parseBookingForm, parseQuestion, questionsFor } from '../src/booking-form.ts';
 
 let ok = 0;
 const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
 
-t('bez zapisu: oświadczenia włączone z tekstami jak dotąd, bez pytań', () => {
+t('bez zapisu: potwierdzenie zasad włączone, bez pytań i bez słowa o zdrowiu', () => {
   assert.deepEqual(parseBookingForm(null), BOOKING_FORM_DEFAULTS);
   assert.deepEqual(parseBookingForm('x'), BOOKING_FORM_DEFAULTS);
-  assert.equal(BOOKING_FORM_DEFAULTS.massageHealthText, 'Nie mam przeciwwskazań do masażu');
+  assert.deepEqual([BOOKING_FORM_DEFAULTS.massageHealthText, BOOKING_FORM_DEFAULTS.eventHealthText].map(asksHealth), [false, false]);
 });
-t('zapis właściciela: własne teksty, wyłączone oświadczenie, pytania', () => {
+t('zapis właściciela: własne teksty, wyłączone potwierdzenie, pytania', () => {
   const f = parseBookingForm({ massageHealthOn: false, eventHealthText: '  Zapoznałem się z zasadami sauny  ',
-    questions: [{ id: 'ciaza', label: 'Czy jesteś w ciąży?', kind: 'yesno', required: false, where: 'masaz' }, { id: 'olejek', label: 'Ulubiony olejek', kind: 'text', required: true, where: 'oba' }] });
+    questions: [{ id: 'cisza', label: 'Wolę ciszę w trakcie masażu', kind: 'yesno', required: false, where: 'masaz' }, { id: 'olejek', label: 'Ulubiony olejek', kind: 'text', required: true, where: 'oba' }] });
   assert.equal(f.massageHealthOn, false);
   assert.equal(f.massageHealthText, BOOKING_FORM_DEFAULTS.massageHealthText);
   assert.equal(f.eventHealthText, 'Zapoznałem się z zasadami sauny');
   assert.equal(f.questions.length, 2);
-  assert.deepEqual(questionsFor(f, 'masaz').map((q) => q.id), ['ciaza', 'olejek']);
+  assert.deepEqual(questionsFor(f, 'masaz').map((q) => q.id), ['cisza', 'olejek']);
   assert.deepEqual(questionsFor(f, 'wydarzenia').map((q) => q.id), ['olejek']);
 });
 t('śmieci w pytaniach: bez etykiety, złe id, powtórzone id, nieznany rodzaj → pominięte albo domyślne', () => {
@@ -40,13 +40,24 @@ t('brakujące odpowiedzi: wymagane tekstowe i do zaznaczenia', () => {
   assert.equal(missingAnswer(qs, { a: 'lawenda', b: true }), null);
 });
 t('odpowiedzi w uwagach: pytanie: odpowiedź, zaznaczenia tak/nie, puste pomijane, uwagi klienta pierwsze', () => {
-  const qs = [{ id: 'a', label: 'Olejek', kind: 'text', required: false, where: 'masaz' }, { id: 'b', label: 'Ciąża', kind: 'yesno', required: false, where: 'masaz' }, { id: 'c', label: 'Inne', kind: 'text', required: false, where: 'masaz' }];
-  assert.equal(answersText(qs, { a: ' lawenda ', b: false }), 'Olejek: lawenda\nCiąża: nie');
-  assert.equal(answersText(qs, { b: true }), 'Ciąża: tak');
+  const qs = [{ id: 'a', label: 'Olejek', kind: 'text', required: false, where: 'masaz' }, { id: 'b', label: 'Cisza', kind: 'yesno', required: false, where: 'masaz' }, { id: 'c', label: 'Inne', kind: 'text', required: false, where: 'masaz' }];
+  assert.equal(answersText(qs, { a: ' lawenda ', b: false }), 'Olejek: lawenda\nCisza: nie');
+  assert.equal(answersText(qs, { b: true }), 'Cisza: tak');
   assert.equal(answersText(qs, {}), '');
-  assert.equal(noteWithAnswers('  boli kark ', qs, { a: 'migdał' }), 'boli kark\nOlejek: migdał');
+  assert.equal(noteWithAnswers('  mocny nacisk ', qs, { a: 'migdał' }), 'mocny nacisk\nOlejek: migdał');
   assert.equal(noteWithAnswers('', qs, {}), '');
   assert.equal(noteWithAnswers('tylko uwaga', [], {}), 'tylko uwaga');
+});
+t('o zdrowie aplikacja nie pyta: rozpoznaje takie teksty, a zwykłe przepuszcza', () => {
+  const yes = ['Czy jesteś w ciąży?', 'Nie mam przeciwwskazań do masażu', 'Uraz', 'Na co chorujesz?', 'Czy masz alergię na olejki?', 'Jakie leki bierzesz?', 'Czy masz rozrusznik serca?', 'Co Cię boli?', 'Ból pleców', 'Przebyte operacje', 'Stan zdrowia', 'Leczysz się? Napisz o leczeniu'];
+  const no = ['Jaki zapach olejku lubisz?', 'Lekki nacisk', 'Zgadzam się na mocniejszy nacisk', 'Masaż z obciążeniem', 'Wolę ciszę w trakcie masażu', 'Znam zasady sauny', 'Skąd o nas wiesz?', ''];
+  assert.deepEqual([yes.filter((x) => !asksHealth(x)), no.filter(asksHealth)], [[], []]);
+});
+t('pytanie o zdrowie zapisane dawniej nie pokazuje się klientowi, a własne oświadczenie wraca do domyślnego', () => {
+  const f = parseBookingForm({ massageHealthText: 'Nie mam przeciwwskazań', eventHealthText: 'Znam regulamin sauny', questions: [{ id: 'ciaza', label: 'Ciąża?' }, { id: 'olejek', label: 'Olejek?' }] });
+  assert.deepEqual([f.massageHealthText, f.eventHealthText, f.questions.map((q) => q.id)], [BOOKING_FORM_DEFAULTS.massageHealthText, 'Znam regulamin sauny', ['olejek']]);
+  const { questions, error } = cleanQuestions([{ ...newQuestion(1), label: 'Czy masz alergię?' }]);
+  assert.equal(questions.length, 0); assert.match(error, /„Czy masz alergię\?”.*nie może pytać o zdrowie/);
 });
 t('edytor właściciela: nowe pytanie ma unikalne id, czyszczenie listy', () => {
   const q1 = newQuestion(1), q2 = newQuestion(2);

@@ -71,7 +71,7 @@ export const TEXTS: TextDef[] = [
   { key: 'blog.forumTitle', label: 'Blog: karta Forum', def: '💬 Forum — rozmowy gości', max: 50, group: 'ekrany' },
   { key: 'blog.forumHint', label: 'Blog: podpis karty Forum', def: 'Zapytaj, podziel się wrażeniami, podrzuć pomysł Zapieckowi ›', max: 120, group: 'ekrany' },
   { key: 'blog.section', label: 'Blog: tytuł listy artykułów', def: 'Wiedza', max: 30, group: 'ekrany' },
-  { key: 'blog.intro', label: 'Blog: podpis listy', def: 'Jak saunować, przeciwwskazania, ceremonie i masaże', max: 120, group: 'ekrany' },
+  { key: 'blog.intro', label: 'Blog: podpis listy', def: 'Jak saunować, ceremonie i masaże', max: 120, group: 'ekrany' },
   { key: 'konto.title', label: 'Konto: nagłówek', def: 'Konto', max: 30, group: 'ekrany' },
   { key: 'kontakt.telefon', label: 'Telefon do nas', def: '793 463 105', max: 20, group: 'ekrany', hint: 'Klient dzwoni jednym dotknięciem, np. gdy minął termin odwołania. Wpisz „brak”, żeby numeru nie pokazywać.' },
 ];

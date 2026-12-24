@@ -16,7 +16,7 @@ Odpoczywaj co najmniej tyle, ile trwał seans — leżak, koc, ciepła herbata. 
 
 5. Dwa, trzy seanse wystarczą
 Najlepiej 2–3 wejścia z odpoczynkiem pomiędzy. Nie saunuj na pełny żołądek ani tuż po ciężkim treningu. Po ostatnim seansie daj ciału 20–30 minut spokoju.', true, 0),
-  (md5('zapiecek:a-przeciwwskazania')::uuid, md5('zapiecek:location')::uuid, 'Kiedy nie korzystać z sauny — przeciwwskazania', 'Zdrowie', 'Sauna jest bezpieczna dla większości zdrowych dorosłych, ale są sytuacje, w których trzeba z niej zrezygnować albo najpierw zapytać lekarza.
+  (md5('zapiecek:a-przeciwwskazania')::uuid, md5('zapiecek:location')::uuid, 'Kiedy nie korzystać z sauny', 'Bezpieczeństwo', 'Sauna jest bezpieczna dla większości zdrowych dorosłych, ale są sytuacje, w których trzeba z niej zrezygnować albo najpierw zapytać lekarza.
 
 Nie korzystaj z sauny, gdy:
 • masz gorączkę albo ostrą infekcję,
@@ -51,12 +51,12 @@ Jak się przygotować?
 W Zapiecku ceremonie odbywają się podczas nocy saunowych i wydarzeń — terminy znajdziesz w zakładce Wydarzenia.', true, 2),
   (md5('zapiecek:a-masaz')::uuid, md5('zapiecek:location')::uuid, 'Jak przygotować się do masażu', 'Masaże', '• Przyjdź 10 minut wcześniej — spokojnie się przebierzesz i odetchniesz.
 • Nie jedz ciężkiego posiłku na 1,5–2 godziny przed masażem.
-• Powiedz masażyście o urazach, bólu, ciąży, chorobach i alergiach (np. na olejki). Najprościej wpisać to w uwagach przy rezerwacji — masażysta przeczyta je przed wizytą.
+• Zanim masaż się zacznie, powiedz masażyście na miejscu o wszystkim, co może mieć znaczenie, np. o urazie, ciąży albo alergii na olejki. W aplikacji nie wpisuj informacji o zdrowiu.
 • W trakcie mów, jeśli ucisk jest za mocny albo za słaby. To Twój czas.
 • Po masażu wypij wodę i nie planuj od razu wysiłku.
 • Łączysz masaż z sauną? Najlepiej najpierw sauna, potem masaż — rozgrzane mięśnie lepiej się rozluźniają.
 
-Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) — termin od razu wróci do puli dla innych.', true, 3)
+Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) najpóźniej 3 godziny przed. Później zadzwoń do nas.', true, 3)
 on conflict (id) do nothing;
 insert into posts (id, location_id, kind, title, body, cta_target, cta_label, published_at) values
   (md5('zapiecek:p-voucher')::uuid, md5('zapiecek:location')::uuid, 'promo', 'Masaż + wieczór w saunie we dwoje', 'Prezent, który naprawdę cieszy. Zarezerwuj masaż i zostań na wieczór w saunie — basen, ognisko, domki.', '/masaz', post_cta_label('/masaz'), null)

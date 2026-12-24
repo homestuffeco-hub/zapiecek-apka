@@ -58,7 +58,7 @@ export const eventsDemo = [
 
 export const articles = [
   { id: 'a1', title: '5 zasad dobrego saunowania', topic: 'Saunowanie' },
-  { id: 'a2', title: 'Kiedy nie korzystać z sauny — przeciwwskazania', topic: 'Zdrowie' },
+  { id: 'a2', title: 'Kiedy nie korzystać z sauny', topic: 'Bezpieczeństwo' },
   { id: 'a3', title: 'Czym jest ceremonia zapachowa (Aufguss)?', topic: 'Ceremonie' },
   { id: 'a4', title: 'Jak przygotować się do masażu', topic: 'Masaże' },
 ];

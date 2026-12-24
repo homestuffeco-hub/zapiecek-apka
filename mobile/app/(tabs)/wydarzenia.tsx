@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { textOf, useConfig } from '@/src/app-config';
 import { FeatureOff, useFeatureOn } from '@/src/config-ui';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAvailability } from '@/src/availability';
 import { refreshed } from '@/src/backend';
-import { bookLabel } from '@/src/booking-terms';
+import { bookLabel, RULES_LINK, RULES_MISSING } from '@/src/booking-terms';
 import { BookingTerms } from '@/src/booking-terms-ui';
 import { notifyBooked } from '@/src/calendar-link';
 import { formatPrice } from '@/src/catalog';
@@ -27,7 +27,7 @@ import { setEventsNotify, useMySettings } from '@/src/settings';
 import { dayOf, isoDate, timeRange } from '@/src/slots';
 import { failTitle, startsAt, sureBooking } from '@/src/sure-booking';
 import { C } from '@/src/theme';
-import { AppSwitch, Button, Card, CheckRow, Chip, Counter, notify, st } from '@/src/ui';
+import { AppSwitch, Button, Card, CheckRow, Chip, Counter, notify, st, TextLink } from '@/src/ui';
 
 const bilety = (n: number) => `${n} ${plural(n, 'bilet', 'bilety', 'biletów')}`;
 const leftText = (e: SaunaEvent) =>
@@ -83,7 +83,7 @@ function EventsBody() {
   const book = async (e: SaunaEvent) => {
     const n = Math.min(seats, maxTickets(e, eventMaxSeats));
     const tooMany = () => notify('Nie ma już tylu miejsc', 'Wybierz mniej biletów albo zadzwoń do nas.');
-    if (cfg.bookingForm.eventHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
+    if (cfg.bookingForm.eventHealthOn && !healthOk) return notify(...RULES_MISSING);
     if (needLogin()) return;
     if (n > e.left) return tooMany();
     setSaving(true);
@@ -173,7 +173,12 @@ function EventsBody() {
               {e.status === 'open' && open ? (
                 <View style={{ gap: 8 }}>
                   <Counter label="Liczba biletów" value={Math.min(seats, max)} min={1} max={max} onChange={setSeats} />
-                  {cfg.bookingForm.eventHealthOn ? <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} /> : null}
+                  {cfg.bookingForm.eventHealthOn ? (
+                    <>
+                      <CheckRow label={cfg.bookingForm.eventHealthText} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                      <TextLink label={RULES_LINK} onPress={() => router.push('/wiedza')} />
+                    </>
+                  ) : null}
                   <PassToggle pass={evPass} on={payPass} onChange={setPayPass} entries={openSeats} start={e.start} />
                   {cancelRule && !noPrice ? <Text style={st.muted}>{cancelRule}</Text> : null}
                   <BookingTerms noPrice={noPrice} />

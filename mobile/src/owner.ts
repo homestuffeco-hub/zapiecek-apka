@@ -198,7 +198,7 @@ export async function loadAgenda(day: string): Promise<Agenda> {
   };
 }
 
-// Uwagi klienta do wizyty (uraz, ciąża, alergia) — widzi je masażysta tej wizyty i właściciel.
+// Uwagi klienta do wizyty — widzi je masażysta tej wizyty i właściciel.
 export async function setMyBookingNote(bookingId: string, note: string) {
   if (getMode() !== 'live' || !note.trim()) return;
   await call('set_my_booking_note', { p_booking: bookingId, p_note: note });
@@ -400,7 +400,7 @@ function demoAgenda(day: string): Agenda {
       bookingId: `demo-${i}`, start: b.start, end: b.end, service: 'Masaż (przykład)', minutes: Math.round((+b.end - +b.start) / 60_000), price: null,
       therapistId: b.therapistId!, therapist: name(b.therapistId), color: color(b.therapistId), room: room(b.roomId), status: 'confirmed',
       client: 'Przykładowy klient', phone: null, email: null,
-      ...(i ? { note: null, split: null } : { note: 'Uraz lewego barku · Woli popołudnia', split: { clientNote: 'Uraz lewego barku', staffNote: 'Woli popołudnia' } }), walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
+      ...(i ? { note: null, split: null } : { note: 'Proszę o ciszę · Woli popołudnia', split: { clientNote: 'Proszę o ciszę', staffNote: 'Woli popołudnia' } }), walkIn: false, locked: null, pass: false, settle: demoSettlement(`demo-${i}`, 170),
     })),
     shifts: shiftStore.get().filter((x) => sameDay(x.start)).map((x) => ({ therapistId: x.therapistId, therapist: name(x.therapistId), start: x.start, end: x.end })),
     sauna: s.sauna?.evenings.find((e) => e.date === day) ?? null,

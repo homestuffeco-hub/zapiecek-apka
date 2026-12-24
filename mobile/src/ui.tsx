@@ -33,7 +33,7 @@ export function Chip({ label, selected, onPress, disabled }: {
   );
 }
 
-// Link tekstowy (np. „Sprawdź listę przeciwwskazań”) z polem dotyku 48 pt.
+// Link tekstowy (np. „Przeczytaj zasady bezpieczeństwa”) z polem dotyku 48 pt.
 export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="link" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' }}>
@@ -161,7 +161,7 @@ export function Counter({ label, value, min, max, onChange }: {
   );
 }
 
-// Pole „zaznacz” (np. brak przeciwwskazań).
+// Pole „zaznacz” (np. potwierdzenie zasad).
 export function CheckRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked} accessibilityLabel={label} onPress={onToggle}

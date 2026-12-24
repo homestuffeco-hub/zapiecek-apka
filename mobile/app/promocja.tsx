@@ -3,8 +3,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useConfig } from '@/src/app-config';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
-import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
+import { bookLabel, RULES_LINK, RULES_MISSING, usesDevice } from '@/src/booking-terms';
+import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
 import { fetchAvailability, reloadAvailability, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { notifyBooked } from '@/src/calendar-link';
@@ -74,8 +74,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
   const [time, setTime] = useState<string | null>(null);
   const [eveningDate, setEveningDate] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
-  const [deviceOk, setDeviceOk] = useState(false);
-  const deviceAsk = !!service && usesDevice(service.name);
+  const byPhone = !!service && usesDevice(service.name); // zabieg z prądem umawia obsługa, nie aplikacja
   const [saving, setSaving] = useState(false);
   // wariant ceny (0057): jeden — wybrany od razu, kilka — klient wybiera
   const [optionIdx, setOptionIdx] = useState<number | null>(promo.options.length === 1 ? 0 : null);
@@ -114,7 +113,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
     && (promo.eveningMode === 'dates' ? promo.eveningDates.includes(e.date)
       : (!promo.validFrom || e.date >= promo.validFrom) && (!promo.validTo || e.date <= promo.validTo)));
   const evening = evenings.find((e) => e.date === eveningDate) ?? null;
-  // oświadczenie zdrowotne wg ustawień właściciela (0071): masaż → tekst masażu, sam wieczór / wydarzenie → tekst sauny, oba → oba zdania
+  // potwierdzenie zasad wg ustawień właściciela (0071): masaż → tekst masażu, sam wieczór / wydarzenie → tekst sauny, oba → oba zdania
   const form = useConfig().bookingForm;
   const healthOn = withMassage ? form.massageHealthOn : form.eventHealthOn;
   const healthLabel = withMassage && (needEvening || needEvent) ? `${form.massageHealthText}. ${form.eventHealthText}` : withMassage ? form.massageHealthText : form.eventHealthText;
@@ -150,8 +149,7 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
     if (withMassage && !who) return notify('Wybierz osobę', 'Zaznacz, kto ma zrobić masaż.');
     if (withMassage && !slot) return notify('Wybierz godzinę masażu');
     if (needEvening && !evening) return notify('Wybierz wieczór w saunie');
-    if (healthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
-    if (deviceAsk && !deviceOk) return notify(...DEVICE_MISSING);
+    if (healthOn && !healthOk) return notify(...RULES_MISSING);
     if (needAccount('Żeby zarezerwować promocję, zaloguj się albo załóż konto — zajmie to minutę.')) return;
     setSaving(true);
     onHold(promo); // po udanej rezerwacji zostaje do wyjścia na Start
@@ -262,22 +260,24 @@ function PromotionBooking({ promo, onHold }: { promo: Promotion; onHold: (p: Pro
           {period || promo.left != null ? <Text style={st.muted}>{[period, promo.left != null ? `zostało ${promo.left}` : null].filter(Boolean).join(' · ')}</Text> : null}
         </Card>
 
-        {sections}
-
-        {healthOn ? (
+        {byPhone ? <PhoneOnly /> : (
           <>
-            <CheckRow label={healthLabel} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
-            <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
+            {sections}
+
+            {healthOn ? (
+              <>
+                <CheckRow label={healthLabel} checked={healthOk} onToggle={() => setHealthOk(!healthOk)} />
+                <TextLink label={RULES_LINK} onPress={() => router.push('/wiedza')} />
+              </>
+            ) : null}
+
+            <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
+            {cancelNote ? <Text style={st.muted}>{cancelNote}</Text> : null}
+            <BookingTerms />
+            <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: needOption && !option ? undefined : price })} onPress={saving ? undefined : confirm}
+              style={(healthOn && !healthOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
           </>
-        ) : null}
-
-        {deviceAsk ? <DeviceCheck checked={deviceOk} onToggle={() => setDeviceOk(!deviceOk)} /> : null}
-
-        <Text style={st.muted}>{needOption && !option ? 'Wybierz wariant, żeby zobaczyć cenę.' : `Cena pakietu: ${formatPrice(price)}. Płatność na miejscu.`}</Text>
-        {cancelNote ? <Text style={st.muted}>{cancelNote}</Text> : null}
-        <BookingTerms />
-        <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: needOption && !option ? undefined : price })} onPress={saving ? undefined : confirm}
-          style={(healthOn && !healthOk) || (deviceAsk && !deviceOk) || !ready || saving ? { opacity: 0.5 } : undefined} />
+        )}
       </ScrollView>
     </View>
   );

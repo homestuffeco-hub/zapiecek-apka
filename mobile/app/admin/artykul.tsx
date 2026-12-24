@@ -51,7 +51,7 @@ function AdminArticle() {
         <ModeBadge />
         <Card>
           <Field label="Tytuł" max={120} value={d.title} onChangeText={(title) => set({ title })} placeholder="np. Jak schładzać się po saunie" autoFocus={!existing} />
-          <Field label="Temat" hint="np. Saunowanie, Zdrowie, Ceremonie, Masaże" max={40} value={d.topic} onChangeText={(topic) => set({ topic })} />
+          <Field label="Temat" hint="np. Saunowanie, Bezpieczeństwo, Ceremonie, Masaże" max={40} value={d.topic} onChangeText={(topic) => set({ topic })} />
           <Field label="Treść" hint="Pusta linia = nowy akapit; linia zaczynająca się od „•” = punkt listy; krótka linia bez kropki nad akapitem = śródtytuł"
             max={10000} value={d.body} onChangeText={(body) => set({ body })} multiline style={[as.input, { minHeight: 220, textAlignVertical: 'top' }]} />
           <ToggleRow label="Widoczny dla klientów" hint="Wyłączony = szkic" value={d.published} onChange={(published) => set({ published })} />

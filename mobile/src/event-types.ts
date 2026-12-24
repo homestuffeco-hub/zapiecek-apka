@@ -50,7 +50,7 @@ export const eventTypes = {
   },
 };
 
-// Oświadczenie o braku przeciwwskazań klient i tak potwierdza przy każdym wydarzeniu — nowy rodzaj domyślnie je wymaga.
+// `health` to stare pole z bazy: aplikacja go nie pokazuje, tylko odsyła bez zmian.
 export const blankType = (): EventTypeDraft => ({ name: '', short: '', description: '', minutes: 120, price: '', health: true, visible: true, photos: [] });
 export const draftOfType = (t: EventTypeFull): EventTypeDraft => ({
   id: t.id, name: t.name, short: t.short, description: t.description, minutes: t.minutes, price: t.price == null ? '' : String(t.price), health: t.health, visible: t.visible,

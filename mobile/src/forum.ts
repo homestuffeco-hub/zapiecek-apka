@@ -190,12 +190,12 @@ const demo = (() => {
   const now = Date.now(), iso = (minAgo: number) => new Date(now - minAgo * 60_000).toISOString();
   let settings: ForumSettings = {
     enabled: true,
-    rules: 'Forum to miejsce dla gości Zapiecka. Piszemy życzliwie i po imieniu.\n• Bez wulgaryzmów, obrażania i reklam — takie wpisy znikają.\n• Nie podawaj tu telefonu ani adresu — swoich ani cudzych.\n• Pytania o zdrowie: dzielimy się doświadczeniem, ale to nie porada lekarska.\n• Coś nie tak? Dotknij „Zgłoś” — sprawdzimy.',
+    rules: 'Forum to miejsce dla gości Zapiecka. Piszemy życzliwie i po imieniu.\n• Bez wulgaryzmów, obrażania i reklam — takie wpisy znikają.\n• Nie podawaj tu telefonu ani adresu — swoich ani cudzych.\n• Nie pisz o zdrowiu, swoim ani cudzym. Po poradę idź do lekarza.\n• Coś nie tak? Dotknij „Zgłoś” — sprawdzimy.',
     sections: [
       { key: 'pierwszy-raz', name: 'Pierwszy raz w saunie', description: 'Pytania początkujących — nie ma głupich pytań' },
       { key: 'ceremonie', name: 'Ceremonie i zapachy', description: 'Aufguss, olejki, ulubione zapachy' },
       { key: 'masaze', name: 'Masaże', description: 'Jaki masaż wybrać, wrażenia po wizycie' },
-      { key: 'zdrowie', name: 'Saunowanie a zdrowie', description: 'Odporność, regeneracja, przeciwwskazania' },
+      { key: 'zdrowie', name: 'Bezpieczne saunowanie', description: 'Czas, temperatura, schładzanie i odpoczynek' },
       { key: 'wydarzenia', name: 'Wydarzenia', description: 'Noce saunowe, ceremonie — przed i po' },
       { key: 'domowe-spa', name: 'Domowe SPA', description: 'Sposoby na relaks między wizytami' },
       { key: 'pomysly', name: 'Pomysły dla Zapiecka', description: 'Czego chcecie więcej? Czytamy wszystko' },

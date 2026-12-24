@@ -7,7 +7,7 @@ const ok = (n) => console.log('OK', n);
 const svc = (id) => getCatalog().services.find((s) => s.id === id);
 const th = (id) => getCatalog().therapists.find((t) => t.id === id);
 
-assert.equal(getCatalog().services.filter(isBookable).length, 15); ok('1 katalog startowy: 15 masaży w ofercie (+1 ukryty)');
+assert.equal(getCatalog().services.filter(isBookable).length, 13); ok('1 katalog startowy: 13 masaży w ofercie (+1 ukryty)');
 assert.equal(getCatalog().therapists.length, 8); assert.equal(getCatalog().therapists.filter((t) => t.active).length, 3); ok('2 ośmiu masażystów, trzech aktywnych');
 assert.deepEqual(validateService({ ...svc('s-relaks'), id: 'x', name: '  ' , variants: [] }), ['Wpisz nazwę masażu.', 'Dodaj przynajmniej jeden czas trwania.']); ok('3 walidacja: pusta nazwa i brak czasu');
 assert.ok(validateService({ ...svc('s-relaks'), id: 'x', name: 'masaż RELAKSACYJNY' }).some((e) => e.includes('już istnieje'))); ok('4 walidacja: duplikat nazwy niezależnie od wielkości liter');

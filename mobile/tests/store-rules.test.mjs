@@ -1,0 +1,28 @@
+// Strażnik zasad Google Play: w kodzie aplikacji nie ma programu nagród, pytań o zdrowie ani obietnic leczenia.
+// Powód: dwa odrzucenia 24.12.2026. Pada też wtedy, gdy coś takiego wróci z inną gałęzią kodu.
+// Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/store-rules.test.mjs
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { asksHealth } from '../src/booking-form.ts';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const files = ['app', 'src'].flatMap((d) => readdirSync(join(root, d), { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile() && /\.tsx?$/.test(f.name)).map((f) => join(f.parentPath, f.name)));
+const code = files.map((f) => [relative(root, f).replaceAll('\\', '/'), readFileSync(f, 'utf8')]);
+const hits = (re, skip = []) => code.filter(([f]) => !skip.includes(f)).flatMap(([f, t]) => t.split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}: ${l.trim().slice(0, 100)}`] : [])));
+
+let ok = 0;
+const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
+
+t('skan widzi ekrany i logikę', () => assert.ok(code.length > 150 && code.some(([f]) => f === 'app/masaz.tsx'), String(code.length)));
+t('bez programu nagród: dukaty, pieczątki, lojalność', () => assert.deepEqual(hits(/dukat|pieczątk|lojalno/i), []));
+t('bez obietnic i nazw leczniczych', () => assert.deepEqual(hits(/leczni|terapeut|limfat|refleksolog|rehabilit/i), []));
+// booking-form.ts rozpoznaje takie słowa, content-seed.ts to artykuł, kiedy nie iść do sauny
+t('o chorobach, ciąży i lekach tylko tam, gdzie wolno', () => assert.deepEqual(hits(/przeciwwskaz|ciąż[ayęą]|alergi|padacz|nowotwor/i, ['src/booking-form.ts', 'src/content-seed.ts']), []));
+t('żadne pole ani napis nie pyta o zdrowie', () => {
+  const asked = code.flatMap(([f, src]) => [...src.matchAll(/(?:placeholder|label|title)="([^"]+)"/g)].filter((m) => asksHealth(m[1])).map((m) => `${f}: ${m[1]}`));
+  assert.deepEqual(asked, []);
+});
+console.log(`${ok}/${ok} OK`);

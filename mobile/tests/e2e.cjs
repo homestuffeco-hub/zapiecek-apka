@@ -124,7 +124,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     const hours = await pg.locator('text=/^\\d\\d:\\d\\d$/').allInnerTexts();
     check(hours[0] === '14:00' && hours[hours.length - 1] === '17:00', 'godziny u Siergieja z dyżuru 14–18: ' + hours.join(' '));
     await pg.getByText(hours[0], { exact: true }).click();
-    await pg.getByText('Nie mam przeciwwskazań do masażu').click();
+    await pg.getByText('Znam zasady bezpiecznego masażu').click();
     await pg.getByText(/^Rezerwuję z obowiązkiem zapłaty/).click(); await pg.waitForTimeout(800);
     check(lastDialog().toLowerCase().includes('w podglądzie rezerwacje są wyłączone'), 'w podglądzie rezerwacja jasno wyłączona');
     await pg.screenshot({ path: out + '/p-masaz.png', fullPage: true });
@@ -218,7 +218,7 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/wiedza');
     t = await body();
     check(t.includes('5 zasad dobrego saunowania') && t.includes('kiedy nie korzystać z sauny'), 'wiedza: artykuły z bazy');
-    await pg.getByLabel('Kiedy nie korzystać z sauny — przeciwwskazania').click(); await pg.waitForTimeout(800);
+    await pg.getByLabel('Kiedy nie korzystać z sauny').click(); await pg.waitForTimeout(800);
     check((await body()).includes('nie porada medyczna'), 'artykuł otwiera się z pełną treścią');
     await pg.screenshot({ path: out + '/p-artykul.png' });
     await go('/admin/wiedza');
@@ -442,13 +442,13 @@ const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return
     await go('/masaz');
     const hours = await pg.locator('text=/^\\d\\d:\\d\\d$/').allInnerTexts();
     await pg.getByText(hours[0], { exact: true }).click();
-    await pg.getByText('Nie mam przeciwwskazań do masażu').click();
+    await pg.getByText('Znam zasady bezpiecznego masażu').click();
     await pg.getByText(/^Rezerwuję z obowiązkiem zapłaty/).click(); await pg.waitForTimeout(800);
     check(lastDialog().startsWith('Zarezerwowano'), 'demo: rezerwacja lokalna działa');
 
     await go('/wydarzenia');
     await pg.getByText('Zarezerwuj bilet', { exact: true }).first().click(); await pg.waitForTimeout(300);
-    await pg.getByText('Nie mam przeciwwskazań do korzystania z sauny').click();
+    await pg.getByText('Znam zasady bezpiecznego korzystania z sauny').click();
     await pg.getByRole('button', { name: /^Rezerwuję/ }).click(); await pg.waitForTimeout(800);
     check(lastDialog().startsWith('Masz bilet'), 'demo: bilet na wydarzenie');
     await go('/wiedza');

@@ -5,8 +5,8 @@ import { useConfig } from '@/src/app-config';
 import { bookMassage, useAvailability, withBreak } from '@/src/availability';
 import { refreshed } from '@/src/backend';
 import { missingAnswer, noteWithAnswers, questionsFor, type Answers } from '@/src/booking-form';
-import { bookLabel, DEVICE_MISSING, usesDevice } from '@/src/booking-terms';
-import { BookingTerms, DeviceCheck } from '@/src/booking-terms-ui';
+import { bookLabel, RULES_LINK, RULES_MISSING, usesDevice } from '@/src/booking-terms';
+import { BookingTerms, PhoneOnly } from '@/src/booking-terms-ui';
 import { notifyBooked } from '@/src/calendar-link';
 import { CallUs } from '@/src/call-us';
 import { formatPrice, hasRulesFor, isBookable, isCatalogLoaded, offersVariant, priceForAt, priceText, roomsOf, serviceText, therapistDoes, useCatalog, variantLabel, type Service } from '@/src/catalog';
@@ -121,9 +121,8 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
   const [dayKey, setDayKey] = useState<string | null>(null);
   const [time, setTime] = useState<string | null>(null);
   const [healthOk, setHealthOk] = useState(false);
-  const [deviceOk, setDeviceOk] = useState<string | null>(null); // zabieg z prądem, którego dotyczy potwierdzenie; inny zabieg = pytamy od nowa
   const [note, setNote] = useState('');
-  // formularz od właściciela (0071): oświadczenie włączone albo nie, własna treść, dodatkowe pytania (odpowiedzi idą do uwag)
+  // formularz od właściciela (0071): potwierdzenie zasad włączone albo nie, własna treść, dodatkowe pytania (odpowiedzi idą do uwag)
   const form = useConfig().bookingForm;
   const questions = questionsFor(form, 'masaz');
   const [answers, setAnswers] = useState<Answers>({});
@@ -186,7 +185,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
     );
   }
 
-  const deviceAsk = usesDevice(service.name) && deviceOk !== service.id;
+  const byPhone = usesDevice(service.name); // zabieg z prądem umawia obsługa, nie aplikacja
   const usePass = payPass && pass ? pass : null;
   const slotPrice = slot ? priceForAt(therapist, service, variant, slot.start, cat.priceRules) : undefined;
   const noPrice = !usePass && slotPrice === null;
@@ -204,8 +203,7 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
 
   const confirm = async () => {
     if (!slot) return notify('Wybierz godzinę');
-    if (form.massageHealthOn && !healthOk) return notify('Potwierdź brak przeciwwskazań', 'Jeśli masz wątpliwości (serce, ciśnienie, ciąża), zapytaj lekarza albo zadzwoń do nas.');
-    if (deviceAsk) return notify(...DEVICE_MISSING);
+    if (form.massageHealthOn && !healthOk) return notify(...RULES_MISSING);
     const missing = missingAnswer(questions, answers);
     if (missing) return notify(missing);
     if (tooLong) return notify('Uwagi są za długie', tooLong);
@@ -260,112 +258,120 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
           {priceVaries ? <Text style={st.muted}>To zwykła cena. W niektóre dni lub godziny może być inna — zobaczysz ją przy wyborze godziny.</Text> : null}
         </View>
 
-        {langs.length ? (
+        {byPhone ? <PhoneOnly /> : (
           <>
-            {/* nominative names ('polski', 'angielski') read right under this title; 'Mówi po…' would need 'po polsku' and fits no 'Dowolny język' chip */}
-            <SectionTitle>Język masażysty</SectionTitle>
+            {langs.length ? (
+              <>
+                {/* nominative names ('polski', 'angielski') read right under this title; 'Mówi po…' would need 'po polsku' and fits no 'Dowolny język' chip */}
+                <SectionTitle>Język masażysty</SectionTitle>
+                <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  <Chip label="Dowolny język" selected={langOn === null} onPress={() => pickLang(null)} />
+                  {langs.map((code) => <Chip key={code} label={languageName(code)} selected={langOn === code} onPress={() => pickLang(code)} />)}
+                </ScrollView>
+                {langOn && !doers.length ? <Text style={st.muted}>Nikt, kto robi ten masaż, nie mówi w tym języku — wybierz inny język albo masaż.</Text> : null}
+              </>
+            ) : null}
+            <SectionTitle>2. Kto masuje</SectionTitle>
+            <View style={st.wrap}>
+              {rules.anyPerson ? <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setPicked(null); setTime(null); setDayKey(null); }} /> : null}
+              {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setPicked(t.id); setTime(null); setDayKey(null); }} />)}
+            </View>
+            {!able.length && !(langOn && !doers.length) ? <Text style={st.muted}>Teraz nikt nie robi tego masażu — wybierz inny.</Text> : null}
+            {person ? <TextLink label={`Poznaj: ${person.name} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: person.id } })} /> : null}
+
+            <SectionTitle>3. Dzień</SectionTitle>
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <Chip label="Dowolny język" selected={langOn === null} onPress={() => pickLang(null)} />
-              {langs.map((code) => <Chip key={code} label={languageName(code)} selected={langOn === code} onPress={() => pickLang(code)} />)}
+              {DAYS.map((d) => {
+                const on = d.key === day.key;
+                const closure = closedDay(d);
+                // a closed day stays tappable: the tap shows the owner's message under "4. Godzina" instead of the hours
+                // (otherwise the reason for "nieczynne" is never visible here); only a day when nobody works is disabled
+                const noWork = !closure && !candidates.some((t) => worksOn(t, d.date, shifts));
+                return (
+                  <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}${closure ? ', nieczynne' : noWork ? ', brak terminów' : ''}`}
+                    accessibilityHint={closure ? 'Pokazuje komunikat o zamknięciu' : undefined}
+                    accessibilityState={{ selected: on, disabled: noWork }} disabled={noWork} onPress={() => { setDayKey(d.key); setTime(null); }}
+                    style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+                      backgroundColor: on ? C.accent : C.surface, opacity: on ? 1 : noWork ? 0.35 : closure ? 0.6 : 1 }}>
+                    <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
+                    <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closure ? 'nieczynne' : noWork ? 'brak' : d.mon}</Text>
+                  </Pressable>
+                );
+              })}
             </ScrollView>
-            {langOn && !doers.length ? <Text style={st.muted}>Nikt, kto robi ten masaż, nie mówi w tym języku — wybierz inny język albo masaż.</Text> : null}
+
+            <SectionTitle>4. Godzina</SectionTitle>
+            {dayClosure ? <ClosureBanner closure={dayClosure} /> : slots.length ? (
+              <View style={st.wrap}>
+                {slots.map((s) => <HourChip key={s.time} time={s.time} price={priced ? priceForAt(staff.find((t) => t.id === s.therapistId), service, variant, s.start, cat.priceRules) : null}
+                  selected={s.time === time} onPress={() => setTime(s.time)} />)}
+              </View>
+            ) : (
+              <View style={st.card}>
+                <Text style={st.body}>{person ? 'Ta osoba nie ma wolnych terminów tego dnia.' : 'Brak wolnych terminów tego dnia.'}</Text>
+                <Text style={st.muted}>Wybierz inny dzień albo zadzwoń do nas.</Text>
+                <CallUs />
+              </View>
+            )}
+
+            <SectionTitle>5. Przed masażem</SectionTitle>
+            {form.massageHealthOn ? (
+              <>
+                <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel={form.massageHealthText} onPress={() => setHealthOk(!healthOk)}
+                  style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
+                  <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
+                  <Text style={[st.body, { flex: 1 }]}>{form.massageHealthText}</Text>
+                </Pressable>
+                <TextLink label={RULES_LINK} onPress={() => router.push('/wiedza')} />
+              </>
+            ) : null}
+            <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. cisza, mocniejszy nacisk) — opcjonalnie"
+              placeholderTextColor="#8A7B6E"
+              style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
+            <Text style={st.muted}>Nie wpisuj tu informacji o zdrowiu. Jeśli coś może mieć znaczenie przy masażu, powiedz o tym masażyście na miejscu, zanim zacznie.</Text>
+            <Text style={st.muted}>Uwagi widzi masażysta i obsługa. Usuniesz je w Koncie, a 30 dni po wizycie znikną same.</Text>
+            {/* własne pytania właściciela: tekstowe albo do zaznaczenia; wymagane oznaczone gwiazdką */}
+            {questions.map((q) => q.kind === 'yesno' ? (
+              <CheckRow key={q.id} label={`${q.label}${q.required ? ' *' : ''}`} checked={answers[q.id] === true} onToggle={() => setAnswers((cur) => ({ ...cur, [q.id]: cur[q.id] !== true }))} />
+            ) : (
+              <View key={q.id} style={{ gap: 4 }}>
+                <Text style={st.label}>{q.label}{q.required ? ' *' : ''}</Text>
+                <TextInput value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''} onChangeText={(v) => setAnswers((cur) => ({ ...cur, [q.id]: v }))}
+                  accessibilityLabel={q.label} placeholder={q.required ? 'Odpowiedź (wymagana)' : 'Odpowiedź — opcjonalnie'} placeholderTextColor="#8A7B6E"
+                  style={{ minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface }} />
+              </View>
+            ))}
+            {fullNote ? (
+              <Text style={[st.muted, tooLong !== null && { color: C.danger, fontWeight: '700' }]}>
+                {questions.length ? 'Uwagi razem z odpowiedziami' : 'Uwagi'}: {noteLength(fullNote)}/{NOTE_MAX} znaków. {tooLong}
+              </Text>
+            ) : null}
+
+            <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} start={slot?.start} />
+            {passElsewhere ? (
+              <TextLink label={`Masz karnet ${atTherapist(passElsewhere)} — wybierz tę osobę, żeby nim zapłacić ›`}
+                onPress={() => { setPicked(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
+            ) : null}
+            {slot ? (
+              <View style={[st.card, { gap: 4 }]}>
+                <Text style={st.label}>Podsumowanie</Text>
+                <Text style={st.h2}>{service.name}</Text>
+                <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
+                <Text style={st.muted}>{therapist!.name} · {room!.name} · {usePass ? 'karnet' : formatPrice(slotPrice ?? null)}</Text>
+              </View>
+            ) : null}
           </>
-        ) : null}
-        <SectionTitle>2. Kto masuje</SectionTitle>
-        <View style={st.wrap}>
-          {rules.anyPerson ? <Chip label="Dowolna osoba" selected={who === 'any'} onPress={() => { setPicked(null); setTime(null); setDayKey(null); }} /> : null}
-          {able.map((t) => <Chip key={t.id} label={t.name} selected={who === t.id} onPress={() => { setPicked(t.id); setTime(null); setDayKey(null); }} />)}
-        </View>
-        {!able.length && !(langOn && !doers.length) ? <Text style={st.muted}>Teraz nikt nie robi tego masażu — wybierz inny.</Text> : null}
-        {person ? <TextLink label={`Poznaj: ${person.name} — profil ›`} onPress={() => router.push({ pathname: '/masazysta', params: { id: person.id } })} /> : null}
-
-        <SectionTitle>3. Dzień</SectionTitle>
-        <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {DAYS.map((d) => {
-            const on = d.key === day.key;
-            const closure = closedDay(d);
-            // a closed day stays tappable: the tap shows the owner's message under "4. Godzina" instead of the hours
-            // (otherwise the reason for "nieczynne" is never visible here); only a day when nobody works is disabled
-            const noWork = !closure && !candidates.some((t) => worksOn(t, d.date, shifts));
-            return (
-              <Pressable key={d.key} accessibilityRole="button" accessibilityLabel={`${dayLabel(d)}${closure ? ', nieczynne' : noWork ? ', brak terminów' : ''}`}
-                accessibilityHint={closure ? 'Pokazuje komunikat o zamknięciu' : undefined}
-                accessibilityState={{ selected: on, disabled: noWork }} disabled={noWork} onPress={() => { setDayKey(d.key); setTime(null); }}
-                style={{ minWidth: 58, minHeight: 64, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: on ? C.accent : C.surface, opacity: on ? 1 : noWork ? 0.35 : closure ? 0.6 : 1 }}>
-                <Text style={{ fontSize: 11, color: on ? C.onAccent : C.muted }}>{d.dow}</Text>
-                <Text style={{ fontSize: 18, fontWeight: '800', color: on ? C.onAccent : C.text }}>{d.num}</Text>
-                <Text style={{ fontSize: 10, color: on ? C.onAccent : C.muted }}>{closure ? 'nieczynne' : noWork ? 'brak' : d.mon}</Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <SectionTitle>4. Godzina</SectionTitle>
-        {dayClosure ? <ClosureBanner closure={dayClosure} /> : slots.length ? (
-          <View style={st.wrap}>
-            {slots.map((s) => <HourChip key={s.time} time={s.time} price={priced ? priceForAt(staff.find((t) => t.id === s.therapistId), service, variant, s.start, cat.priceRules) : null}
-              selected={s.time === time} onPress={() => setTime(s.time)} />)}
-          </View>
-        ) : (
-          <View style={st.card}>
-            <Text style={st.body}>{person ? 'Ta osoba nie ma wolnych terminów tego dnia.' : 'Brak wolnych terminów tego dnia.'}</Text>
-            <Text style={st.muted}>Wybierz inny dzień albo zadzwoń do nas.</Text>
-            <CallUs />
-          </View>
         )}
 
-        <SectionTitle>5. Przed masażem</SectionTitle>
-        {form.massageHealthOn ? (
-          <>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: healthOk }} aria-checked={healthOk} accessibilityLabel={form.massageHealthText} onPress={() => setHealthOk(!healthOk)}
-              style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: 48 }}>
-              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.accent, backgroundColor: healthOk ? C.accent : 'transparent' }} />
-              <Text style={[st.body, { flex: 1 }]}>{form.massageHealthText}</Text>
-            </Pressable>
-            <TextLink label="Sprawdź listę przeciwwskazań" onPress={() => router.push('/wiedza')} />
-          </>
-        ) : null}
-        {usesDevice(service.name) ? <DeviceCheck checked={!deviceAsk} onToggle={() => setDeviceOk(deviceAsk ? service.id : null)} /> : null}
-        <TextInput value={note} onChangeText={setNote} multiline placeholder="Uwagi dla masażysty (np. uraz, ciąża, alergia na olejki) — opcjonalnie"
-          placeholderTextColor="#8A7B6E"
-          style={{ minHeight: 70, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface, textAlignVertical: 'top' }} />
-        <Text style={st.muted}>Uwagi widzi masażysta i obsługa. Usuniesz je w Koncie, a 30 dni po wizycie znikną same.</Text>
-        {/* własne pytania właściciela: tekstowe albo do zaznaczenia; wymagane oznaczone gwiazdką */}
-        {questions.map((q) => q.kind === 'yesno' ? (
-          <CheckRow key={q.id} label={`${q.label}${q.required ? ' *' : ''}`} checked={answers[q.id] === true} onToggle={() => setAnswers((cur) => ({ ...cur, [q.id]: cur[q.id] !== true }))} />
-        ) : (
-          <View key={q.id} style={{ gap: 4 }}>
-            <Text style={st.label}>{q.label}{q.required ? ' *' : ''}</Text>
-            <TextInput value={typeof answers[q.id] === 'string' ? (answers[q.id] as string) : ''} onChangeText={(v) => setAnswers((cur) => ({ ...cur, [q.id]: v }))}
-              accessibilityLabel={q.label} placeholder={q.required ? 'Odpowiedź (wymagana)' : 'Odpowiedź — opcjonalnie'} placeholderTextColor="#8A7B6E"
-              style={{ minHeight: 48, borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, color: C.text, backgroundColor: C.surface }} />
-          </View>
-        ))}
-        {fullNote ? (
-          <Text style={[st.muted, tooLong !== null && { color: C.danger, fontWeight: '700' }]}>
-            {questions.length ? 'Uwagi razem z odpowiedziami' : 'Uwagi'}: {noteLength(fullNote)}/{NOTE_MAX} znaków. {tooLong}
-          </Text>
-        ) : null}
-
-        <PassToggle pass={pass} on={payPass} onChange={setPayPass} entries={1} start={slot?.start} />
-        {passElsewhere ? (
-          <TextLink label={`Masz karnet ${atTherapist(passElsewhere)} — wybierz tę osobę, żeby nim zapłacić ›`}
-            onPress={() => { setPicked(passElsewhere.therapistId!); setTime(null); setDayKey(null); }} />
-        ) : null}
-        {slot ? (
-          <View style={[st.card, { gap: 4 }]}>
-            <Text style={st.label}>Podsumowanie</Text>
-            <Text style={st.h2}>{service.name}</Text>
-            <Text style={st.body}>{dayLabel(day)} · {slot.time} · {variantLabel(variant)}</Text>
-            <Text style={st.muted}>{therapist!.name} · {room!.name} · {usePass ? 'karnet' : formatPrice(slotPrice ?? null)}</Text>
-          </View>
-        ) : null}
-
         {unsent.map((x) => <UnsentNote key={x.bookingId} x={x} onSent={() => setUnsent((cur) => cur.filter((y) => y.bookingId !== x.bookingId))} />)}
-        <Text style={st.muted}>{usePass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {noPrice ? '' : cancelText(rules, slot?.start)}</Text>
-        <BookingTerms noPrice={noPrice} />
-        <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: slotPrice, pass: !!usePass })} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || deviceAsk || tooLong || saving ? { opacity: 0.5 } : undefined} />
+        {byPhone ? null : (
+          <>
+            <Text style={st.muted}>{usePass ? 'Płacisz karnetem.' : 'Płatność na miejscu.'} {noPrice ? '' : cancelText(rules, slot?.start)}</Text>
+            <BookingTerms noPrice={noPrice} />
+            <Button label={saving ? 'Rezerwuję…' : bookLabel({ price: slotPrice, pass: !!usePass })} onPress={saving ? undefined : confirm} style={!slot || (form.massageHealthOn && !healthOk) || tooLong || saving ? { opacity: 0.5 } : undefined} />
+          </>
+        )}
       </ScrollView>
     </View>
   );

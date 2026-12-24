@@ -13,7 +13,7 @@ Object.assign(db.answers, {
     therapists: [person('darek', 'Darek', ['m1']), person('ania', 'Ania', ['m2'])], rooms: [{ id: 'r1', name: 'Gabinet', bufferMin: 0 }] },
   app_availability: { busy: [], shifts: ['darek', 'ania'].map((id) => ({ id: `z-${id}`, therapistId: id, start: tomorrow(8), end: tomorrow(20) })) },
   app_events: { types: [], events: [] }, book_appointment: 'b1',
-  app_config: { bookingForm: { massageHealthOn: false, questions: [{ id: 'q1', label: 'Uraz', kind: 'text', required: false, where: 'masaz' }] } },
+  app_config: { bookingForm: { massageHealthOn: false, questions: [{ id: 'q1', label: 'Olej', kind: 'text', required: false, where: 'masaz' }] } },
 });
 const ses = await import('../src/session.ts');
 const { syncConfig } = await import('../src/app-config.ts');
@@ -75,13 +75,13 @@ const book = async (note, answer) => {
 };
 await check('uwagi razem z odpowiedzią za długie: prośba o skrócenie, bez rezerwacji', async () => {
   globalThis.__PARAMS__ = {}; close();
-  await book('a'.repeat(480), 'kolano, dawno temu'); // 480 + 1 + „Uraz: kolano, dawno temu” (24) = 505
+  await book('a'.repeat(480), 'migdał lub lawenda'); // 480 + 1 + „Olej: migdał lub lawenda” (24) = 505
   assert.deepEqual([count('book_appointment'), alerts.map((a) => [a.title, a.message])], [0, [['Uwagi są za długie', 'Skróć uwagi albo odpowiedzi o 5 znaków.']]]);
   assert.deepEqual(has(masaz(), '505/500'), [true]);
 });
 await check('uwagi się nie zapisały: wizyta jest, komunikat to mówi, a jeden przycisk wysyła ten sam tekst jeszcze raz', async () => {
   db.fail = new Set(['set_my_booking_note']);
-  await book('Boli mnie kark', 'kolano');
+  await book('Proszę o ciszę', 'migdał');
   assert.equal(count('book_appointment'), 1);
   assert.match(titles()[0], /^Zarezerwowano, ale bez uwag$/);
   assert.match(alerts[0].message, /Masażysta nie dostał Twoich uwag\..*zadzwoń/s);
@@ -90,7 +90,7 @@ await check('uwagi się nie zapisały: wizyta jest, komunikat to mówi, a jeden 
   assert.deepEqual([titles()[1], has(masaz(), 'Wyślij uwagi ponownie')[0]], ['Uwagi nadal nie dotarły', true]);
   db.fail = new Set(); await press('Wyślij uwagi ponownie');
   const notes = db.calls.filter((c) => c.fn === 'set_my_booking_note').map((c) => c.args);
-  assert.deepEqual([count('book_appointment'), notes.length, notes[2]], [1, 3, { p_booking: 'b1', p_note: 'Boli mnie kark\nUraz: kolano' }]);
+  assert.deepEqual([count('book_appointment'), notes.length, notes[2]], [1, 3, { p_booking: 'b1', p_note: 'Proszę o ciszę\nOlej: migdał' }]);
   assert.deepEqual([titles()[2], has(masaz(), 'Masażysta nie dostał')[0]], ['Uwagi wysłane', false]);
 });
 db.fail = new Set();

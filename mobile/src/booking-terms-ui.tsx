@@ -1,8 +1,9 @@
-// Zdania i pytanie zdrowotne tuż przed przyciskiem rezerwacji: masaż, wydarzenie, promocja. Teksty i reguły: booking-terms.ts.
+// Zdania tuż przed przyciskiem rezerwacji: masaż, wydarzenie, promocja; karta „tylko przez telefon” zamiast przycisku. Teksty i reguły: booking-terms.ts.
 import { Text, View } from 'react-native';
-import { DEVICE_HEALTH, DEVICE_IMPLANT, FIXED_DATE, NO_PRICE_YET } from './booking-terms';
+import { BY_PHONE, BY_PHONE_WHY, FIXED_DATE, NO_PRICE_YET } from './booking-terms';
+import { CallUs } from './call-us';
 import { TERMS_URL } from './config';
-import { CheckRow, DocLink, st } from './ui';
+import { DocLink, st } from './ui';
 
 export function BookingTerms({ noPrice }: { noPrice?: boolean }) {
   return (
@@ -14,11 +15,12 @@ export function BookingTerms({ noPrice }: { noPrice?: boolean }) {
   );
 }
 
-export function DeviceCheck({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
+export function PhoneOnly() {
   return (
-    <View style={{ gap: 4 }}>
-      <CheckRow label={DEVICE_HEALTH} checked={checked} onToggle={onToggle} />
-      <Text style={st.muted}>{DEVICE_IMPLANT}</Text>
+    <View style={st.card}>
+      <Text style={st.h2}>{BY_PHONE}</Text>
+      <Text style={st.muted}>{BY_PHONE_WHY}</Text>
+      <CallUs />
     </View>
   );
 }

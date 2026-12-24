@@ -1,6 +1,8 @@
-// Formularz rezerwacji od właściciela (0071, sekcja bookingForm; „edycja na maxa” W8): oświadczenie zdrowotne z własną
+// Formularz rezerwacji od właściciela (0071, sekcja bookingForm; „edycja na maxa” W8): potwierdzenie zasad z własną
 // treścią (osobno masaż i sauna / wydarzenia) i własne dodatkowe pytania przy masażu. Odpowiedzi trafiają do uwag wizyty,
 // więc masażysta i właściciel widzą je w Planie dnia. Czyste funkcje — test: tests/booking-form.test.mjs.
+// Od 24.12.2026 aplikacja nie pyta o zdrowie (zasady Google Play): takie pytanie nie przejdzie w edytorze ani u klienta.
+// Klucze massageHealth… i eventHealth… zostają, bo pod nimi zapisuje baza.
 
 export type QuestionKind = 'text' | 'yesno';
 export type QuestionWhere = 'masaz' | 'wydarzenia' | 'oba';
@@ -12,8 +14,8 @@ export type BookingForm = {
 };
 export const MAX_QUESTIONS = 10;
 export const BOOKING_FORM_DEFAULTS: BookingForm = {
-  massageHealthOn: true, massageHealthText: 'Nie mam przeciwwskazań do masażu',
-  eventHealthOn: true, eventHealthText: 'Nie mam przeciwwskazań do korzystania z sauny',
+  massageHealthOn: true, massageHealthText: 'Znam zasady bezpiecznego masażu',
+  eventHealthOn: true, eventHealthText: 'Znam zasady bezpiecznego korzystania z sauny',
   questions: [],
 };
 export const QUESTION_KINDS: { key: QuestionKind; label: string; hint: string }[] = [
@@ -28,12 +30,18 @@ const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() && v.trim().length <= max ? v.trim() : null);
 export const ID_RE = /^[a-z0-9-]{1,30}$/;
 
-/** Jedno pytanie z zapisu; null, gdy nie da się go użyć (bez etykiety, zły rodzaj). */
+// początki słów; „lekki nacisk” i „obciążenie” to nie zdrowie
+const HEALTH_WORD = /(?:^|[^a-ząćęłńóśźż])(?:zdrow|chor(?:ob|uj|y|a)|ciąż|ciaz|przeciwwskaz|uraz|kontuzj|alergi|uczulen|uczulon|rozruszni|padacz|nowotw|cukrzyc|nadciśn|ciśnien|serc|lek(?:i|ów|arz|arsk)|leczen|operacj|implant|ból|bol(?:i|ą|es))/;
+/** Czy tekst dotyka zdrowia (choroby, ciąża, urazy, leki). O to aplikacja nie pyta. */
+export const asksHealth = (text: string): boolean => HEALTH_WORD.test(text.toLowerCase());
+export const NO_HEALTH = 'Aplikacja nie może pytać o zdrowie: choroby, ciążę, urazy ani leki. Google liczy to jako dane medyczne. Zapytaj klienta na miejscu.';
+
+/** Jedno pytanie z zapisu; null, gdy nie da się go użyć (bez etykiety, zły rodzaj) albo pyta o zdrowie. */
 export function parseQuestion(raw: unknown): Question | null {
   const q = obj(raw);
   const id = typeof q.id === 'string' && ID_RE.test(q.id) ? q.id : null;
   const label = str(q.label, 120);
-  if (!id || !label) return null;
+  if (!id || !label || asksHealth(label)) return null;
   const kind: QuestionKind = q.kind === 'yesno' ? 'yesno' : 'text';
   const where: QuestionWhere = q.where === 'wydarzenia' || q.where === 'oba' ? q.where : 'masaz';
   return { id, label, kind, required: q.required === true, where };
@@ -42,6 +50,7 @@ export function parseQuestion(raw: unknown): Question | null {
 /** Zapis właściciela nałożony na domyślne; śmieci pomijane, najwyżej MAX_QUESTIONS pytań, powtórzone id odrzucone. */
 export function parseBookingForm(raw: unknown): BookingForm {
   const r = obj(raw);
+  const rule = (v: unknown, def: string) => { const s = str(v, 300); return s && !asksHealth(s) ? s : def; };
   const seen = new Set<string>();
   const questions: Question[] = [];
   for (const x of Array.isArray(r.questions) ? r.questions : []) {
@@ -50,9 +59,9 @@ export function parseBookingForm(raw: unknown): BookingForm {
   }
   return {
     massageHealthOn: typeof r.massageHealthOn === 'boolean' ? r.massageHealthOn : BOOKING_FORM_DEFAULTS.massageHealthOn,
-    massageHealthText: str(r.massageHealthText, 300) ?? BOOKING_FORM_DEFAULTS.massageHealthText,
+    massageHealthText: rule(r.massageHealthText, BOOKING_FORM_DEFAULTS.massageHealthText),
     eventHealthOn: typeof r.eventHealthOn === 'boolean' ? r.eventHealthOn : BOOKING_FORM_DEFAULTS.eventHealthOn,
-    eventHealthText: str(r.eventHealthText, 300) ?? BOOKING_FORM_DEFAULTS.eventHealthText,
+    eventHealthText: rule(r.eventHealthText, BOOKING_FORM_DEFAULTS.eventHealthText),
     questions,
   };
 }
@@ -95,6 +104,7 @@ export function cleanQuestions(list: Question[]): { questions: Question[]; error
     const label = q.label.trim();
     if (!label) continue;
     if (label.length > 120) return { questions: [], error: `Pytanie „${label.slice(0, 30)}…” jest za długie (najwyżej 120 znaków).` };
+    if (asksHealth(label)) return { questions: [], error: `Pytanie „${label.slice(0, 30)}${label.length > 30 ? '…' : ''}”. ${NO_HEALTH}` };
     if (ids.has(q.id)) continue;
     ids.add(q.id);
     out.push({ ...q, label });

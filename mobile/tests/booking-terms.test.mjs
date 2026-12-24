@@ -1,9 +1,9 @@
-// Co klient widzi przed rezerwacją (regulamin, punkty 5, 6, 9 i 13): przycisk z obowiązkiem zapłaty, brak 14 dni, zabiegi z prądem, cena do ustalenia.
+// Co klient widzi przed rezerwacją (regulamin, punkty 5, 6, 9 i 13): przycisk z obowiązkiem zapłaty, brak 14 dni, zabiegi z prądem tylko przez telefon, cena do ustalenia.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/booking-terms.test.mjs
 import assert from 'node:assert/strict';
 import { alerts, all, button, check, close, count, db, done, idle, show, signIn, text } from './screen.mjs';
 
-const { bookLabel, DEVICE_HEALTH, FIXED_DATE, NO_PRICE_YET, usesDevice } = await import('../src/booking-terms.ts');
+const { bookLabel, BY_PHONE, FIXED_DATE, NO_PRICE_YET, RULES_LINK, RULES_MISSING, usesDevice } = await import('../src/booking-terms.ts');
 
 // ---------- same teksty ----------
 await check('przycisk mówi o obowiązku zapłaty tylko wtedy, gdy klient naprawdę będzie płacił', () => {
@@ -38,21 +38,31 @@ const PAY = 'Rezerwuję z obowiązkiem zapłaty · 150 zł';
 const checkbox = (s, label) => all(s, 'Pressable').find((p) => p.props.accessibilityRole === 'checkbox' && p.props.accessibilityLabel === label);
 const open = async (id) => { globalThis.__PARAMS__ = { s: id }; close(); show(Masaz); await button(show(Masaz), 'Godzina 10:00').props.onPress(); return show(Masaz); };
 
-await check('zwykły masaż: przycisk z obowiązkiem zapłaty i zdanie o 14 dniach, bez pytania o rozrusznik', async () => {
+await check('zwykły masaż: przycisk z obowiązkiem zapłaty i zdanie o 14 dniach, a aplikacja prosi, żeby nie wpisywać nic o zdrowiu', async () => {
   const s = await open('m1');
-  assert.deepEqual([!!button(s, PAY), ...has(s, FIXED_DATE, DEVICE_HEALTH)], [true, true, false]);
+  assert.deepEqual([!!button(s, PAY), ...has(s, FIXED_DATE, BY_PHONE, 'Nie wpisuj tu informacji o zdrowiu')], [true, true, false, true]);
+  const box = all(s, 'TextInput').map((x) => String(x.props.placeholder));
+  assert.deepEqual([box.length, box.some((x) => /uraz|ciąż|alergi/i.test(x))], [1, false]);
 });
-await check('zabieg z REM: bez potwierdzenia nie ma rezerwacji, po zaznaczeniu jest', async () => {
-  await open('m2'); alerts.length = 0; db.calls = [];
+await check('zabieg z prądem: karta z telefonem zamiast godzin, uwag i przycisku, więc w aplikacji nie da się go zarezerwować', async () => {
+  globalThis.__PARAMS__ = { s: 'm2' }; close(); show(Masaz); db.calls = [];
+  const s = show(Masaz), hour = (v) => all(v, 'Pressable').some((p) => String(p.props.accessibilityLabel).startsWith('Godzina'));
+  assert.deepEqual([...has(s, 'Pierwszy raz z REM', BY_PHONE, 'Zadzwoń:', 'Rezerwuję'), hour(s), all(s, 'TextInput').length], [true, true, true, false, false, 0]);
+  assert.equal(hour(await open('m1')), true);
+});
+await check('potwierdzenie zasad: bez zaznaczenia prośba o nie, po zaznaczeniu rezerwacja; masaż i wydarzenie', async () => {
+  const saved = db.answers.app_config; db.answers.app_config = { bookingForm: {} }; await syncConfig(); await idle();
+  await open('m1'); alerts.length = 0; db.calls = [];
   await button(show(Masaz), PAY).props.onPress(); await idle();
-  assert.deepEqual([count('book_appointment'), alerts[0]?.title, alerts[0]?.message.includes('Zapytaj lekarza, czy możesz przyjść na zwykły masaż')], [0, 'Ten zabieg nie jest dla każdego', true]);
-  checkbox(show(Masaz), DEVICE_HEALTH).props.onPress();
+  assert.deepEqual([count('book_appointment'), alerts.map((a) => a.title), !!button(show(Masaz), RULES_LINK)], [0, [RULES_MISSING[0]], true]);
+  checkbox(show(Masaz), 'Znam zasady bezpiecznego masażu').props.onPress();
   await button(show(Masaz), PAY).props.onPress(); await idle();
   assert.equal(count('book_appointment'), 1);
-});
-await check('potwierdzenie z jednego zabiegu nie przechodzi na następny otwarty ekran', async () => {
-  const s = await open('m2');
-  assert.equal(checkbox(s, DEVICE_HEALTH).props.accessibilityState.checked, false);
+  close(); globalThis.__PARAMS__ = {}; alerts.length = 0;
+  all(show(Wydarzenia), 'Pressable').find((p) => text(p) === 'Zarezerwuj bilet').props.onPress();
+  await button(show(Wydarzenia), 'Rezerwuję z obowiązkiem zapłaty · 80 zł').props.onPress(); await idle();
+  assert.deepEqual([alerts.map((a) => a.title), !!button(show(Wydarzenia), RULES_LINK), !!checkbox(show(Wydarzenia), 'Znam zasady bezpiecznego korzystania z sauny')], [[RULES_MISSING[0]], true, true]);
+  db.answers.app_config = saved; await syncConfig(); await idle();
 });
 await check('ekran masażu nie obiecuje listy oczekujących ani telefonu od masażysty', async () => {
   const shifts = db.answers.app_availability.shifts;

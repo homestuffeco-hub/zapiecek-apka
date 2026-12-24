@@ -11,7 +11,7 @@ const st = () => c.getContentState();
 await c.reloadContent();
 await Promise.all([c.reloadAdminPosts(), c.reloadAdminArticles()]);
 assert.equal(st().posts.length, 1); assert.equal(st().posts[0].ctaLabel, 'Zarezerwuj masaż'); ok('1 przykładowy wpis z przyciskiem do masażu');
-assert.equal(st().articles.length, 4); assert.equal(st().articles[1].topic, 'Zdrowie'); ok('2 cztery artykuły, drugi o przeciwwskazaniach');
+assert.equal(st().articles.length, 4); assert.equal(st().articles[1].topic, 'Bezpieczeństwo'); ok('2 cztery artykuły, drugi o bezpieczeństwie');
 
 const id = await c.contentAdmin.savePost({ kind: 'news', title: ' Nowe godziny ', body: 'W święta krócej.', ctaTarget: null, published: true, showUntil: null });
 assert.equal(st().posts[0].id, id); assert.equal(st().posts[0].title, 'Nowe godziny'); assert.equal(st().posts[0].ctaLabel, null); ok('3 nowy wpis na górze, bez przycisku');

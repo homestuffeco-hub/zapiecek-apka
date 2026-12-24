@@ -244,7 +244,7 @@ function EditBooking() {
               <>
                 <ToggleRow label="Powiadom klienta" hint="Wiadomość w aplikacji o odwołaniu" value={tell} onChange={setTell} />
                 {tell ? <Field label="Powód dla klienta (do 300 znaków, opcjonalnie)" hint="Klient zobaczy ten tekst w wiadomości o odwołaniu" value={reason}
-                  onChangeText={setReason} multiline max={300} placeholder="np. choroba masażysty, zapraszamy w innym terminie" /> : null}
+                  onChangeText={setReason} multiline max={300} placeholder="np. masażysta nie może przyjść, zapraszamy w innym terminie" /> : null}
               </>
             ) : <Text style={as.hint}>Ten klient nie ma konta w aplikacji, więc o odwołaniu powiedz mu przez telefon.</Text>}
             <Btn label={cancelling ? 'Odwołuję…' : 'Odwołaj wizytę'} kind="danger" onPress={busy ? undefined : cancel} disabled={busy}

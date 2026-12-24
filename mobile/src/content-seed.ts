@@ -27,8 +27,8 @@ Najlepiej 2–3 wejścia z odpoczynkiem pomiędzy. Nie saunuj na pełny żołąd
   },
   {
     key: 'a-przeciwwskazania',
-    title: 'Kiedy nie korzystać z sauny — przeciwwskazania',
-    topic: 'Zdrowie',
+    title: 'Kiedy nie korzystać z sauny',
+    topic: 'Bezpieczeństwo',
     body: `Sauna jest bezpieczna dla większości zdrowych dorosłych, ale są sytuacje, w których trzeba z niej zrezygnować albo najpierw zapytać lekarza.
 
 Nie korzystaj z sauny, gdy:
@@ -74,7 +74,7 @@ W Zapiecku ceremonie odbywają się podczas nocy saunowych i wydarzeń — termi
     topic: 'Masaże',
     body: `• Przyjdź 10 minut wcześniej — spokojnie się przebierzesz i odetchniesz.
 • Nie jedz ciężkiego posiłku na 1,5–2 godziny przed masażem.
-• Powiedz masażyście o urazach, bólu, ciąży, chorobach i alergiach (np. na olejki). Najprościej wpisać to w uwagach przy rezerwacji — masażysta przeczyta je przed wizytą.
+• Zanim masaż się zacznie, powiedz masażyście na miejscu o wszystkim, co może mieć znaczenie, np. o urazie, ciąży albo alergii na olejki. W aplikacji nie wpisuj informacji o zdrowiu.
 • W trakcie mów, jeśli ucisk jest za mocny albo za słaby. To Twój czas.
 • Po masażu wypij wodę i nie planuj od razu wysiłku.
 • Łączysz masaż z sauną? Najlepiej najpierw sauna, potem masaż — rozgrzane mięśnie lepiej się rozluźniają.
