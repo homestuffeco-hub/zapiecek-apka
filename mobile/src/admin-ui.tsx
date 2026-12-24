@@ -202,7 +202,8 @@ export const as = StyleSheet.create({
   btn: { minHeight: 50, borderRadius: 14, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
   step: { width: 48, height: 48, borderRadius: 12, borderWidth: 1, borderColor: A.line, alignItems: 'center', justifyContent: 'center', backgroundColor: A.card },
   stepText: { fontSize: 20, fontWeight: '700', color: A.text },
-  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: 'rgba(246,241,234,0.97)', borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
+  // tło pełne: przez półprzezroczyste prześwitywała lista pod przyciskiem
+  bottomBar: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: 24, backgroundColor: A.bg, borderTopWidth: 1, borderColor: A.line, flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   // strzałki ▲▼ (kolejność na liście): szerokie pole dotyku
   arrow: { minWidth: 48, minHeight: 40, alignItems: 'center', justifyContent: 'center' },

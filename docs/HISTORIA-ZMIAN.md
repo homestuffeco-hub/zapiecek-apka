@@ -3,6 +3,13 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 02:55 — Panel: widoczna godzina i bateria (gotowe, czeka na wysyłkę)
+
+- **Uwaga ze zrzutów budującego (02:50 i 02:51):** w Panelu białe ikonki telefonu (godzina, zasięg, bateria) ginęły na jasnym tle. Teraz na jasnych ekranach właściciela i masażysty są ciemne, a u klienta dalej zależą od wybranych kolorów.
+- **Dolny pasek z przyciskiem** („+ Sprzedaj karnet”, „Zapisz”) ma pełne tło. Wcześniej prześwitywał przez nie tekst z listy.
+- Nowy test pilnuje listy jasnych ekranów, więc następny ekran Panelu nie powtórzy tego błędu. Same ikonki da się obejrzeć tylko na telefonie.
+- **Zostaje do wersji 1.2.0:** jasny pasek z przyciskami telefonu na dole ciemnych ekranów. Rysuje go system, a zmiana wymaga nowego pliku aplikacji.
+
 ## 24.12.2026, 02:37 — Strona bez daty 7 stycznia
 
 - Z regulaminu i z zasad bonów i karnetów zniknęło zdanie, że osoby ze starszym kontem nowe zasady obowiązują od 7 stycznia 2027 r. Strona mówi teraz to samo, co robi aplikacja. Reszta strony bez zmian. Za zgodą budującego.
@@ -16,8 +23,8 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Aktualizacja na telefony (OTA)**, za zgodą budującego, na kanał `preview`, wersja 1.1.0, commit `cefc8a9`, po pełnej bramce PASS i próbach ekranów w przeglądarce. Grupa: f06caf49-69f4-457f-b4eb-2c41cc0b7b69; poprzednia (do wycofania): e88b2099-5da6-4f90-8541-6bbd6bdf6ef0.
 - **Paczka** zbudowana od czystego stanu i sprawdzona przed wysłaniem (Android 5,55 MB, żywa baza, nowe napisy, bez „7 stycznia”). Po wysłaniu pobrana tak, jak robi to telefon: zgodna co do bajta, razem z obrazkami.
 - **Awaria** = aplikacja się nie otwiera, klient nie może zarezerwować masażu albo Panel nie odwołuje wizyty → `npx eas-cli@latest update:rollback f06caf49-69f4-457f-b4eb-2c41cc0b7b69`. Baza działa też ze starszą aplikacją.
-- **Próba na telefonie budującego, 02:40–02:45, konto klienta:** aktualizacja doszła, logowanie Google działa, bony, karnety i zmiana kolorów też. Wszystkie zapytania do bazy bez błędów. **Panel właściciela na telefonie jeszcze niesprawdzony.**
-- **Facebook do wyjaśnienia:** dwie próby o 02:41 otworzyły stronę Facebooka, ale Facebook nie odesłał z powrotem do aplikacji. Od publikacji aplikacji w Meta (23.12, 18:15) nie było żadnego udanego logowania Facebookiem, wszystkie wcześniejsze były przed nią. Powód widać tylko na ekranie telefonu, potrzebny zrzut.
+- **Próba na telefonie budującego, 02:40–02:45, konto klienta:** aktualizacja doszła, logowanie Google działa, bony, karnety i zmiana kolorów też. Wszystkie zapytania do bazy bez błędów. O 02:50 na koncie właściciela otworzyły się Panel, Bony i Karnety, też bez błędów. Karta klienta na telefonie jeszcze niesprawdzona.
+- **Facebook do wyjaśnienia:** dwie próby o 02:41 otworzyły stronę Facebooka, ale Facebook nie odesłał z powrotem do aplikacji. Od publikacji aplikacji w Meta (23.12, 18:15) nie było żadnego udanego logowania Facebookiem, wszystkie wcześniejsze były przed nią. Zrzut z 02:46 pokazuje stronę Facebooka z napisem „Feature Unavailable: Facebook Login is currently unavailable for this app”. To blokada po stronie Meta, nie błąd aplikacji: przycisk otwiera właściwą, zatwierdzoną aplikację Meta. Najbardziej prawdopodobna przyczyna (niepotwierdzona, Meta jej nie podaje): `public_profile` zostało na niskim poziomie dostępu, a w panelu Meta trzeba je podnieść przyciskiem „Increase access”. Czeka na zrzut z panelu Meta.
 - **Wersja 1.2.0 do sklepu** (nowsze biblioteki i ikony) przeszła pełną bramkę i czeka na gałęzi `wersja-1.2.0`. Do `main` wejdzie dopiero przy budowaniu nowego pliku.
 
 ## 24.12.2026, 02:11 — Poprawki bazy z audytu (0088–0090) wgrane na żywo
