@@ -3,6 +3,21 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026: rola „Recepcja / Menedżer” (0094, w kodzie, jeszcze nie na żywo)
+
+Partia 13 z `docs/21-edycja-na-maxa.md`: ktoś pomaga w recepcji i nie potrzebuje do tego konta właściciela.
+
+- **Właściciel:** Panel → Treści i wygląd → „Recepcja / Menedżer”. Zaprasza adresem e-mail konta Google, przy każdej osobie ma trzy przełączniki (widzi telefony klientów, może cofać rozliczenia, widzi raporty) i przycisk „Odbierz dostęp”, który działa od razu. Na początku wszystkie trzy są wyłączone. Aplikacja nie wysyła zaproszenia mailem, trzeba powiedzieć tej osobie samemu.
+- **Ta osoba może:** wpisać, przenieść i odwołać rezerwację, rozliczyć wizytę na miejscu, sprzedać i przyjąć bon albo karnet, znaleźć klienta i jego wizyty, zobaczyć i dopisać gości wydarzenia, odpowiedzieć na zapytanie o wynajem i zablokować termin.
+- **Nie może:** zmieniać cen, oferty, wyglądu i tekstów, robić zwrotów, ruszać płatności online, pisać do klientów ani dawać ról. Pilnuje tego baza, nie ekran. Wpisanie adresu zamkniętego ekranu nic nie da.
+- **Zabezpieczenia przed nadużyciem:** rozlicza dokładnie kwotę do zapłaty, nie obsługuje własnych wizyt, bonów, karnetów i wynajmów, nie przyjmie cudzego bonu na swoje konto, nie przeniesie wizyty, która już była, a po 20 błędnych kodach bonu czeka godzinę. Cały obiekt zablokuje dopiero, gdy właściciel wpisze cenę.
+- **Historia zmian** (tylko dla właściciela): kto i kiedy zmienił rezerwację, rozliczenie, bon, karnet albo wynajem. Jest na osobnym ekranie, przy osobie i na dole rezerwacji, bonu, karnetu i wynajmu. Bez imion i telefonów klientów w samym zapisie.
+- **Stara aplikacja 1.1.0** działa z nową bazą bez zmian. Osoba z tą rolą widzi w niej tylko to, co klient.
+- **Strona:** w polityce prywatności i w „Usuwaniu danych” jest gotowy tekst o tej roli. Nieopublikowany, data na stronie bez zmian.
+- Niezależny przegląd na przekór znalazł 15 sposobów obejścia uprawnień. Wszystkie są zamknięte i mają test.
+- Testy: 70 plików SQL, 3846 sprawdzeń, jeden znany wyjątek tego komputera („duplikat nazwy”), nowy `supabase/tests/reception_role.sql` (183 sprawdzenia, bez 0094 pada). Cofnięcie: `supabase/rollback/0094_cofnij.sql`, sprawdzone, że baza wraca dokładnie do stanu sprzed 0094.
+- Do wgrania po zgodzie, po kolei: 0092, 0093, 0094, potem aktualizacja telefonów.
+
 ## 24.12.2026, 11:02: aktualizacja dla wersji 1.2.0 (tylko telefon budującego)
 
 - Trzy rzeczy: oczko przy haśle, odstęp w przyciskach z długim napisem i ponowne ustawianie koloru dolnych przycisków telefonu.
