@@ -9,7 +9,8 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Dukaty:** nie ma ich już na żadnej stronie (decyzja budującego z 24.12.2026). Z regulaminu zniknął punkt 11, a dalsze mają numer o jeden mniejszy. Polityka mówi tylko o historii punktów z wcześniejszych wersji, bo te wpisy są jeszcze w bazie.
 - **Zdrowie:** aplikacja o nie nie pyta. O przeciwwskazaniach rozmawiamy na miejscu albo przez telefon. Polityka uczciwie opisuje starsze uwagi i starszą wersję aplikacji.
 - **Zmienione strony:** polityka prywatności, regulamin, bony i karnety, pobierz, reklamacje, usuwanie danych, zasady forum.
-- **Data do wpisania:** na sześciu stronach jest `[[DATA]]`. Dzień wybiera budujący. Tę samą datę trzeba wpisać w `DOCS_VERSION` w `mobile/src/config.ts`, zanim powstanie plik do sklepu. Do tego czasu test `payments.test.mjs` celowo pada.
+- **Zmiany regulaminu (punkt 14):** drobne i korzystne działają od dnia publikacji. Te, które coś klientowi odbierają, nadal ogłaszamy 14 dni wcześniej. Tę wersję wprowadzamy od razu, bo w aplikacji są na razie tylko konta testowe (decyzja budującego z 24.12.2026).
+- **Data do wpisania:** na sześciu stronach jest `[[DATA]]`. Ma to być dzień publikacji strony. Dzień wybiera budujący. Tę samą datę trzeba wpisać w `DOCS_VERSION` w `mobile/src/config.ts`, zanim powstanie plik do sklepu. Do tego czasu test `payments.test.mjs` celowo pada.
 
 ## 24.12.2026, 16:18: Baza 0092–0096 wgrana na żywo
 
