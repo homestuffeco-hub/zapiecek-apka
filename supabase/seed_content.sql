@@ -59,6 +59,6 @@ W Zapiecku ceremonie odbywają się podczas nocy saunowych i wydarzeń — termi
 Zmiana planów? Odwołaj wizytę w aplikacji (Konto → Moje wizyty) najpóźniej 3 godziny przed. Później zadzwoń do nas.', true, 3)
 on conflict (id) do nothing;
 insert into posts (id, location_id, kind, title, body, cta_target, cta_label, published_at) values
-  (md5('zapiecek:p-voucher')::uuid, md5('zapiecek:location')::uuid, 'promo', 'Masaż + wieczór w saunie we dwoje', 'Prezent, który naprawdę cieszy. Zarezerwuj masaż i zostań na wieczór w saunie — basen, ognisko, domki.', '/masaz', post_cta_label('/masaz'), null)
+  (md5('zapiecek:p-masaz-sauna')::uuid, md5('zapiecek:location')::uuid, 'promo', 'Masaż + wieczór w saunie we dwoje', 'Prezent, który naprawdę cieszy. Zarezerwuj masaż i zostań na wieczór w saunie — basen, ognisko, domki.', '/masaz', post_cta_label('/masaz'), null)
 on conflict (id) do nothing;
 commit;

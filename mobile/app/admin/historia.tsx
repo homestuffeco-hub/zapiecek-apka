@@ -1,4 +1,4 @@
-// Panel → history of changes (0094): of one booking, voucher, pass or rental, of one person, or the latest changes made by the staff.
+// Panel → history of changes (0094): of one booking, pass or rental, of one person, or the latest changes made by the staff.
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -7,7 +7,7 @@ import { changeText, HISTORY_PAGE, itemText, loadHistory, whoText, type HistoryE
 import { formatDateTime } from '@/src/slots';
 import { notify } from '@/src/ui';
 
-const KINDS: HistoryKind[] = ['booking', 'voucher', 'pass', 'rental'];
+const KINDS: HistoryKind[] = ['booking', 'pass', 'rental'];
 
 export default function AdminHistoryScreen() {
   return <OwnerGate title="Historia zmian"><AdminHistory /></OwnerGate>;

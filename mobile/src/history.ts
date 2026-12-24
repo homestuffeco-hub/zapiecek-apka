@@ -1,11 +1,11 @@
-// Who changed what (0094): bookings, settlements, vouchers, passes and rentals. Only the owner reads it (admin_change_log).
+// Who changed what (0094): bookings, settlements, passes and rentals. Only the owner reads it (admin_change_log).
 // The log keeps no names, phones or notes of clients, only what was done. Test: tests/desk.test.mjs.
 import { ApiError, call, getMode } from './backend';
 import { METHOD_LABEL, plDate, zl, type PayMethod } from './settlement';
 import { entriesText } from './passes';
 import { formatDateTime, formatTime } from './slots';
 
-export type HistoryKind = 'booking' | 'voucher' | 'pass' | 'rental';
+export type HistoryKind = 'booking' | 'pass' | 'rental';
 export type HistoryRole = 'owner' | 'desk' | 'therapist' | 'client' | 'system';
 export type HistoryEntry = {
   id: number; at: string; role: HistoryRole; kind: HistoryKind; itemId: string; action: string; detail: Record<string, unknown>;
@@ -14,14 +14,15 @@ export type HistoryEntry = {
 export const HISTORY_PAGE = 50;
 
 const ROLE: Record<HistoryRole, string> = { owner: 'właściciel', desk: 'recepcja', therapist: 'masażysta', client: 'klient', system: 'automat' };
-const KIND: Record<HistoryKind, string> = { booking: 'Rezerwacja', voucher: 'Bon', pass: 'Karnet', rental: 'Wynajem' };
-const FIELD: Record<string, string> = { name: 'imię', note: 'notatka', clientNote: 'uwagi klienta', phone: 'telefon', text: 'treść bonu', buyer: 'dane klienta', people: 'liczba osób', packages: 'co jest wynajęte' };
+const KIND: Record<HistoryKind, string> = { booking: 'Rezerwacja', pass: 'Karnet', rental: 'Wynajem' };
+const FIELD: Record<string, string> = { name: 'imię', note: 'notatka', clientNote: 'uwagi klienta', phone: 'telefon', buyer: 'dane klienta', people: 'liczba osób', packages: 'co jest wynajęte' };
 
 type Raw = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 const oneOf = <T extends string>(v: unknown, map: Record<T, string>, other: T): T => (typeof v === 'string' && v in map ? (v as T) : other);
 
-export const parseHistory = (raw: unknown): HistoryEntry[] => (Array.isArray(raw) ? (raw as Raw[]) : []).map((r) => ({
+/** Changes of things this app does not have are left out. */
+export const parseHistory = (raw: unknown): HistoryEntry[] => (Array.isArray(raw) ? (raw as Raw[]) : []).filter((r) => r.kind == null || String(r.kind) in KIND).map((r) => ({
   id: Number(r.id), at: String(r.at ?? ''), role: oneOf(r.role, ROLE, 'system'), kind: oneOf(r.kind, KIND, 'booking'), itemId: String(r.itemId ?? ''),
   action: String(r.action ?? ''), detail: r.detail && typeof r.detail === 'object' ? (r.detail as Raw) : {}, who: str(r.who), title: str(r.title), start: str(r.start),
 }));
@@ -46,10 +47,10 @@ const withDetail = (what: string, detail: string | null) => (detail ? `${what}: 
 
 /** What was done, in one line. An action unknown to this version of the app still shows something. */
 export function changeText(e: Pick<HistoryEntry, 'action' | 'detail' | 'kind'>): string {
-  const d = e.detail, item = e.kind === 'voucher' || e.kind === 'pass';
+  const d = e.detail, item = e.kind === 'pass';
   switch (e.action) {
     case 'created':
-      return item ? withDetail(d.unpaid ? (e.kind === 'pass' ? 'Nowy karnet, do opłacenia' : 'Nowy bon, do opłacenia') : 'Sprzedaż', paid(d) || null) : e.kind === 'rental' ? 'Nowe zapytanie albo wynajem' : 'Nowa rezerwacja';
+      return item ? withDetail(d.unpaid ? 'Nowy karnet, do opłacenia' : 'Sprzedaż', paid(d) || null) : e.kind === 'rental' ? 'Nowe zapytanie albo wynajem' : 'Nowa rezerwacja';
     case 'cancelled': return item ? 'Anulowanie' : 'Odwołanie';
     case 'no_show': return 'Zaznaczona nieobecność';
     case 'restored': return 'Przywrócona rezerwacja';
@@ -71,13 +72,13 @@ export function changeText(e: Pick<HistoryEntry, 'action' | 'detail' | 'kind'>):
   }
 }
 
-/** The line that says which booking, voucher… it was; a deleted one has no title. */
+/** The line that says which booking, pass… it was; a deleted one has no title. */
 export function itemText(e: Pick<HistoryEntry, 'kind' | 'title' | 'start'>): string {
   const start = e.start ? when(e.start) : null;
   return join(e.title ?? KIND[e.kind], start ? `termin ${start}` : null);
 }
 
-/** `item` = one booking, voucher, pass or rental; `actor` = one person; neither = the latest changes made by the staff. */
+/** `item` = one booking, pass or rental; `actor` = one person; neither = the latest changes made by the staff. */
 export async function loadHistory(p: { item?: { kind: HistoryKind; id: string }; actor?: string | null; before?: number | null }): Promise<HistoryEntry[]> {
   if (getMode() === 'demo') return demoHistory(p);
   const r = await call('admin_change_log', { p: { limit: HISTORY_PAGE, ...(p.item ?? {}), ...(p.actor ? { actor: p.actor } : {}), ...(p.before ? { before: p.before } : {}) } });
@@ -90,7 +91,7 @@ function demoHistory(p: { item?: { kind: HistoryKind; id: string }; before?: num
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
   const all = parseHistory([
     { id: 3, at: ago(1), role: 'desk', who: 'Kasia Lis', kind: 'booking', itemId: 'd1', action: 'settled', detail: { amount: 170, with: 'card' }, title: 'Przykładowy klient · Masaż' },
-    { id: 2, at: ago(3), role: 'desk', who: 'Kasia Lis', kind: 'voucher', itemId: 'd2', action: 'created', detail: { amount: 250, with: 'cash' }, title: 'Bon nr 14 · Bon 250 zł' },
+    { id: 2, at: ago(3), role: 'desk', who: 'Kasia Lis', kind: 'pass', itemId: 'd2', action: 'created', detail: { amount: 316, with: 'cash' }, title: 'Karnet nr 14 · Karnet 5 wieczorów w saunie' },
     { id: 1, at: ago(26), role: 'owner', who: 'Paweł', kind: 'booking', itemId: 'd1', action: 'moved', detail: { from: ago(-20), to: ago(-22) }, title: 'Przykładowy klient · Masaż' },
   ]);
   return p.item ? all.filter((e) => e.kind === p.item!.kind).slice(0, 1) : all;

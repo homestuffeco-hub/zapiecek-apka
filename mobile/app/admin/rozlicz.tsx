@@ -10,7 +10,7 @@ import { METHOD_LABEL, METHODS, settleBooking, unsettleBooking, zl, type PayMeth
 import { moneyFromText } from '@/src/number-text';
 import { confirmAsk, notify } from '@/src/ui';
 
-type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; voucher?: string; sa?: string; sm?: string };
+type Params = { b?: string; name?: string; what?: string; price?: string; due?: string; pass?: string; sa?: string; sm?: string };
 
 // Właściciel i recepcja (0094) — każda wizyta; masażysta — swoje masaże (0026; baza sprawdza, czyja to wizyta).
 export default function SettleScreen() {
@@ -38,7 +38,7 @@ function Settle({ canUndo, fixed }: { canUndo: boolean; fixed: boolean }) {
 
   const save = async () => {
     if (!p.b) return;
-    if (!Number.isFinite(value) || value < 0) return notify('Wpisz kwotę', 'Ile klient zapłacił na miejscu? Wpisz 0, jeśli nic (np. całość z bonu albo karnetu).');
+    if (!Number.isFinite(value) || value < 0) return notify('Wpisz kwotę', 'Ile klient zapłacił na miejscu? Wpisz 0, jeśli nic (np. całość z karnetu).');
     if (value > 0 && !method) return notify('Jak klient zapłacił?', 'Zaznacz: gotówka, karta, BLIK…');
     setBusy(true);
     try {
@@ -72,7 +72,6 @@ function Settle({ canUndo, fixed }: { canUndo: boolean; fixed: boolean }) {
           {p.what ? <Text style={as.hint}>{p.what}</Text> : null}
           {p.price ? <Text style={as.body}>Cena: {zl(Number(p.price))}</Text> : null}
           {p.pass ? <Text style={as.body}>🎟️ Opłacone karnetem</Text> : null}
-          {p.voucher ? <Text style={as.body}>🎁 {p.voucher}</Text> : null}
           <Text style={[as.body, { fontWeight: '800' }]}>{due == null ? (fixed ? 'Cena nieustalona, więc tę wizytę rozliczy właściciel.' : 'Cena nieustalona — wpisz, ile klient zapłacił.') : `Do zapłaty na miejscu: ${zl(due)}`}</Text>
         </Card>
 

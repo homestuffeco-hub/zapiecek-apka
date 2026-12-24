@@ -17,10 +17,9 @@ export type Report = {
   revenue: Revenue & { therapists: NonNullable<Revenue['therapists']> };
   days: DayTotal[];
   rentals: { count: number; total: number };
-  vouchers: { sold: number; soldValue: number; redeemed: number; redeemedValue: number };
   passes: { sold: number; soldValue: number; used: number; usedValue: number };
-  /** The therapists' share of the sales above (0084); `sauna` = the sauna part of their vouchers, which belongs to the owner. */
-  byTherapists: { vouchers: number; sauna: number; passes: number };
+  /** The therapists' share of the sales above (0084). */
+  byTherapists: { passes: number };
   clients: { new: number; returning: number; unknown: number };
   promotions: PromotionRow[];
   occupancy: OccupancyRow[];
@@ -128,21 +127,20 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export function parseReport(raw: unknown, from: string, to: string): Report {
   const r = obj(raw), rev = obj(r.revenue), k = obj(rev.byKind), m = obj(rev.byMethod);
-  const rent = obj(r.rentals), v = obj(r.vouchers), p = obj(r.passes), c = obj(r.clients);
+  const rent = obj(r.rentals), p = obj(r.passes), c = obj(r.clients);
   const byMethod: Record<PayMethod, number> = { cash: num(m.cash), card: num(m.card), blik: num(m.blik), transfer: num(m.transfer), other: num(m.other) };
   return {
     from, to,
     revenue: {
       from, to, total: num(rev.total), count: num(rev.count), byMethod,
       byKind: { masaz: num(k.masaz), sauna: num(k.sauna), wydarzenie: num(k.wydarzenie), inne: num(k.inne) },
-      vouchersSold: num(rev.vouchersSold), passesSold: num(rev.passesSold), unsettled: num(rev.unsettled),
+      passesSold: num(rev.passesSold), unsettled: num(rev.unsettled),
       therapists: rowsOf(rev.therapists).map((t) => ({ id: String(t.id ?? ''), name: str(t.name), color: str(t.color) || null, total: num(t.total), count: num(t.count) })),
     },
     days: rowsOf(r.days).map((d) => ({ day: str(d.day), total: num(d.total), count: num(d.count) })).filter((d) => DAY_RE.test(d.day)),
     rentals: { count: num(rent.count), total: num(rent.total) },
-    vouchers: { sold: num(v.sold), soldValue: num(v.soldValue), redeemed: num(v.redeemed), redeemedValue: num(v.redeemedValue) },
     passes: { sold: num(p.sold), soldValue: num(p.soldValue), used: num(p.used), usedValue: num(p.usedValue) },
-    byTherapists: { vouchers: num(rev.vouchersSoldTherapists), sauna: num(rev.vouchersSaunaFromTherapists), passes: num(rev.passesSoldTherapists) },
+    byTherapists: { passes: num(rev.passesSoldTherapists) },
     clients: { new: num(c.new), returning: num(c.returning), unknown: num(c.unknown) },
     promotions: rowsOf(r.promotions).map((x) => ({ id: String(x.id ?? ''), title: str(x.title), bookings: num(x.bookings), revenue: num(x.revenue), archived: x.archived === true })),
     occupancy: rowsOf(r.occupancy).map((o) => ({

@@ -15,7 +15,7 @@ export default function AdminDeskScreen() {
   return <OwnerGate title="Recepcja / Menedżer"><AdminDesk /></OwnerGate>;
 }
 
-const CAN = ['wpisać, przenieść i odwołać rezerwację', 'rozliczyć wizytę na miejscu', 'sprzedać i przyjąć bon albo karnet', 'znaleźć klienta i jego wizyty',
+const CAN = ['wpisać, przenieść i odwołać rezerwację', 'rozliczyć wizytę na miejscu', 'sprzedać i przyjąć karnet', 'znaleźć klienta i jego wizyty',
   'zobaczyć i dopisać gości wydarzenia', 'odpowiedzieć na zapytanie o wynajem i zablokować termin'];
 const CANNOT = 'Cen, oferty, zwrotów, płatności online, wyglądu, powiadomień do klientów i ról ta osoba nie zmieni.';
 

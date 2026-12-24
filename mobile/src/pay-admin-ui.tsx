@@ -1,4 +1,4 @@
-// Wpłaty online w Panelu właściciela: jedna wpłata do wyjaśnienia (zwrot albo „Załatwione”) i lista wpłat przy bonie/karnecie.
+// Wpłaty online w Panelu właściciela: jedna wpłata do wyjaśnienia (zwrot albo „Załatwione”) i lista wpłat przy karnecie.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -6,9 +6,9 @@ import { A, as, Btn, Card, Field } from './admin-ui';
 import { methodLabel, parseRefund, paymentAdmin, paymentState, problemText, providerName, receiptState, refundHint, usedText, type AdminPayment } from './payments';
 import { formatDateTime } from './slots';
 import { confirmAsk, notify } from './ui';
-import { money } from './vouchers';
+import { money } from './shop';
 
-export const openItem = (x: AdminPayment) => { if (x.itemId) router.push({ pathname: x.kind === 'pass' ? '/admin/karnet' : '/admin/bon', params: { id: x.itemId } }); };
+export const openItem = (x: AdminPayment) => { if (x.itemId) router.push({ pathname: '/admin/karnet', params: { id: x.itemId } }); };
 const when = (x: AdminPayment) => formatDateTime(new Date(x.paidAt ?? x.createdAt));
 const how = (x: AdminPayment) => `${methodLabel(x.method)} przez ${providerName(x.provider)}${x.sandbox ? ' · PRÓBA, nie prawdziwe pieniądze' : ''}`;
 
@@ -74,7 +74,7 @@ export function ReviewCard({ x }: { x: AdminPayment }) {
           <Btn label="Załatwione inaczej" kind="secondary" disabled={busy} onPress={() => setForm('resolve')} />
         </>
       )}
-      {x.itemId ? <Btn kind="link" label={x.kind === 'pass' ? 'Otwórz karnet' : 'Otwórz bon'} onPress={() => openItem(x)} style={{ alignSelf: 'flex-start' }} /> : null}
+      {x.itemId ? <Btn kind="link" label="Otwórz karnet" onPress={() => openItem(x)} style={{ alignSelf: 'flex-start' }} /> : null}
     </Card>
   );
 }
@@ -109,7 +109,7 @@ function Resend({ x, onDone }: { x: AdminPayment; onDone: () => void }) {
   return <Btn kind="link" label={busy ? 'Chwileczkę…' : 'Wyślij potwierdzenie jeszcze raz'} disabled={busy} onPress={send} style={{ alignSelf: 'flex-start' }} />;
 }
 
-/** Wpłaty online za jeden bon albo karnet; nic nie pokazuje, gdy ich nie było. Świeże przy każdym wejściu na ekran i po zmianie bonu (`stamp`). */
+/** Wpłaty online za jeden karnet; nic nie pokazuje, gdy ich nie było. Świeże przy każdym wejściu na ekran i po zmianie karnetu (`stamp`). */
 export function ItemPayments({ itemId, stamp }: { itemId: string; stamp: string }) {
   const [list, setList] = useState<AdminPayment[]>([]);
   const [error, setError] = useState<string | null>(null);

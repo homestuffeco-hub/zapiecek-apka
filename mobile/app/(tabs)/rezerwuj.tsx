@@ -8,11 +8,10 @@ import { Avatar } from '@/src/profile-ui';
 import { C } from '@/src/theme';
 import { st } from '@/src/ui';
 
-// Nowe menu wg kartki klienta (08.12.2026): ta zakładka to „Masaż” — rezerwacja, nasi masażyści, karnety i bony.
+// Nowe menu wg kartki klienta (08.12.2026): ta zakładka to „Masaż” — rezerwacja, nasi masażyści i karnety.
 // Sauna: bilety na wydarzenia (pojedynczych wieczorów nie sprzedajemy — Paweł, 17.12.2026) i wynajem — tu zostają skróty.
 const options = [
   { title: 'Karnety 🎟️', desc: 'Kilka masaży taniej — także u wybranego masażysty', to: '/karnety' },
-  { title: 'Bon podarunkowy 🎁', desc: 'Masaż, sauna albo kwota — wyślesz z telefonu', to: '/bony' },
 ] as const;
 const more = [
   { title: 'Wydarzenia saunowe', desc: 'Noce saunowe, ceremonie, warsztaty — zarezerwuj miejsce', to: '/wydarzenia' },
@@ -21,7 +20,7 @@ const more = [
 
 export default function BookScreen() {
   const team = useCatalog().therapists.filter((t) => t.active);
-  // nagłówki od właściciela i tylko włączone części (0071): wyłączone karnety, bony, wydarzenia albo wynajem znikają z listy
+  // nagłówki od właściciela i tylko włączone części (0071): wyłączone karnety, wydarzenia albo wynajem znikają z listy
   const cfg = useConfig();
   const T = (key: string) => textOf(cfg, key);
   const optionsOn = options.filter((o) => routeOn(cfg.features, o.to));

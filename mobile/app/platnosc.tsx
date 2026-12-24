@@ -6,8 +6,8 @@ import { PayOrder } from '@/src/pay-ui';
 import { checkPayment, firstOpen, hasPage, methodLabel, nextCheck, openPage, payPhase, providerName, type Payment } from '@/src/payments';
 import { retry, useSession } from '@/src/session';
 import { C } from '@/src/theme';
+import { money } from '@/src/shop';
 import { Button, Card, notify, st } from '@/src/ui';
-import { loadMyVouchers, loadShop, money, useVouchers } from '@/src/vouchers';
 
 // Płatność online: otwiera stronę operatora, a po powrocie pyta serwer o wynik (saunazapiecek://platnosc?id=… także z linku).
 export default function PaymentScreen() {
@@ -17,7 +17,7 @@ export default function PaymentScreen() {
       <Stack.Screen options={{ title: 'Płatność', headerStyle: { backgroundColor: C.bg }, headerTintColor: C.text }} />
       <ScrollView contentContainerStyle={st.content}>
         {/* key: ponowna próba to nowa płatność, więc ekran zaczyna od zera */}
-        {id ? <PaymentBody key={id} id={id} /> : <Failure text="Nie wiemy, o którą płatność chodzi. Zajrzyj do swoich bonów albo karnetów." />}
+        {id ? <PaymentBody key={id} id={id} /> : <Failure text="Nie wiemy, o którą płatność chodzi. Zajrzyj do swoich karnetów." />}
       </ScrollView>
     </View>
   );
@@ -44,14 +44,12 @@ const Result = ({ mark, title, children, color = C.accent }: { mark: string; tit
 const Failure = ({ text }: { text: string }) => (
   <Card>
     <Text style={st.body}>{text}</Text>
-    <Button label="Moje bony" variant="ghost" onPress={() => router.replace('/bony')} />
     <Button label="Moje karnety" variant="ghost" onPress={() => router.replace('/karnety')} />
   </Card>
 );
 
 function PaymentBody({ id }: { id: string }) {
   const s = useSession();
-  const { mine: vouchers, shop } = useVouchers();
   const { mine: passes, payOnline, payHours } = usePasses();
   const [p, setP] = useState<Payment | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +78,7 @@ function PaymentBody({ id }: { id: string }) {
   }, [started, askNow]);
 
   const loggedIn = s.mode !== 'live' || !!s.me;
-  const kind = p?.kind;
+  const known = !!p;
   useFocusEffect(useCallback(() => {
     if (stage !== 'ask' || !loggedIn) return;
     let cancelled = false, n = 0;
@@ -90,8 +88,8 @@ function PaymentBody({ id }: { id: string }) {
       try {
         const x = await checkPayment(id);
         done = x.status === 'paid' || x.status === 'cancelled' || x.status === 'failed';
-        // świeży bon albo karnet, zanim pokażemy wynik: przycisk prowadzi do gotowego kodu
-        if (done) await (x.kind === 'pass' ? loadMyPasses(true) : loadMyVouchers(true)).catch(() => {});
+        // świeży karnet, zanim pokażemy wynik: przycisk prowadzi do gotowego karnetu
+        if (done) await loadMyPasses(true).catch(() => {});
         if (cancelled) return;
         setP(x); setError(null);
       } catch (e) {
@@ -109,7 +107,7 @@ function PaymentBody({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, stage, round, loggedIn]));
   // sposoby płatności do ponownej próby (ekran otwarty prosto z linku mógł ich jeszcze nie wczytać)
-  useEffect(() => { if (kind === 'voucher') loadShop().catch(() => {}); if (kind === 'pass') loadPassShop().catch(() => {}); }, [kind]);
+  useEffect(() => { if (known) loadPassShop().catch(() => {}); }, [known]);
 
   if (!loggedIn) {
     if (!s.ready) return <Wait title="Chwileczkę…" text="Wczytuję Twoje konto." />;
@@ -135,18 +133,14 @@ function PaymentBody({ id }: { id: string }) {
     );
   }
 
-  const isPass = p.kind === 'pass';
-  const voucher = isPass ? null : vouchers.find((x) => x.id === p.itemId) ?? null;
-  const pass = isPass ? passes.find((x) => x.id === p.itemId) ?? null : null;
-  const order = voucher ?? pass;
-  const amount = p.amount ?? voucher?.value ?? pass?.price ?? null;
-  const thing = isPass ? 'karnet' : 'bon';
-  const show = () => router.replace(p.itemId ? { pathname: isPass ? '/karnet' : '/bon', params: { id: p.itemId } } : isPass ? '/karnety' : '/bony');
+  const order = passes.find((x) => x.id === p.itemId) ?? null;
+  const amount = p.amount ?? order?.price ?? null;
+  const show = () => router.replace(p.itemId ? { pathname: '/karnet', params: { id: p.itemId } } : '/karnety');
   const phase = payPhase(p, checks);
   const again = order?.state === 'pending' ? (
-    <PayOrder kind={p.kind} replace method={p.method} provider={p.provider} online={isPass ? payOnline : shop?.payOnline ?? []} hours={isPass ? payHours : shop?.payHours ?? null}
+    <PayOrder kind={p.kind} replace method={p.method} provider={p.provider} online={payOnline} hours={payHours}
       item={{ id: order.id, amount: amount ?? 0, payChoice: order.payChoice, payment: p.waiting ? p : null, createdAt: order.createdAt }}
-      onChanged={() => (isPass ? loadMyPasses(true) : loadMyVouchers(true))} />
+      onChanged={() => loadMyPasses(true)} />
   ) : null;
   const offline = error ? <Text style={[st.muted, { color: C.danger }]}>{error}</Text> : null;
 
@@ -156,8 +150,8 @@ function PaymentBody({ id }: { id: string }) {
       <Result mark="✓" title="Zapłacone, dziękujemy!">
         {order ? <Text style={[st.body, { fontWeight: '700' }]}>{order.title}</Text> : null}
         <Text style={st.body}>{amount ? `${money(amount)} · ` : ''}{methodLabel(p.method)} przez {providerName(p.provider)}</Text>
-        <Text style={st.muted}>{isPass ? 'Karnet jest gotowy. Przy rezerwacji wybierz „Zapłać karnetem”.' : 'Bon jest gotowy. Możesz go wysłać albo wydrukować.'}</Text>
-        <Button label={isPass ? 'Pokaż karnet' : 'Pokaż bon z kodem'} onPress={show} />
+        <Text style={st.muted}>Karnet jest gotowy. Przy rezerwacji wybierz „Zapłać karnetem”.</Text>
+        <Button label="Pokaż karnet" onPress={show} />
       </Result>
     );
   }
@@ -166,7 +160,7 @@ function PaymentBody({ id }: { id: string }) {
       <Result mark="!" title="Mamy Twoją wpłatę i ją wyjaśniamy">
         <Text style={st.body}>Pieniądze{amount ? ` (${money(amount)})` : ''} do nas dotarły, ale nie dało się nimi opłacić tego zamówienia, np. było już opłacone albo anulowane.</Text>
         <Text style={st.body}>Nie płać drugi raz. Odezwiemy się do Ciebie w sprawie zwrotu.</Text>
-        <Button label={isPass ? 'Pokaż karnet' : 'Pokaż bon'} variant="ghost" onPress={show} />
+        <Button label="Pokaż karnet" variant="ghost" onPress={show} />
       </Result>
     );
   }
@@ -177,7 +171,7 @@ function PaymentBody({ id }: { id: string }) {
         {offline}
         {hasPage(id) ? <Button label="Otwórz stronę płatności" onPress={open} /> : null}
         <Button label="Sprawdź teraz" variant={hasPage(id) ? 'ghost' : 'primary'} onPress={askNow} />
-        <Text style={st.muted}>Możesz zamknąć ten ekran. Gdy bank potwierdzi, {thing} będzie gotowy i dostaniesz powiadomienie.</Text>
+        <Text style={st.muted}>Możesz zamknąć ten ekran. Gdy bank potwierdzi, karnet będzie gotowy i dostaniesz powiadomienie.</Text>
         {checks >= 6 ? <Text style={st.section}>Płatność się nie udała? Spróbuj jeszcze raz. Poprzednią próbę zamkniemy, więc nie zapłacisz dwa razy.</Text> : null}
         {checks >= 6 ? again : null}
       </>
@@ -199,7 +193,7 @@ function PaymentBody({ id }: { id: string }) {
         {!refused ? <Button label="Sprawdź ponownie" variant="ghost" onPress={askNow} /> : null}
       </Result>
       {again}
-      <Button label={isPass ? 'Moje karnety' : 'Moje bony'} variant="ghost" onPress={() => router.replace(isPass ? '/karnety' : '/bony')} />
+      <Button label="Moje karnety" variant="ghost" onPress={() => router.replace('/karnety')} />
     </>
   );
 }

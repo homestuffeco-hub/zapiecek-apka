@@ -7,20 +7,19 @@ const person = (id, role, fullName) => ({ id, email: `${id}@example.com`, fullNa
 const visit = (id) => ({ id, status: 'confirmed', kind: 'masaz', service: 'Masaż', start: new Date(Date.now() + 86_400_000).toISOString(), end: new Date(Date.now() + 90_000_000).toISOString() });
 const owner = person('u1', 'admin', 'Właściciel');
 Object.assign(db.answers, {
-  app_me: owner, app_my_bookings: [visit('b1')], app_my_vouchers: [{ id: 'v1', number: 1, title: 'Bon', value: 100, state: 'active' }], app_my_passes: [{ id: 'k1', number: 1, title: 'Karnet' }],
+  app_me: owner, app_my_bookings: [visit('b1')], app_my_passes: [{ id: 'k1', number: 1, title: 'Karnet' }],
   app_catalog: { categories: [], services: [], therapists: [], rooms: [] }, app_availability: { busy: [], shifts: [] }, app_events: { types: [], events: [] },
   app_my_settings: { consents: { marketing_push: false } }, app_my_inbox: { unread: 3, items: [] },
 });
 signIn('u1');
 const ses = await import('../src/session.ts');
-const { getVoucherState } = await import('../src/vouchers.ts');
 const { getPassState } = await import('../src/passes.ts');
 const s = () => ses.getSessionState();
 
 await check('start aplikacji: konto, wizyty i katalog pobrane raz', async () => {
   await ses.bootstrap(); await idle();
   assert.deepEqual([s().ready, s().me?.id, s().isOwner, s().bookings.length, s().error], [true, 'u1', true, 1, null]);
-  assert.deepEqual(['app_me', 'app_my_bookings', 'app_catalog', 'app_my_vouchers', 'app_events'].map(count), [1, 1, 1, 1, 1]);
+  assert.deepEqual(['app_me', 'app_my_bookings', 'app_catalog', 'app_my_passes', 'app_events'].map(count), [1, 1, 1, 1, 1]);
 });
 await check('brak sieci przy pytaniu o konto: konto, Panel i wizyty zostają, błąd widać mimo udanego katalogu', async () => {
   db.fail = new Set(['app_me']);
@@ -75,31 +74,31 @@ await check('spóźniona odpowiedź starszej próby nie nadpisuje nowszej', asyn
   go(); await first; await idle();
   assert.equal(s().me?.fullName, 'Nowe imię');
 });
-await check('wylogowanie czyści konto, Panel, wizyty, bony i karnety, zanim baza cokolwiek odpowie', async () => {
+await check('wylogowanie czyści konto, Panel, wizyty i karnety, zanim baza cokolwiek odpowie', async () => {
   const go = ['app_catalog', 'app_availability', 'app_events'].map(hold);
   auth.session = null; auth.listener('SIGNED_OUT'); await sleep(30);
-  const r = [[s().me, s().isOwner, s().bookings, s().signedIn, s().error], [getVoucherState().mine, getPassState().mine]];
+  const r = [[s().me, s().isOwner, s().bookings, s().signedIn, s().error], getPassState().mine];
   go.forEach((f) => f()); await idle();
-  assert.deepEqual(r, [[null, false, [], false, null], [[], []]]);
+  assert.deepEqual(r, [[null, false, [], false, null], []]);
 });
 await check('zmiana osoby: dane poprzedniej znikają, zanim przyjdzie konto nowej', async () => {
   signIn('u1'); db.answers.app_me = owner; auth.listener('SIGNED_IN'); await idle();
   assert.equal(s().isOwner, true);
   const go = hold('app_me');
-  signIn('u2'); db.answers.app_me = person('u2', 'client', 'Klientka'); db.answers.app_my_bookings = []; db.answers.app_my_vouchers = [];
+  signIn('u2'); db.answers.app_me = person('u2', 'client', 'Klientka'); db.answers.app_my_bookings = []; db.answers.app_my_passes = [];
   auth.listener('SIGNED_IN'); await sleep(30);
-  const r = [[s().me, s().isOwner, s().bookings, s().signedIn], getVoucherState().mine];
+  const r = [[s().me, s().isOwner, s().bookings, s().signedIn], getPassState().mine];
   go(); await idle();
   assert.deepEqual(r, [[null, false, [], true], []]);
   assert.deepEqual([s().me?.id, s().isOwner, s().signedIn, s().error], ['u2', false, true, null]);
 });
 await check('dane osobiste, które dojdą po wylogowaniu, nie wracają na ekran', async () => {
-  db.answers.app_my_vouchers = [{ id: 'v2', number: 2, title: 'Bon Klientki', value: 100, state: 'active' }];
-  const go = ['app_my_vouchers', 'app_my_passes'].map(hold);
+  db.answers.app_my_passes = [{ id: 'k2', number: 2, title: 'Karnet Klientki', state: 'active' }];
+  const go = ['app_my_passes', 'app_my_inbox'].map(hold);
   ses.retry(); await sleep(30);
   auth.session = null; auth.listener('SIGNED_OUT'); await sleep(30);
   go.forEach((f) => f()); await idle();
-  assert.deepEqual([s().me, getVoucherState().mine, getPassState().mine], [null, [], []]);
+  assert.deepEqual([s().me, getPassState().mine], [null, []]);
 });
 await check('uruchomienie bez sieci: logowanie jest zapisane, więc „Brak połączenia”, a nie ekran logowania', async () => {
   signIn('u1'); db.offline = true;

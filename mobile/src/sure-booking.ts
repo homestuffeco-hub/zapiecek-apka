@@ -1,6 +1,6 @@
 // Rezerwacja wysłana, a odpowiedź nie wróciła, bo padła sieć: baza mogła ją przyjąć. „Nie udało się” skłaniałoby do drugiej rezerwacji,
 // więc najpierw sprawdzamy listę moich wizyt. Używają tego Masaż, Wydarzenia i Promocja. Ten sam kłopot przy innych zapisach
-// (zapłata bonem, odwołanie, prośba o wynajem) rozwiązuje sureWrite z backend.ts.
+// (odwołanie, prośba o wynajem) rozwiązuje sureWrite z backend.ts.
 import { reloadAvailability } from './availability';
 import { ApiError, refreshed } from './backend';
 import { reloadEvents } from './sauna';

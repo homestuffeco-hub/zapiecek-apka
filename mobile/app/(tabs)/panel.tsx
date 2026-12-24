@@ -17,7 +17,6 @@ import { nextEvent, useSauna } from '@/src/sauna';
 import { dayLabel, dayOf, isoDate, nextDays } from '@/src/slots';
 import { TasksCard } from '@/src/tasks';
 import { useDays } from '@/src/clock';
-import { useVouchers, voucherAdmin } from '@/src/vouchers';
 import { passAdmin, usePasses } from '@/src/passes';
 import { paymentAdmin, usePayments } from '@/src/payments';
 import { confirmAsk, notify } from '@/src/ui';
@@ -60,15 +59,14 @@ export default function StaffPanelScreen() {
 const noEdit = () => {};
 function DeskPanel({ rights, name }: { rights: DeskRights; name: string | null }) {
   const { inquiries } = useOwner();
-  const { overview: vo } = useVouchers();
   const { overview: po } = usePasses();
   const cfg = useConfig();
   useFocusEffect(useCallback(() => {
-    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {});
+    reloadInquiries().catch(() => {}); passAdmin.overview().catch(() => {});
   }, []));
   const tiles = deskTiles({
     newInquiries: inquiries.filter((q) => q.status === 'new').length,
-    vouchers: vo ? { pending: vo.pending, active: vo.active } : null, passes: po ? { pending: po.pending, active: po.active } : null,
+    passes: po ? { pending: po.pending, active: po.active } : null,
   }, rights).filter((x) => routeOn(cfg.features, x.to));
   return (
     <>
@@ -94,7 +92,6 @@ function TherapistPanel({ name, wholeDay }: { name: string; wholeDay: boolean })
     { label: 'Moje promocje', sub: 'własna cena, dni i limit na Twój masaż', to: '/moje-promocje' },
     { label: 'Mój utarg', sub: 'rozliczone wizyty: dziś, tydzień, miesiąc', to: '/utarg' },
     { label: 'Moje karnety', sub: 'karnety na Twoje masaże, zamówienia do opłacenia', to: '/moje-karnety' },
-    { label: 'Moje bony', sub: 'oferta, sprzedaż, realizacja', to: '/moje-bony' },
     { label: 'Mój kalendarz Google', sub: 'wizyty w Twoim kalendarzu, zajęte godziny blokują rezerwacje', to: '/moj-kalendarz' },
   ] as const;
   return (
@@ -117,7 +114,6 @@ function OwnerPanel() {
   const [dayIdx, setDayIdx] = useState(0);
   const { inquiries } = useOwner();
   const { posts, articles } = useContent();
-  const { overview: vo } = useVouchers();
   const { overview: po } = usePasses();
   const { waiting: payments } = usePayments();
   const [query, setQuery] = useState('');
@@ -132,7 +128,7 @@ function OwnerPanel() {
   // przy każdym wejściu w Panel: świeże liczniki, a grupa, w której coś czeka, znowu otwiera się sama
   useFocusEffect(useCallback(() => {
     setTouched(new Set());
-    reloadInquiries().catch(() => {}); voucherAdmin.overview().catch(() => {}); passAdmin.overview().catch(() => {}); paymentAdmin.waiting().catch(() => {});
+    reloadInquiries().catch(() => {}); passAdmin.overview().catch(() => {}); paymentAdmin.waiting().catch(() => {});
   }, []));
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +158,6 @@ function OwnerPanel() {
     services: cat.services.filter((x) => !x.archived && x.visible !== false).length,
     therapists: cat.therapists.filter((x) => x.active).length,
     categories: cat.categories.length, breakMin: rules.breakMin || 0, newInquiries,
-    vouchers: vo ? { pending: vo.pending, active: vo.active } : null,
     passes: po ? { pending: po.pending, active: po.active } : null,
     sauna: sauna ? { price: sauna.price, capacity: sauna.capacity } : null,
     events: events.length, posts: posts.length, articles: articles.length, payments,
@@ -216,7 +211,7 @@ function OwnerPanel() {
         <ModeBadge />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}>
-            <Field label="Szukaj w Panelu" value={query} onChangeText={setQuery} placeholder="np. bony, grafik, ceny"
+            <Field label="Szukaj w Panelu" value={query} onChangeText={setQuery} placeholder="np. karnety, grafik, ceny"
               autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
           </View>
           {query ? (

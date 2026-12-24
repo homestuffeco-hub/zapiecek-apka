@@ -1,13 +1,13 @@
-// Rezerwacja na dziś, gdy termin bezpłatnego odwołania już minął (próba z 23.12.2026): ekran mówi to przed zapłatą, a nie „odwołasz najpóźniej 3 godziny przed”.
+// Rezerwacja na dziś, gdy termin bezpłatnego odwołania już minął (próba z 23.12.2026): ekran mówi to przed rezerwacją, a nie „odwołasz najpóźniej 3 godziny przed”.
 // Do tego telefon do Zapiecka jednym dotknięciem.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/late-booking.test.mjs
 import assert from 'node:assert/strict';
-import { alerts, asked, button, check, db, done, idle, open, press, signInOwner, text } from './panel.mjs';
+import { alerts, button, check, db, done, idle, open, press, signInOwner, text } from './panel.mjs';
 import * as mr from '../src/massage-rules.ts';
 
 const inHours = (h) => new Date(Date.now() + h * 3_600_000);
-const R = { cancelHours: 3, cancelEnforce: true }, USUAL = 'Bezpłatnie odwołasz do 3 godzin przed. Później wpłata, bon lub wejście z karnetu przepada.';
-const LATE = 'Do wizyty zostało mniej niż 3 godziny, więc nie odwołasz jej już bezpłatnie. Gdy zrezygnujesz, wpłata, bon lub wejście z karnetu przepada.';
+const R = { cancelHours: 3, cancelEnforce: true }, USUAL = 'Bezpłatnie odwołasz do 3 godzin przed. Później wpłata lub wejście z karnetu przepada.';
+const LATE = 'Do wizyty zostało mniej niż 3 godziny, więc nie odwołasz jej już bezpłatnie. Gdy zrezygnujesz, wpłata lub wejście z karnetu przepada.';
 await check('zdanie o odwołaniu: przed terminem zwykłe, po terminie wprost, dokładnie 3 godziny przed to już po terminie', () => {
   const now = new Date(), at = (min) => new Date(+now + min * 60_000);
   assert.deepEqual([mr.cancelText(R), mr.cancelText(R, null), mr.cancelText(R, inHours(4)), mr.cancelText(R, inHours(2))], [USUAL, USUAL, USUAL, LATE]);
@@ -16,7 +16,7 @@ await check('zdanie o odwołaniu: przed terminem zwykłe, po terminie wprost, do
   assert.ok(mr.cancelText({ ...R, cancelHours: 24 }, inHours(5)).startsWith('Do wizyty zostało mniej niż 24 godziny, więc'));
   assert.ok(mr.cancelText({ ...R, cancelHours: 12 }, inHours(5)).startsWith('Do wizyty zostało mniej niż 12 godzin, więc'));
 });
-await check('właściciel nie pilnuje terminu albo go nie ma: nikt nie straszy, że bon przepada', () => {
+await check('właściciel nie pilnuje terminu albo go nie ma: nikt nie straszy, że wejście przepada', () => {
   for (const r of [{ cancelHours: 3, cancelEnforce: false }, { cancelHours: null, cancelEnforce: true }, { cancelHours: 0, cancelEnforce: true }]) {
     assert.equal(mr.tooLate(r, inHours(0.5)), false); assert.equal(mr.cancelText(r, inHours(0.5)), mr.cancelText(r));
   }
@@ -29,7 +29,6 @@ await signInOwner({
   app_events: { types: [{ id: 't1', name: 'Noc saunowa' }], events: [night('dziś', 2), night('później', 30)] }, app_my_rentals: [],
   app_availability: { busy: [], shifts: [], rules: { breakMin: 0, stepMin: 30, leadMin: 120, eventMaxSeats: 4, ...R } },
   app_my_passes: [{ id: 'm1', number: 7, title: 'Karnet Ali', serviceId: 't1', kind: 'event', entries: 5, left: 3, state: 'active', validUntil: '2099-01-01', uses: [] }],
-  app_my_vouchers: [{ id: 'v1', number: 1001, kind: 'amount', title: 'Bon od Basi', value: 100, balance: 100, state: 'active', validUntil: '2099-01-01', redemptions: [], code: 'ZAP-1111-2222' }],
   app_config: { bookingForm: { massageHealthOn: false, eventHealthOn: false, questions: [] } },
 });
 const { retry } = await import('../src/session.ts'), { syncConfig } = await import('../src/app-config.ts');
@@ -44,15 +43,6 @@ await check('wydarzenie za 2 godziny: ekran i karnet mówią, że termin minął
   await press(view, 'Anuluj'); const { all } = await import('./panel.mjs');
   all(view(), 'Pressable').filter((p) => text(p) === 'Zarezerwuj bilet')[1].props.onPress(); view();
   assert.deepEqual(has(view, LATE, USUAL, 'Odwołasz wizytę najpóźniej 3 godziny przed: wejścia wrócą. Później przepadają.'), [false, true, true]);
-});
-await check('pytanie przed zapłatą bonem: po terminie wprost, przed terminem po staremu', async () => {
-  const say = async (h) => {
-    await bookings(visit(h)); await press(await open('(tabs)/konto'), '🎁 Zapłać bonem (100 zł)');
-    return asked().message;
-  };
-  const bon = await say(2), bon2 = await say(30);
-  assert.ok(bon.endsWith('Do wizyty zostało mniej niż 3 godziny. Gdy zrezygnujesz, bon przepada.'), bon);
-  assert.ok(bon2.endsWith('Odwołasz wizytę najpóźniej 3 godziny przed: bon wróci. Później przepada.'), bon2);
 });
 
 // ---------- telefon ----------

@@ -19,7 +19,6 @@ import { setMyBookingNote } from '@/src/owner';
 import { PassToggle, useBestPass } from '@/src/pass-ui';
 import { PhotoGallery } from '@/src/photo-gallery';
 import { pickRule, plZl } from '@/src/price-rules';
-import { offerVoucherAfterBooking } from '@/src/voucher-pay';
 import { earlyPassOk } from '@/src/early-use';
 import { atTherapist, leftText, loadMyPasses, passFits, usePasses } from '@/src/passes';
 import { dayLabel, freeSlots, isoDate, worksOn, type DayItem, type Therapist as SlotTherapist } from '@/src/slots';
@@ -43,7 +42,7 @@ function HourChip({ time, price, selected, onPress }: { time: string; price: num
   );
 }
 
-// Visit booked, notes not saved: the card stays on the screen until they are sent (the question about a voucher replaces the alert on Android).
+// Visit booked, notes not saved: the card stays on the screen until they are sent.
 type Unsent = { bookingId: string; note: string; visit: string };
 function UnsentNote({ x, onSent }: { x: Unsent; onSent: () => void }) {
   const [sending, setSending] = useState(false);
@@ -223,7 +222,6 @@ function MassageForm({ link }: { link: { t?: string; s?: string } }) {
       setAnswers({});
       notifyBooked(noteSaved ? 'Zarezerwowano' : 'Zarezerwowano, ale bez uwag', `${noteSaved ? '' : 'Masażysta nie dostał Twoich uwag. Wyślij je ponownie przyciskiem na dole ekranu albo zadzwoń do nas.\n\n'}${service.name} · ${variantLabel(variant)}\n${dayLabel(day)}, ${slot.time}\n${therapist!.name} · ${room!.name}\n\n${usePass
         ? `Opłacone karnetem — na karnecie ${leftText(usePass.left - 1)}. ` : ''}${+slot.start - Date.now() > 24 * 3_600_000 ? 'Przypomnienie wyślemy dzień wcześniej.' : 'Do zobaczenia!'}`, [bookingId]);
-      if (!usePass) await offerVoucherAfterBooking(bookingId, { serviceId: service.id, variantId: variant.id, seats: 1, day: isoDate(day.date), therapistId: slot.therapistId });
     } catch (e) {
       notify(failTitle(e), (e as Error).message);
     } finally {

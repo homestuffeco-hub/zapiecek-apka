@@ -89,26 +89,14 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
       body: 'Tydzień w biegu? Daj sobie wieczór w saunie albo masaż — odpoczynek też jest w planie dnia. Czekamy na Ciebie!',
       fields: [], maxTitle: 65, maxBody: 240,
     },
-    voucher_expiry_soon: {
-      group: 'Bony i karnety', label: 'Bon wygasa (do 7 dni)', switch: 'voucher_expiry',
-      title: '{wygasa} ⏳',
-      body: '{bon}{zostalo} jest ważny do {data}. Szkoda, żeby przepadł — zarezerwuj termin w aplikacji 🙂',
-      fields: ['imie', 'wygasa', 'bon', 'zostalo', 'data'], maxTitle: 80, maxBody: 400,
-    },
-    voucher_waiting: {
-      group: 'Bony i karnety', label: 'Bon czeka (do 30 dni)', switch: 'voucher_expiry',
-      title: 'Twój bon czeka 🎁',
-      body: '{bon}{zostalo} jest ważny do {data}. Umów masaż albo wieczór w saunie — należy Ci się odpoczynek.',
-      fields: ['imie', 'bon', 'zostalo', 'data'], maxTitle: 80, maxBody: 400,
-    },
     pass_expiry_soon: {
-      group: 'Bony i karnety', label: 'Karnet traci ważność (do 3 dni)', switch: 'pass_expiry',
+      group: 'Karnety', label: 'Karnet traci ważność (do 3 dni)', switch: 'pass_expiry',
       title: '{traci} ⏳',
       body: '{karnet}: {zostalo}, ważny do {data}. Zarezerwuj termin w aplikacji — szkoda, żeby przepadły.',
       fields: ['imie', 'traci', 'karnet', 'zostalo', 'data'], maxTitle: 80, maxBody: 400,
     },
     pass_waiting: {
-      group: 'Bony i karnety', label: 'Na karnecie czekają wejścia (do 14 dni)', switch: 'pass_expiry',
+      group: 'Karnety', label: 'Na karnecie czekają wejścia (do 14 dni)', switch: 'pass_expiry',
       title: '{czeka} 🎟️',
       body: '{karnet}: {zostalo}, ważny do {data}. Zarezerwuj termin w aplikacji — szkoda, żeby przepadły.',
       fields: ['imie', 'czeka', 'karnet', 'zostalo', 'data'], maxTitle: 80, maxBody: 400,
@@ -134,9 +122,7 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
     wydarzenie: { label: 'Wydarzenie', sample: 'Noc saunowa' },
     miejsca: { label: 'Liczba miejsc', sample: '2 miejsca' },
     zostalo: { label: 'Ile zostało', sample: 'Zostały 3 wolne miejsca' },
-    bon: { label: 'Nazwa bonu', sample: 'Bon na 200 zł' },
     karnet: { label: 'Nazwa karnetu', sample: 'Karnet 5 masaży' },
-    wygasa: { label: 'Kiedy bon wygasa', sample: 'Bon wygasa za 3 dni' },
     traci: { label: 'Kiedy karnet traci ważność', sample: 'Karnet traci ważność za 2 dni' },
     czeka: { label: 'Ile wejść czeka', sample: 'Na karnecie czekają 3 wejścia' },
     usluga: { label: 'Usługa w nawiasie', sample: ' (Masaż)' },
@@ -147,10 +133,9 @@ export const AUTOMATION_DEFAULTS: { texts: Record<string, TextDefault>; fields: 
 
 export const THERAPIST_TEXT_KEYS = ['booking_confirm_massage', 'reminder_24h_massage', 'reminder_2h', 'visit_changed', 'visit_cancelled'];
 
-// The same field can mean something else in another text ({zostalo} in vouchers and passes, {szczegoly} of a cancelled visit);
+// The same field can mean something else in another text ({zostalo} in passes, {szczegoly} of a cancelled visit);
 // one shared sample would give a nonsense preview.
 const SAMPLES: Record<string, Record<string, string>> = {
-  voucher_expiry_soon: { zostalo: ' (zostało 120 zł)' }, voucher_waiting: { zostalo: ' (zostało 120 zł)' },
   pass_expiry_soon: { zostalo: 'zostały 3 wejścia' }, pass_waiting: { zostalo: 'zostały 3 wejścia' },
   visit_cancelled: { szczegoly: 'Masaż, 23.12, 14:00, Ania.', wiadomosc: ' Wiadomość: przepraszam, umówmy się na inny dzień.' },
 };

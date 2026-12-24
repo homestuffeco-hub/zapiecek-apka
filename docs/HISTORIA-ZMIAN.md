@@ -12,6 +12,26 @@ Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dok
 - **Poprawka po kontroli, zabiegi z prądem:** „Masaż elektroniczny”, „Elektroniczna stymulacja mięśni”, „Elektroniczny masażer karku” i „elektroniczna akupunktura” znowu są tylko przez telefon. Doszły „Masażer elektryczny” i „mikroprądy”. „Elektroniczny bilet”, „elektroniczny zamek” i „elektrolity” nie wyłączają rezerwacji. Reguła jest taka sama w aplikacji i w bazie (0098 dalej nie na żywo): 1515 tekstów, 0 różnic. `no_health.sql` 104 z 104.
 - **Poprawka po kontroli, „Mój utarg” masażysty:** przycisk do Planu dnia jest tylko wtedy, gdy zakres to dzisiejszy dzień. Przy „7 dni” i „Ten miesiąc” jest zwykły tekst: dzisiejsze wizyty rozlicza się w Planie dnia, a wcześniejszych masażysta tam nie otworzy. Masażysta z rolą recepcji dostaje drogę przez „Znajdź klienta”.
 
+## 24.12.2026: Ostatnie wzmianki o Dukatach (gałąź `bez-bonow`, nieopublikowane)
+
+- W aplikacji 1.2 nie było już nic do usunięcia. Na stronie zostały trzy zdania „nie ma już programu lojalnościowego” w nowościach regulaminu, polityki i zasad karnetów. Teraz mówią ogólnie o zapisach, których już nie ma.
+- **Zostaje celowo:** polityka prywatności i strona o usuwaniu danych wymieniają „kod polecający” i „historię punktów”, bo takie wpisy są jeszcze w bazie. Znikną razem z nimi.
+- Instrukcja właściciela nie opisuje już programu lojalnościowego. Test `store-rules.test.mjs` pilnuje też strony.
+- **Baza bez zmian.**
+
+## 24.12.2026: Bony wycięte z aplikacji i strony (gałąź `bez-bonow`, nieopublikowane)
+
+- **Po co:** Google dwa razy odrzucił aplikację. Wersja do sklepu ma być prosta, a bony wrócą, gdy Google zatwierdzi aplikację (decyzja budującego z 24.12.2026).
+- **Co zniknęło:** sklep z bonami, „Moje bony”, dodawanie bonu z kodem, płacenie bonem za wizytę, cały dział Bony w Panelu i u masażysty, bony w raportach, historii i powiadomieniach pisanych w Panelu. To 9 ekranów i cały ich kod, nie sam przełącznik.
+- **Karnety zostają** i działają jak dotąd. Numer konta do przelewu i włącznik „Zamawianie w aplikacji” były tylko w ustawieniach bonów, więc przeszły do Panel → Karnety → Karnety w ofercie.
+- **Strona:** zasady karnetów mają nowy adres `/karnety/`. Stary `/bony-i-karnety/` od razu tam przenosi, bo jest w starszych aplikacjach i w wysłanych e-mailach. Cennik pokazuje same karnety. Bez bonów są też regulamin, polityka prywatności, reklamacje, usuwanie danych, cookies, zasady forum i strona pobierania.
+- **Baza bez zmian:** tabele, funkcje i dane bonów zostały. Polityka prywatności mówi o nich jako o „zamówieniach z dawnej oferty”.
+- **Stare powiadomienia i linki:** powiadomienie o bonie otwiera Konto, a stary link pokazuje „Tego ekranu nie ma”.
+- **Zanim to wyjdzie do ludzi:** strona i aplikacja 1.2.0 muszą wyjść razem, bo aplikacja otwiera `/karnety/`. Telefony z wersją 1.1.0 dalej mają bony, dopóki nie dostaną nowego pliku albo właściciel nie wyłączy ich w Panelu (Funkcje aplikacji). Przed włączeniem płatności online trzeba wdrożyć funkcję `payments`, bo bierze zasady z nowego adresu.
+- **Pilnuje tego test** `store-rules.test.mjs`: pada, gdy słowo o bonach wróci do aplikacji albo na stronę.
+- **Kiedy wrócą:** dopiero gdy Google zatwierdzi aplikację i odpowie, jak robić bony. Wtedy nowy plik do sprawdzenia i poprawione formularze w Play Console, nigdy po cichu zwykłą aktualizacją.
+- **Jak przywrócić kod:** `git revert` wszystkich zmian z gałęzi `bez-bonow` po `cde3a85`, od najnowszej. Sprawdzone 24.12.2026 na kopii: kod wrócił co do znaku. Gdy zatrzyma się na tym pliku albo na `CLAUDE.md`, zostawić nowszy tekst. Pełna wersja z bonami i Dukatami jest też na gałęzi `wydanie-1.2.0` (3ccba75). Kroki: `notatki-sesji\2026-12-24-bony-plan-usuniecia.md`.
+
 ## 24.12.2026: „UWAGA! Nie jesteśmy lekarzami” w aplikacji i na stronie (w kodzie, jeszcze nieopublikowane)
 
 - **Po co:** klient ma zawsze widzieć, że nie jesteśmy lekarzami i nie udzielamy porad lekarskich.

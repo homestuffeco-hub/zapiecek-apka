@@ -1,10 +1,10 @@
-// Odwołanie wizyty klienta z Panelu (0088). Po terminie bezpłatnego odwołania pytamy, kto rezygnuje: gdy klient, bon albo wejście
+// Odwołanie wizyty klienta z Panelu (0088). Po terminie bezpłatnego odwołania pytamy, kto rezygnuje: gdy klient, wejście
 // z karnetu przepada i zostaje ślad w jego karcie; gdy my, wszystko wraca.
 // Termin podaje baza, ta sama, która potem decyduje: zna drugą część pakietu i wydarzenia, które sami przełożyliśmy (po zmianie nikt nie jest spóźniony).
 import { type ApiError, call, getMode } from './backend';
 import type { MassageRules } from './massage-rules';
+import { packageCancelText, type PackageOther } from './packages';
 import { chooseAsk, confirmAsk, notify } from './ui';
-import { packageCancelText, type PackageOther } from './vouchers';
 
 type Rules = Pick<MassageRules, 'cancelEnforce'>;
 
@@ -21,8 +21,8 @@ async function pastCancel(bookingId: string): Promise<boolean> {
 }
 
 export const whoText = (r: Rules): string => (r.cancelEnforce
-  ? 'Klient zrezygnował: bon albo wejście z karnetu przepada, a w karcie klienta zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: bon albo wejście wraca, a klientowi nic nie zapisujemy.'
-  : 'Klient zrezygnował: w jego karcie zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: klientowi nic nie zapisujemy.\n\nBon i wejście z karnetu wracają w obu przypadkach.');
+  ? 'Klient zrezygnował: wejście z karnetu przepada, a w karcie klienta zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: wejście wraca, a klientowi nic nie zapisujemy.'
+  : 'Klient zrezygnował: w jego karcie zostaje „odwołana w ostatniej chwili”.\n\nMy odwołujemy: klientowi nic nie zapisujemy.\n\nWejście z karnetu wraca w obu przypadkach.');
 
 type Ask = { bookingId: string; title: string; message: string; yes: string; rules: Rules; hasAccount: boolean; pack?: PackageOther | null; owner?: boolean }; // owner: tylko do tekstu o pakiecie
 let asking = false; // drugie dotknięcie, zanim baza poda termin, nie otwiera drugiego pytania

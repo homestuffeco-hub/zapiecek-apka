@@ -28,7 +28,7 @@ t('odwołanie: bez klucza 3 godziny i pilnowanie, a jawna wartość z bazy (tak�
   assert.deepEqual([mr.DEMO_RULES.cancelHours, mr.DEMO_RULES.cancelEnforce], [3, true]);
 });
 t('zdanie o odwołaniu jak w regulaminie, z liczbą z ustawień', () => {
-  const lost = ' Później wpłata, bon lub wejście z karnetu przepada.', say = (cancelHours, cancelEnforce = true) => mr.cancelText({ cancelHours, cancelEnforce });
+  const lost = ' Później wpłata lub wejście z karnetu przepada.', say = (cancelHours, cancelEnforce = true) => mr.cancelText({ cancelHours, cancelEnforce });
   assert.equal(mr.cancelText(OLD_RULES), 'Bezpłatnie odwołasz do 3 godzin przed.' + lost);
   assert.equal(say(1), 'Bezpłatnie odwołasz do 1 godziny przed.' + lost);
   assert.equal(say(0), 'Bezpłatnie odwołasz do rozpoczęcia wizyty.' + lost);
@@ -36,12 +36,12 @@ t('zdanie o odwołaniu jak w regulaminie, z liczbą z ustawień', () => {
   assert.equal(say(null), '');
 });
 t('co wraca po odwołaniu: godziny właściciela, a po terminie przepada', () => {
-  const say = (cancelHours, cancelEnforce = true) => mr.returnText({ cancelHours, cancelEnforce }, 'bon wróci', 'przepada');
+  const say = (cancelHours, cancelEnforce = true) => mr.returnText({ cancelHours, cancelEnforce }, 'wejście wróci', 'przepada');
   assert.equal(mr.returnText(OLD_RULES, 'wejścia wrócą', 'przepadają'), 'Odwołasz wizytę najpóźniej 3 godziny przed: wejścia wrócą. Później przepadają.');
-  assert.equal(say(1), 'Odwołasz wizytę najpóźniej 1 godzinę przed: bon wróci. Później przepada.');
-  assert.equal(say(24), 'Odwołasz wizytę najpóźniej 24 godziny przed: bon wróci. Później przepada.');
+  assert.equal(say(1), 'Odwołasz wizytę najpóźniej 1 godzinę przed: wejście wróci. Później przepada.');
+  assert.equal(say(24), 'Odwołasz wizytę najpóźniej 24 godziny przed: wejście wróci. Później przepada.');
   // bez okna albo bez pilnowania nic nie przepada przed rozpoczęciem, więc nie straszymy
-  for (const s of [say(null), say(0), say(3, false)]) assert.equal(s, 'Odwołasz wizytę przed jej rozpoczęciem: bon wróci.');
+  for (const s of [say(null), say(0), say(3, false)]) assert.equal(s, 'Odwołasz wizytę przed jej rozpoczęciem: wejście wróci.');
 });
 t('uwagi: liczymy znaki tak jak baza, a nadmiar podajemy z odmianą', () => {
   assert.equal(mr.noteLength('Zażółć 🎁'), 8, 'emotka to jeden znak');
@@ -177,7 +177,7 @@ t('do kiedy klient sam odwoła: okno przed masażem i wydarzeniem, także w paki
   assert.equal(until({ ...event, packageMassageStart: '2027-01-20T15:00:00Z' }, on), '2027-01-11T18:00:00.000Z');
   assert.equal(until({ ...massage, packageMassageStart: null }, on), '2027-01-09T15:00:00.000Z');
   // wieczór opłacony albo z pakietu: po rozpoczęciu wejście jest wykorzystane; okna przed samym wieczorem nie ma
-  for (const paid of [{ pass: {} }, { voucher: {} }, { package: true }]) assert.equal(until({ ...evening, ...paid }, on), '2027-01-10T16:00:00.000Z', Object.keys(paid)[0]);
+  for (const paid of [{ pass: {} }, { package: true }]) assert.equal(until({ ...evening, ...paid }, on), '2027-01-10T16:00:00.000Z', Object.keys(paid)[0]);
 });
 t('pakiet przy masażu: druga część z listy wizyt skraca termin, a rozliczona blokuje odwołanie', () => {
   const m = { id: 'm', kind: 'masaz', start: '2027-01-20T15:00:00Z', end: '2027-01-20T16:00:00Z', package: true };

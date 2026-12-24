@@ -154,7 +154,6 @@ function AdminTherapistEdit() {
             ) : null}
             <ToggleRow label="Sam zarządza swoją ofertą" hint="Dodaje własne masaże, opisy i czasy bez pytania. Ty i tak możesz wszystko poprawić." value={t.selfManage !== false}
               onChange={setSelf} />
-            <Btn label="Bony tej osoby" kind="secondary" accessibilityLabel={`Bony: ${t.name}`} onPress={() => router.push({ pathname: '/moje-bony', params: { id: t.id } })} />
           </Card>
         ) : null}
 

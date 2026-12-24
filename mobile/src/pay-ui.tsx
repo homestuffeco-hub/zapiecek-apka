@@ -1,4 +1,4 @@
-// Wybór sposobu płatności za bon albo karnet (klient). Ekran samej płatności: app/platnosc.tsx, logika: src/payments.ts.
+// Wybór sposobu płatności za karnet (klient). Ekran samej płatności: app/platnosc.tsx, logika: src/payments.ts.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -7,7 +7,7 @@ import { acceptTerms, beginPayment, hoursText, isOnline, METHODS, payOnsite, pay
 import { formatDateTime } from './slots';
 import { C } from './theme';
 import { Button, Card, CheckRow, Chip, confirmAsk, notify, st, TextLink } from './ui';
-import { money } from './vouchers';
+import { money } from './shop';
 
 type Can = { online: string[]; transfer: boolean; onsiteOnly?: boolean };
 export type Pay = {
@@ -81,7 +81,7 @@ export function PayPicker({ pay }: { pay: Pay }) {
   );
 }
 
-const DOCS: [string, string][] = [['Regulamin', TERMS_URL], ['Zasady bonów i karnetów', SHOP_RULES_URL], ['Rezygnacja i reklamacje', RETURNS_URL], ['Polityka prywatności', PRIVACY_URL]];
+const DOCS: [string, string][] = [['Regulamin', TERMS_URL], ['Zasady karnetów', SHOP_RULES_URL], ['Rezygnacja i reklamacje', RETURNS_URL], ['Polityka prywatności', PRIVACY_URL]];
 
 /** Co klient musi wiedzieć przed zakupem (ustawa o prawach konsumenta): kto sprzedaje, 14 dni na rezygnację, dokumenty; przy płatności online także zgoda na regulamin. */
 export function BuyInfo({ pay }: { pay: Pay }) {
@@ -96,7 +96,7 @@ export function BuyInfo({ pay }: { pay: Pay }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
         {DOCS.map(([label, url]) => <TextLink key={url} label={label} onPress={() => { Linking.openURL(url).catch(() => notify('Nie udało się otworzyć strony', url)); }} />)}
       </View>
-      {online ? <CheckRow label="Akceptuję regulamin oraz zasady bonów i karnetów" checked={pay.agreed} onToggle={() => pay.setAgreed(!pay.agreed)} /> : null}
+      {online ? <CheckRow label="Akceptuję regulamin oraz zasady karnetów" checked={pay.agreed} onToggle={() => pay.setAgreed(!pay.agreed)} /> : null}
     </View>
   );
 }
@@ -107,14 +107,14 @@ export function termsMissing(pay: Pay): boolean {
   return true;
 }
 
-/** Po zerwanej sieci baza oddaje tamto zamówienie. Gdy klient zdążył je opłacić, nowego nie ma i trzeba to powiedzieć. `what` = „bon” / „karnet”. */
+/** Po zerwanej sieci baza oddaje tamto zamówienie. Gdy klient zdążył je opłacić, nowego nie ma i trzeba to powiedzieć. `what` = „karnet”. */
 export function paidBefore(order: { state: string }, what: string): boolean {
   if (order.state === 'pending') return false;
   notify(`Ten ${what} jest już opłacony`, 'To zamówienie doszło przy poprzedniej próbie i jest już zapłacone. Chcesz kupić drugi taki sam? Dotknij przycisku jeszcze raz.');
   return true;
 }
 
-/** Co się stanie po dotknięciu przycisku; `what` = „Bon z kodem” / „Karnet”. „Od razu” nie obiecujemy: bank bywa wolny. */
+/** Co się stanie po dotknięciu przycisku; `what` = „Karnet”. „Od razu” nie obiecujemy: bank bywa wolny. */
 export function payNote(pay: Pay, what: string, hours: number | null | undefined): string {
   return `${pay.way === 'blik' ? 'Kod BLIK wpiszesz' : 'Zapłacisz'} na bezpiecznej stronie ${providerName(pay.provider)}. ${what} pojawi się w aplikacji, gdy bank potwierdzi wpłatę, zwykle w kilka minut.${hours ? ` Na zapłatę masz ${hoursText(hours)}, potem zamówienie anuluje się samo.` : ''}`;
 }
@@ -128,20 +128,20 @@ export async function goPay(kind: PayKind, itemId: string, provider: string, met
   if (replace) router.replace(to); else router.push(to);
 }
 
-/** Świeże zamówienie „Zapłać teraz”: płatność, a gdy się nie otworzy — bon albo karnet, gdzie można spróbować jeszcze raz (bez drugiego zamówienia). */
+/** Świeże zamówienie „Zapłać teraz”: płatność, a gdy się nie otworzy — karnet, gdzie można spróbować jeszcze raz (bez drugiego zamówienia). */
 export async function payNewOrder(kind: PayKind, itemId: string, pay: Pay) {
   if (pay.agreed) acceptTerms(itemId);
   try {
     await goPay(kind, itemId, pay.provider, isOnline(pay.way) ? pay.way : 'any', true);
   } catch (e) {
     notify('Zamówienie czeka na zapłatę', `Płatność się nie otworzyła. ${(e as Error).message}`);
-    router.replace({ pathname: kind === 'voucher' ? '/bon' : '/karnet', params: { id: itemId } });
+    router.replace({ pathname: '/karnet', params: { id: itemId } });
   }
 }
 
 type Item = { id: string; amount: number; payChoice: PayChoice | null; payment: Payment | null; createdAt: string };
 
-/** Zapłata za zamówienie, które już czeka (Mój bon, Mój karnet, ekran płatności). `replace`: jesteśmy już na ekranie płatności. */
+/** Zapłata za zamówienie, które już czeka (Mój karnet, ekran płatności). `replace`: jesteśmy już na ekranie płatności. */
 export function PayOrder({ kind, item, online, hours, method = null, provider = null, replace = false, onChanged }: {
   kind: PayKind; item: Item; online: string[]; hours: number | null; method?: PayMethod | null; provider?: string | null; replace?: boolean; onChanged: () => Promise<unknown>;
 }) {
@@ -166,7 +166,7 @@ export function PayOrder({ kind, item, online, hours, method = null, provider = 
       await payOnsite(kind, item.id);
       await onChanged().catch(() => {}); // zapisane; świeża lista może poczekać
       notify('Gotowe', 'Zapłacisz przy wizycie w Zapiecku. Damy znać, gdy wszystko będzie gotowe.');
-      if (replace) router.replace({ pathname: kind === 'voucher' ? '/bon' : '/karnet', params: { id: item.id } });
+      if (replace) router.replace({ pathname: '/karnet', params: { id: item.id } });
     } catch (e) { notify('Nie udało się', (e as Error).message); } finally { setBusy(false); }
   });
 

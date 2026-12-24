@@ -20,7 +20,7 @@ import { formatPrice } from '@/src/catalog';
 import { cancelUntil, canCancelNow, otherPart } from '@/src/massage-rules';
 import { plural } from '@/src/plural';
 import { reloadEvents, reloadSauna } from '@/src/sauna';
-import { notOver, refreshAfterCancel, refreshBookings, retry, useSession, type MyBooking } from '@/src/session';
+import { notOver, refreshAfterCancel, retry, useSession, type MyBooking } from '@/src/session';
 import { failTitle, freshVisit } from '@/src/sure-booking';
 import { deleteRemarks, loadMyRemarks, pastRemarks, type MyRemark } from '@/src/remarks';
 import { useAppearance } from '@/src/appearance';
@@ -31,8 +31,7 @@ import { cancelMyRental, canRemove, canWithdraw, hideMyRental, loadMyRentals, re
 import { C } from '@/src/theme';
 import { Button, Card, confirmAsk, LegalLinks, notify, PasswordInput, st } from '@/src/ui';
 import { useHold } from '@/src/use-hold';
-import { clearMyVouchers, money, useVouchers, VOUCHER_PACKAGE } from '@/src/vouchers';
-import { askPayWithVoucher, bestVoucher, bookingNeed, unpayVoucher } from '@/src/voucher-pay';
+import { PACKAGE } from '@/src/packages';
 import { clearMyPasses, entriesText, usePasses } from '@/src/passes';
 
 // Przełączniki promocji: osobne, domyślnie włączone (decyzja właściciela 29.11.2026); zalogowany — zapis w bazie z datą.
@@ -62,13 +61,6 @@ function PasswordChange() {
   );
 }
 
-// „Opłacone bonem nr 1003 (170 zł)” albo z dopłatą na miejscu.
-function voucherText(v: NonNullable<MyBooking['voucher']>, total: number | null) {
-  if (v.kind === 'service' || v.amount == null) return `Opłacone bonem nr ${v.number}`;
-  const rest = total == null ? 0 : Math.max(0, total - v.amount);
-  return `Bon nr ${v.number}: ${money(v.amount)}${rest > 0 ? ` · dopłata na miejscu ${formatPrice(rest)}` : ' · opłacone'}`;
-}
-
 // Uwagi, które klient wpisał dla masażysty (0095): może je usunąć także po wizycie; 30 dni po niej znikają same.
 function Remarks({ r, onGone }: { r: MyRemark; onGone: (id: string) => void }) {
   const { busy, hold, free } = useHold();
@@ -93,42 +85,17 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
   const massage = b.kind === 'masaz';
   const title = b.service ?? (massage ? 'Masaż' : 'Wieczór w saunie');
   const seats = b.seats ?? 1;
-  // bez bonu i karnetu „do zapłaty” z bazy to dokładna cena (promocja dla grupy bywa niepodzielna co do grosza)
-  const exact = !b.pass && !b.voucher && !b.settled && b.due != null ? b.due : null;
+  // bez karnetu „do zapłaty” z bazy to dokładna cena (promocja dla grupy bywa niepodzielna co do grosza)
+  const exact = !b.pass && !b.settled && b.due != null ? b.due : null;
   const total = exact ?? (b.price == null ? null : massage ? b.price : b.price * seats);
   const included = !!b.package && !b.packageMain; // wieczór w pakiecie: cena jest przy masażu
   // Odwołać w aplikacji można do terminu z zasad (masaż i wydarzenie), nie po rozpoczęciu i nie po rozliczeniu — potem baza i tak odmówi.
   const now = new Date();
   const { rules } = useAvailability(); // zasady przychodzą z bazy później niż wizyty, więc wiersz musi się wtedy odświeżyć
   const canCancel = canCancelNow(b, rules, now, other);
-  // Zapłacić bonem można dalej, aż do rozpoczęcia: okno dotyczy tylko odwołania.
-  const payUntil = cancelUntil(b, { ...rules, cancelEnforce: false });
-  const canPay = !payUntil || payUntil > now;
   const over = !notOver(b, now);
-  const { mine } = useVouchers();
-  const voucher = b.pass || b.voucher || b.settled || included ? null : bestVoucher(bookingNeed(b), mine);
-  // nowa baza (0021) podaje „do zapłaty” po bonie
-  const payLine = b.settled ? 'Rozliczona — dziękujemy za wizytę!'
-    : b.pass ? null
-    : b.due !== undefined && b.voucher
-      ? [`bon nr ${b.voucher.number}${b.voucher.amount != null ? `: ${money(b.voucher.amount)}` : ''}`,
-        b.due == null ? null : b.due > 0 ? `do zapłaty na miejscu ${formatPrice(b.due)}` : 'opłacone'].filter(Boolean).join(' · ')
-    : null;
-  // a massage + sauna voucher (0084): giving up the payment also cancels the sauna evening of that day
-  const withEvening = !!b.package && !b.promotion;
   const { busy, hold, free } = useHold();
-  const unpay = hold(() => confirmAsk('Zrezygnować z płatności bonem?', `Bon wróci na Twoje konto, a za wizytę zapłacisz na miejscu.${withEvening ? ' Wejście na saunę tego dnia też odwołamy.' : ''}`, 'Tak, oddaj bon', async () => {
-    try {
-      await unpayVoucher(b.id);
-      if (withEvening) reloadSauna().catch(() => {}); // the seats are free again
-      notify('Bon wrócił na konto', withEvening ? 'Wieczór w saunie jest odwołany.' : undefined);
-    } catch (e) {
-      notify(failTitle(e, 'Nie udało się'), (e as Error).message);
-      if ((e as ApiError).code !== 'unsure') await refreshBookings();
-    }
-    free();
-  }, free));
-  const cancel = hold(() => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\n${b.promotion ? `To część promocji „${b.promotion}”` : VOUCHER_PACKAGE}. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
+  const cancel = hold(() => confirmAsk(massage ? 'Odwołać wizytę?' : 'Odwołać rezerwację?', `${title}${start ? `, ${formatDateTime(start)}` : ''}${b.package ? `\n\n${b.promotion ? `To część promocji „${b.promotion}”` : PACKAGE}. Odwołamy cały pakiet: masaż i wieczór w saunie.` : ''}`, 'Odwołaj', async () => {
     try {
       await sureWrite<unknown>(() => cancelBooking(b.id), async () => {
         if (await freshVisit(b.id)) return null;
@@ -152,22 +119,15 @@ function BookingRow({ b, other, remark, onRemarkGone }: { b: MyBooking; other: M
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={[st.muted, { flex: 1 }]}>{b.pass
           ? `Opłacone karnetem nr ${b.pass.number}${!massage && b.pass.entries > 1 ? ` (${entriesText(b.pass.entries)})` : ''}`
-          : payLine ?? (b.voucher ? voucherText(b.voucher, total)
-          : included ? (b.promotion ? `W cenie promocji „${b.promotion}”` : VOUCHER_PACKAGE)
-          : total == null ? 'Cena do ustalenia · płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`)}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
+          : b.settled ? 'Rozliczona — dziękujemy za wizytę!'
+          : included ? (b.promotion ? `W cenie promocji „${b.promotion}”` : PACKAGE)
+          : total == null ? 'Cena do ustalenia · płatność na miejscu' : `${formatPrice(total)} · płatność na miejscu`}{b.status === 'pending' ? ' · czeka na potwierdzenie' : ''}</Text>
         {canCancel ? <Button label="Odwołaj" variant="ghost" disabled={busy} onPress={cancel} />
           : over ? <Text style={st.muted}>Zakończona</Text> : null}
       </View>
       {canCancel || over || b.settled ? null
         : <View><Text style={st.muted}>{other?.settled ? 'Część tego pakietu jest już rozliczona.' : 'Termin bezpłatnego odwołania minął.'} Zadzwoń do nas.</Text><CallUs /></View>}
       <AddToCalendar term={visitTerm(b, now)} />
-      {canPay && !b.pass && !b.voucher && voucher ? (
-        <Button label={`🎁 Zapłać bonem (${voucher.kind === 'amount' ? money(voucher.balance) : 'na tę usługę'})`} variant="ghost" disabled={busy}
-          onPress={hold(() => askPayWithVoucher(b.id, voucher, free))} />
-      ) : null}
-      {canCancel && b.voucher && !b.settled ? (
-        <Button label="Nie płać bonem — bon wraca" variant="ghost" disabled={busy} onPress={unpay} />
-      ) : null}
       {b.partLeft && !over && !b.settled ? <Text style={st.muted}>Drugą część pakietu odwołaliśmy. Tę możesz zostawić i zapłacić mniej niż za cały pakiet albo odwołać bez kosztów, także w ostatniej chwili.</Text> : null}
       {busy ? <Text style={st.muted}>Chwileczkę…</Text> : null}
       {remark ? <Remarks r={remark} onGone={onRemarkGone} /> : null}
@@ -226,31 +186,28 @@ export default function AccountScreen() {
   const ap = useAppearance();
   const settings = useMySettings();
   const live = s.mode === 'live';
-  // nagłówek od właściciela i tylko włączone części (0071): wyłączone karnety albo bony znikają z Konta
+  // nagłówek od właściciela i tylko włączone części (0071): wyłączone karnety znikają z Konta
   const cfg = useConfig();
   const f = cfg.features;
   const T = (key: string) => textOf(cfg, key);
   const canSchedule = s.isOwner || !!s.me?.therapistId || !!s.desk;
   const panelName = s.isOwner ? 'Panel właściciela' : s.desk ? 'Panel recepcji' : 'Panel masażysty';
-  const logOut = async () => { await unregisterPush(); clearMyVouchers(); clearMyPasses(); await signOut(); };
-  const { mine, mineLoaded: vouchersLoaded } = useVouchers();
-  const myVouchers = mine.filter((v) => v.state === 'active' || v.state === 'pending');
-  const pendingVouchers = mine.filter((v) => v.state === 'pending').length;
+  const logOut = async () => { await unregisterPush(); clearMyPasses(); await signOut(); };
   const { mine: allPasses, mineLoaded: passesLoaded } = usePasses();
   const myPasses = allPasses.filter((p) => p.state === 'active' || p.state === 'pending');
-  // wizyta przed nami, której zapłata (bon, karnet) już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
+  // wizyta przed nami, za którą wejście z karnetu już nie wróci, bo minął termin odwołania; te same warunki co delete_my_account
   const { rules } = useAvailability();
   const prepaid = (late: boolean) => {
     const now = new Date();
     return s.bookings.filter((b) => {
       const until = cancelUntil(b, rules, otherPart(b, s.bookings));
-      return (b.voucher || b.pass) && !b.settled && !!b.start && new Date(b.start) > now && (rules.cancelEnforce && !!until && until <= now) === late;
+      return b.pass && !b.settled && !!b.start && new Date(b.start) > now && (rules.cancelEnforce && !!until && until <= now) === late;
     });
   };
   const lostPay = () => prepaid(true).length > 0;
 
-  const warnings = () => deleteWarnings({ passes: allPasses, vouchers: mine, returning: prepaid(false), rentals: myRentals,
-    loaded: vouchersLoaded && passesLoaded && rentalsLoaded && !rentalsError, now: new Date() })
+  const warnings = () => deleteWarnings({ passes: allPasses, returning: prepaid(false), rentals: myRentals,
+    loaded: passesLoaded && rentalsLoaded && !rentalsError, now: new Date() })
     .map((w) => `• ${w}\n`).join('');
 
   return (
@@ -296,7 +253,7 @@ export default function AccountScreen() {
             <Card style={{ backgroundColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={[st.h2, { color: C.onAccent }]}>{panelName}</Text>
-                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, bony, karnety' : s.desk ? 'Plan dnia, klienci, bony, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
+                <Text style={{ color: C.onAccent }}>{s.isOwner ? 'Plan dnia, grafik, oferta, sauna, wydarzenia, karnety' : s.desk ? 'Plan dnia, klienci, karnety, wynajem' : 'Mój plan dnia i mój grafik'}</Text>
               </View>
               <Text style={{ color: C.onAccent, fontWeight: '800', fontSize: 18 }}>›</Text>
             </Card>
@@ -349,17 +306,6 @@ export default function AccountScreen() {
             </Card>
           </Pressable>
         ) : null}
-        {f.bony && (!live || s.me) ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Moje bony" onPress={() => router.push('/bony')}>
-            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={st.label}>Moje bony</Text>
-                <Text style={st.body}>{myVouchers.length ? `${myVouchers.length} ${plural(myVouchers.length, 'bon', 'bony', 'bonów')}${pendingVouchers ? ` · ${pendingVouchers} do opłacenia` : ''}` : 'Kup bon na prezent albo dodaj otrzymany'}</Text>
-              </View>
-              <Text style={{ color: C.accent, fontWeight: '700' }}>🎁</Text>
-            </Card>
-          </Pressable>
-        ) : null}
 
         {!live || s.me ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Ustawienia powiadomień" onPress={() => router.push('/powiadomienia')}>
@@ -393,7 +339,7 @@ export default function AccountScreen() {
         {live && s.me ? (
           <Button label="Usuń konto" variant="ghost"
             onPress={() => confirmAsk('Usunąć konto?',
-              `${warnings() ? `Zanim usuniesz konto:\n${warnings()}\n` : ''}Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. ${lostPay() ? 'Bon albo wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ' : ''}Tej operacji nie da się cofnąć.`, 'Usuń konto', async () => {
+              `${warnings() ? `Zanim usuniesz konto:\n${warnings()}\n` : ''}Usuniemy Twoje konto i dane. Zaplanowane wizyty zostaną odwołane. ${lostPay() ? 'Wejście z karnetu za wizytę, której termin odwołania już minął, nie wróci. ' : ''}Tej operacji nie da się cofnąć.`, 'Usuń konto', async () => {
                 try {
                   await deleteMyAccount(forgetLogin);
                   notify('Konto usunięte', 'Dziękujemy za wspólny czas. Nowe konto możesz założyć w każdej chwili.');

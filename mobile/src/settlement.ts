@@ -7,12 +7,12 @@ export type PayMethod = 'cash' | 'card' | 'blik' | 'transfer' | 'other';
 export type VisitKind = 'masaz' | 'sauna' | 'wydarzenie';
 export type Revenue = {
   from: string; to: string; total: number; count: number; byMethod: Record<PayMethod, number>; byKind: Record<VisitKind | 'inne', number>;
-  vouchersSold: number; passesSold: number; unsettled: number;
+  passesSold: number; unsettled: number;
   therapists?: { id: string; name: string; color: string | null; total: number; count: number }[] | null; // 0026: utarg każdego masażysty
 };
 // Wizyta do rozliczenia (plan dnia, lista gości): to, co baza dopisuje w 0021.
 export type Settlement = {
-  clientId: string | null; due: number | null; voucher: { number: number; kind: string; amount: number | null } | null;
+  clientId: string | null; due: number | null;
   settled: { amount: number; method: PayMethod | null; at: string } | null;
 };
 
@@ -47,11 +47,9 @@ export function parseDate(text: string): string | null {
 const num = (v: unknown, d = 0) => (v == null || v === '' ? d : Number(v));
 const str = (v: unknown) => (v == null || v === '' ? null : String(v));
 export function parseSettlement(m: Raw): Settlement {
-  const v = m.voucher as Raw | null;
   const s = m.settled as Raw | null;
   return {
     clientId: str(m.clientId), due: m.due == null ? null : Number(m.due),
-    voucher: v ? { number: num(v.number), kind: String(v.kind ?? 'amount'), amount: v.amount == null ? null : Number(v.amount) } : null,
     settled: s && typeof s === 'object' ? { amount: num(s.amount), method: (str(s.method) as PayMethod | null) ?? null, at: String(s.at ?? '') } : null,
   };
 }
@@ -62,15 +60,13 @@ export function settleParams(a: { bookingId: string; name: string; what: string;
   return {
     b: a.bookingId, name: a.name, what: a.what, price: a.price == null ? '' : String(a.price), due: s.due == null ? '' : String(s.due),
     pass: a.pass ? '1' : '',
-    voucher: s.voucher ? `Bon nr ${s.voucher.number}${s.voucher.amount != null ? `: −${zl(s.voucher.amount)}` : ' (na usługę)'}` : '',
     sa: s.settled ? String(s.settled.amount) : '', sm: s.settled?.method ?? '',
   };
 }
 // Jedna linijka w planie dnia / na liście gości.
 export function settleSummary(s: Settlement, pass: boolean) {
   if (s.settled) return `✓ Rozliczona: ${zl(s.settled.amount)}${s.settled.method ? ` · ${METHOD_LABEL[s.settled.method]}` : ''}`;
-  const extra = [pass ? 'karnet' : null, s.voucher ? 'bon' : null].filter(Boolean).join(', ');
-  return `${s.due == null ? 'Cena nieustalona' : `Do zapłaty: ${zl(s.due)}`}${extra ? ` (${extra})` : ''}`;
+  return `${s.due == null ? 'Cena nieustalona' : `Do zapłaty: ${zl(s.due)}`}${pass ? ' (karnet)' : ''}`;
 }
 
 // ---------- zapis i utarg ----------
@@ -91,19 +87,19 @@ export async function unsettleBooking(bookingId: string): Promise<string | null>
 }
 
 export function demoSettlement(bookingId: string, due: number | null): Settlement {
-  return { clientId: 'demo-client', due, voucher: null, settled: demoSettled.get(bookingId) ?? null };
+  return { clientId: 'demo-client', due, settled: demoSettled.get(bookingId) ?? null };
 }
 
 /** „Mój utarg” masażysty; utarg całego obiektu jest w Raportach (src/reports.ts). */
 export async function loadTherapistRevenue(from: string, to: string): Promise<Revenue> {
   if (isDemo()) return { from, to, total: 1_190, count: 7, byMethod: { cash: 510, card: 680, blik: 0, transfer: 0, other: 0 },
-    byKind: { masaz: 1_190, sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: 150, passesSold: 0, unsettled: 1, therapists: null };
+    byKind: { masaz: 1_190, sauna: 0, wydarzenie: 0, inne: 0 }, passesSold: 0, unsettled: 1, therapists: null };
   const r = await call<Raw>('therapist_revenue', { p_from: from, p_to: to });
   const m = (r?.byMethod as Raw) ?? {};
   return {
     from, to, total: num(r?.total), count: num(r?.count),
     byMethod: { cash: num(m.cash), card: num(m.card), blik: num(m.blik), transfer: num(m.transfer), other: num(m.other) },
-    byKind: { masaz: num(r?.total), sauna: 0, wydarzenie: 0, inne: 0 }, vouchersSold: num(r?.vouchersSold), passesSold: num(r?.passesSold),
+    byKind: { masaz: num(r?.total), sauna: 0, wydarzenie: 0, inne: 0 }, passesSold: num(r?.passesSold),
     unsettled: num(r?.unsettled), therapists: null,
   };
 }

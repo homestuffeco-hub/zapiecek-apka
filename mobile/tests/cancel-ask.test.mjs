@@ -1,4 +1,4 @@
-// Odwołanie z Panelu po terminie (0088): „Kto odwołuje?”. Klient zrezygnował = bon przepada i ślad w karcie, my odwołujemy = wszystko wraca.
+// Odwołanie z Panelu po terminie (0088): „Kto odwołuje?”. Klient zrezygnował = wejście z karnetu przepada i ślad w karcie, my odwołujemy = wszystko wraca.
 // Przed terminem i u klienta bez konta zostaje zwykłe pytanie. Termin podaje sama baza (visit_cancel_until), telefon go nie liczy.
 // Uruchom: node --experimental-strip-types --import ./tests/register.mjs tests/cancel-ask.test.mjs
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ for (const [name, title] of [['admin/rezerwacja', 'Zmień rezerwację'], ['wizyt
     const view = await go(2);
     await press(view, label);
     assert.deepEqual([asked().title, asked().buttons.map((b) => b.text)], ['Kto odwołuje?', ['Wróć', 'My odwołujemy', 'Klient zrezygnował']]);
-    assert.match(asked().message, /Masaż relaksacyjny[^]*Klient zrezygnował: bon albo wejście z karnetu przepada[^]*My odwołujemy: bon albo wejście wraca/);
+    assert.match(asked().message, /Masaż relaksacyjny[^]*Klient zrezygnował: wejście z karnetu przepada[^]*My odwołujemy: wejście wraca/);
     await choose(view, 'Wróć');
     assert.equal(count('therapist_cancel_visit'), 0);
   });
@@ -44,7 +44,7 @@ for (const [name, title] of [['admin/rezerwacja', 'Zmień rezerwację'], ['wizyt
     assert.equal(count('therapist_cancel_visit'), 1);
     assert.equal('p_by_client' in sent('therapist_cancel_visit'), false);
   });
-  await check(`${title}: klient bez konta nie ma bonu ani karty, więc zwykłe pytanie`, async () => {
+  await check(`${title}: klient bez konta nie ma karnetu ani karty, więc zwykłe pytanie`, async () => {
     const view = await go(2, { walkIn: '1' });
     await press(view, label);
     assert.equal(asked().title, 'Odwołać wizytę?');
@@ -104,12 +104,12 @@ await check('dwa szybkie dotknięcia „Odwołaj”: jedno pytanie', async () =>
   tap(); tap(); await idle();
   assert.equal(alerts.length, 1);
 });
-await check('bez pilnowania okna bon wraca zawsze i tak mówimy', async () => {
+await check('bez pilnowania okna wejście z karnetu wraca zawsze i tak mówimy', async () => {
   await setRules({ cancelEnforce: false });
   until = inHours(-2);
   const view = await open('admin/rezerwacja', massage(1));
   await press(view, 'Odwołaj tę wizytę');
-  assert.match(asked().message, /wracają w obu przypadkach/);
+  assert.match(asked().message, /Wejście z karnetu wraca w obu przypadkach/);
   await setRules({});
 });
 await check('gość wydarzenia: 2 h przed pytanie, odpowiedź trafia do bazy', async () => {

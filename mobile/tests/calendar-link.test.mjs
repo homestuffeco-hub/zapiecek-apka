@@ -32,7 +32,7 @@ await check('link: gotowy wpis z nazwą, terminem, adresem i zdaniem o zmianach'
   });
 });
 await check('link nie zawiera rodzaju masażu, osób, telefonu, ceny, uwag ani numeru wizyty', async () => {
-  const b = visit({ id: 'tajny-numer', voucher: { number: 1003, title: 'Bon', kind: 'amount', amount: 50 }, promotion: 'Promocja dla mam', note: 'boli mnie kręgosłup' });
+  const b = visit({ id: 'tajny-numer', pass: { number: 1003, title: 'Karnet', entries: 1 }, promotion: 'Promocja dla mam', note: 'boli mnie kręgosłup' });
   const url = decodeURIComponent(calendarUrl(visitTerm(b))).replace(/&dates=[^&]+/, ''); // cyfry godziny mogłyby udawać cenę
   for (const secret of ['ciąży', 'Darek', 'Alicja', 'Nowak', '600100200', 'ala@example.com', '150', '1003', 'Promocja', 'kręgosłup', 'Gabinet', 'tajny-numer']) assert.ok(!url.includes(secret), secret);
 });

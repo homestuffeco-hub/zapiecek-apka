@@ -14,13 +14,13 @@ const segments = (file) => file.replace(/\.tsx$/, '').split('/').filter((s) => s
 const screens = files().filter((f) => !/(^|\/)[_+]/.test(f));
 
 test('jasny ekran obsługi ma ciemne ikonki także przy ciemnej palecie klienta', () => {
-  assert.equal(barStyle(['admin', 'bony'], true), 'dark');
+  assert.equal(barStyle(['admin', 'karnety'], true), 'dark');
   assert.equal(barStyle(['(tabs)', 'panel'], true), 'dark');
-  assert.equal(barStyle(['admin', 'bony'], false), 'dark');
+  assert.equal(barStyle(['admin', 'karnety'], false), 'dark');
 });
 
 test('u klienta kolor ikonek zależy od palety', () => {
-  for (const s of [['(tabs)'], ['(tabs)', 'konto'], ['bony'], ['bon'], []]) {
+  for (const s of [['(tabs)'], ['(tabs)', 'konto'], ['karnety'], ['karnet'], []]) {
     assert.equal(barStyle(s, true), 'light', s.join('/'));
     assert.equal(barStyle(s, false), 'dark', s.join('/'));
   }

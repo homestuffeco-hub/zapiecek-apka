@@ -42,7 +42,7 @@ Te skille mają pierwszeństwo przed ogólnymi skillami Expo, React Native i Sup
 
 - Expo SDK 58, React Native 0.88, TypeScript, Expo Router. Jeden kod, teraz Android, później iPhone. Baza: Supabase, PostgreSQL 17, region UE.
 - `mobile/app/`: ekrany. `(tabs)/` to zakładki Start, Wydarzenia, Wynajem, Masaż (`rezerwuj.tsx`), Blog (`wiedza.tsx`), Konto, Panel. `admin/` to Panel właściciela.
-- `mobile/src/`: logika i wspólne elementy, jeden plik na temat (`vouchers.ts`, `rental.ts`, `sauna.ts`), wygląd w `*-ui.tsx`.
+- `mobile/src/`: logika i wspólne elementy, jeden plik na temat (`passes.ts`, `rental.ts`, `sauna.ts`), wygląd w `*-ui.tsx`.
 - `mobile/tests/`: testy logiki i `e2e.cjs` (klikanie w przeglądarce). `mobile/tools/gate.mjs`: bramka.
 - `supabase/migrations/`: migracje po kolei. `supabase/tests/`: testy SQL. `supabase/functions/`: `backup`, `calendar-sync`, `payments`, `publish-apk`, `send-sms`.
 - `site/`: strona www i dokumenty prawne. `docs/`: opisy. `brand/`: logo i styl.
@@ -74,12 +74,13 @@ Te skille mają pierwszeństwo przed ogólnymi skillami Expo, React Native i Sup
 - Sauna to nie tury, tylko cały wieczór. Od 17.12.2026 klient nie kupuje pojedynczych wieczorów: są wydarzenia, wynajem na wyłączność i wieczór jako część promocji.
 - Zasady wynajmu: `0085_rental_rules.sql` i uwagi 44–47 w `feedback_Pawel.md`. Nowszą uwagę Pawła stosuj przed starszą.
 - Masaż i wydarzenie klient odwołuje najpóźniej 3 godziny przed (decyzja z 23.12.2026). Czego aplikacja jeszcze tu nie robi, mówi `0_SPIS.md`, punkty 7a i 7b.
-- **Masażysta to „mały kraj”:** własny profil, cennik, karnety, bony i promocje. Właściciel może wejść wszędzie.
+- **Masażysta to „mały kraj”:** własny profil, cennik, karnety i promocje. Właściciel może wejść wszędzie.
 - **Dukatów nie ma, aplikacja nie pyta o zdrowie** (decyzja budującego, 24.12.2026, po dwóch odrzuceniach w Google Play). Nie dodawaj ekranów z punktami ani pytań o choroby, ciążę czy przeciwwskazania. O zdrowiu masażysta rozmawia z klientem na miejscu. Teksty bez obietnic leczenia. Pilnują tego `mobile/tests/store-rules.test.mjs` oraz migracje `0097` (Dukaty) i `0098` (zdrowie, zabiegi z prądem tylko przez telefon).
 - Logowanie: jeden ekran dla wszystkich. Klient widzi Facebook, Google i e-mail; telefon jest ukryty (`settings.login.hidden`). Dostęp właściciela tylko z zaproszenia (`owner_invites`) i tylko przez Google lub Facebook.
 - Powiadomienia push są głównym kanałem, bez nocnych wysyłek. SMS tylko transakcyjny. Kody SMS do logowania wysyła wyłącznie telefon Pawła, bez płatnej usługi.
 - Zgody na promocje są domyślnie włączone. To otwarta sprawa prawna w `0_SPIS.md`: nie zmieniaj bez decyzji budującego.
 - Płatności online (PayU, Przelewy24): na żywo od 23.12.2026, ale wyłączone do czasu kont u operatorów. Stan i warunki: `docs/22-platnosci-online.md`.
+- **Bony i Dukaty są wycięte z aplikacji i strony** od 24.12.2026 (zasady Google Play), wrócą po decyzji budującego. W bazie tabele i funkcje zostały. Nie przywracaj ich kawałkami: pilnuje tego `mobile/tests/store-rules.test.mjs`, a jak przywrócić całość, mówi `docs/HISTORIA-ZMIAN.md`.
 - Zmiana, która dotyka zbieranych danych, płatności albo odwołań, wymaga też poprawki dokumentów w `site/` i nowej daty.
 - Przed sprzedażą aplikacji innym salonom: wielodostępność, bo `is_admin()` jest globalne.
 

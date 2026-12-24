@@ -3,36 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cennik bonów i karnetów — Sauna Zapiecek</title>
-<meta name="description" content="Aktualne ceny bonów podarunkowych i karnetów w Saunie Zapiecek w Studziankach: na co są, ile kosztują i jak długo są ważne.">
+<title>Cennik karnetów — Sauna Zapiecek</title>
+<meta name="description" content="Aktualne ceny karnetów w Saunie Zapiecek w Studziankach: na co są, ile kosztują i jak długo są ważne.">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="/"><img src="/logo.svg" alt="" width="34" height="34">Sauna <span>Zapiecek</span></a>
-  <nav class="small"><a href="/">Strona główna</a><a href="/bony-i-karnety/">Zasady</a></nav>
+  <nav class="small"><a href="/">Strona główna</a><a href="/karnety/">Zasady</a></nav>
 </div></header>
 
 <main class="wrap doc">
-  <h1>Cennik bonów i karnetów</h1>
+  <h1>Cennik karnetów</h1>
   <p class="date" id="stan" role="status">Ceny z 23 grudnia 2026 r. Najnowsze zawsze zobaczysz w aplikacji.</p>
   <p>Ceny są w złotych i zawierają podatki. Ważność liczymy od dnia, w którym potwierdziliśmy płatność.</p>
 
-  <!-- Wiersze poniżej to stan z 23.12.2026 na wypadek, gdyby przeglądarka nie pobrała cen. Skrypt na dole zastępuje je
-       bieżącą ofertą z aplikacji (te same funkcje bazy co ekrany Bony i Karnety), więc po zmianie ceny w Panelu nic tu nie edytuj. -->
-  <h2 id="bony">Bony podarunkowe</h2>
-  <table class="list prices">
-    <thead><tr><th>Bon</th><th>Cena</th><th>Ważność</th></tr></thead>
-    <tbody id="lista-bony">
-      <tr><td><strong>Bon 100 zł</strong><br>na masaże i wydarzenia, można wykorzystać w częściach</td><td>100 zł</td><td>6 miesięcy</td></tr>
-      <tr><td><strong>Bon 200 zł</strong><br>na masaże i wydarzenia, można wykorzystać w częściach</td><td>200 zł</td><td>6 miesięcy</td></tr>
-      <tr><td><strong>Bon 300 zł</strong><br>na masaże i wydarzenia, można wykorzystać w częściach</td><td>300 zł</td><td>6 miesięcy</td></tr>
-      <tr><td><strong>Masaż relaksacyjny 60 min</strong><br>Masaż relaksacyjny, 60 min, 1 osoba</td><td>170 zł</td><td>6 miesięcy</td></tr>
-      <tr><td><strong>Bon na dowolną kwotę</strong><br>na masaże i wydarzenia, można wykorzystać w częściach</td><td>od 50 do 2000 zł</td><td>6 miesięcy</td></tr>
-    </tbody>
-  </table>
-
+  <!-- Zdanie poniżej to stan z 23.12.2026 na wypadek, gdyby przeglądarka nie pobrała cen. Skrypt na dole zastępuje je
+       bieżącą ofertą z aplikacji (ta sama funkcja bazy co ekran Karnety), więc po zmianie ceny w Panelu nic tu nie edytuj. -->
   <h2 id="karnety">Karnety</h2>
   <p id="brak-karnetow">Teraz nie mamy karnetów w sprzedaży.</p>
   <table class="list prices" id="tabela-karnety" hidden>
@@ -41,10 +29,10 @@
   </table>
 
   <h2>Jak kupić</h2>
-  <p id="jak">Bon lub karnet zamówisz w aplikacji albo kupisz na miejscu, ul. Podgórna 11, Studzianki.</p>
+  <p id="jak">Karnet zamówisz w aplikacji albo kupisz na miejscu, ul. Podgórna 11, Studzianki.</p>
   <p id="platnosc">Na miejscu zapłacisz BLIK-iem, kartą lub gotówką.</p>
-  <p><a class="btn" href="/pobierz/">Pobierz aplikację</a><a class="btn ghost" href="/bony-i-karnety/">Zasady bonów i karnetów</a></p>
-  <p class="note">Jak zapłacić, kiedy bon zaczyna działać i jak go oddać, opisują <a href="/bony-i-karnety/">zasady bonów i karnetów</a> oraz strona <a href="/reklamacje/">reklamacje i zwroty</a>. Pytania: <a href="mailto:saunazapiecek@gmail.com">saunazapiecek@gmail.com</a>, <a href="tel:+48793463105">793 463 105</a>.</p>
+  <p><a class="btn" href="/pobierz/">Pobierz aplikację</a><a class="btn ghost" href="/karnety/">Zasady karnetów</a></p>
+  <p class="note">Jak zapłacić, kiedy karnet zaczyna działać i jak go oddać, opisują <a href="/karnety/">zasady karnetów</a> oraz strona <a href="/reklamacje/">reklamacje i zwroty</a>. Pytania: <a href="mailto:saunazapiecek@gmail.com">saunazapiecek@gmail.com</a>, <a href="tel:+48793463105">793 463 105</a>.</p>
 
   <section class="warning" aria-labelledby="uwaga">
     <h2 id="uwaga">UWAGA!</h2>
@@ -56,7 +44,7 @@
 <footer><div class="wrap">
   <div class="cols">
     <nav aria-label="Zapiecek"><h2>Zapiecek</h2><a href="/">Strona główna</a><a href="/pobierz/">Aplikacja na Androida</a><a href="/zasady-forum/">Zasady forum i opinii</a></nav>
-    <nav aria-label="Zakupy"><h2>Zakupy</h2><a href="/cennik/">Cennik bonów i karnetów</a><a href="/bony-i-karnety/">Zasady bonów i karnetów</a><a href="/reklamacje/">Reklamacje i zwroty</a><a href="/reklamacje/#odstapienie">Odstąpienie od umowy</a></nav>
+    <nav aria-label="Zakupy"><h2>Zakupy</h2><a href="/cennik/">Cennik karnetów</a><a href="/karnety/">Zasady karnetów</a><a href="/reklamacje/">Reklamacje i zwroty</a><a href="/reklamacje/#odstapienie">Odstąpienie od umowy</a></nav>
     <nav aria-label="Dokumenty"><h2>Dokumenty</h2><a href="/regulamin/">Regulamin</a><a href="/polityka-prywatnosci/">Polityka prywatności</a><a href="/cookies/">Cookies</a><a href="/usuwanie-danych/">Usuwanie konta i danych</a></nav>
     <nav aria-label="Kontakt"><h2>Kontakt</h2><a href="mailto:saunazapiecek@gmail.com">saunazapiecek<wbr>@gmail.com</a><a href="tel:+48793463105">793 463 105</a><a href="/#kontakt">Jak do nas trafić</a></nav>
   </div>
@@ -98,38 +86,27 @@
     return tr;
   }
   function razem(czesci) { return czesci.filter(Boolean).join(', '); }
-  var NA_KWOTE = 'na masaże i wydarzenia, można wykorzystać w częściach';
 
-  function opisBonu(o) {
-    var u = o.therapist ? 'u: ' + o.therapist : '';
-    if (o.kind === 'amount') return o.therapist ? razem(['na masaże ' + u, 'można wykorzystać w częściach']) : NA_KWOTE;
-    return razem([o.service, o.minutes ? o.minutes + ' min' : '', o.evening ? 'z wejściem na saunę tego samego dnia' : '',
-      odmiana(o.people || 1, 'osoba', 'osoby', 'osób'), u]);
-  }
   function opisKarnetu(o) {
     return razem([o.service, o.minutes ? o.minutes + ' min' : '', odmiana(o.entries, 'wejście', 'wejścia', 'wejść'),
       o.therapist ? 'u: ' + o.therapist : '']);
   }
 
-  Promise.all([pobierz('app_voucher_shop'), pobierz('app_pass_shop')]).then(function (w) {
-    var bony = w[0], karnety = w[1], s = bony.settings || {};
-    var nowe = bony.offers.map(function (o) { return wiersz(o.title, opisBonu(o), zl(o.price), miesiace(o.validMonths)); });
-    if (s.customAmount) nowe.push(wiersz('Bon na dowolną kwotę', NA_KWOTE, 'od ' + Number(s.minAmount) + ' do ' + zl(s.maxAmount), miesiace(s.validMonths)));
-    if (!nowe.length) nowe.push(wiersz('Teraz nie mamy bonów w sprzedaży', '', '', ''));
-    var wierszeKarnetow = karnety.offers.map(function (o) { return wiersz(o.title, opisKarnetu(o), zl(o.price), miesiace(o.validMonths)); });
+  pobierz('app_pass_shop').then(function (d) {
+    var s = d.settings || {};
+    var wiersze = d.offers.map(function (o) { return wiersz(o.title, opisKarnetu(o), zl(o.price), miesiace(o.validMonths)); });
 
-    // Podmiana dopiero tutaj, gdy wszystko się policzyło: błąd w połowie zostawia ceny z datą zamiast pustej tabeli.
-    $('lista-bony').replaceChildren.apply($('lista-bony'), nowe);
-    $('lista-karnety').replaceChildren.apply($('lista-karnety'), wierszeKarnetow);
-    $('tabela-karnety').hidden = !wierszeKarnetow.length;
-    $('brak-karnetow').hidden = !!wierszeKarnetow.length;
-    if (s.onlineOrders === false) $('jak').textContent = 'Bony i karnety kupisz teraz na miejscu, ul. Podgórna 11, Studzianki, albo telefonicznie.';
+    // Podmiana dopiero tutaj, gdy wszystko się policzyło: błąd w połowie zostawia zdanie z datą zamiast pustej tabeli.
+    $('lista-karnety').replaceChildren.apply($('lista-karnety'), wiersze);
+    $('tabela-karnety').hidden = !wiersze.length;
+    $('brak-karnetow').hidden = !!wiersze.length;
+    if (s.onlineOrders === false) $('jak').textContent = 'Karnety kupisz teraz na miejscu, ul. Podgórna 11, Studzianki, albo telefonicznie.';
     // payOnline jest niepuste dla niezalogowanych dopiero, gdy właściciel włączy płatności online „Dla wszystkich”.
     if (s.onlineOrders !== false && Array.isArray(s.payOnline) && s.payOnline.length) {
-      $('platnosc').textContent = 'W aplikacji zapłacisz od razu BLIK-iem, Google Pay lub kartą. Na miejscu BLIK-iem, kartą lub gotówką. Bon lub karnet u konkretnego masażysty opłacisz na miejscu.';
+      $('platnosc').textContent = 'W aplikacji zapłacisz od razu BLIK-iem, Google Pay lub kartą. Na miejscu BLIK-iem, kartą lub gotówką. Karnet u konkretnego masażysty opłacisz na miejscu.';
     }
     $('stan').textContent = 'Aktualne ceny, takie same jak w aplikacji.';
-  }).catch(function () { /* zostają ceny z datą i zdanie, że najnowsze są w aplikacji */ });
+  }).catch(function () { /* zostaje data i zdanie, że najnowsze są w aplikacji */ });
 })();
 </script>
 </body>

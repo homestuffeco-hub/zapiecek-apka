@@ -70,8 +70,7 @@ export default function MyRevenueScreen() {
                 <Text style={{ fontSize: 28, fontWeight: '800', color: A.text }}>{zl(rev.total)}</Text>
                 <Text style={as.hint}>{rev.count} {plural(rev.count, 'rozliczona wizyta', 'rozliczone wizyty', 'rozliczonych wizyt')} (kwoty zapłacone na miejscu)</Text>
                 <Text style={as.body}>{METHODS.filter((m) => rev.byMethod[m] > 0).map((m) => `${METHOD_LABEL[m]} ${zl(rev.byMethod[m])}`).join(' · ') || '—'}</Text>
-                <Text style={as.hint}>Sprzedane bony {zl(rev.vouchersSold)} · karnety {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
-                <Text style={as.hint}>Sprzedane bony: Twoja część (bez części za saunę)</Text>
+                <Text style={as.hint}>Sprzedane karnety: {zl(rev.passesSold)} (osobno, poza kwotą u góry)</Text>
                 {rev.unsettled ? <Unsettled n={rev.unsettled} today={rev.from === isoToday() && rev.to === isoToday()} desk={!!s.desk} /> : null}
               </>
             ) : !error ? <Text style={as.hint}>Wczytuję…</Text> : null}

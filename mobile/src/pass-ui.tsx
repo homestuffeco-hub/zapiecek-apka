@@ -6,7 +6,7 @@ import { lateText, returnText, tooLate } from './massage-rules';
 import { atTherapist, entriesText, leftText, passFits, PASS_STATE, usePasses, type Pass, type PassState } from './passes';
 import { C } from './theme';
 import { AppSwitch, Card, st } from './ui';
-import { plDate } from './vouchers';
+import { plDate } from './shop';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 

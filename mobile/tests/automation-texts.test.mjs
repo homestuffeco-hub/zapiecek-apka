@@ -13,7 +13,7 @@ let ok = 0;
 const t = async (name, fn) => { await fn(); ok++; console.log('ok', name); };
 const items = await m.loadAutomationTexts();
 const item = (key, list = items) => list.find((x) => x.key === key);
-const OLD_TEXTS = ['birthday', 'dukaty_expiry'], OLD_FIELDS = ['dukaty', 'kwota'];
+const OLD_TEXTS = ['birthday', 'dukaty_expiry', 'voucher_expiry_soon', 'voucher_waiting'], OLD_FIELDS = ['dukaty', 'kwota', 'bon', 'wygasa'];
 
 const file = new URL('../../supabase/migrations/0076_automation_texts.sql', import.meta.url);
 if (!fs.existsSync(file)) console.log('skip: migration not written yet');
@@ -28,10 +28,10 @@ else await t('teksty domyślne = blok JSON w migracji', () => {
   const patches = [...later.matchAll(/patch\('automation_text_defaults\(\)', \$x\$(.*?)\$x\$, \$x\$(.*?)\$x\$\)/gs)];
   assert.equal(patches.length, 2);
   const db = JSON.parse(patches.reduce((text, [, old, now]) => text.replace(old, () => now), json[1]).replaceAll("''", "'"));
-  // baza ma jeszcze teksty programu, którego w aplikacji nie ma (używają ich starsze wersje); reszta musi się zgadzać co do znaku
+  // baza ma jeszcze teksty rzeczy, których w aplikacji nie ma (używają ich starsze wersje); reszta musi się zgadzać co do znaku
   for (const key of OLD_TEXTS) { assert.ok(db.texts[key], key); delete db.texts[key]; }
   for (const tag of OLD_FIELDS) { assert.ok(db.fields[tag], tag); delete db.fields[tag]; }
-  for (const x of Object.values(db.texts)) if (x.group === 'Opinie i lojalność') x.group = 'Opinie';
+  for (const x of Object.values(db.texts)) x.group = { 'Opinie i lojalność': 'Opinie', 'Bony i karnety': 'Karnety' }[x.group] ?? x.group;
   assert.deepStrictEqual(db, D);
   assert.deepStrictEqual(Object.keys(db.texts), Object.keys(D.texts), 'kolejność tekstów');
 });
@@ -58,8 +58,7 @@ await t('podgląd bez klamer i podwójnych spacji', () => {
   assert.equal(previewText(item('reminder_2h').body, item('reminder_2h')),
     'Masaż o 14:00, prowadzi Ania. Zjedz coś lekkiego i przyjdź 10 minut wcześniej 🙂');
 });
-await t('{zostalo} w podglądzie bonu, karnetu i wolnych miejsc znaczy co innego', () => {
-  assert.match(previewText('{bon}{zostalo}', item('voucher_waiting')), /^Bon na 200 zł \(zostało 120 zł\)$/);
+await t('{zostalo} w podglądzie karnetu i wolnych miejsc znaczy co innego', () => {
   assert.match(previewText('{karnet}: {zostalo}', item('pass_waiting')), /^Karnet 5 masaży: zostały 3 wejścia$/);
   assert.match(previewText('{zostalo}', item('last_minute')), /^Zostały 3 wolne miejsca$/);
 });
@@ -106,11 +105,11 @@ await t('insertTag: jedna spacja, pola z własnym przecinkiem bez spacji', () =>
   assert.equal(insertTag('', 'imie'), '{imie}');
   assert.equal(insertTag('Cześć ', 'imie'), 'Cześć {imie}');
   assert.equal(insertTag('Masaż', 'prowadzi'), 'Masaż{prowadzi}');
-  assert.equal(insertTag('Bon', 'zostalo', ' (zostało 120 zł)'), 'Bon{zostalo}');
+  assert.equal(insertTag('Karnet', 'zostalo', ' (zostały 3 wejścia)'), 'Karnet{zostalo}');
 });
 await t('grupy w kolejności tekstów', () => {
   const g = m.groupsOf(items);
-  assert.deepEqual(g.map((x) => x.group), ['Rezerwacje', 'Przypomnienia', 'Wolne miejsca i powroty', 'Bony i karnety', 'Opinie']);
+  assert.deepEqual(g.map((x) => x.group), ['Rezerwacje', 'Przypomnienia', 'Wolne miejsca i powroty', 'Karnety', 'Opinie']);
   assert.equal(g.reduce((s, x) => s + x.items.length, 0), items.length);
 });
 await t('potwierdzenie rezerwacji domyślnie wyłączone, włącznik wspólny z Powiadomieniami', async () => {
@@ -130,7 +129,7 @@ await t('właściciel: zapis części, reszta zostaje; domyślny albo pusty przy
   assert.deepEqual(r, items);
 });
 await t('właściciel: błąd odrzuca cały zapis', async () => {
-  await assert.rejects(m.saveAutomationTexts({ nudge: { title: 'Hej' }, waitlist: { body: '{bon}' } }), /Nieznane pole \{bon\}/);
+  await assert.rejects(m.saveAutomationTexts({ nudge: { title: 'Hej' }, waitlist: { body: '{karnet}' } }), /Nieznane pole \{karnet\}/);
   await assert.rejects(m.saveAutomationTexts({ inny: { title: 'x' } }), /Nieznany tekst: inny/);
   assert.deepEqual(await m.loadAutomationTexts(), items);
 });

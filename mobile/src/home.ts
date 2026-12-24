@@ -8,7 +8,6 @@ export const PANEL_TARGETS = [
   { to: '/masaz', name: 'Masaż' },
   { to: '/wynajem', name: 'Wynajem' },
   { to: '/wydarzenia', name: 'Wydarzenia' },
-  { to: '/bony', name: 'Bony' },
   { to: '/karnety', name: 'Karnety' },
   { to: '/lawka', name: 'Forum' },
   { to: '/wiedza', name: 'Wiedza' },

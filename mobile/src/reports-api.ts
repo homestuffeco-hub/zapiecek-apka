@@ -48,10 +48,9 @@ export function demoReport(from: string, to: string, today: string): Report {
   people[0].outsideMin = 60;
   r.revenue.unsettled = 1;
   r.revenue.therapists = people.filter((p) => p.count).map(({ id, name, color, total, count }) => ({ id, name, color, total, count })).sort((a, b) => b.total - a.total);
-  r.revenue.vouchersSold = 300; r.revenue.passesSold = 765;
-  r.vouchers = { sold: 2, soldValue: 300, redeemed: 1, redeemedValue: 200 };
+  r.revenue.passesSold = 765;
   r.passes = { sold: 1, soldValue: 765, used: 2, usedValue: 306 };
-  r.byTherapists = { vouchers: 100, sauna: 50, passes: 0 };
+  r.byTherapists = { passes: 0 };
   r.rentals = { count: 1, total: 480 };
   const unknown = Math.floor(visits / 4), fresh = Math.ceil(visits / 5);
   r.clients = { new: fresh, returning: Math.floor((visits - unknown - fresh) / 2), unknown };

@@ -40,7 +40,7 @@ export default function RootLayout() {
   useEffect(() => listenForNotificationTaps(), []);
   // Nowe wersje aplikacji przychodzą same (src/app-updates.ts; tylko aplikacja na telefonie).
   useEffect(() => startAutoUpdates(), []);
-  // Wysłane kiedyś bony PDF i lista klientów nie zostają w telefonie.
+  // Wysłana lista klientów i pliki PDF ze starszych wersji nie zostają w telefonie.
   useEffect(() => { sweepSharedFiles(); }, []);
 
   useEffect(() => {

@@ -8,7 +8,7 @@ const t = (name, fn) => { fn(); ok++; console.log('ok', name); };
 
 const counts = {
   services: 15, therapists: 3, categories: 4, breakMin: 30, newInquiries: 2,
-  vouchers: { pending: 1, active: 12 }, passes: { pending: 0, active: 4 },
+  passes: { pending: 1, active: 4 },
   sauna: { price: null, capacity: 23 }, events: 3, posts: 2, articles: 4, payments: 0,
 };
 const tiles = ownerTiles(counts);
@@ -29,7 +29,6 @@ t('grupy w ustalonej kolejności, żadna pusta („Przypięte” bez przypiętyc
 t('każdy ekran ma jeden kafelek', () => assert.equal(new Set(tiles.map((x) => x.to)).size, tiles.length));
 t('kafelki trafiają tam, gdzie ustalono', () => {
   assert.equal(where('Plan dnia'), 'dzis');
-  assert.equal(where('Bony'), 'dzis');
   assert.equal(where('Karnety'), 'dzis');
   assert.equal(where('Grafik masażystów'), 'oferta');
   assert.equal(where('Kalendarz Google'), 'oferta');
@@ -37,7 +36,7 @@ t('kafelki trafiają tam, gdzie ustalono', () => {
   assert.equal(where('Forum'), 'klienci');
   assert.equal(where('Wygląd'), 'tresci');
 });
-t('liczba czekających w grupie = nowe zapytania + bony i karnety do opłacenia', () => {
+t('liczba czekających w grupie = nowe zapytania + karnety do opłacenia', () => {
   assert.equal(groups.find((g) => g.id === 'dzis').waiting, 3);
   assert.equal(groups.find((g) => g.id === 'oferta').waiting, 0);
 });
@@ -60,8 +59,8 @@ t('podpisy z poprawną odmianą', () => {
   const sub = (label) => tiles.find((x) => x.label.startsWith(label)).sub;
   assert.equal(sub('Kategorie'), '4 grupy');
   assert.equal(sub('Zapytania'), '2 nowe');
-  assert.equal(sub('Bony'), '1 do opłacenia');
-  assert.equal(sub('Karnety'), '4 aktywne · odbij wejście');
+  assert.equal(sub('Karnety'), '1 do opłacenia');
+  assert.equal(ownerTiles({ ...counts, passes: { pending: 0, active: 4 } }).find((x) => x.to === '/admin/karnety').sub, '4 aktywne · odbij wejście');
   assert.equal(ownerTiles({ ...counts, categories: 1 }).find((x) => x.label === 'Kategorie').sub, '1 grupa');
 });
 t('podpisy krótkie (2 linie przy dużej czcionce)', () => {
@@ -74,7 +73,7 @@ t('sauna: kafelek „Godziny pracy sauny”, bez czerwonego ponaglania o cenę (
   assert.ok(!s.warn && !s.alert);
 });
 t('bez danych z bazy kafelki i tak są', () => {
-  const empty = ownerTiles({ ...counts, vouchers: null, passes: null, sauna: null, newInquiries: 0 });
+  const empty = ownerTiles({ ...counts, passes: null, sauna: null, newInquiries: 0 });
   assert.equal(empty.length, tiles.length);
   assert.equal(groupTiles(empty).reduce((s, g) => s + g.waiting, 0), 0);
 });
@@ -83,12 +82,12 @@ t('normalizacja: wielkość liter i polskie znaki', () => {
   assert.equal(norm('  Łąka   Żółć  '), 'laka zolc');
   assert.equal(norm('WYŁĄCZNOŚĆ'), 'wylacznosc');
 });
-t('szukanie „bony”, „Bóny”, „BONY” daje to samo', () => {
-  const a = filterTiles(tiles, 'bony');
-  assert.deepEqual(a.map((x) => x.to), ['/admin/bony']);
-  assert.deepEqual(filterTiles(tiles, 'Bóny'), a);
-  assert.deepEqual(filterTiles(tiles, 'BONY'), a);
-  assert.deepEqual(filterTiles(tiles, '  bony '), a);
+t('szukanie „karnety”, „Kąrnety”, „KARNETY” daje to samo', () => {
+  const a = filterTiles(tiles, 'karnety');
+  assert.deepEqual(a.map((x) => x.to), ['/admin/karnety']);
+  assert.deepEqual(filterTiles(tiles, 'Kąrnety'), a);
+  assert.deepEqual(filterTiles(tiles, 'KARNETY'), a);
+  assert.deepEqual(filterTiles(tiles, '  karnety '), a);
 });
 t('szukanie bez polskich znaków i w podpisie', () => {
   assert.deepEqual(filterTiles(tiles, 'wylacznosc').map((x) => x.label), ['Sauna na wyłączność']);
@@ -104,7 +103,7 @@ t('brak wyników i pusty tekst', () => {
   assert.equal(filterTiles(tiles, '   ').length, tiles.length);
 });
 t('wyniki szukania grupują się bez pustych grup', () => {
-  assert.deepEqual(groupTiles(filterTiles(tiles, 'bony')).map((g) => g.id), ['dzis']);
+  assert.deepEqual(groupTiles(filterTiles(tiles, 'karnety')).map((g) => g.id), ['dzis']);
 });
 
 t('domyślnie otwarte tylko „Dziś”', () => {
@@ -138,17 +137,17 @@ t('bez zapisu układ jest domyślny i nic się nie zmienia', () => {
   assert.equal(isDefaultLayout(parseLayout(null)), true);
 });
 t('przypięty kafelek idzie do „Przypięte” i znika ze swojej grupy', () => {
-  const l = togglePin(EMPTY_LAYOUT, '/admin/bony');
+  const l = togglePin(EMPTY_LAYOUT, '/admin/karnety');
   assert.equal(isDefaultLayout(l), false);
   const out = applyLayout(tiles, l);
-  assert.deepEqual(tos(out, 'moje'), ['/admin/bony']);
-  assert.ok(!tos(out, 'dzis').includes('/admin/bony'));
+  assert.deepEqual(tos(out, 'moje'), ['/admin/karnety']);
+  assert.ok(!tos(out, 'dzis').includes('/admin/karnety'));
   assert.equal(out.length, tiles.length);
   assert.equal(groupTiles(out)[0].title, 'Przypięte');
-  assert.equal(groupTiles(out)[0].waiting, 1, 'czekające bony liczą się w grupie, w której kafelek jest teraz');
+  assert.equal(groupTiles(out)[0].waiting, 1, 'czekające karnety liczą się w grupie, w której kafelek jest teraz');
 });
 t('odpięcie wraca na swoje miejsce w grupie', () => {
-  const l = togglePin(togglePin(EMPTY_LAYOUT, '/admin/bony'), '/admin/bony');
+  const l = togglePin(togglePin(EMPTY_LAYOUT, '/admin/karnety'), '/admin/karnety');
   assert.deepEqual(applyLayout(tiles, l), tiles);
   assert.equal(isDefaultLayout(l), true);
 });
@@ -171,9 +170,9 @@ t('przesunięcie w zwykłej grupie: dalej i wcześniej, krawędzie bez zmian', (
   assert.deepEqual(tos(applyLayout(tiles, l), 'dzis'), tos(tiles, 'dzis'), 'inne grupy nietknięte');
 });
 t('zapisana kolejność przeżywa nowe i usunięte kafelki', () => {
-  const l = { pinned: ['/admin/bony', '/stary-kafelek'], order: { oferta: ['/admin/promocje', '/stary', '/admin/masaze'] } };
+  const l = { pinned: ['/admin/karnety', '/stary-kafelek'], order: { oferta: ['/admin/promocje', '/stary', '/admin/masaze'] } };
   const out = applyLayout(tiles, l);
-  assert.deepEqual(tos(out, 'moje'), ['/admin/bony']);
+  assert.deepEqual(tos(out, 'moje'), ['/admin/karnety']);
   const oferta = tos(out, 'oferta');
   assert.deepEqual(oferta.slice(0, 2), ['/admin/promocje', '/admin/masaze']);
   assert.equal(oferta.length, tos(tiles, 'oferta').length, 'brakujące w zapisie dochodzą na końcu');
@@ -188,8 +187,8 @@ t('zapis układu odporny na śmieci', () => {
   assert.deepEqual(parseLayout(JSON.stringify(togglePin(EMPTY_LAYOUT, '/plan'))), { pinned: ['/plan'], order: {} });
 });
 t('szukanie działa na kafelkach po nałożeniu układu', () => {
-  const out = applyLayout(tiles, togglePin(EMPTY_LAYOUT, '/admin/bony'));
-  assert.deepEqual(groupTiles(filterTiles(out, 'bony')).map((g) => g.id), ['moje']);
+  const out = applyLayout(tiles, togglePin(EMPTY_LAYOUT, '/admin/karnety'));
+  assert.deepEqual(groupTiles(filterTiles(out, 'karnety')).map((g) => g.id), ['moje']);
 });
 t('„Przypięte” domyślnie otwarte', () => {
   assert.equal(defaultOpen('moje'), true);

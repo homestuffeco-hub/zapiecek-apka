@@ -31,7 +31,7 @@ t('odczyt odporny na śmieci: złe typy i nieznane klucze pomijane', () => {
   const saved = parseSaved({
     texts: { 'tab.start': 5, 'Tab.x': 'a', 'home.greeting': '  Hej  ', 'a.b': 'x'.repeat(301) },
     brand: { name: 'x'.repeat(61), tagline: 7, logoPath: 'https://zly/logo.png', heroPath: 'site/../x.png', logoBg: 'rozowe', logoOn: 'tak' },
-    features: { forum: 'nie', sauna: false, dukaty: true, blog: false }, // „dukaty”: klucz z bazy, którego aplikacja już nie zna
+    features: { forum: 'nie', sauna: false, dawna: true, blog: false }, // „dawna”: klucz z bazy, którego aplikacja już nie zna
   });
   assert.deepEqual({ texts: saved.texts, brand: saved.brand, features: saved.features }, { texts: { 'home.greeting': 'Hej' }, brand: {}, features: { blog: false } });
   assert.deepEqual(parseSaved('nie obiekt'), EMPTY_SAVED);
@@ -49,11 +49,9 @@ t('funkcja dla adresu ekranu', () => {
   assert.equal(featureForRoute('/wynajem'), 'wynajem');
   assert.equal(featureForRoute('/admin/wylacznosc'), 'wynajem');
   assert.equal(featureForRoute('/admin/wynajem-wiadomosci'), 'wynajem');
-  assert.equal(featureForRoute('/bony'), 'bony');
-  assert.equal(featureForRoute('/admin/bon-nowy'), 'bony');
-  assert.equal(featureForRoute('/moje-bony'), 'bony');
-  assert.equal(featureForRoute('/moje-bony?id=t-ania'), 'bony');
   assert.equal(featureForRoute('/karnety'), 'karnety');
+  assert.equal(featureForRoute('/admin/karnet-nowy'), 'karnety');
+  assert.equal(featureForRoute('/moje-karnety?id=t-ania'), 'karnety');
   assert.equal(featureForRoute('/moje-karnety'), 'karnety');
   assert.equal(featureForRoute('/lawka'), 'forum');
   assert.equal(featureForRoute('/admin/lawka'), 'forum');
@@ -66,10 +64,10 @@ t('funkcja dla adresu ekranu', () => {
   }
 });
 t('routeOn: wyłączona funkcja chowa jej ekrany, reszta zawsze dostępna', () => {
-  const f = { ...FEATURE_DEFAULTS, bony: false };
-  assert.equal(routeOn(f, '/bony'), false);
-  assert.equal(routeOn(f, '/admin/bony-oferta'), false);
-  assert.equal(routeOn(f, '/karnety'), true);
+  const f = { ...FEATURE_DEFAULTS, karnety: false };
+  assert.equal(routeOn(f, '/karnety'), false);
+  assert.equal(routeOn(f, '/admin/karnety-oferta'), false);
+  assert.equal(routeOn(f, '/promocja'), true);
   assert.equal(routeOn(f, '/masaz'), true);
 });
 t('każda funkcja z listy ma opis, każdy tekst ma domyślną wartość i limit', () => {
@@ -82,17 +80,16 @@ t('formularz i dokumenty: domyślne, zapis właściciela, śmieci pomijane', () 
   const cfg = resolveConfig(parseSaved(null));
   assert.equal(cfg.bookingForm.massageHealthOn, true);
   assert.equal(cfg.bookingForm.questions.length, 0);
-  assert.equal(cfg.documents.voucherHeadline, 'BON PODARUNKOWY');
   assert.equal(cfg.documents.passRules, '');
   const saved = parseSaved({ bookingForm: { eventHealthOn: false, questions: [{ id: 'olejek', label: 'Olejek?' }] },
-    documents: { voucherLogoOn: false, voucherAccent: '#ab12ef', voucherHeadline: 'x'.repeat(41), passRules: ' Imienny ', kolor: 'zly' } });
-  assert.deepEqual(saved.documents, { voucherLogoOn: false, voucherAccent: '#AB12EF', passRules: 'Imienny' });
+    documents: { passRules: ' Imienny ', kolor: 'zly' } });
+  assert.deepEqual(saved.documents, { passRules: 'Imienny' });
+  assert.deepEqual(parseSaved({ documents: { passRules: 'x'.repeat(2001) } }).documents, {}, 'za długi regulamin = brak');
   const r = resolveConfig(saved);
   assert.equal(r.bookingForm.eventHealthOn, false);
   assert.equal(r.bookingForm.questions[0].label, 'Olejek?');
-  assert.equal(r.documents.voucherHeadline, 'BON PODARUNKOWY', 'za długi nagłówek = domyślny');
-  assert.equal(r.documents.voucherAccent, '#AB12EF');
-  assert.deepEqual(mergeSaved(saved, 'documents', { passRules: '' }).documents, { voucherLogoOn: false, voucherAccent: '#AB12EF' });
+  assert.equal(r.documents.passRules, 'Imienny');
+  assert.deepEqual(mergeSaved(saved, 'documents', { passRules: '' }).documents, {});
   assert.equal(mergeSaved(saved, 'bookingForm', { questions: [] }).bookingForm.questions.length, 0);
 });
 t('tryb przykładowy: nakładanie zmian jak w bazie (pusty tekst i null usuwają)', () => {

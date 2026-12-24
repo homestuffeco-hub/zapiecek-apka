@@ -7,7 +7,7 @@ import { EntryDots, PassBadge } from '@/src/pass-ui';
 import { choiceText } from '@/src/payments';
 import { leftText, passAdmin, PASS_FILTERS, usePasses, type Pass, type PassFilter } from '@/src/passes';
 import { useSession } from '@/src/session';
-import { money, plDate } from '@/src/vouchers';
+import { money, plDate } from '@/src/shop';
 
 // Karnety: podsumowanie, szukanie klienta w recepcji („odbij wejście”), lista z filtrami, sprzedaż.
 export default function AdminPassesScreen() {

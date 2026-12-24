@@ -1,4 +1,4 @@
-// Panel recepcji → Znajdź klienta (0094): search by name (by phone and e-mail with the switch), then visits, passes and vouchers of one client.
+// Panel recepcji → Znajdź klienta (0094): search by name (by phone and e-mail with the switch), then visits and passes of one client.
 // Notes about clients, their purse and blocks stay on the owner's card of a client (klient.tsx).
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { deskMay, loadDeskClient, visitState, type DeskClient } from '@/src/desk
 import { leftText, passAdmin, type ClientHit } from '@/src/passes';
 import { useSession } from '@/src/session';
 import { formatDateTime, isoDate } from '@/src/slots';
-import { money, plDate } from '@/src/vouchers';
+import { plDate } from '@/src/shop';
 
 export default function DeskClientScreen() {
   return <DeskGate title="Znajdź klienta"><FindClient /></DeskGate>;
@@ -104,18 +104,12 @@ function ClientCard({ id }: { id: string }) {
       {c.phone ? <Btn kind="link" label={`Zadzwoń: ${c.phone}`} onPress={() => Linking.openURL(`tel:${c.phone!.replace(/\s/g, '')}`)} style={{ alignSelf: 'flex-start' }} /> : null}
       {c.email ? <Text style={as.hint}>{c.email}</Text> : null}
 
-      <Text style={as.h2} accessibilityRole="header">Karnety i bony</Text>
-      {!c.passes.length && !c.vouchers.length ? <Text style={as.hint}>Nie ma aktywnego karnetu ani bonu.</Text> : null}
+      <Text style={as.h2} accessibilityRole="header">Karnety</Text>
+      {!c.passes.length ? <Text style={as.hint}>Nie ma aktywnego karnetu.</Text> : null}
       {c.passes.map((x) => (
         <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Karnet nr ${x.number}: ${x.title}`} style={row} onPress={() => router.push({ pathname: '/admin/karnet', params: { id: x.id } })}>
           <Text style={[as.body, { fontWeight: '700' }]}>{x.title}</Text>
           <Text style={as.hint}>{[`karnet nr ${x.number}`, x.pending ? 'czeka na płatność' : leftText(x.left), x.validUntil ? `ważny do ${plDate(x.validUntil)}` : null].filter(Boolean).join(' · ')}</Text>
-        </Pressable>
-      ))}
-      {c.vouchers.map((x) => (
-        <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Bon nr ${x.number}: ${x.title}`} style={row} onPress={() => router.push({ pathname: '/admin/bon', params: { id: x.id } })}>
-          <Text style={[as.body, { fontWeight: '700' }]}>{x.title}</Text>
-          <Text style={as.hint}>{[`bon nr ${x.number}`, x.pending ? 'czeka na płatność' : x.balance != null ? `zostało ${money(x.balance)}` : null, x.validUntil ? `ważny do ${plDate(x.validUntil)}` : null].filter(Boolean).join(' · ')}</Text>
         </Pressable>
       ))}
 

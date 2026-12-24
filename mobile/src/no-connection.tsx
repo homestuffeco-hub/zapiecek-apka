@@ -1,4 +1,4 @@
-// Ekrany klienta bez internetu: zamiast „Nie ma takiego bonu” albo „Wczytuję…” bez końca ekran mówi, że dane nie przyszły,
+// Ekrany klienta bez internetu: zamiast „Nie ma takiego karnetu” albo „Wczytuję…” bez końca ekran mówi, że dane nie przyszły,
 // i daje przycisk „Spróbuj ponownie”. „Nie ma” wolno napisać dopiero wtedy, gdy baza naprawdę odpowiedziała.
 import { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
@@ -51,7 +51,7 @@ export function useLoad(load: () => Promise<unknown>, deps: unknown[], when = tr
   return attempt;
 }
 
-/** Dane z konta (bony, karnety, skrzynka): pytamy dopiero, gdy wiadomo, kto jest zalogowany.
+/** Dane z konta (karnety, skrzynka): pytamy dopiero, gdy wiadomo, kto jest zalogowany.
  *  `lost` = zalogowany, ale konta nie udało się wczytać: wtedy ponawiamy konto, bo bez niego baza oddałaby pustą listę. */
 export function useMine(load: (loggedIn: boolean) => Promise<unknown>, key?: string) {
   const s = useSession(), lost = accountMissing(s);

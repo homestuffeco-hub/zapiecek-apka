@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs';
 globalThis.__ZAPIECEK_MODE__ = 'demo';
 const { ApiError, functionError, initBackend } = await import('../src/backend.ts');
 const P = await import('../src/payments.ts');
-const V = await import('../src/vouchers.ts');
 const K = await import('../src/passes.ts');
 const { DOCS_VERSION } = await import('../src/config.ts');
 await initBackend();
@@ -27,7 +26,7 @@ await t('odpowiedź serwera: pełna, uboga i dziwna', () => {
 
 await t('klient akceptuje tę wersję regulaminu, która jest na stronie', () => {
   const day = `${new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${DOCS_VERSION}T12:00:00Z`))} r.`;
-  for (const page of ['regulamin', 'bony-i-karnety'])
+  for (const page of ['regulamin', 'karnety'])
     assert.ok(readFileSync(new URL(`../../site/${page}/index.html`, import.meta.url), 'utf8').includes(`<p class="date">Wersja z ${day}`), `${page}: ${day}`);
 });
 
@@ -114,44 +113,39 @@ await t('błąd funkcji serwerowej: zdanie z serwera, a nie kod', async () => {
   assert.match((await functionError({ message: 'Failed to send a request to the Edge Function', context: new TypeError('Network request failed') })).message, /Brak połączenia/);
 });
 
-await V.loadShop(); await K.loadPassShop();
-const form = { offerId: null, amount: '120', recipientName: '', fromName: '', message: '', payChoice: 'online' };
-let bon;
-await t('przykład: sklepy podają operatora i czas na zapłatę', () => {
-  assert.deepEqual(V.getVoucherState().shop.payOnline, ['payu']);
-  assert.equal(V.getVoucherState().shop.payHours, 48);
+await K.loadPassShop();
+const buy = (choice = 'online') => K.orderPass('po-relaks-5', choice), mine = (id) => K.getPassState().mine.find((x) => x.id === id);
+let paid;
+await t('przykład: sklep podaje operatora i czas na zapłatę', () => {
   assert.deepEqual(K.getPassState().payOnline, ['payu']);
   assert.equal(K.getPassState().payHours, 48);
 });
-await t('przykład: bon „Zapłać teraz” staje się aktywny dopiero po potwierdzeniu', async () => {
-  bon = await V.orderVoucher(form);
-  assert.deepEqual([bon.payChoice, bon.state, bon.code], ['online', 'pending', null]);
-  assert.equal(P.termsAccepted(bon.id), false);
-  await fails(() => P.beginPayment('voucher', bon.id, 'payu', 'blik'), /Zaznacz zgodę na regulamin/);
-  P.acceptTerms(bon.id);
-  assert.equal(P.termsAccepted(bon.id), true);
-  let p = await P.beginPayment('voucher', bon.id, 'payu', 'blik');
-  assert.deepEqual([p.status, p.amount, p.itemId], ['started', 120, bon.id]);
+await t('przykład: karnet „Zapłać teraz” staje się aktywny dopiero po potwierdzeniu', async () => {
+  paid = await buy();
+  assert.deepEqual([paid.payChoice, paid.state, paid.validUntil], ['online', 'pending', null]);
+  assert.equal(P.termsAccepted(paid.id), false);
+  await fails(() => P.beginPayment('pass', paid.id, 'payu', 'blik'), /Zaznacz zgodę na regulamin/);
+  P.acceptTerms(paid.id);
+  assert.equal(P.termsAccepted(paid.id), true);
+  let p = await P.beginPayment('pass', paid.id, 'payu', 'blik');
+  assert.deepEqual([p.status, p.amount, p.itemId], ['started', 765, paid.id]);
   let n = 0;
   while (p.status === 'started' && n < 10) { p = await P.checkPayment(p.id); n++; }
   assert.ok(n >= 2, 'nie od razu');
   assert.equal(p.status, 'paid');
-  await V.loadMyVouchers(true);
-  const mine = V.getVoucherState().mine.find((x) => x.id === bon.id);
-  assert.deepEqual([mine.state, mine.paidWith, !!mine.code], ['active', 'blik', true]);
+  await K.loadMyPasses(true);
+  assert.deepEqual([mine(paid.id).state, mine(paid.id).paidWith, !!mine(paid.id).validUntil], ['active', 'blik', true]);
 });
-await t('przykład: drugi raz tego samego nie da się opłacić', () => fails(() => P.beginPayment('voucher', bon.id, 'payu', 'card'), /już opłacone/));
+await t('przykład: drugi raz tego samego nie da się opłacić', () => fails(() => P.beginPayment('pass', paid.id, 'payu', 'card'), /już opłacone/));
 await t('przykład: nie ma płatności za cudze, anulowane i nieznane', async () => {
   P.acceptTerms('nie-ma');
-  await fails(() => P.beginPayment('voucher', 'nie-ma', 'payu', 'blik'), /Nie ma takiego zamówienia/);
-  const v = await V.orderVoucher(form);
-  await V.cancelMyOrder(v.id); P.acceptTerms(v.id);
-  await fails(() => P.beginPayment('voucher', v.id, 'payu', 'blik'), /anulowane/);
+  await fails(() => P.beginPayment('pass', 'nie-ma', 'payu', 'blik'), /Nie ma takiego zamówienia/);
+  const v = await buy();
+  await K.cancelMyPassOrder(v.id); P.acceptTerms(v.id);
+  await fails(() => P.beginPayment('pass', v.id, 'payu', 'blik'), /anulowane/);
   await fails(() => P.checkPayment('nie-ma'), /Nie ma takiej płatności/);
 });
-await t('przykład: bon i karnet u masażysty tylko na miejscu', async () => {
-  await V.voucherAdmin.setOfferVisible('vo-ania-150', true);
-  await fails(() => V.orderVoucher({ ...form, offerId: 'vo-ania-150' }), /na miejscu/);
+await t('przykład: karnet u masażysty tylko na miejscu', async () => {
   const id = await K.passAdmin.saveOffer({ title: 'Karnet u Ani', description: '', serviceId: 's-relaks', variantId: null, entries: 5, price: '700', validMonths: 3, visible: true, providerId: 't-ania' });
   await fails(() => K.orderPass(id, 'online'), /na miejscu/);
   await fails(() => K.orderPass(id, 'transfer'), /u masażysty opłacisz na miejscu/);
@@ -166,21 +160,21 @@ await t('przykład: karnet opłacony Google Pay', async () => {
   assert.equal(K.getPassState().mine.find((x) => x.id === k.id).payment?.id, p.id);
   for (let n = 0; p.status === 'started' && n < 10; n++) p = await P.checkPayment(p.id);
   await K.loadMyPasses(true);
-  const mine = K.getPassState().mine.find((x) => x.id === k.id);
-  assert.deepEqual([p.status, mine.state, mine.paidWith, mine.payment], ['paid', 'active', 'card', null]);
+  const now = mine(k.id);
+  assert.deepEqual([p.status, now.state, now.paidWith, now.payment], ['paid', 'active', 'card', null]);
 });
 
 await t('przykład: „zapłacę jednak na miejscu”, ale nie wtedy, gdy bank już pracuje', async () => {
-  const v = await V.orderVoucher(form);
-  await P.payOnsite('voucher', v.id);
-  await V.loadMyVouchers(true);
-  assert.equal(V.getVoucherState().mine.find((x) => x.id === v.id).payChoice, 'onsite');
+  const v = await buy();
+  await P.payOnsite('pass', v.id);
+  await K.loadMyPasses(true);
+  assert.equal(mine(v.id).payChoice, 'onsite');
   P.acceptTerms(v.id);
-  const p = await P.beginPayment('voucher', v.id, 'payu', 'blik');
+  const p = await P.beginPayment('pass', v.id, 'payu', 'blik');
   await P.checkPayment(p.id);
-  await fails(() => P.payOnsite('voucher', v.id), /w toku/);
-  await fails(() => P.payOnsite('voucher', bon.id), /nie czeka już/);
-  await V.cancelMyOrder(v.id);
+  await fails(() => P.payOnsite('pass', v.id), /w toku/);
+  await fails(() => P.payOnsite('pass', paid.id), /nie czeka już/);
+  await K.cancelMyPassOrder(v.id);
 });
 
 await t('Panel: stan wpłaty jednym zdaniem', async () => {
@@ -241,48 +235,48 @@ await t('Panel: klientom nie da się włączyć płatności, które nie zadział
 
 await t('Panel: wpłata z bazy ze wszystkimi polami i bez nich', () => {
   assert.deepEqual([true, false, undefined, 'tak'].map((refundStuck) => P.parseAdminPayment({ id: '1', refundStuck }).refundStuck), [true, false, false, false]);
-  const a = P.parseAdminPayment({ id: '1', kind: 'voucher', label: 'Bon nr 5', provider: 'payu', amount: '80.5', method: 'blik', status: 'paid', problem: 'double', refundStatus: 'failed', refundError: 'Brak środków', balance: 20 });
+  const a = P.parseAdminPayment({ id: '1', kind: 'pass', label: 'Karnet nr 5', provider: 'payu', amount: '80.5', method: 'blik', status: 'paid', problem: 'double', refundStatus: 'failed', refundError: 'Brak środków', balance: 20 });
   assert.deepEqual([a.amount, a.problem, a.refundStatus, a.refundError, a.balance, a.client, a.sandbox], [80.5, 'double', 'failed', 'Brak środków', 20, null, false]);
   assert.match(P.problemText(a), /już opłacone/);
   assert.ok(P.problemText({ ...a, problem: 'cos-nowego' }).length > 10, 'nieznany powód też ma opis');
   for (const x of ['amount', 'missing', 'double', 'cancelled', 'activation', 'item_cancelled']) assert.ok(P.problemText({ ...a, problem: x }).length > 10, x);
 });
-await t('Panel: bon już ważny, a wpłata czeka → nie każemy go drugi raz opłacać', () => {
-  const a = P.parseAdminPayment({ id: '1', kind: 'voucher', amount: 100, status: 'paid', problem: 'activation' });
+await t('Panel: karnet już ważny, a wpłata czeka → nie każemy go drugi raz opłacać', () => {
+  const a = P.parseAdminPayment({ id: '1', kind: 'pass', amount: 100, status: 'paid', problem: 'activation' });
   assert.match(P.problemText(a), /Oznacz go jako opłacony/);
   for (const itemStatus of ['active', 'used']) for (const problem of ['activation', 'amount']) assert.match(P.problemText({ ...a, itemStatus, problem }), /już opłacony.*Załatwione inaczej/);
   assert.equal(P.parseAdminPayment({ id: '1', itemStatus: 'active' }).itemStatus, 'active');
 });
-await t('Panel: proponowany zwrot to niewykorzystana część bonu', () => {
-  const a = P.parseAdminPayment({ id: '1', kind: 'voucher', amount: 200, status: 'paid', problem: 'item_cancelled', balance: 80 });
+await t('Panel: proponowany zwrot to niewykorzystana część karnetu', () => {
+  const a = P.parseAdminPayment({ id: '1', kind: 'pass', amount: 200, status: 'paid', problem: 'item_cancelled', balance: 80 });
   assert.equal(P.refundHint(a), 80);
   assert.equal(P.refundHint({ ...a, balance: null }), 200);
-  assert.equal(P.refundHint({ ...a, problem: 'double' }), 200); // the second payment for the same voucher goes back whole
+  assert.equal(P.refundHint({ ...a, problem: 'double' }), 200); // the second payment for the same pass goes back whole
   assert.equal(P.refundHint({ ...a, balance: 0 }), null); // everything used: no amount is suggested, the owner decides
   const k = P.parseAdminPayment({ id: '2', kind: 'pass', amount: 765, status: 'paid', problem: 'item_cancelled', balance: 153, entries: 5, left: 1 });
   assert.deepEqual([P.refundHint(k), k.entries, k.left], [153, 5, 1]);
   assert.match(P.usedText(k), /Wykorzystano 4 z 5 wejść.*153 zł/);
-  assert.match(P.usedText(a), /Na bonie zostało 80 zł/);
+  assert.match(P.usedText(a), /Na karnecie zostało 80 zł/);
   assert.match(P.usedText({ ...a, balance: 0 }), /w całości/);
   assert.equal(P.usedText({ ...a, balance: 200 }), null);
   assert.equal(P.usedText({ ...a, problem: 'double' }), null);
   assert.deepEqual(P.parseRefund('80,50', 200), { amount: 80.5 });
   for (const bad of ['', '0', 'abc', '201', '-5', '1,234']) assert.ok(P.parseRefund(bad, 200).error, bad);
 });
-await t('Panel, przykład: wyłączenie chowa płatności w sklepach, złe godziny odrzucone', async () => {
+await t('Panel, przykład: wyłączenie chowa płatności w sklepie, złe godziny odrzucone', async () => {
   await P.paymentAdmin.load();
   assert.equal(P.getPayments().admin.settings.payu, 'on');
   await fails(() => P.paymentAdmin.saveSettings({ expireHours: 0 }), /od 1 do 720/);
   await P.paymentAdmin.saveSettings({ payu: 'off', expireHours: 24 });
-  await V.loadShop(); await K.loadPassShop();
-  assert.deepEqual([V.getVoucherState().shop.payOnline, K.getPassState().payOnline, K.getPassState().payHours], [[], [], 24]);
-  await fails(() => V.orderVoucher(form), /chwilowo niedostępna/);
+  await K.loadPassShop();
+  assert.deepEqual([K.getPassState().payOnline, K.getPassState().payHours], [[], 24]);
+  await fails(() => buy(), /chwilowo niedostępna/);
   await P.paymentAdmin.saveSettings({ payu: 'on', p24: 'on' });
-  await V.loadShop(); await K.loadPassShop();
-  assert.deepEqual([V.getVoucherState().shop.payOnline, K.getPassState().payOnline], [['payu', 'p24'], ['payu', 'p24']]);
+  await K.loadPassShop();
+  assert.deepEqual(K.getPassState().payOnline, ['payu', 'p24']);
   await P.paymentAdmin.saveSettings({ p24: 'off' });
-  await V.loadShop();
-  assert.deepEqual([V.getVoucherState().shop.payOnline, P.getPayments().admin.settings.payu], [['payu'], 'on']);
+  await K.loadPassShop();
+  assert.deepEqual([K.getPassState().payOnline, P.getPayments().admin.settings.payu], [['payu'], 'on']);
 });
 await t('Panel, przykład: zwrot i „Załatwione” zdejmują wpłatę z listy', async () => {
   await P.paymentAdmin.load();
@@ -298,12 +292,12 @@ await t('Panel, przykład: zwrot i „Załatwione” zdejmują wpłatę z listy'
   const done = P.getPayments().admin.recent.find((x) => x.id === before[1].id);
   assert.equal(done.resolvedNote, 'Oddane gotówką');
 });
-await t('Panel, przykład: anulowanie opłaconego online bonu trafia do wyjaśnienia', async () => {
-  await V.voucherAdmin.cancel(bon.id, 'Zwrot');
-  const items = await P.paymentAdmin.forItem(bon.id);
+await t('Panel, przykład: anulowanie opłaconego online karnetu trafia do wyjaśnienia', async () => {
+  await K.passAdmin.cancel(paid.id, 'Zwrot');
+  const items = await P.paymentAdmin.forItem(paid.id);
   assert.equal(items.length, 1);
   await P.paymentAdmin.load();
-  assert.ok(P.getPayments().admin.review.some((x) => x.itemId === bon.id && x.problem === 'item_cancelled'));
+  assert.ok(P.getPayments().admin.review.some((x) => x.itemId === paid.id && x.problem === 'item_cancelled'));
 });
 
 console.log(`payments: ${ok} OK`);

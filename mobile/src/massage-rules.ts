@@ -73,16 +73,16 @@ export const breakFor = (r: MassageRules, therapistId: string, variantId: string
 export const tooLate = (r: CancelRules, start?: Date | null, now = new Date()): boolean =>
   !!(r.cancelEnforce && r.cancelHours && start && +start - +now <= r.cancelHours * 3_600_000);
 const lessThan = (h: number | null) => `Do wizyty zostało mniej niż ${h === 1 ? 'godzina' : `${h} ${plural(h ?? 0, 'godzina', 'godziny', 'godzin')}`}`;
-/** Zamiast returnText, gdy termin minął, np. lateText(r, 'bon przepada'). */
+/** Zamiast returnText, gdy termin minął, np. lateText(r, 'wejście przepada'). */
 export const lateText = (r: CancelRules, what: string) => `${lessThan(r.cancelHours)}. Gdy zrezygnujesz, ${what}.`;
 
 /** Zdanie o odwołaniu, zgodne z regulaminem; `start` = wybrana godzina. Gdy właściciel nie pilnuje okna, po terminie nic nie przepada, więc drugiego zdania nie ma. */
 export const cancelText = (r: CancelRules, start?: Date | null) => (r.cancelHours == null ? ''
-  : tooLate(r, start) ? `${lessThan(r.cancelHours)}, więc nie odwołasz jej już bezpłatnie. Gdy zrezygnujesz, wpłata, bon lub wejście z karnetu przepada.`
+  : tooLate(r, start) ? `${lessThan(r.cancelHours)}, więc nie odwołasz jej już bezpłatnie. Gdy zrezygnujesz, wpłata lub wejście z karnetu przepada.`
   : `Bezpłatnie odwołasz do ${r.cancelHours === 0 ? 'rozpoczęcia wizyty' : `${r.cancelHours} ${plural(r.cancelHours, 'godziny', 'godzin', 'godzin')} przed`}.`
-    + (r.cancelEnforce ? ' Później wpłata, bon lub wejście z karnetu przepada.' : ''));
+    + (r.cancelEnforce ? ' Później wpłata lub wejście z karnetu przepada.' : ''));
 
-/** Co z bonem albo karnetem po odwołaniu, np. returnText(r, 'bon wróci', 'przepada'). Ta sama zasada co cancelText i cancel_booking. */
+/** Co z karnetem po odwołaniu, np. returnText(r, 'wejście wróci na karnet', 'przepada'). Ta sama zasada co cancelText i cancel_booking. */
 export const returnText = (r: CancelRules, back: string, lost: string) => (r.cancelEnforce && r.cancelHours
   ? `Odwołasz wizytę najpóźniej ${r.cancelHours} ${plural(r.cancelHours, 'godzinę', 'godziny', 'godzin')} przed: ${back}. Później ${lost}.`
   : `Odwołasz wizytę przed jej rozpoczęciem: ${back}.`);
@@ -126,7 +126,7 @@ export function missingBreak(busy: Busy[], therapistId: string, start: Date, end
 /** Tyle z rezerwacji potrzeba do odwołania (MyBooking ma te pola; starsza baza nie poda części z nich). */
 export type Cancellable = {
   kind: 'masaz' | 'sauna' | 'wydarzenie'; start: string | null; end: string | null;
-  package?: boolean; packageMassageStart?: string | null; pass?: unknown; voucher?: unknown; settled?: boolean;
+  package?: boolean; packageMassageStart?: string | null; pass?: unknown; settled?: boolean;
   cancelUntil?: string | null; // koniec okna odwołania z bazy (0088); starsza baza go nie poda
 };
 type CancelRules = Pick<MassageRules, 'cancelEnforce' | 'cancelHours'>;
@@ -142,7 +142,7 @@ export const otherPart = <T extends Cancellable>(b: T, list: T[]): T | null => (
 export function cancelUntil(b: Cancellable, r: CancelRules, other?: Cancellable | null): Date | null {
   const H = 3_600_000, at = (x: string | null | undefined) => (x ? Date.parse(x) : Infinity);
   const evening = b.kind === 'sauna';
-  const used = !!(b.package || b.packageMassageStart || other || b.pass || b.voucher); // po rozpoczęciu wieczoru wejście jest wykorzystane
+  const used = !!(b.package || b.packageMassageStart || other || b.pass); // po rozpoczęciu wieczoru wejście jest wykorzystane
   const own = evening && b.end ? Math.min(at(b.end) - 2 * H, used ? at(b.start) : Infinity) : at(b.start);
   const rest = Math.min(at(b.packageMassageStart), at(other?.start)); // druga część pakietu już się zaczęła
   const guarded = Math.min(evening ? Infinity : at(b.start), at(b.packageMassageStart), other && other.kind !== 'sauna' ? at(other.start) : Infinity);

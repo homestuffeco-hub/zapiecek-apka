@@ -570,7 +570,7 @@ await t('potwierdzenie zakupu: dane zakupu i pełna treść dokumentów, bez kod
   assert.equal(m.replyTo, 'saunazapiecek@gmail.com'); // the letter invites to answer it
   assert.equal(m.to, 'ola@example.com'); assert.equal(m.subject, 'Potwierdzenie zakupu: bon podarunkowy nr 1023');
   for (const x of ['Cześć, Ola!', 'Bon podarunkowy nr 1023: Bon <200>', '200,00 zł', '24 grudnia 2026 r., BLIK, operator PayU', 'do 24 czerwca 2027 r.', 'co najmniej do 7 stycznia 2027 r.', 'wersji z 24 grudnia 2026 r.',
-    'NIP 5273097538', 'ul. Podgórna 11', '793 463 105', 'Regulamin aplikacji i usług', 'Zasady bonów i karnetów', 'Reklamacje']) assert.ok(m.text.replaceAll('\u00a0', ' ').includes(x), x);
+    'NIP 5273097538', 'ul. Podgórna 11', '793 463 105', 'Regulamin aplikacji i usług', 'Zasady karnetów', 'Reklamacje']) assert.ok(m.text.replaceAll('\u00a0', ' ').includes(x), x);
   assert.ok(m.html.includes('Bon &lt;200&gt;') && !m.html.includes('<200>'));
   assert.doesNotMatch(m.text, /<\/?[a-z]+>|&(nbsp|amp|lt);/); assert.doesNotMatch(m.html, /<script|class=|href="[/#]|undefined|null/);
   assert.ok(Buffer.byteLength(m.html) < 100000, 'dłuższy list Gmail ucina'); assert.ok(m.html.includes('href="https://sauna-zapiecek.expo.app/reklamacje/'));
