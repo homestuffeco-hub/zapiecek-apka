@@ -3,6 +3,12 @@
 Prostym językiem: co się zmieniło w aplikacji i kiedy. Najnowsze na górze.
 Szczegóły techniczne są w `docs/24-szczegoly-techniczne.md` i w kolejnych dokumentach w `docs/`.
 
+## 24.12.2026, 10:14: plik 1.2.0 na telefon budującego
+
+- Plik do instalacji z linku, tylko do próby 1.2.0 przed testem zamkniętym w Google Play: wersja 1.2.0, numer 6, gałąź `wersja-1.2.0` (`07ce327`), build `15909c45-8cc1-4df8-a2f0-7111f26d0d24`, kanał `preview`. Ten sam podpis co 1.1.0, więc instaluje się na starą aplikację.
+- Telefon z 1.2.0 nie dostaje już aktualizacji wysyłanych dla 1.1.0. Poprawki dla niego trzeba wysłać osobno z gałęzi `wersja-1.2.0`.
+- Następny plik do sklepu będzie miał numer co najmniej 7. Na stronie `/pobierz/` nic się nie zmieniło.
+
 ## 24.12.2026 — Wizyta przed końcem 14 dni na zwrot: pytanie i zapis (0092, w kodzie, jeszcze nie na żywo)
 
 Zasady na stronie obiecywały to pytanie, a aplikacja go nie zadawała. Bez niego klient mógłby wykorzystać bon albo karnet i jeszcze zażądać zwrotu całości.
